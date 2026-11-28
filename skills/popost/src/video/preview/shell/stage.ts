@@ -118,14 +118,17 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
   let applied = 0;
   let footage: ReturnType<typeof nativeFootage> | undefined;
   const apply = (): void => {
-    if (!page) return;
-    const v = store.get();
-    const n = v.frame;
-    const mine = ++applied;
-    if (v.playing && page.previewFrame && footage) page.previewFrame(n);
-    else page.applyFrame(n);
-    footage?.sync(n, v.playing, v.speed);
-    void page.settle().then(() => null, (e: unknown) => (e instanceof Error ? e.message : String(e))).then((error) => {
+    const target = page;
+    if (!target) return;
+    const v = store.get(), n = v.frame, mine = ++applied;
+    const ready = target.preparePreview?.(n) ?? Promise.resolve();
+    void ready.then(async () => {
+      if (mine !== applied) return;
+      if (v.playing && target.previewFrame && footage) target.previewFrame(n);
+      else target.applyFrame(n);
+      footage?.sync(n, v.playing, v.speed);
+      await target.settle();
+    }).then(() => null, (e: unknown) => (e instanceof Error ? e.message : String(e))).then((error) => {
       if (mine !== applied) return;
       if (error !== null && error !== store.get().pageError) store.set({ pageError: error });
       document.body.dataset.applied = String(n);
@@ -141,7 +144,8 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
       document.body.dataset.ready = 'error';
       return;
     }
-    void p.prepare().then(() => null, (e: unknown) => (e instanceof Error ? e.message : String(e))).then((error) => {
+    const ready = p.preparePreview?.(store.get().frame) ?? p.prepare();
+    void ready.then(() => null, (e: unknown) => (e instanceof Error ? e.message : String(e))).then((error) => {
       if (mine !== token) return;
       page = p;
       const resolved = store.get().state?.resolved;
@@ -154,6 +158,7 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
   });
   const load = (g: number): void => {
     generation = g;
+    applied++;
     footage?.dispose(); footage = undefined;
     page = undefined;
     document.body.dataset.ready = '';

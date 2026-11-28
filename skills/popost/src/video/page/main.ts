@@ -7,7 +7,8 @@ import type { PageData, PopostVideoPage } from './contract';
 import { buildStage, type StageNodes } from './dom';
 import { sceneFacts } from './fit';
 import { layoutOf } from './layout';
-import { prepareScene, SceneLoadError } from './scene';
+import { prepareScene, SceneLoadError, type SceneNode } from './scene';
+import { clampFrame, segmentsAt } from '../timeline/frame';
 
 const readData = (): PageData => {
   const el = document.getElementById('popost-data');
@@ -51,17 +52,20 @@ const prepareStatic = async (nodes: StageNodes, data: PageData): Promise<void> =
   await Promise.all(nodes.images.map((img) => img.decode().catch(() => {
     throw new Error('Image "' + (img.getAttribute('src') ?? '') + '" could not be loaded. Check that the file exists in the project directory and is a PNG, JPEG or WebP picture.');
   })));
-  // Every scene is waited for, so that the failures of all of them are reported together, each at its own segment.
-  const scenes = await Promise.allSettled(nodes.segments.flatMap((s) => (s.scene ? [prepareScene(s.scene)] : [])));
-  const failures = scenes.flatMap((r) => (r.status === 'rejected' && r.reason instanceof SceneLoadError ? r.reason.failures : []));
-  if (failures.length > 0) throw new SceneLoadError(failures);
-  const other = scenes.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-  if (other) throw other.reason;
   await loadDeclaredFonts(data);
   const texts = data.resolved.items.map((i) => i.text ?? '').join('');
   // Fonts are matched while text is laid out; asking for each text font with the text makes the browser load them now.
   await Promise.all(fontsOf(data).map((font) => document.fonts.load(font, texts).catch(() => [])));
   await document.fonts.ready;
+};
+
+const prepareScenes = async (scenes: readonly SceneNode[]): Promise<void> => {
+  // Every scene is waited for, so that the failures of all of them are reported together, each at its own segment.
+  const results = await Promise.allSettled(scenes.map(prepareScene));
+  const failures = results.flatMap((r) => (r.status === 'rejected' && r.reason instanceof SceneLoadError ? r.reason.failures : []));
+  if (failures.length > 0) throw new SceneLoadError(failures);
+  const other = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (other) throw other.reason;
 };
 
 /** The video pictures of the last applyFrame call, and settle(), which waits until they are decoded. */
@@ -79,11 +83,26 @@ const createPictures = () => {
   return { settle, set: (imgs: HTMLImageElement[]): void => { shown = imgs; } };
 };
 
+const createPreparation = (nodes: StageNodes, data: PageData) => {
+  let assets: Promise<void> | undefined;
+  const shared = () => assets ??= prepareStatic(nodes, data);
+  const scenes = nodes.segments.flatMap((s) => s.scene ? [s.scene] : []);
+  return {
+    all: async () => { await shared(); await prepareScenes(scenes); },
+    frame: async (n: number) => {
+      await shared();
+      const active = segmentsAt(data.resolved, clampFrame(data.resolved, n)).layers.map((layer) => layer.index);
+      await prepareScenes(scenes.filter((scene) => active.includes(scene.segment)));
+    },
+  };
+};
+
 const start = (): void => {
   const data = readData();
   const r = data.resolved;
   const nodes = buildStage(document, document.body, r, data.scale);
   const pictures = createPictures();
+  const preparation = createPreparation(nodes, data);
   let markup: string | undefined;
   const page: PopostVideoPage = {
     frames: r.frames,
@@ -92,9 +111,10 @@ const start = (): void => {
     height: r.canvas.height,
     scale: data.scale,
     prepare: async () => {
-      await prepareStatic(nodes, data);
+      await preparation.all();
       await pictures.settle();
     },
+    preparePreview: preparation.frame,
     applyFrame: (n: number) => pictures.set(applyFrame(nodes, r, n)),
     previewFrame: (n: number) => pictures.set(applyFrame(nodes, r, n, false)),
     settle: () => pictures.settle(),

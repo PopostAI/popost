@@ -15,6 +15,9 @@ export interface SceneNode {
   frame: HTMLIFrameElement;
   /** The index of the segment whose base it is: a failure names it, since several segments may show one file. */
   segment: number;
+  /** Loaded on demand by preview; full rendering still prepares every scene. */
+  source?: string;
+  ready?: Promise<void>;
   /** Every animation the scene's document had when it was prepared, and any found later. */
   animations: Animation[];
   /** Effective animation times at the previous seek, including their final resting values. */
@@ -88,12 +91,19 @@ const failedPictures = async (scene: SceneNode, doc: Document, src: string): Pro
  * Resolves when the scene's document, its fonts and its pictures are loaded; then holds it (holdScene). Rejects with a
  * SceneLoadError naming the page or every picture that did not load.
  */
-export const prepareScene = async (scene: SceneNode): Promise<void> => {
+const loadScene = async (scene: SceneNode): Promise<void> => {
   const { frame } = scene;
-  const src = frame.getAttribute('src') ?? '';
-  if (frame.contentDocument?.readyState !== 'complete' || frame.contentDocument.URL === 'about:blank') {
-    await new Promise<void>((resolve) => { frame.addEventListener('load', () => resolve(), { once: true }); });
-  }
+  const src = scene.source ?? frame.getAttribute('src') ?? '';
+  await new Promise<void>((resolve) => {
+    const loaded = () => {
+      if (frame.contentDocument?.readyState !== 'complete' || frame.contentDocument.URL === 'about:blank') return;
+      frame.removeEventListener('load', loaded);
+      resolve();
+    };
+    frame.addEventListener('load', loaded);
+    if (scene.source) frame.src = scene.source;
+    loaded();
+  });
   const doc = frame.contentDocument;
   if (!doc?.body) throw new SceneLoadError([{ segment: scene.segment, scene: src }]);
   if (scene.slots) fillSlots(doc, scene.slots);
@@ -104,9 +114,11 @@ export const prepareScene = async (scene: SceneNode): Promise<void> => {
   holdScene(scene);
 };
 
+export const prepareScene = (scene: SceneNode): Promise<void> => scene.ready ??= loadScene(scene);
+
 /**
  * Stops the scene's animations at time 0 and pauses its timelines, without drawing it: its render() and its timelines'
- * seek run first with a frame that shows it (applyFrame). Every scene loads at once, and one that waits for its segment
+ * seek run first with a frame that shows it (applyFrame). Full preparation loads every scene at once; one that waits for its segment
  * sits in a layer that is not displayed, where its elements measure 0; a scene that measures its layout when it is
  * first drawn (the screen helper measures its window, a library measures what it moves) would keep those zeros.
  */
