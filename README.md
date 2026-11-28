@@ -1,104 +1,235 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg">
-    <img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="400">
-  </picture>
-</p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h3 align="center">Paste a social post link. Remake any viral carousel with an AI agent, then keep editing it.</h3>
+<h1 align="center">Remake any viral social content</h1>
 
-<p align="center"><strong>Turn a proven viral format into content of your own.</strong></p>
+<p align="center">Inside your <strong>AI Agent</strong><br><strong>Use social links to remake million-view formats</strong></p>
 
-<p align="center">Remake standout posts from Instagram, TikTok, X, Xiaohongshu, and Douyin with one prompt.</p>
+<p align="center">Find a post you like. Send a link, say what to change, and remake a million-view hit in one click.</p>
 
-<p align="center">
-  <a href="https://popost.ai"><strong>Try Popost</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#quick-start"><strong>Quick start</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#four-real-examples"><strong>See examples</strong></a>
-  &nbsp;·&nbsp;
-  <a href="./README.zh-CN.md"><strong>简体中文</strong></a>
-</p>
+<p align="center">Instagram · YouTube · TikTok · X · Xiaohongshu · Douyin</p>
+
+<p align="center"><a href="#quick-start"><sub>Install the Skill</sub></a> &nbsp;·&nbsp; <a href="#video-examples"><sub>Video remakes</sub></a> &nbsp;·&nbsp; <a href="#carousel-examples"><sub>Carousel remakes</sub></a> &nbsp;·&nbsp; <a href="https://popost.ai">Try the web app</a> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  <a href="https://github.com/PopostAI/popost/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Stars"></a>
-  <a href="https://www.npmjs.com/package/popost"><img alt="npm version" src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm"></a>
-  <a href="./skills/popost/templates/community/"><img alt="200+ viral carousel templates" src="https://img.shields.io/badge/viral%20templates-200%2B-ef476f?style=flat-square"></a>
-  <a href="./LICENSE"><img alt="License with additional conditions" src="https://img.shields.io/badge/license-with%20conditions-e3b341?style=flat-square"></a>
+  <a href="https://github.com/PopostAI/popost/stargazers"><img src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Star%20Popost" alt="GitHub Stars" height="18"></a>
+  <a href="https://www.npmjs.com/package/popost"><img src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm" alt="npm version" height="18"></a>
+  <a href="./package.json"><img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js ^20.19 or >=22.12" height="18"></a>
+  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9" height="18"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-with%20conditions-e3b341?style=flat-square" alt="License with additional conditions" height="18"></a><br>
+  <a href="./skills/popost/templates/community/"><img src="https://img.shields.io/badge/carousel%20templates-199-ef476f?style=flat-square" alt="199 carousel templates" height="18"></a>
+  <a href="./skills/popost/references/post-bundle.md"><img src="https://img.shields.io/badge/link%20platforms-6-6d5bd0?style=flat-square" alt="Six supported social link platforms" height="18"></a>
+  <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" height="18"></a>
+  <a href="https://popost.ai"><img src="https://img.shields.io/badge/website-popost.ai-1f2328?style=flat-square" alt="Popost website" height="18"></a>
 </p>
 
-<p align="center"><code>TikTok</code> <code>Instagram</code> <code>X</code> <code>Xiaohongshu</code> <code>Douyin</code> <code>Local images</code></p>
+## Watch ten seconds: give this café scene a new lead
 
-## What is Popost?
+The stylish grandmother becomes a boldly dressed grandfather. The calm lead and the bystanders’ surprised reactions carry the joke.
 
-Popost is a creation Skill for viral social content and an open-source Canva-style alternative for social carousels.
+<a id="case-08"></a>
 
-- **Remake from a link:** Start with an Instagram, TikTok, X, Xiaohongshu, or Douyin image post.
-- **Create from a template:** Choose from 200+ viral carousel template `SKILL.md` files, then add your topic, copy, and visuals.
-- **Work in your agent:** Use Popost with Codex, Claude Code, WorkBuddy, DeepSeek, Doubao Work, and 10+ AI agents.
-- **Keep editing:** Once your agent makes a draft, change its text, images, layout, and layers in the same project.
+**13,943,561 source video plays** · 10.04s
 
-**Video remakes are on the way.** This release supports viral social carousel remakes; video support is in development and will be open-sourced soon. [⭐ Star Popost](https://github.com/PopostAI/popost) for updates.
+<!-- video-case:08 -->
+<table width="100%">
+<tr><th width="50%">Reference: stylish grandmother</th><th width="50%">Popost: boldly dressed grandfather</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" height="280" alt="Reference: stylish grandmother"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" height="280" alt="Popost: boldly dressed grandfather"></a></td></tr>
+</table>
 
-<p align="center"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/edit-current-dec4e5928a5a.webp" width="680" alt="Editing a Popost carousel alongside its reference"><br><sub>A real canvas editing session: reference and remake side by side.</sub></p>
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the stylish grandmother with a boldly dressed white grandfather, calmly adjusting his outfit and handbag as two people behind him stare.
 
-### Three ways in, one editable canvas
+[Source and creator](https://www.tiktok.com/@grannyspills/video/7701040240282111245) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4)
 
-| Your starting point | What Popost makes |
-| --- | --- |
-| An accessible TikTok, Instagram, X, Xiaohongshu, or Douyin post link | A new post based on the reference's hook, slide sequence, and layout logic |
-| Local images or screenshots | A new image or carousel guided by their composition and information structure |
-| A brief or a [carousel template](./skills/popost/templates/community/) | A complete carousel for your topic, product, and target platform |
+<h2 align="center">Remake any viral social content.<br><strong>Use social links to remake million-view formats.</strong></h2>
 
-All three paths lead to an editable project. Change text and images, move elements, save the project, and export the finished pages.
+<p align="center"><a href="#quick-start">Install Popost and try a remake</a> · <a href="https://github.com/PopostAI/popost">⭐ Star this Skill for your next project</a></p>
 
-## Quick start
+## Videos, carousels, and inspiration—in your agent
 
-Install the Popost Skill in Codex or Claude Code:
+Popost is a social content remake and creation Skill. Give your agent a reference, your topic, and your assets. It studies the reference and makes the content, delivering finished media and a project you can keep editing.
+
+<table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>Remake a video</sub></strong><br><sub>Bring a new character, product, or topic to a reference’s look, structure, rhythm, and motion.</sub></td><td width="33%" valign="top"><strong><sub>Remake a carousel</sub></strong><br><sub>Use your own copy and visuals, with text, images, and layout you can keep editing.</sub></td><td width="33%" valign="top"><strong><sub>Save inspiration</sub></strong><br><sub>Save post links from six platforms to My Inspirations for your next project.</sub></td></tr></table>
+
+<!-- homepage-demo:start -->
+<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-550b8395c939.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-ebd8886eb167.gif" width="100%" alt="Website demo: remake videos, remake carousels, save inspiration"></a><br><sub>Website demo: remake videos, remake carousels, save inspiration</sub></p>
+<!-- homepage-demo:end -->
+
+**Just say what to change.** Your agent studies the reference’s hook, look, shot order, transitions, captions, and way of speaking, then makes it around your content. For carousels, it studies the cover, slide sequence, and layout.
+
+<table class="readme-types-table" width="100%">
+<tr><th>Type</th><th>Content category</th><th>What to tell your agent</th></tr>
+<tr><td rowspan="7" width="12%" align="center" valign="middle"><strong>Video</strong></td><td width="27%"><sub>Motion design</sub></td><td rowspan="7" width="61%" valign="middle"><sub>Use Popost to remake this with the same style, structure, and hook. My content: XX</sub></td></tr>
+<tr><td width="27%"><sub>AI presenters</sub></td></tr>
+<tr><td width="27%"><sub>Creative brand ads</sub></td></tr>
+<tr><td width="27%"><sub>Product promos</sub></td></tr>
+<tr><td width="27%"><sub>Animation</sub></td></tr>
+<tr><td width="27%"><sub>Commerce videos</sub></td></tr>
+<tr><td width="27%"><sub>Explainers</sub></td></tr>
+<tr><td rowspan="5" width="12%" align="center" valign="middle"><strong>Image posts</strong></td><td width="27%"><sub>TikTok commerce carousels</sub></td><td rowspan="5" width="61%" valign="middle"><sub>Use Popost to remake this with the same style, structure, and hook. My content: XX</sub></td></tr>
+<tr><td width="27%"><sub>Instagram carousels</sub></td></tr>
+<tr><td width="27%"><sub>X image posts</sub></td></tr>
+<tr><td width="27%"><sub>Xiaohongshu carousels</sub></td></tr>
+<tr><td width="27%"><sub>Douyin carousels</sub></td></tr>
+</table>
+
+<a id="quick-start"></a>
+
+## Install once. Start with a link next time.
+
+Send these commands to Codex, Claude Code, or another Skill-compatible agent, or run them in your terminal. Install the current video-enabled version from `develop`:
 
 <!-- install:start -->
 ```bash
-npm install -g popost
+git clone --branch develop --depth 1 https://github.com/PopostAI/popost.git
+cd popost
+npm ci
+npm run build:skill
+npm install -g ./skills/popost
 popost install
 ```
 <!-- install:end -->
 
-Requires Node.js `^20.19.0 || >=22.12.0`. For another Skill-compatible agent, use <code>popost install --dir &lt;skills directory&gt;</code>. You can also use the [web app](https://popost.ai).
-
-Then give your agent a reference and your brief:
+Then send a reference and a simple brief:
 
 ```text
-/popost Use the emotional hook → product reveal structure of this two-slide TikTok post:
-https://www.tiktok.com/@veyla_gift/photo/7699494320675507469
-Write a new gift story for my bracelet. Use only the product photo I uploaded.
-Open the canvas when it is ready so I can edit the headline and slide two.
+Reference video: POST_LINK
+Use Popost to remake this viral video, following its style, structure, and hook.
+My content: YOUR_IDEA
 ```
 
-No link? Upload reference images or describe what you want. See the [Skill instructions](./skills/popost/SKILL.md) for the full workflow.
+For example:
 
-## Four real examples
+> Reference video: https://www.tiktok.com/@grannyspills/video/7701040240282111245
+>
+> Use Popost to remake this viral video, following its style, structure, and hook. My content:<br>
+> Replace the stylish grandmother with a boldly dressed white grandfather, with the two people behind him staring in surprise.
 
-**Keep the structure. Rewrite the content.** Identify the hook, slide sequence, layout, and close, then bring your own subject, copy, and visuals. Give Popost the link and the new brief to create an editable draft in one instruction; keep refining it on the canvas.
+For a product remake, include your product photos. Local reference videos, images, and screenshots work too. Without a reference, start from your brief or one of [nearly 200 carousel templates](./skills/popost/templates/community/).
 
-Each example shows **the source's first two slides → the Popost remake's first two slides → a real canvas edit**, with downloads for every finished page and the editable project.
+<details>
+<summary>Requirements and installation in other agents</summary>
+
+Requires Node.js <code>^20.19.0 || >=22.12.0</code>. Video production also needs FFmpeg and Chrome/Chromium; the agent checks the environment first. Use <code>popost install --dir &lt;skills directory&gt;</code> for another Skill-compatible agent.
+
+See the [Skill instructions](./skills/popost/SKILL.md) or use the [web app](https://popost.ai).
+
+</details>
+
+<a id="video-examples"></a>
+
+## Real examples
+
+[Commerce](#case-08) · [Creative ads](#case-18) · [Product promos](#case-22) · [Motion design](#case-14) · [AI presenters](#case-17) · [Animation](#case-24) · [Explainers](#case-04)
+
+The commerce example is above; here are six more formats. Every pair includes the reference, the Popost remake, and a simple adaptation brief. Animated images show opening excerpts; click to watch the full videos.
+
+<a id="case-18"></a>
+
+### Creative brand ads · CeraVe sandworm keeper → Colgate dragon dentist
+
+**2,449,633 source X post views** · 45.13s
+
+<!-- video-case:18 -->
+<table width="100%">
+<tr><th width="50%">Reference: CeraVe × sandworm</th><th width="50%">Popost: Colgate × dragon</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-49ede9a2eb46.webp" height="280" alt="Reference: CeraVe × sandworm"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-2ec7f68f6845.webp" height="280" alt="Popost: Colgate × dragon"></a></td></tr>
+</table>
+
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace CeraVe with Colgate and the sandworm keeper with a dragon dentist. He complains that one tooth takes forever to brush—then a dragon opens its mouth. Spoken in English.
+
+[Source and creator](https://x.com/DiscussingFilm/status/2122428691758108871) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4)
+
+<a id="case-22"></a>
+
+### Product promos · Grok Bot → Popost
+
+**56,285,000 source X post views** · 79.10s
+
+<!-- video-case:22 -->
+<table width="100%">
+<tr><th width="50%">Reference: Grok Bot promo</th><th width="50%">Popost: social content remakes</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-e78159553174.webp" height="280" alt="Reference: Grok Bot promo"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-da6d707a4a28.webp" height="280" alt="Popost: social content remakes"></a></td></tr>
+</table>
+
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace Grok Bot with Popost. Three coworkers send Instagram, TikTok, and X links, and their AI agent remakes the posts for their own content.
+
+[Source and creator](https://x.com/bot/status/2120582957782200586) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4)
+
+<a id="case-14"></a>
+
+### Motion design · Kinetic type → “Just five minutes”
+
+**165,830 source X post views** · 43.60s
+
+<!-- video-case:14 -->
+<table width="100%">
+<tr><th width="50%">Reference: vertical kinetic type</th><th width="50%">Popost: “Just five minutes”</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" height="280" alt="Reference: vertical kinetic type"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" height="280" alt="Popost: “Just five minutes”"></a></td></tr>
+</table>
+
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the copy to “Just five minutes”: five minutes become five hours, the clock turns into dark circles, and the last line is “I’ll go to bed early tomorrow.” Text in English.
+
+[Source and creator](https://x.com/ChrisGPT/status/2119998815856218494) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4)
+
+<a id="case-17"></a>
+
+### AI presenters · AI double → a fitness coach still in bed
+
+**31,648 source X post views** · 17.80s
+
+<!-- video-case:17 -->
+<table width="100%">
+<tr><th width="50%">Reference: AI double introduction</th><th width="50%">Popost: male fitness coach</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" height="280" alt="Reference: AI double introduction"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" height="280" alt="Popost: male fitness coach"></a></td></tr>
+</table>
+
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the woman with an American male fitness coach: “My face. My voice. But the me telling you to get up is still in bed.”
+
+[Source and creator](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4)
+
+<a id="case-24"></a>
+
+### Animation · Pixar Gatto’s black cat → a corgi who owes fries
+
+**2,607,764 source X post views** · 142.60s
+
+<!-- video-case:24 -->
+<table width="100%">
+<tr><th width="50%">Reference: Pixar Gatto trailer</th><th width="50%">Popost: a corgi’s debt adventure</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-850feb91e380.webp" height="280" alt="Reference: Pixar Gatto trailer"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-69e8d35e35cc.webp" height="280" alt="Popost: a corgi’s debt adventure"></a></td></tr>
+</table>
+
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the black cat with a corgi who owes a pigeon gang 300 fries. The Venice chase becomes its adventure to repay the debt. Spoken in English.
+
+[Source and creator](https://x.com/Pixar/status/2120924590968860697) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4)
+
+<a id="case-04"></a>
+
+### Explainers · Taste Skill → Clipcat commerce-video inspiration
+
+**Format reference** · 34.80s
+
+<!-- video-case:04 -->
+<table width="100%">
+<tr><th width="50%">Reference: bold type and numbers</th><th width="50%">Popost: Clipcat commerce ideas</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-fe26b789f431.webp" height="280" alt="Reference: bold type and numbers"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-1355b60b3ec4.webp" height="280" alt="Popost: Clipcat commerce ideas"></a></td></tr>
+</table>
+
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the topic to Clipcat: 30,000+ real viral commerce videos, free prompts, and a way to remake an idea for your own product. Narrated in Chinese by a male voice.
+
+[Source and creator](https://www.douyin.com/video/7699110937210522915) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4)
+
+<a id="carousel-examples"></a>
+
+## Remake carousels. Keep editing afterwards.
+
+Gift stories, product comparisons, and travel lists can all become your own content. These three examples show the first two source and remake slides, with complete downloads and editable projects.
 
 ### 01 / TikTok · From an emotional hook to a bracelet reveal
 
 **Source: 15,280 likes · 1,929,266 views.** Keep the two-slide emotional hook → product reveal, then use Popost to rewrite it as a bracelet story. Keep refining the portrait, headline, and reaction footer on the canvas.
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">Reference · first two pages</th>
-    <th align="center" width="33%">Popost remake · first two pages</th>
-    <th align="center" width="34%">Canvas editing · keep refining</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-01-b4cab31b3b21.webp" width="65%" alt="gift story source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-02-983274cf66e4.webp" width="65%" alt="gift story source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/remake-01-f6a5f09ca0b9.webp" width="65%" alt="gift story remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/gift/remake-02-878f89f14e9e.webp" width="65%" alt="gift story remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/edit-current-dec4e5928a5a.webp" width="96%" alt="Editing in the Popost canvas gift story"></td>
-  </tr>
-</table>
+<table width="100%"><tr><th width="50%">Reference · first two slides</th><th width="50%">Popost remake · first two slides</th></tr><tr><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-01-b4cab31b3b21.webp" width="45%" alt="gift story source-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-02-983274cf66e4.webp" width="45%" alt="gift story source-02"></td><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/remake-01-f6a5f09ca0b9.webp" width="45%" alt="gift story remake-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/gift/remake-02-878f89f14e9e.webp" width="45%" alt="gift story remake-02"></td></tr></table>
 
 [View source post](https://www.tiktok.com/@veyla_gift/photo/7699494320675507469) · [Download all 2 PNG pages](https://static.popost.ai/readme/four-cases-20261121/gift/images-19aba70855f1.zip) · [Download editable project](https://static.popost.ai/readme/four-cases-20261121/gift/project-7c4e3423a959.popost.zip) · [Watch the MP4 editing session](https://static.popost.ai/readme/four-cases-20261121/gift/edit-current-22a9b0a16abd.mp4)
 
@@ -106,18 +237,7 @@ Each example shows **the source's first two slides → the Popost remake's first
 
 **Source: 8 likes · 519 views.** This is a structural reference: keep the six-slide problem split → feature comparison → product close, then use Popost to make new copy and illustrations for the Segway MAX G3.
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">Reference · first two pages</th>
-    <th align="center" width="33%">Popost remake · first two pages</th>
-    <th align="center" width="34%">Canvas editing · keep refining</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-01-78898fd6acf8.webp" width="65%" alt="scooter comparison source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-02-5fed6c293b05.webp" width="65%" alt="scooter comparison source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-01-eb1dfbda5aa5.webp" width="65%" alt="scooter comparison remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-02-5a44e434a7c5.webp" width="65%" alt="scooter comparison remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/edit-10s-30c3fbd95890.webp" width="96%" alt="Editing in the Popost canvas scooter comparison"></td>
-  </tr>
-</table>
+<table width="100%"><tr><th width="50%">Reference · first two slides</th><th width="50%">Popost remake · first two slides</th></tr><tr><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-01-78898fd6acf8.webp" width="45%" alt="scooter comparison source-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-02-5fed6c293b05.webp" width="45%" alt="scooter comparison source-02"></td><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-01-eb1dfbda5aa5.webp" width="45%" alt="scooter comparison remake-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-02-5a44e434a7c5.webp" width="45%" alt="scooter comparison remake-02"></td></tr></table>
 
 [View source post](https://www.tiktok.com/@gobuygobike/photo/7674850905254055182) · [Download all 6 PNG pages](https://static.popost.ai/readme/four-cases-20261120/scooter/images-44d6fd335ca9.zip) · [Download editable project](https://static.popost.ai/readme/four-cases-20261120/scooter/project-82bcf23f28ac.popost.zip) · [Watch the MP4 editing session](https://static.popost.ai/readme/four-cases-20261120/scooter/edit-10s-acc7cfd5fc6e.mp4)
 
@@ -125,92 +245,74 @@ Each example shows **the source's first two slides → the Popost remake's first
 
 **Source: 159,796 likes.** Keep the eleven-slide photo narrative and repeated information panel, then use Popost to turn it into a slow-weekend guide to nine cities.
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">Reference · first two pages</th>
-    <th align="center" width="33%">Popost remake · first two pages</th>
-    <th align="center" width="34%">Canvas editing · keep refining</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-01-823f07ab8719.webp" width="65%" alt="weekend city guide source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-02-a5b9a9cb6a2a.webp" width="65%" alt="weekend city guide source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-01-18ea8965735e.webp" width="65%" alt="weekend city guide remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-02-919deac40551.webp" width="65%" alt="weekend city guide remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/edit-10s-e5661ca8dd1e.webp" width="96%" alt="Editing in the Popost canvas weekend city guide"></td>
-  </tr>
-</table>
+<table width="100%"><tr><th width="50%">Reference · first two slides</th><th width="50%">Popost remake · first two slides</th></tr><tr><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-01-823f07ab8719.webp" width="45%" alt="weekend city guide source-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-02-a5b9a9cb6a2a.webp" width="45%" alt="weekend city guide source-02"></td><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-01-18ea8965735e.webp" width="45%" alt="weekend city guide remake-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-02-919deac40551.webp" width="45%" alt="weekend city guide remake-02"></td></tr></table>
 
 [View source post](https://www.instagram.com/p/DcgaornE46r/) · [Download all 11 WebP pages](https://static.popost.ai/readme/four-cases-20261120/travel/images-0a9c251267bc.webp.zip) · [Download editable project](https://static.popost.ai/readme/four-cases-20261120/travel/project-4cbb25213817.popost.zip) · [Watch the MP4 editing session](https://static.popost.ai/readme/four-cases-20261120/travel/edit-10s-02e8a7400242.mp4)
 
-### 04 / Instagram · Organize a creator workflow as a checklist
+## Want to change a carousel? Edit it directly, without generating it again.
 
-**Source: 1,920 likes.** Keep the cover-plus-grouped-checklist structure, then use Popost to write twelve steps for a creator content system with new categories and examples.
+**Carousels open on the canvas.** Edit copy, replace images, change type and colors, move layers, and reorder slides before exporting.
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">Reference · first two pages</th>
-    <th align="center" width="33%">Popost remake · first two pages</th>
-    <th align="center" width="34%">Canvas editing · keep refining</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/creator/source-01-5695ce336177.webp" width="65%" alt="creator content checklist source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/creator/source-02-84972ce394d6.webp" width="65%" alt="creator content checklist source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/creator/remake-01-bb0293971928.webp" width="65%" alt="creator content checklist remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/creator/remake-02-4393db3128c1.webp" width="65%" alt="creator content checklist remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261120/creator/edit-10s-99de8f64105e.webp" width="96%" alt="Editing in the Popost canvas creator content checklist"></td>
-  </tr>
-</table>
+<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/carousel-edit-22a9b0a16abd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/carousel-edit-20d028fd07de.gif" width="850" alt="Real canvas session: edit the bracelet story headline alongside its reference"></a><br><sub>A real carousel editing session: reference and remake side by side.</sub></p>
 
-[View source post](https://www.instagram.com/p/DZiXsfvjP3Z/) · [Download all 6 PNG pages](https://static.popost.ai/readme/four-cases-20261120/creator/images-f84c72887a12.zip) · [Download editable project](https://static.popost.ai/readme/four-cases-20261120/creator/project-88da8553c33d.popost.zip) · [Watch the MP4 editing session](https://static.popost.ai/readme/four-cases-20261120/creator/edit-10s-e465af0adc27.mp4)
+## Keep editing videos as easily as a document
 
-## 200+ viral carousel templates
+In Studio, view the video code and edit elements, images, and text. Keep telling your agent what to change. Alongside MP4 export, you can bring the project into Jianying / CapCut for further editing.
 
-Popost offers **200+ viral carousel template `SKILL.md` files** across TikTok commerce posts, Instagram carousels, and editorial layouts. Each describes the scenario, content rhythm, and slide structure. Pick one yourself or let your agent choose one for the brief.
+<!-- studio-recording:start -->
+<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/video-studio-edit-8d86f315bd69.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/video-studio-edit-0afe46f86402.gif" width="850" alt="Video Studio demo: inspect code, edit text, and choose a Jianying draft export"></a><br><sub>Video Studio: edit elements, inspect code, and export to Jianying / CapCut.</sub></p>
+<!-- studio-recording:end -->
 
-[Browse the templates](./skills/popost/templates/community/) · [Read the catalog](./skills/popost/templates/community/README.md)
-
-## Canvas editing · keep refining
-
-Your carousel stays editable. On the canvas, you can:
-
-- Change copy, type, color, alignment, position, and layers;
-- Replace, crop, or rotate images, and add or reorder slides;
-- Save the project and reopen it for another round;
-- Export **PNG, JPG, SVG, HTML, PDF**, or PSD.
-
-Text and separate layout elements remain editable. Details inside a photograph, such as a face or printed packaging, need image editing or a new asset.
-
-The same canvas is available beside your agent and on [popost.ai](https://popost.ai). A connected account can sync the project; local editing and export also work without one.
-
-## Platforms and agents
-
-| Capability | Current release |
+| Content | Delivery |
 | --- | --- |
-| Post links | Accessible TikTok, Instagram, X, Xiaohongshu, and Douyin image posts |
-| Without a link | Local images and screenshots |
-| Agent installation | Works with Codex, Claude Code, WorkBuddy, DeepSeek, Doubao Work, and 10+ AI agents. |
-| Export | Canvas: PNG, JPG, SVG, HTML, PDF, PSD. CLI standard render: PNG |
+| Video | Finished MP4, editable video project, and Studio editing entry |
+| Images and carousels | Finished images, editable canvas and project; PNG, JPG, HTML, and other exports |
+| Saved references | Links in your Popost account’s My Inspirations |
 
-Post parsing depends on public access and platform availability. Screenshots or local images also work as references.
+<a id="templates"></a>
 
-## Credits and costs
+## No reference? Start from nearly 200 carousel templates.
 
-| Action | Popost credits |
-| --- | --- |
-| Parse a post link or save it to My Inspirations | Used; check the live quote before running |
-| Generate images with Popost models | Used; check the quote before running |
-| Local layout, rendering, canvas editing, and standard export | Not used |
+Pick a format and tell your agent about your product and topic. Find starting points for TikTok commerce, Instagram carousels, editorial layouts, and minimal designs.
 
-Run `popost auth login` before using hosted services. `popost link quote` and `popost inspiration quote` show current link costs. A local agent can use your own image provider or its image tools instead; agent and model-service charges are separate. See [providers](./skills/popost/references/providers.md).
+[Browse templates](./skills/popost/templates/community/) · [Read the full catalog](./skills/popost/templates/community/README.md)
 
-## Video remakes are on the way
+## Before you start
 
-This release supports viral social carousel remakes. We are bringing the same workflow to viral social videos and plan to open-source it soon.
+**What does it cost?**
 
-## Source and contributions
+The open-source Skill, local layout, canvas editing, and standard export are free. For video and image models, use Popost’s cloud services, a supported provider of your own, or models available in your host agent. [Provider guide](./skills/popost/references/providers.md)
 
-This repository contains the [Popost Skill and CLI](./skills/popost/) and [canvas editor source](./packages/canvas-editor/). The hosted website, accounts, credits, and cloud projects are provided by [popost.ai](https://popost.ai). The source uses a [license with additional conditions](./LICENSE); read it before reuse.
+**Which agents work?**
 
-Issues, documentation improvements, and template contributions are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) for development and submission details. [Image sources and credits](./docs/readme-showcase-credits.md).
+Codex, Claude Code, WorkBuddy, DeepSeek, Doubao Work, and 10+ AI agents. Keep working in the agent you already use.
+
+**Do all six platforms work as link references?**
+
+Instagram, YouTube, TikTok, X, Xiaohongshu, and Douyin links are supported. Available content depends on public access and the parser. Local videos, images, and screenshots also work.
+
+**Can everything be edited directly?**
+
+Separate text, layers, captions, and exposed timeline properties remain editable. Details baked into image or video pixels, such as a face or printed packaging, need an asset edit or regeneration.
+
+**Do I need a Popost account?**
+
+Local editing and export can work independently. Your agent guides you through connecting an account for hosted parsing, models, saved inspiration, and cloud sync.
+
+## Keep Popost in your creative toolkit
+
+If these are the kinds of posts you want to make, give the repository a **Star**. Next time a reference catches your eye, open your agent and send the link with your idea.
+
+[⭐ Star Popost](https://github.com/PopostAI/popost) · [Install the Skill](#quick-start) · [Try the web app](https://popost.ai)
+
+<p align="center"><a href="https://github.com/PopostAI/popost"><img src="https://static.popost.ai/readme/video-showcase-20261129/popost-star-banner-79966c8f9cb1.webp" width="100%" alt="If Popost helps you remake viral content, give Popost a Star."></a></p>
+
+Share a reference and remake, request a template, or report a reproducible problem in [Issues](https://github.com/PopostAI/popost/issues). Examples, templates, and documentation contributions are welcome.
 
 <details>
-<summary>For contributors: build from source</summary>
+<summary>Developers: source, license, and contributions</summary>
+
+This repository contains the [Popost Skill and CLI](./skills/popost/) and [canvas editor](./packages/canvas-editor/). The hosted website, accounts, credits, and cloud projects are provided by [popost.ai](https://popost.ai).
 
 ```bash
 npm ci
@@ -219,8 +321,6 @@ npm run build
 npm run build:skill
 ```
 
-`npm run check` covers types, linting, and tests for the Skill and canvas. See the [embedding guide](./packages/canvas-editor/EMBEDDING.md) and [third-party notices](./NOTICE).
+Read the [license with additional conditions](./LICENSE), [contribution guide](./CONTRIBUTING.md), and [showcase credits](./docs/readme-showcase-credits.md).
 
 </details>
-
-<p align="center"><strong>Found a post worth remaking? Give Popost the link.</strong><br><a href="https://popost.ai">Try Popost</a> · <a href="https://github.com/PopostAI/popost">⭐ Star Popost</a></p>
