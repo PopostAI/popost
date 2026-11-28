@@ -1,104 +1,235 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg">
-    <img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="400">
-  </picture>
-</p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h3 align="center">粘贴社媒链接，用 AI Agent 复刻任何爆款图文，生成后可以继续修改</h3>
+<h1 align="center">复刻任何爆款社媒内容</h1>
 
-<p align="center"><strong>把已经验证过的爆款，换成你的内容</strong></p>
+<p align="center">在你的 <strong>AI Agent</strong> 里<br><strong>用社媒链接生成同款百万爆款</strong></p>
 
-<p align="center">支持 ins、TikTok、X、小红书、抖音等平台的爆款帖子链接复刻，一键做同款爆款。</p>
+<p align="center">刷到喜欢的内容，发链接，说改法，一键做出同款百万爆款</p>
 
-<p align="center">
-  <a href="https://popost.ai"><strong>在线体验</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#快速开始"><strong>快速开始</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#四组真实案例"><strong>看作品</strong></a>
-  &nbsp;·&nbsp;
-  <a href="./README.md"><strong>English</strong></a>
-</p>
+<p align="center">Instagram（ins） · YouTube · TikTok · X · 小红书 · 抖音</p>
+
+<p align="center"><a href="#quick-start"><sub>安装 Skill</sub></a> &nbsp;·&nbsp; <a href="#video-examples"><sub>看视频复刻</sub></a> &nbsp;·&nbsp; <a href="#carousel-examples"><sub>看图文复刻</sub></a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a> &nbsp;·&nbsp; <a href="./README.md">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/PopostAI/popost/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Stars"></a>
-  <a href="https://www.npmjs.com/package/popost"><img alt="npm 版本" src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm"></a>
-  <a href="./skills/popost/templates/community/"><img alt="200+ 爆款图文模板" src="https://img.shields.io/badge/爆款图文模板-200%2B-ef476f?style=flat-square"></a>
-  <a href="./LICENSE"><img alt="含附加条件的许可证" src="https://img.shields.io/badge/许可-含附加条件-e3b341?style=flat-square"></a>
+  <a href="https://github.com/PopostAI/popost/stargazers"><img src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Star%20Popost" alt="GitHub Stars" height="18"></a>
+  <a href="https://www.npmjs.com/package/popost"><img src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm" alt="npm version" height="18"></a>
+  <a href="./package.json"><img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js ^20.19 or >=22.12" height="18"></a>
+  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9" height="18"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-with%20conditions-e3b341?style=flat-square" alt="License with additional conditions" height="18"></a><br>
+  <a href="./skills/popost/templates/community/"><img src="https://img.shields.io/badge/carousel%20templates-199-ef476f?style=flat-square" alt="199 carousel templates" height="18"></a>
+  <a href="./skills/popost/references/post-bundle.md"><img src="https://img.shields.io/badge/link%20platforms-6-6d5bd0?style=flat-square" alt="Six supported social link platforms" height="18"></a>
+  <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" height="18"></a>
+  <a href="https://popost.ai"><img src="https://img.shields.io/badge/website-popost.ai-1f2328?style=flat-square" alt="Popost website" height="18"></a>
 </p>
 
-<p align="center"><code>TikTok</code> <code>Instagram</code> <code>X</code> <code>小红书</code> <code>抖音</code> <code>本地图片</code></p>
+## 先看 10 秒：把咖啡店主角换成爷爷
 
-## Popost 是什么
+原片里从容的时髦奶奶，换成穿搭大胆的爷爷；旁边人的惊讶反应继续构成笑点。
 
-Popost 是面向社媒爆款内容的创作 Skill，也是面向社媒图文的开源 Canva / 美图设计室替代方案。
+<a id="case-08"></a>
 
-- **链接复刻：** 支持 Instagram（ins）、TikTok、X、小红书、抖音等平台的图文帖子。
-- **模板创作：** 选择 200+ 爆款模板 `SKILL.md`，换上你的主题、文案和素材。
-- **Agent 创作：** 可在 Codex、Claude Code、WorkBuddy、DeepSeek、豆包工作等 10+ AI Agent 中使用。
-- **画布修改：** Agent 制作初稿后，文字、图片、版式和图层都能在同一工程里继续修改。
+**原帖 1,394.4 万次视频播放** · 10.04s
 
-**视频复刻正在路上。** 当前版本支持社媒图文的爆款复刻；视频能力正在开发，很快开源。[⭐ Star Popost](https://github.com/PopostAI/popost) 关注后续更新。
+<!-- video-case:08 -->
+<table width="100%">
+<tr><th width="50%">参考：时髦奶奶</th><th width="50%">Popost：大胆穿搭的爷爷</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" height="280" alt="参考：时髦奶奶"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" height="280" alt="Popost：大胆穿搭的爷爷"></a></td></tr>
+</table>
 
-<p align="center"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/edit-current-dec4e5928a5a.webp" width="680" alt="在 Popost 画布中对照参考图，继续编辑标题和版式"><br><sub>真实画布编辑录屏：参考与作品并排，标题可以继续修改。</sub></p>
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把时髦奶奶换成穿搭大胆的外国白人爷爷，他淡定地整理衣服和手袋，身后两个人都看呆了。
 
-### 三种起点，同一个可编辑画布
+[原帖与作者](https://www.tiktok.com/@grannyspills/video/7701040240282111245) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4)
 
-| 你提供 | Popost 帮你完成 |
-| --- | --- |
-| TikTok、Instagram、X、小红书或抖音的可访问帖子链接 | 提取可用的图文参考，借鉴结构与节奏，制作属于你的新内容 |
-| 本地图片或截图 | 参考画面风格、版式和信息组织方式，制作新图或多页图文 |
-| 一个创作需求，或一套 [图文模板](./skills/popost/templates/community/) | 从主题、产品和目标平台出发，生成完整图文 |
+<h2 align="center">复刻任何爆款社媒内容，<br><strong>用社媒链接生成同款百万爆款</strong></h2>
 
-这三条路径都可以进入同一套画布：继续改字、换图、调整位置，保存可编辑工程，再按需导出成品。
+<p align="center"><a href="#quick-start">安装 Popost 开始复刻</a> · <a href="https://github.com/PopostAI/popost">⭐ Star 收藏，下次直接找到这个 Skill</a></p>
 
-## 快速开始
+## 视频、图文、灵感，都在你熟悉的 Agent 里
 
-在 Codex 或 Claude Code 中安装 Popost Skill：
+Popost 是社媒内容复刻与创作 Skill。把参考链接、你的主题和素材交给 Agent，让它完成参考分析与制作，交付成品和可继续修改的工程。
+
+<table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>视频做同款</sub></strong><br><sub>换主角、商品或主题，参考原片的画风、结构、节奏与动效。</sub></td><td width="34%" valign="top"><strong><sub>图文做同款</sub></strong><br><sub>换成自己的文案与素材，文字、图片和版式还能继续修改。</sub></td><td width="33%" valign="top"><strong><sub>灵感随手存</sub></strong><br><sub>把六个平台的帖子链接收进「我的灵感」，下次接着创作。</sub></td></tr></table>
+
+<!-- homepage-demo:start -->
+<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-550b8395c939.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-ebd8886eb167.gif" width="100%" alt="官网演示：复刻视频、复刻图文、收藏灵感"></a><br><sub>官网演示：复刻视频、复刻图文、收藏灵感</sub></p>
+<!-- homepage-demo:end -->
+
+**你只需要说改什么。** Agent 会分析参考里的开场钩子、画面风格、镜头顺序、转场、字幕和口播方式，再围绕你的内容制作；图文则参考封面、页序与排版。
+
+<table class="readme-types-table" width="100%">
+<tr><th>类型</th><th>你想做的内容</th><th>可以这样告诉 Agent</th></tr>
+<tr><td rowspan="7" width="12%" align="center" valign="middle"><strong>视频</strong></td><td width="27%"><sub>Motion 动效</sub></td><td rowspan="7" width="61%" valign="middle"><sub>用popost复刻，生产同款风格、结构、钩子，我的内容是：XX</sub></td></tr>
+<tr><td width="27%"><sub>数字人口播</sub></td></tr>
+<tr><td width="27%"><sub>品牌创意广告</sub></td></tr>
+<tr><td width="27%"><sub>产品宣传片</sub></td></tr>
+<tr><td width="27%"><sub>动漫</sub></td></tr>
+<tr><td width="27%"><sub>带货视频</sub></td></tr>
+<tr><td width="27%"><sub>知识讲解</sub></td></tr>
+<tr><td rowspan="5" width="12%" align="center" valign="middle"><strong>图文</strong></td><td width="27%"><sub>TikTok 带货图文</sub></td><td rowspan="5" width="61%" valign="middle"><sub>用popost复刻，生产同款风格、结构、钩子，我的内容是：XX</sub></td></tr>
+<tr><td width="27%"><sub>ins 图文</sub></td></tr>
+<tr><td width="27%"><sub>X 图文</sub></td></tr>
+<tr><td width="27%"><sub>小红书图文</sub></td></tr>
+<tr><td width="27%"><sub>抖音图文</sub></td></tr>
+</table>
+
+<a id="quick-start"></a>
+
+## 安装一次，下次发链接就能开始
+
+把这段命令发给 Codex、Claude Code 等支持 Skill 的 Agent，或在终端运行。当前视频版从 `develop` 分支安装：
 
 <!-- install:start -->
 ```bash
-npm install -g popost
+git clone --branch develop --depth 1 https://github.com/PopostAI/popost.git
+cd popost
+npm ci
+npm run build:skill
+npm install -g ./skills/popost
 popost install
 ```
 <!-- install:end -->
 
-需要 Node.js `^20.19.0 || >=22.12.0`。其他支持 Skill 的 Agent 可以通过 <code>popost install --dir &lt;skills 目录&gt;</code> 指定安装位置。也可以直接使用 [popost.ai](https://popost.ai) 网页版。
-
-安装后，把参考和要求一起告诉 Agent：
+然后发参考链接和一句改编要求：
 
 ```text
-/popost 参考这篇两页 TikTok 图文的“情绪钩子 → 商品揭晓”结构：
-https://www.tiktok.com/@veyla_gift/photo/7699494320675507469
-给我的手链写一篇新的送礼故事，只使用我上传的商品照片。
-完成后打开画布，我还要修改标题和第二页的排版。
+参考视频：XX帖子链接
+用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：
+XXX
 ```
 
-没有链接时，上传参考图片或直接描述要做的图文也可以。完整流程见 [Skill 说明](./skills/popost/SKILL.md)。
+例如：
 
-## 四组真实案例
+> 参考视频：https://www.tiktok.com/@grannyspills/video/7701040240282111245
+>
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：<br>
+> 把时髦奶奶换成穿搭大胆的外国白人爷爷，身后两个人都看呆了。
 
-**保留结构，重写内容。** 找出开场钩子、页序、版式和收尾，再换上自己的主题、文案与素材。把链接和改写要求交给 Popost，一条指令生成可编辑初稿，之后在画布继续改。
+用自己的商品做同款时，把商品图一起发给 Agent。没有链接，也可以上传本地参考视频、图片或截图；没有参考，就从创作需求或 [近 200 套图文模板](./skills/popost/templates/community/) 开始。
 
-四组案例均展示 **原帖前两页 → Popost 新作前两页 → 画布编辑过程**，并附完整成品与可编辑工程。
+<details>
+<summary>运行环境与其他 Agent 的安装方式</summary>
+
+需要 Node.js <code>^20.19.0 || >=22.12.0</code>。视频制作还需要 FFmpeg 与 Chrome/Chromium，Agent 会先检查环境。其他支持 Skill 的 Agent 可用 <code>popost install --dir &lt;skills 目录&gt;</code> 指定安装位置。
+
+完整流程见 [Skill 说明](./skills/popost/SKILL.md)，也可以直接使用 [popost.ai 网页版](https://popost.ai)。
+
+</details>
+
+<a id="video-examples"></a>
+
+## 真实案例
+
+[带货视频](#case-08) · [品牌创意广告](#case-18) · [产品宣传片](#case-22) · [Motion 动效](#case-14) · [数字人口播](#case-17) · [动漫](#case-24) · [知识讲解](#case-04)
+
+上方已展示带货视频，下面是另外六类。每组都附参考、复刻成片和一句改编要求。左右动图为开场节选，点击可看完整视频。
+
+<a id="case-18"></a>
+
+### 品牌创意广告 · CeraVe 沙虫饲养员 → 高露洁龙牙医
+
+**原帖 245.0 万次 X 帖文浏览** · 45.13s
+
+<!-- video-case:18 -->
+<table width="100%">
+<tr><th width="50%">参考：CeraVe × 沙虫</th><th width="50%">Popost：高露洁 × 巨龙</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-49ede9a2eb46.webp" height="280" alt="参考：CeraVe × 沙虫"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-2ec7f68f6845.webp" height="280" alt="Popost：高露洁 × 巨龙"></a></td></tr>
+</table>
+
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把CeraVe换成高露洁，沙虫饲养员换成龙牙医，他一本正经地抱怨一颗牙要刷半天，最后张开的是巨龙的嘴。口播是英文。
+
+[原帖与作者](https://x.com/DiscussingFilm/status/2122428691758108871) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4)
+
+<a id="case-22"></a>
+
+### 产品宣传片 · Grok Bot → Popost
+
+**原帖 5,628.5 万次 X 帖文浏览** · 79.10s
+
+<!-- video-case:22 -->
+<table width="100%">
+<tr><th width="50%">参考：Grok Bot 宣传片</th><th width="50%">Popost：社媒内容复刻</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-e78159553174.webp" height="280" alt="参考：Grok Bot 宣传片"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-da6d707a4a28.webp" height="280" alt="Popost：社媒内容复刻"></a></td></tr>
+</table>
+
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把Grok Bot换成Popost，三个同事分别丢来Instagram、TikTok和X链接，AI Agent把它们做出同款爆款。
+
+[原帖与作者](https://x.com/bot/status/2120582957782200586) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4)
+
+<a id="case-14"></a>
+
+### Motion 动效 · Kinetic Type → “我只看五分钟”
+
+**原帖 16.6 万次 X 帖文浏览** · 43.60s
+
+<!-- video-case:14 -->
+<table width="100%">
+<tr><th width="50%">参考：竖屏 Kinetic Type</th><th width="50%">Popost：“我只看五分钟”</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" height="280" alt="参考：竖屏 Kinetic Type"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" height="280" alt="Popost：“我只看五分钟”"></a></td></tr>
+</table>
+
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把文案换成“我只看五分钟”：五分钟变成五小时，时钟转成黑眼圈，最后只剩一句“明天一定早睡”。文案是英文。
+
+[原帖与作者](https://x.com/ChrisGPT/status/2119998815856218494) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4)
+
+<a id="case-17"></a>
+
+### 数字人口播 · AI 女生分身 → 还没起床的健身教练
+
+**原帖 3.2 万次 X 帖文浏览** · 17.80s
+
+<!-- video-case:17 -->
+<table width="100%">
+<tr><th width="50%">参考：AI 分身自述</th><th width="50%">Popost：美国男生健身教练</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" height="280" alt="参考：AI 分身自述"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" height="280" alt="Popost：美国男生健身教练"></a></td></tr>
+</table>
+
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把女生换成美国男生健身教练，让他说“脸是我的，声音也是我的，但今天催你起床的我，还没起床”。
+
+[原帖与作者](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4)
+
+<a id="case-24"></a>
+
+### 动漫 · Pixar Gatto 小黑猫 → 欠薯条的柯基
+
+**原帖 260.8 万次 X 帖文浏览** · 142.60s
+
+<!-- video-case:24 -->
+<table width="100%">
+<tr><th width="50%">参考：Pixar Gatto 冒险预告</th><th width="50%">Popost：柯基的还债大冒险</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-850feb91e380.webp" height="280" alt="参考：Pixar Gatto 冒险预告"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-69e8d35e35cc.webp" height="280" alt="Popost：柯基的还债大冒险"></a></td></tr>
+</table>
+
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把小黑猫换成一只欠了鸽子黑帮三百根薯条的柯基，威尼斯追逐战变成它的还债大冒险。口播是英文。
+
+[原帖与作者](https://x.com/Pixar/status/2120924590968860697) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4)
+
+<a id="case-04"></a>
+
+### 知识讲解 · Taste Skill → Clipcat 爆款带货灵感
+
+**风格参考** · 34.80s
+
+<!-- video-case:04 -->
+<table width="100%">
+<tr><th width="50%">参考：暗底大字与数字强调</th><th width="50%">Popost：Clipcat 爆款带货灵感</th></tr>
+<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-fe26b789f431.webp" height="280" alt="参考：暗底大字与数字强调"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-1355b60b3ec4.webp" height="280" alt="Popost：Clipcat 爆款带货灵感"></a></td></tr>
+</table>
+
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把主题换成Clipcat：3万多真实爆款带货视频，免费查看和复制提示词，找到灵感后直接复刻自己的带货视频。用中文男声讲解。
+
+[原帖与作者](https://www.douyin.com/video/7699110937210522915) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4)
+
+<a id="carousel-examples"></a>
+
+## 图文同样可以复刻，生成后还能改
+
+送礼故事、产品卖点、旅行清单，都可以换成自己的内容。下面三组展示参考与新作的前两页；完整成品和可编辑工程可直接下载。
 
 ### 01 / TikTok · 从情绪钩子到手链揭晓
 
 **原帖：15,280 赞 · 1,929,266 播放。** 保留「情绪钩子 → 实物揭晓」的两页节奏，用 Popost 改写成手链故事；封面头像、标题和互动栏可继续调整。
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">参考原帖 · 前两页</th>
-    <th align="center" width="33%">Popost 新作 · 前两页</th>
-    <th align="center" width="34%">画布编辑·持续修改</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-01-b4cab31b3b21.webp" width="65%" alt="手链送礼故事 source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-02-983274cf66e4.webp" width="65%" alt="手链送礼故事 source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/remake-01-f6a5f09ca0b9.webp" width="65%" alt="手链送礼故事 remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/gift/remake-02-878f89f14e9e.webp" width="65%" alt="手链送礼故事 remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/edit-current-dec4e5928a5a.webp" width="96%" alt="Popost 画布中编辑 手链送礼故事"></td>
-  </tr>
-</table>
+<table width="100%"><tr><th width="50%">参考原帖 · 前两页</th><th width="50%">Popost 新作 · 前两页</th></tr><tr><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-01-b4cab31b3b21.webp" width="45%" alt="手链送礼故事 source-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/gift/source-02-983274cf66e4.webp" width="45%" alt="手链送礼故事 source-02"></td><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261121/gift/remake-01-f6a5f09ca0b9.webp" width="45%" alt="手链送礼故事 remake-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/gift/remake-02-878f89f14e9e.webp" width="45%" alt="手链送礼故事 remake-02"></td></tr></table>
 
 [查看原帖](https://www.tiktok.com/@veyla_gift/photo/7699494320675507469) · [下载完整 2 页 PNG](https://static.popost.ai/readme/four-cases-20261121/gift/images-19aba70855f1.zip) · [下载可编辑工程](https://static.popost.ai/readme/four-cases-20261121/gift/project-7c4e3423a959.popost.zip) · [观看画布编辑 MP4](https://static.popost.ai/readme/four-cases-20261121/gift/edit-current-22a9b0a16abd.mp4)
 
@@ -106,18 +237,7 @@ https://www.tiktok.com/@veyla_gift/photo/7699494320675507469
 
 **原帖：8 赞 · 519 播放。** 这是结构参考：保留「问题分屏 → 功能对照 → 产品收尾」的六页顺序，用 Popost 换成 Segway MAX G3 的新文案与插画。
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">参考原帖 · 前两页</th>
-    <th align="center" width="33%">Popost 新作 · 前两页</th>
-    <th align="center" width="34%">画布编辑·持续修改</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-01-78898fd6acf8.webp" width="65%" alt="滑板车功能对比 source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-02-5fed6c293b05.webp" width="65%" alt="滑板车功能对比 source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-01-eb1dfbda5aa5.webp" width="65%" alt="滑板车功能对比 remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-02-5a44e434a7c5.webp" width="65%" alt="滑板车功能对比 remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/edit-10s-30c3fbd95890.webp" width="96%" alt="Popost 画布中编辑 滑板车功能对比"></td>
-  </tr>
-</table>
+<table width="100%"><tr><th width="50%">参考原帖 · 前两页</th><th width="50%">Popost 新作 · 前两页</th></tr><tr><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-01-78898fd6acf8.webp" width="45%" alt="滑板车功能对比 source-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/scooter/source-02-5fed6c293b05.webp" width="45%" alt="滑板车功能对比 source-02"></td><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-01-eb1dfbda5aa5.webp" width="45%" alt="滑板车功能对比 remake-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/scooter/remake-02-5a44e434a7c5.webp" width="45%" alt="滑板车功能对比 remake-02"></td></tr></table>
 
 [查看原帖](https://www.tiktok.com/@gobuygobike/photo/7674850905254055182) · [下载完整 6 页 PNG](https://static.popost.ai/readme/four-cases-20261120/scooter/images-44d6fd335ca9.zip) · [下载可编辑工程](https://static.popost.ai/readme/four-cases-20261120/scooter/project-82bcf23f28ac.popost.zip) · [观看画布编辑 MP4](https://static.popost.ai/readme/four-cases-20261120/scooter/edit-10s-acc7cfd5fc6e.mp4)
 
@@ -125,92 +245,74 @@ https://www.tiktok.com/@veyla_gift/photo/7699494320675507469
 
 **原帖：159,796 赞。** 保留十一页照片叙事与固定信息栏，用 Popost 改写为九座城市的周末慢旅行。
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">参考原帖 · 前两页</th>
-    <th align="center" width="33%">Popost 新作 · 前两页</th>
-    <th align="center" width="34%">画布编辑·持续修改</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-01-823f07ab8719.webp" width="65%" alt="周末城市旅行清单 source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-02-a5b9a9cb6a2a.webp" width="65%" alt="周末城市旅行清单 source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-01-18ea8965735e.webp" width="65%" alt="周末城市旅行清单 remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-02-919deac40551.webp" width="65%" alt="周末城市旅行清单 remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/edit-10s-e5661ca8dd1e.webp" width="96%" alt="Popost 画布中编辑 周末城市旅行清单"></td>
-  </tr>
-</table>
+<table width="100%"><tr><th width="50%">参考原帖 · 前两页</th><th width="50%">Popost 新作 · 前两页</th></tr><tr><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-01-823f07ab8719.webp" width="45%" alt="周末城市旅行清单 source-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/travel/source-02-a5b9a9cb6a2a.webp" width="45%" alt="周末城市旅行清单 source-02"></td><td align="center"><img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-01-18ea8965735e.webp" width="45%" alt="周末城市旅行清单 remake-01"> <img src="https://static.popost.ai/readme/four-cases-20261120/travel/remake-02-919deac40551.webp" width="45%" alt="周末城市旅行清单 remake-02"></td></tr></table>
 
 [查看原帖](https://www.instagram.com/p/DcgaornE46r/) · [下载完整 11 页 WebP](https://static.popost.ai/readme/four-cases-20261120/travel/images-0a9c251267bc.webp.zip) · [下载可编辑工程](https://static.popost.ai/readme/four-cases-20261120/travel/project-4cbb25213817.popost.zip) · [观看画布编辑 MP4](https://static.popost.ai/readme/four-cases-20261120/travel/edit-10s-02e8a7400242.mp4)
 
-### 04 / Instagram · 用分类清单组织创作流程
+## 图文想改？直接编辑，不用二次生成
 
-**原帖：1,920 赞。** 保留封面加分组表格的六页结构，用 Popost 改写为内容创作的十二个环节；分类、例子与行动建议均为新内容。
+**图文进入画布。** 改字、换图、换字体与颜色，移动图层、调整页序，再导出成品。
 
-<table width="100%">
-  <tr>
-    <th align="center" width="33%">参考原帖 · 前两页</th>
-    <th align="center" width="33%">Popost 新作 · 前两页</th>
-    <th align="center" width="34%">画布编辑·持续修改</th>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/creator/source-01-5695ce336177.webp" width="65%" alt="创作者内容系统清单 source-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/creator/source-02-84972ce394d6.webp" width="65%" alt="创作者内容系统清单 source-02"></td>
-    <td align="center" width="33%"><img src="https://static.popost.ai/readme/four-cases-20261120/creator/remake-01-bb0293971928.webp" width="65%" alt="创作者内容系统清单 remake-01"><br><img src="https://static.popost.ai/readme/four-cases-20261120/creator/remake-02-4393db3128c1.webp" width="65%" alt="创作者内容系统清单 remake-02"></td>
-    <td align="center" width="34%"><img src="https://static.popost.ai/readme/four-cases-20261120/creator/edit-10s-99de8f64105e.webp" width="96%" alt="Popost 画布中编辑 创作者内容系统清单"></td>
-  </tr>
-</table>
+<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/carousel-edit-22a9b0a16abd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/carousel-edit-20d028fd07de.gif" width="850" alt="实际画布编辑：对照参考，继续修改手链故事的标题"></a><br><sub>真实图文画布录屏：参考与新作并排，继续修改标题。</sub></p>
 
-[查看原帖](https://www.instagram.com/p/DZiXsfvjP3Z/) · [下载完整 6 页 PNG](https://static.popost.ai/readme/four-cases-20261120/creator/images-f84c72887a12.zip) · [下载可编辑工程](https://static.popost.ai/readme/four-cases-20261120/creator/project-88da8553c33d.popost.zip) · [观看画布编辑 MP4](https://static.popost.ai/readme/four-cases-20261120/creator/edit-10s-e465af0adc27.mp4)
+## 视频持续编辑，像改文档一样改视频
 
-## 200+ 爆款图文模板，给创作一个具体起点
+在 Studio 中，你可以查看视频代码，修改元素、图片、文字。也可以继续告诉 Agent 要改哪里；除了导出 MP4，还支持导入剪映 / CapCut 继续剪辑。
 
-Popost 提供 **200+ 爆款图文模板 `SKILL.md`**，覆盖 TikTok 电商、Instagram 轮播、杂志与极简版式。每套模板说明适用场景、信息节奏和页面组织方式。你可以直接指定模板，也可以让 Agent 根据主题挑选。
+<!-- studio-recording:start -->
+<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/video-studio-edit-8d86f315bd69.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/video-studio-edit-0afe46f86402.gif" width="850" alt="视频编辑器演示：查看代码、修改文字元素、选择剪映草稿导出"></a><br><sub>视频编辑器演示：修改元素，查看代码，导出到剪映 / CapCut。</sub></p>
+<!-- studio-recording:end -->
 
-[浏览全部模板](./skills/popost/templates/community/) · [查看模板目录](./skills/popost/templates/community/README.md)
-
-## 画布编辑·持续修改
-
-生成的图文会保留为可编辑工程。你可以在画布中：
-
-- 改文字、字体、颜色、对齐、位置与图层；
-- 替换、裁切、旋转图片，继续增删或调整页面；
-- 保存工程，过几天再打开接着改；
-- 从画布导出 **PNG、JPG、SVG、HTML、PDF**，也可以导出 PSD。
-
-页面中的文字和独立图层可以继续编辑。照片里的脸、包装上的印字等属于图片像素，修改这些细节需要图片编辑或重新制作素材。
-
-Agent 侧边栏与 [popost.ai](https://popost.ai) 使用同一套画布。连接账户后可以同步工程；不连接账户也能先在本地完成编辑与导出。
-
-## 支持哪些平台与 Agent？
-
-| 能力 | 当前公开版本 |
+| 内容 | 交付 |
 | --- | --- |
-| 链接参考 | TikTok、Instagram、X、小红书、抖音的可访问图文帖子 |
-| 无链接参考 | 本地图片与截图 |
-| Agent 安装 | 可以在 Codex、Claude Code、WorkBuddy、DeepSeek、豆包工作等 10+ AI Agent 中使用。 |
-| 导出 | 画布支持 PNG、JPG、SVG、HTML、PDF、PSD；命令行标准渲染导出 PNG |
+| 视频 | MP4 成片、可继续修改的视频工程与 Studio 编辑入口 |
+| 单图与多图文 | 图片成品、可编辑画布与工程；支持 PNG、JPG、HTML 等导出 |
+| 收藏的参考链接 | 保存到你的 Popost 账号「我的灵感」 |
 
-链接解析取决于帖子是否公开、平台是否可访问。你也可以改用截图或本地图片继续创作。
+<a id="templates"></a>
 
-## 费用如何计算？
+## 没有参考？从近 200 套图文模板开始
 
-| 操作 | Popost 算力 |
-| --- | --- |
-| 解析帖子链接，或将帖子保存到「我的灵感」 | 使用；运行前查看实时报价 |
-| 使用 Popost 模型生成图片 | 使用；运行前查看报价 |
-| 本地排版、渲染、画布编辑与基础导出 | 不使用 |
+选一套适合主题的模板，告诉 Agent 你的产品和内容。TikTok 电商、Instagram 轮播、杂志与极简版式都能找到具体起点。
 
-使用站内服务前可通过 `popost auth login` 连接账号。`popost link quote` 和 `popost inspiration quote` 会显示当前链接费用。本地 Agent 也可使用自己的图片模型或宿主提供的生图能力；Agent 和模型服务的费用另计。[查看模型接入说明](./skills/popost/references/providers.md)。
+[浏览模板库](./skills/popost/templates/community/) · [查看全部模板目录](./skills/popost/templates/community/README.md)
 
-## 接下来：社媒视频复刻
+## 开始前，你可能想问
 
-我们本次上线的版本支持社媒图文的爆款复刻。我们正在支持社媒视频的爆款复刻，正在路上，很快开源。
+**用起来收费吗？**
 
-## 源码与贡献
+开源 Skill、本地排版、画布编辑和基础导出免费。视频、图片模型服务可以使用 Popost 云端服务，也可以配置受支持的自带服务或宿主 Agent 自带的模型服务。[模型接入说明](./skills/popost/references/providers.md)
 
-仓库包含 [Popost Skill 与命令行](./skills/popost/) 和 [画布编辑器源码](./packages/canvas-editor/)。网站、账号、算力与云端工程由 [popost.ai](https://popost.ai) 提供。源码采用[含附加条件的许可证](./LICENSE)，复用前请阅读条款。
+**支持哪些 Agent？**
 
-欢迎提交问题、改进文档或贡献模板。开发与提交方式见 [CONTRIBUTING.md](./CONTRIBUTING.md)。[图片来源与署名](./docs/readme-showcase-credits.md)。
+Codex、Claude Code、WorkBuddy、DeepSeek、豆包工作等 10+ AI Agent。继续使用你熟悉的对话和素材，不需要为这次创作切换 Agent。
+
+**六个平台的链接都支持吗？**
+
+支持 Instagram、YouTube、TikTok、X、小红书、抖音链接。可提取的内容取决于帖子公开性与平台解析能力。本地视频、图片与截图也可作为参考。
+
+**生成之后，所有内容都能直接改吗？**
+
+独立文字、图层、字幕和时间线中的可编辑项可以继续修改。照片或视频像素里的脸、包装印字等细节，需要编辑或重新生成相应素材。
+
+**需要连接 Popost 账号吗？**
+
+本地编辑与导出可以独立进行。使用官方云端解析、模型、灵感收藏和工程同步时，Agent 会引导你连接账号。
+
+## 把 Popost 收进你的创作工具箱
+
+如果这些案例正好是你想做的内容，给仓库点个 **Star**。下次刷到想复刻的帖子，打开常用 Agent，把链接和想法发过去。
+
+[⭐ Star Popost](https://github.com/PopostAI/popost) · [安装 Skill](#quick-start) · [在线体验](https://popost.ai)
+
+<p align="center"><a href="https://github.com/PopostAI/popost"><img src="https://static.popost.ai/readme/video-showcase-20261129/popost-star-banner-79966c8f9cb1.webp" width="100%" alt="如果 Popost 帮你做出同款爆款，请送 Popost 一颗 Star。"></a></p>
+
+也欢迎把参考与复刻对比、想要的新模板或可复现的问题发到 [Issues](https://github.com/PopostAI/popost/issues)。案例、模板和文档改进都欢迎贡献。
 
 <details>
-<summary>开发者：从源码构建</summary>
+<summary>开发者：源码、许可证与贡献</summary>
+
+仓库包含 [Popost Skill 与 CLI](./skills/popost/) 和 [画布编辑器](./packages/canvas-editor/)。网站、账号、算力和云端工程由 [popost.ai](https://popost.ai) 提供。
 
 ```bash
 npm ci
@@ -219,8 +321,6 @@ npm run build
 npm run build:skill
 ```
 
-`npm run check` 包含 Skill 与画布的类型检查、Lint 和测试。嵌入方式见[画布文档](./packages/canvas-editor/EMBEDDING.md)，第三方许可见 [NOTICE](./NOTICE)。
+源码采用 [含附加条件的许可证](./LICENSE)。开发与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)，展示素材来源见 [案例署名](./docs/readme-showcase-credits.md)。
 
 </details>
-
-<p align="center"><strong>刷到想借鉴的图文？把链接交给 Popost。</strong><br><a href="https://popost.ai">在线体验</a> · <a href="https://github.com/PopostAI/popost">⭐ Star Popost</a></p>
