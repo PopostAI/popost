@@ -15,7 +15,7 @@ import type { Material, Track } from '../types';
 import { readSfxCatalogue, soundById, effectPath, type SfxSound } from '../sfx/catalogue';
 import { readCandidates, type ReferenceSound } from '../sfx/extract';
 import { SfxUnavailable } from '../sfx/cache';
-import { candidatesOf, DENSITIES, planEffects, type Density, type Placed, type Skipped } from '../sfx/place';
+import { candidatesOf, DENSITIES, DENSITY, LAG_FRAMES, planEffects, type Density, type Placed, type Skipped } from '../sfx/place';
 import { effectMaterialId, layEffect } from '../sfx/project';
 import { command, userPath, VideoCommandError } from './shared';
 
@@ -40,7 +40,9 @@ const heldBack = async (rt: Runtime, dir: string, reading: Reading | undefined):
 };
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
-const shown = (p: Placed, fps: number): Record<string, unknown> => ({ at: p.at, seconds: r2(p.at / fps), cue: p.cue, sound: p.sound, gain: p.db, from: p.from, what: p.what });
+const meetsAt = (p: Placed, fps: number): number => r2((p.frame + LAG_FRAMES) / fps);
+/** seconds: where its file starts; meets: where the sound meets its picture (the frame to look at). */
+const shown = (p: Placed, fps: number): Record<string, unknown> => ({ at: p.at, seconds: r2(p.at / fps), meets: meetsAt(p, fps), cue: p.cue, sound: p.sound, gain: p.db, from: p.from, what: p.what });
 const count = (skipped: readonly Skipped[]): Record<string, number> => skipped.reduce<Record<string, number>>((n, s) => ({ ...n, [s.why]: (n[s.why] ?? 0) + 1 }), {});
 
 /** A sound cut from the reference, as the planner takes a sound: its kind as its cue, its onset as the moment it meets the event. */
@@ -107,7 +109,7 @@ export const place = command(
     if (!r || built.problems.some((p) => p.level === 'error')) throw new VideoCommandError('The project has errors; correct them first (popost video check):\n' + formatProblems(built.problems.filter((p) => p.level === 'error')));
     const cat = await readSfxCatalogue(rt);
     const sounded = args.flag('captions') ? new Set(['type', 'pop']) : soundedBy(reading);
-    const found = candidatesOf(r, cues.cues, sounded);
+    const found = candidatesOf(r, cues.cues, sounded, DENSITY[density].least);
     const speech = [...(r.speech?.voice ?? []), ...(r.speech?.dialogue ?? []).flatMap((d) => d.spans)];
     const seed = JSON.stringify([r.canvas, r.segments.map((s) => s.id)]);
     const fromRef = args.string('prefer') === 'reference' ? (await readCandidates(rt, dir)).filter((c): c is ReferenceSound & { cue: string } => typeof c.cue === 'string') : [];
@@ -141,7 +143,8 @@ export const place = command(
     const check = after.problems.filter((p) => p.at.startsWith('tracks.sfx') || p.at === 'tracks');
     printJson(rt, {
       ok: true, ...summary, replaced: next.removed, ...(offline.length ? { notFetched: offline, note: 'no network: these are fetched at render' } : {}), ...(check.length ? { check } : {}),
-      next: 'Render and listen where the effects are (a sheet of the frames beside the sound): a sound that does not belong to what is seen goes, by hand or with --density low; items you place or change by hand (without its note) are kept on the next run.',
+      ...(plan.placed.length ? { look: 'popost video look <the render> --at ' + plan.placed.map((p) => meetsAt(p, r.canvas.fps)).join(',') + ' --out review/sfx' } : {}),
+      next: 'Render, then open the frames where the effects meet their pictures (look): at each something moves or lands, or the effect goes (by hand, or --density low for all); items you place or change by hand (without its note) are kept on the next run, until a template fill writes video.json anew.',
     });
   },
 );

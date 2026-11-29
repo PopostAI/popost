@@ -447,10 +447,13 @@ the most characters that can be said in its beat, the voice sped up at most 1.12
 - `"sound"` is a file the user gave, taken in with `popost video music own --file <their file> --out
   project/assets/<name> --given "<their words that gave it>"`, or the music `popost video music make` made under the
   agreed plan. Nothing else: never put a narration together with other
-  tools (`voice speak` lines mixed with ffmpeg) and name it as `"sound"`, never write an audio track into `video.json`
-  by hand, never take the music or the voice out of the reference, never make up a tone to fill silence, and never mute
+  tools (`voice speak` lines mixed with ffmpeg) and name it as `"sound"`, never write a voice or music track into
+  `video.json` by hand, never take the music or the voice out of the reference, never make up a tone to fill silence, and never mute
   a clip to be safe. The checks refuse a sound without a record of where it came from. A quiet video is not a fault to
   repair; the user adds music when they post, or in an editor.
+- Sound effects (a whoosh on a transition, a pop as a card lands, keys under typed text) follow the reading too: only
+  where it says the reference has them (the sound analysis, `sfx`: `yes`), or where the user asked. They come from the
+  Skill's free catalogue and are placed in step 6 by `popost video sfx place` ([video-sfx.md](video-sfx.md)).
 
 For strict replications, the confirmed speech kinds also populate `replication.json`: distinguish narration, on-camera dialogue, music/vocals, effects and ambience. A skipped ASR result or a song lyric does not request a narrator. Record every actual audio route and file hash in `replication.audio.json`; the strict final review checks these against the resolved timeline. Explicitly authorized reference-music preservation uses the verified source-audio workflow in [video-replication.md](video-replication.md), rather than an invented uploaded-file provenance.
 
@@ -577,6 +580,7 @@ Done when: `scene check` prints `"ok": true` with no warning about a scene, and 
 
 ```bash
 popost video template fill template --fill fill.json --out project --speak --keep-length --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>
+popost video sfx place project
 popost video check project --layout
 popost video scene check project
 popost video template check template --fill fill.json --assets project --pace <budgets.pace> --fit-tempo 1.12
@@ -595,7 +599,17 @@ warns when the captions are much smaller or larger than the reference's, with bo
 too). `scene check` also warns when a scene is far emptier than its reference shot (draw what the shot holds, as
 densely) and when a scene or a caption shows the reference's own words or figures (say what your sources say instead).
 
-Done when: all four print `"ok": true`, with no warning about the size of the captions.
+`sfx place` lays the sound effects on what moves: the cues the scenes declare, the transitions no cue marks, and the
+caption reveals the reference sounds. `template fill` writes `video.json` anew and drops them, so it runs after every
+fill, as here. It follows the reading: where the reference has no effects, or nobody listened, it places nothing and
+says why (`--asked "<the user's words>"` only when the user asked for effects). Where the reading names effects and the
+user wants the re-make to sound like the reference, cut its own effect sounds first (`popost video sfx extract project
+--reference reference.mp4 --reading ref`) and place with `--prefer reference`: for the user's own re-make only. It
+prints each effect (`effects`: where it meets its picture, its cue and sound) and what it left out (`skippedBy`). Busier than the reference: run
+it with `--density low`. `video check` holds every effect to the voice: lower or drop the one a warning names. A single
+effect you delete or change by hand in `video.json` stays only until the next fill.
+
+Done when: all five print `"ok": true`, with no warning about the size of the captions or about an effect.
 
 ## 7. Render, compare, deliver
 
@@ -658,6 +672,10 @@ shot twice, at most two frames a second, and its first line says how long that t
 hold much more text than captions). It keeps the transcript beside the project, so a readback after a fix that left
 the sound alone does not listen again.
 
+With effects, run the `look` command `sfx place` printed, on the render, and open its frames (`review/sfx/`): where each
+effect meets its picture something moves or lands, or the effect goes (a sound ahead of its picture is worse than one a
+frame late). Effects are not in `compare`'s scores.
+
 Open the editable Studio with the existing preview editor (selection, timeline operations and cloud saving: [video-editing.md](video-editing.md)):
 
 ```bash
@@ -676,5 +694,5 @@ Deliver `final.mp4`, its editable Studio URL, the `project/` directory and the d
 the reference, what differs and why (no voice, a missing tool, a source that did not have something), each shot of
 the last `worst` that was not fixed, with its reason, and under "Not recovered" every entry of `compare`'s
 `notRecovered` (the reading's list and what you added to `elements.json`): what was not recovered and what the video
-does instead. Never leave an entry out because the result looks fine: the user decides whether the assumption holds. Say what the video's sound is (the voice-over, people who speak in clips, the user's file, the clips' own sound, or none), the reference's speech kind and what followed from it (a voice-over the user asked for is quoted with their words; `unknown`: not transcribed, so no voice-over), and that the user
+does instead. Never leave an entry out because the result looks fine: the user decides whether the assumption holds. Say what the video's sound is (the voice-over, people who speak in clips, the user's file, the clips' own sound, or none), its effects (how many, from the catalogue or the reference's own sounds; none, and why: the reading heard none), the reference's speech kind and what followed from it (a voice-over the user asked for is quoted with their words; `unknown`: not transcribed, so no voice-over), and that the user
 can add or swap music in the Studio or when they post. Say the Studio is open only after it has actually loaded.
