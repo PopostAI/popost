@@ -7,7 +7,7 @@
  */
 import { printJson } from '../../core/util';
 import { extractFrame } from '../media/decode';
-import { measureVideo } from '../measure/index';
+import { measureCached as measureVideo } from '../measure/cache';
 import { SLOWED } from '../project/check-footage';
 import { loadTemplate } from '../template/save';
 import { fillLengths, footageNeed } from '../template/structure';

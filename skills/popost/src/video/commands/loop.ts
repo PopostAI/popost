@@ -15,7 +15,7 @@ import { contrastByShot } from '../eval/contrast';
 import { lookAt, secondMoments, shotMoments, type LookMoment } from '../look/index';
 import { sheetsLike } from '../look/like';
 import { probe } from '../media/ffmpeg';
-import { measureVideo } from '../measure/index';
+import { measureCached as measureVideo } from '../measure/cache';
 import { askFill, DEFAULT_ATTEMPTS, paceBudgets } from '../plan/ask';
 import { listMaterials } from '../plan/materials';
 import { envModel, type Model } from '../plan/model';

@@ -22,7 +22,7 @@ import { writeSheets } from '../look/sheets';
 import { probe } from '../media/ffmpeg';
 import { readReference } from '../describe/parts';
 import { buildDraft } from '../draft/build';
-import { measureVideo } from '../measure/index';
+import { measureCached as measureVideo } from '../measure/cache';
 import { stillProblems } from '../measure/still-shots';
 import { scoreMeasures } from '../score/index';
 import { compareShots, LESS_MOTION, momentsOf, MORE_MOTION, shotTimeMap, type MotionComparison, type ShotDifference } from '../score/shots';

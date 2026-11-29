@@ -15,7 +15,7 @@ import { writeSheets, type SheetResult } from '../look/sheets';
 import { sourceFrames } from '../media/decode';
 import { probe } from '../media/ffmpeg';
 import { fillOfRgb } from '../measure/fill';
-import { measureVideo } from '../measure/index';
+import { measureCached } from '../measure/cache';
 import { pictureSheets } from './frames';
 import { frameOf, insetPlan, insetSamples, type Inset, type InsetSamples } from './inset';
 import { watchProgress, type OnStage } from '../progress';
@@ -81,7 +81,7 @@ export const readReference = async (rt: Runtime, video: string, o: ReadReference
     }
   };
   const { reader, transcriber } = o;
-  const measureIt = (): Promise<Measure> => part('measure', (onStage) => measureVideo(rt, video, onStage ? { onStage } : {}));
+  const measureIt = (): Promise<Measure> => part('measure', (onStage) => measureCached(rt, video, onStage ? { onStage } : {}));
   const readIt = (): Promise<TextTrack | undefined> => reader ? part('text', async (onStage) => {
     const track = cuesOf(await readSamples(rt, video, reader, onStage ? { onStage } : {}));
     onStage?.('measuring what is behind the caption letters');

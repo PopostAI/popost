@@ -4,11 +4,11 @@
  * each picture is the first video's frame beside the other's frame at the same share of its length, labelled A and B,
  * so that a re-creation can be held against its reference although their lengths differ (or beside the other's frame
  * at a moment of its own, the matching moment compare names). Frames come from
- * extractFrame; ffmpeg joins them. Prints nothing: the caller reports the files.
+ * one exact source-frame extraction per video; ffmpeg joins them. Prints nothing: the caller reports the files.
  */
 import type { Runtime } from '../../runtime';
 import { withTempDir } from '../host';
-import { extractFrame, thumbSize } from '../media/decode';
+import { extractFrames, thumbSize } from '../media/decode';
 import { probe, runFfmpegOk } from '../media/ffmpeg';
 import { lookTimes } from '../scene/pictures';
 
@@ -101,23 +101,25 @@ export const lookAt = async (rt: Runtime, o: LookOptions): Promise<LookResult> =
   const against = o.against;
   await rt.fs.mkdir(o.outDir);
   const pictures: LookPicture[] = [];
-  for (const m of o.moments) {
-    const file = rt.path.join(o.outDir, m.name + '.jpg');
-    const where = { ...(m.shot === undefined ? {} : { shot: m.shot }), ...(m.part ? { part: m.part } : {}) };
-    if (!b || against === undefined) {
-      await extractFrame(rt, o.video, m.frame, file, width);
-      pictures.push({ file, frame: m.frame, second: r3(m.frame / a.fps), ...where });
-      continue;
+  await withTempDir(rt, 'popost-video-look-', async (dir) => {
+    const left = await extractFrames(rt, o.video, o.moments.map((m) => m.frame), rt.path.join(dir, 'a'), width);
+    const others = b ? o.moments.map((m) => clamp(m.against ?? Math.round((m.frame / Math.max(1, a.frames)) * b.frames), 0, Math.max(0, b.frames - 1))) : [];
+    const right = b && against !== undefined ? await extractFrames(rt, against, others, rt.path.join(dir, 'b'), width) : undefined;
+    for (const [i, m] of o.moments.entries()) {
+      const file = rt.path.join(o.outDir, m.name + '.jpg');
+      const where = { ...(m.shot === undefined ? {} : { shot: m.shot }), ...(m.part ? { part: m.part } : {}) };
+      if (!b || against === undefined) {
+        const picture = left.get(m.frame) as string;
+        if (rt.fs.copyFile) await rt.fs.copyFile(picture, file);
+        else await rt.fs.writeFile(file, await rt.fs.readFile(picture));
+        pictures.push({ file, frame: m.frame, second: r3(m.frame / a.fps), ...where });
+        continue;
+      }
+      const other = others[i] as number;
+      await pair(rt, left.get(m.frame) as string, right?.get(other) as string, height, file);
+      pictures.push({ file, frame: m.frame, second: r3(m.frame / a.fps), ...where, against: { frame: other, second: r3(other / b.fps) } });
     }
-    const other = clamp(m.against ?? Math.round((m.frame / Math.max(1, a.frames)) * b.frames), 0, Math.max(0, b.frames - 1));
-    await withTempDir(rt, 'popost-video-look-', async (dir) => {
-      const left = rt.path.join(dir, 'a.jpg'), right = rt.path.join(dir, 'b.jpg');
-      await extractFrame(rt, o.video, m.frame, left, width);
-      await extractFrame(rt, against, other, right, width);
-      await pair(rt, left, right, height, file);
-    });
-    pictures.push({ file, frame: m.frame, second: r3(m.frame / a.fps), ...where, against: { frame: other, second: r3(other / b.fps) } });
-  }
+  });
   const shots = [...new Set(pictures.flatMap((p) => (p.shot === undefined ? [] : [p.shot])))];
   const sheets: LookSheet[] = [];
   for (const shot of shots) {

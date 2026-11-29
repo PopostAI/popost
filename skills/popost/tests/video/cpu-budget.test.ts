@@ -51,10 +51,15 @@ describe('the budget of a runtime', () => {
   });
 
   it('gives a tool the budget as its threads, at most 4, unless the user set them', () => {
-    expect(toolEnv(at({ POPOST_CPUS: '1' }))).toEqual({ POPOST_TOOL_THREADS: '1' });
-    expect(toolEnv(at({ POPOST_CPUS: '16' }))).toEqual({ POPOST_TOOL_THREADS: '4' });
-    expect(toolEnv(at({ POPOST_CPUS: '16' }), 2)).toEqual({ POPOST_TOOL_THREADS: '2' });
-    expect(toolEnv(at({ POPOST_CPUS: '2', POPOST_TOOL_THREADS: '6' }))).toEqual({ POPOST_TOOL_THREADS: '6' });
+    expect(toolEnv(at({ POPOST_CPUS: '1' }))).toMatchObject({ POPOST_TOOL_THREADS: '1' });
+    expect(toolEnv(at({ POPOST_CPUS: '16' }))).toMatchObject({ POPOST_TOOL_THREADS: '4' });
+    expect(toolEnv(at({ POPOST_CPUS: '16' }), 2)).toMatchObject({ POPOST_TOOL_THREADS: '2' });
+    expect(toolEnv(at({ POPOST_CPUS: '2', POPOST_TOOL_THREADS: '6' }))).toMatchObject({ POPOST_TOOL_THREADS: '6' });
+  });
+
+  it('passes thread limits to common inference libraries and preserves explicit overrides', () => {
+    const env = toolEnv(at({ POPOST_CPUS: '2', OMP_NUM_THREADS: '1' }));
+    expect(env).toMatchObject({ POPOST_TOOL_THREADS: '2', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '2', MKL_NUM_THREADS: '2', NUMEXPR_NUM_THREADS: '2' });
   });
 
   it('keeps reader copies times threads within the budget', () => {

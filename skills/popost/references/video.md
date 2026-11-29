@@ -55,11 +55,32 @@ keep their previous behavior; an approved repair uses a separate project and doe
   capture plan and final compiled target map own their respective times. Keep reference, target and footage FPS
   explicit; never guess cumulative scene offsets. Never invent numbers, quotes, names or results that the user or a
   source you fetched did not give.
-- There is no time limit. Never shorten or skip a step, a scene or a review round to save time: a video takes
-  half an hour to an hour of work, and that is expected.
+- Preserve every required scene, action and review. Do not shorten the work or lower its quality to meet a nominal
+  completion time. Avoid repeating unchanged computation or waiting when the next authorized operation is ready.
 - Do not run `preview` as a blocking foreground command. At delivery (step 7), run `preview --edit` as a background
   process to provide the editable Studio. Do not run `template test`, `template see`, `scene write`, `eval`, or `plan`
   without `--dry`: they are for people and configured models. Unclear fix: `<skill>/references/video-tools.md`, "Common failures".
+
+## Execute without repeating work
+
+Keep one working directory and the same project throughout a commission. Measurement results are cached there under
+`.popost/video-cache/measure/`, bound to the video's actual bytes, CLI version, FFmpeg version and measurement options.
+`describe`, `measure`, `compare` and review commands reuse those facts automatically; changed source bytes invalidate
+them even when a filename and timestamp stay the same. An unreadable or invalid cache is recomputed. Set
+`POPOST_VIDEO_CACHE=off` to diagnose a cold run; do not delete accepted projects or media to make a benchmark cold.
+The cache contains measurements, not a quality verdict. Every changed final render still needs its own review.
+
+Request all moments needed from one video in a single `look --at` call. Review pictures are extracted together at
+the exact requested source frames, including explicit original/remake pairs; batching does not reduce their number
+or resolution. Reuse the described reference and its pictures instead of calling `describe` again after a scene edit.
+
+Read the relevant contracts once, use the bundled scene examples when their behavior matches, and validate the
+selected voice, paths, fonts and clock units before a complete render. Finish writing a project before rendering it;
+never mutate its scenes or audio while a check or render is reading them. Independent checks of the same immutable
+artifact may overlap when the host has capacity. In a batch, allocate the available CPU budget across local heavy
+commands, including commands from other agents; separate `POPOST_CPUS` limits do not reserve processors globally.
+Submit remote work within its authorization, preserve its request key, and advance independent local work while
+waiting. Keep source/target event coverage, caption and sound checks, and editable delivery unchanged.
 
 ## 0. What the machine has
 

@@ -11,6 +11,8 @@ import { readColour, sourceFrames, thumbSize } from '../media/decode';
 import type { FootageColour } from '../media/footage';
 import { FfmpegError, probe, runFfmpeg, runFfmpegOk } from '../media/ffmpeg';
 import type { Probe } from '../types';
+import { frameChunks, pickExpression } from '../media/selection';
+export { pickExpression } from '../media/selection';
 
 /** One sheet to draw: where it goes (relative to the output directory) and the frames it shows, in order. */
 export interface SheetSpec {
@@ -111,46 +113,13 @@ const blit = (c: Canvas, tile: Uint8Array, tw: number, th: number, x: number, y:
   for (let r = 0; r < th; r++) c.data.set(tile.subarray(r * tw * 3, (r + 1) * tw * 3), ((y + r) * c.width + x) * 3);
 };
 
-/** FFmpeg limits expression-parser depth: short sums joined as a balanced tree stay shallow even for thousands of terms. */
-const balancedSum = (terms: readonly string[]): string => {
-  if (terms.length <= 16) return terms.join('+');
-  const middle = Math.floor(terms.length / 2);
-  return '(' + balancedSum(terms.slice(0, middle)) + ')+(' + balancedSum(terms.slice(middle)) + ')';
-};
-
-/** A select expression that passes exactly these frames (sorted, distinct): runs of neighbours become one between(). */
-export const pickExpression = (frames: readonly number[]): string => {
-  const terms: string[] = [];
-  for (let i = 0; i < frames.length;) {
-    let j = i;
-    while (j + 1 < frames.length && (frames[j + 1] as number) === (frames[j] as number) + 1) j++;
-    terms.push(i === j ? 'eq(n,' + frames[i] + ')' : 'between(n,' + frames[i] + ',' + frames[j] + ')');
-    i = j + 1;
-  }
-  return balancedSum(terms);
-};
-
-/** Pieces of a sorted frame list whose select expressions stay well under the length one argument may have. */
-const pieces = (frames: readonly number[], most = 50_000): number[][] => {
-  const out: number[][] = [];
-  let cur: number[] = [];
-  let length = 0;
-  for (const f of frames) {
-    if (length > most && cur.length && f !== (cur[cur.length - 1] as number) + 1) { out.push(cur); cur = []; length = 0; }
-    cur.push(f);
-    length += 16;
-  }
-  if (cur.length) out.push(cur);
-  return out;
-};
-
 /**
  * Decodes the given frames (sorted, distinct) at a size, with the source's own colour matrix and range as the
  * measurement reads them, and hands each to onFrame in order. Frames past the end of the video never come.
  */
 const decodePicked = async (rt: Runtime, video: string, frames: readonly number[], size: { width: number; height: number }, colour: FootageColour, onFrame: (frame: number, rgb: Uint8Array) => void): Promise<void> => {
   const bytes = size.width * size.height * 3;
-  for (const part of pieces(frames)) {
+  for (const part of frameChunks(frames)) {
     let k = 0, filled = 0;
     let current = new Uint8Array(bytes);
     const vf = "select='" + pickExpression(part) + "',scale=" + size.width + ':' + size.height + ':in_color_matrix=' + colour.matrix + ':in_range=' + colour.range + ':flags=area+accurate_rnd,format=rgb24';

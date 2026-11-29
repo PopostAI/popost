@@ -25,7 +25,14 @@ export const TOOL_THREADS = 4;
 export const toolEnv = (rt: Runtime, threads?: number): Record<string, string> => {
   const own = rt.env.POPOST_TOOL_THREADS?.trim();
   const n = threads ?? Math.min(TOOL_THREADS, cpuBudgetOf(rt).cpus);
-  return { POPOST_TOOL_THREADS: own || String(Math.max(1, Math.floor(n))) };
+  const budget = own || String(Math.max(1, Math.floor(n)));
+  // Common inference libraries do not understand POPOST_TOOL_THREADS. Give them the same budget before import,
+  // preserving every explicitly configured library limit. Custom adapters remain responsible for their own pools.
+  return {
+    POPOST_TOOL_THREADS: budget,
+    ...Object.fromEntries(['OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS']
+      .map((name) => [name, rt.env[name]?.trim() || budget])),
+  };
 };
 
 /**

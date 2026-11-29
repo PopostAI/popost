@@ -7,6 +7,7 @@ import type { Probe } from '../types';
 import { FfmpegError, probe, runFfmpeg, runFfmpegOk } from './ffmpeg';
 import type { FootageColour } from './footage';
 import { colourOf } from './footage';
+import { frameChunks, pickExpression } from './selection';
 
 /** Refuse to decode more than this many bytes of frames: about 600 MB. */
 export const MAX_DECODE_BYTES = 600 * 1024 * 1024;
@@ -134,4 +135,31 @@ export const extractFrame = async (rt: Runtime, file: string, frame: number, out
   const vf = ["select='eq(n," + frame + ")'", ...(width ? ['scale=' + Math.max(2, Math.round(width / 2) * 2) + ':-2:flags=area'] : [])].join(',');
   await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', file, '-map', '0:v:0', '-vf', vf, '-fps_mode', 'passthrough', '-frames:v', '1',
     ...(ext === 'png' ? [] : ['-q:v', '2']), out]);
+};
+
+/**
+ * The same pictures as extractFrame, decoded together in source-frame order. Repeated or unsorted requests retain
+ * their frame identity through the returned map. No timestamp seek, rate conversion or quality change is used.
+ * The caller owns outDir; a missing requested frame is an error, never silently relabelled as another frame.
+ */
+export const extractFrames = async (rt: Runtime, file: string, frames: readonly number[], outDir: string, width?: number): Promise<Map<number, string>> => {
+  if (frames.some((frame) => !Number.isInteger(frame) || frame < 0)) throw new Error('extractFrames: frames must be whole numbers >= 0.');
+  const wanted = [...new Set(frames)].sort((a, b) => a - b);
+  const result = new Map<number, string>();
+  if (!wanted.length) return result;
+  await rt.fs.mkdir(outDir);
+  const batch = rt.randomUUID();
+  let piece = 0;
+  for (const part of frameChunks(wanted)) {
+    const prefix = batch + '-part-' + piece++ + '-';
+    const vf = ["select='" + pickExpression(part) + "'", ...(width ? ['scale=' + Math.max(2, Math.round(width / 2) * 2) + ':-2:flags=area'] : [])].join(',');
+    await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', file, '-map', '0:v:0', '-vf', vf, '-fps_mode', 'passthrough', '-frames:v', String(part.length), '-q:v', '2', rt.path.join(outDir, prefix + '%06d.jpg')]);
+    for (let i = 0; i < part.length; i++) {
+      const frame = part[i] as number;
+      const picture = rt.path.join(outDir, prefix + String(i + 1).padStart(6, '0') + '.jpg');
+      if (!(await rt.fs.stat(picture))?.isFile) throw new Error('extractFrames: source frame ' + frame + ' was not decoded from ' + file + '.');
+      result.set(frame, picture);
+    }
+  }
+  return result;
 };
