@@ -15,6 +15,7 @@ import { readFacts, referenceLines, type ReferenceFacts } from '../template/fact
 import { repeatsOf, type ReferenceLine, type Repeat } from './copied';
 import { itemsOver, type ItemsOver } from './items';
 import { emptierProblem, emptyProblem, lateProblem, lateTexts, readBy, sceneNumbersProblem, sceneRepeatsProblem, textNumbersProblem, textRepeatsProblem, unseenIn, unseenProblem, visibleCharacters, type Shot } from './findings';
+import { fontCommand, libraryRoles, roleOfStylesheet } from './fonts';
 import { libraryOfFile } from './library';
 import { figuresIn, projectTexts, untraced, valuesIn } from './numbers';
 
@@ -91,6 +92,31 @@ const spillProblem = (k: number, src: string, o: SceneSpill): Problem => {
 /** Script files a scene loads by a relative address (not inline, not a data URL). */
 const scriptFiles = (html: string): string[] =>
   [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map((m) => (m[1] ?? m[2] ?? m[3] ?? '').trim()).filter((s) => s !== '' && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(s));
+
+/** Stylesheets a scene links by a relative address. */
+const styleFiles = (html: string): string[] =>
+  [...html.matchAll(/<link\b[^>]*>/gi)].filter(([tag]) => /\brel\s*=\s*["']?stylesheet/i.test(tag)).map(([tag]) => /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag)).map((m) => (m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim()).filter((s) => s !== '' && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(s));
+
+/**
+ * Stylesheets that scenes link and the project does not have, each at its segment; for a font role of the library, the
+ * command that installs it.
+ */
+const missingStylesheets = async (rt: Runtime, projectDir: string, scenes: readonly { k: number; src: string }[]): Promise<Problem[]> => {
+  const root = rt.path.resolve(rt.cwd, projectDir);
+  const roles = await libraryRoles(rt);
+  const out: Problem[] = [];
+  for (const s of scenes) {
+    const sceneFile = rt.path.resolve(root, s.src);
+    const html = await rt.fs.readText(sceneFile).catch(() => '');
+    for (const href of styleFiles(html)) {
+      if ((await rt.fs.stat(rt.path.resolve(rt.path.dirname(sceneFile), href.split(/[?#]/)[0] ?? href))) !== null) continue;
+      const named = roleOfStylesheet(href), role = named && roles.has(named) ? named : undefined;
+      out.push(error(at(s.k), 'The scene "' + s.src + '" links the stylesheet "' + href + '", and there is no such file in the project (the address is relative to the scene file).',
+        role ? 'Run: ' + fontCommand(projectDir, [role]) + '   (it installs the font role into the project)' : 'Put the file into the project, correct the address, or write the CSS inline.'));
+    }
+  }
+  return out;
+};
 
 /**
  * Script files that scenes name and the project does not have, each at its segment. A browser only says that a script
@@ -247,7 +273,7 @@ export const checkScenes = async (rt: Runtime, projectDir: string, only?: number
   if (!wanted.length) return { problems: built.problems, shots: [], scenes: [] };
   const shots: SceneCheck['shots'] = [];
   const scenes: SceneSummary[] = [];
-  const absent = await missingScripts(rt, projectDir, wanted);
+  const absent = [...(await missingScripts(rt, projectDir, wanted)), ...(await missingStylesheets(rt, projectDir, wanted))];
   if (absent.length) return { problems: [...built.problems, ...absent], shots, scenes };
   const problems: Problem[] = [...built.problems];
   const session = await openSession(rt, projectDir, { reuse: false }).catch((e: unknown) => e as Error);

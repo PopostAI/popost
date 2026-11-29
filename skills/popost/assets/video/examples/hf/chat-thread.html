@@ -531,7 +531,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {};
+    var vars = {"contact":"Rachel","unread":12,"messages":"recv:what r u using for the launch video??|sent:wait look 👀|card:HyperFrames — Write HTML, render pixel-perfect video~hyperframes.heygen.com|recv:OMG IT&#39;S HTML|emoji:🤯🤯🤯|sent:renders in 4K. no editor","beat":1.7,"dots":"on","receipt":"on"};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;

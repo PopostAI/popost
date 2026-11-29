@@ -7,9 +7,10 @@
 //
 // What it does for every registry item (a component's demo.html, a block's own page):
 //   1. refuses what cannot run on the Skill's clock or without the network, with the reason (SKIP below);
-//   2. rewrites the page into a scene: GSAP and three.js from ../lib/, no web fonts, pictures as slots with a drawn
-//      stand-in, seeded random numbers, no CSS transitions, the composition scaled into any canvas, the HyperFrames
-//      variables as declared parameters, clips shown and hidden from the scene's time;
+//   2. rewrites the page into a scene: GSAP and three.js from ../lib/, its fonts as roles of the Skill's font library
+//      (tools/video/port-fonts.mjs, linked from ../css/), pictures as slots with a drawn stand-in, seeded random
+//      numbers, no CSS transitions, the composition scaled into any canvas, the HyperFrames variables as declared
+//      parameters (with their declared defaults), clips shown and hidden from the scene's time;
 //   3. opens it in Chrome, reads the length of its timelines and derives its sound cues from its tweens (CUE RULES),
 //      unless tools/video/check-cues.ts measured that they miss the frame where the picture changes: then the cues it
 //      proposed (hyperframes-cues.json) are written instead, also by --catalogue-only;
@@ -35,11 +36,20 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { applyRules, imageVariables, SLOT_SYNC, standInCss, standInSvg } from './hyperframes-rules.mjs';
 import { patchChange, patched, REPLAY } from './hyperframes-patches.mjs';
+import { fontsToRoles } from './port-fonts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.resolve(here, '../..');
 const examplesDir = path.join(skill, 'assets/video/examples');
 const outDir = path.join(examplesDir, 'hf');
+// The font library: a role's family and stylesheet (assets/fonts/palette.json), for the fonts of a ported page.
+const fontLibrary = path.join(skill, 'assets/fonts');
+const palette = JSON.parse(readFileSync(path.join(fontLibrary, 'palette.json'), 'utf8'));
+const roleCss = (role) => {
+  const r = palette.roles.find((x) => x.id === role);
+  if (!r) throw new Error('font role ' + role + ' is not in assets/fonts/palette.json');
+  return { family: r.family, css: readFileSync(path.join(fontLibrary, r.cssPath), 'utf8') };
+};
 const arg = (name) => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1] ?? ''; };
 const flag = (name) => process.argv.includes(name);
 
@@ -99,6 +109,13 @@ const stripComments = (html) => html.replace(/<!--[\s\S]*?-->/g, '');
 /** Lines of a script that are only a comment and name something the scene lint looks for. */
 const stripFlaggedComments = (html) =>
   html.replace(/^[ \t]*(?:\/\/|\*|\/\*).*\b(?:setTimeout|setInterval|requestAnimationFrame|Date\.now|performance\.now|Math\.random|fetch|XMLHttpRequest|transition\s*:|parent\.|top\.)[^\n]*\n/gim, '');
+
+/**
+ * The defaults HyperFrames' getVariables() returns for declared variables (core/src/runtime/getVariables.ts): a page's
+ * script reads them, and its markup may hold other words until it does. Only declared defaults, as HyperFrames has them.
+ */
+const defaultsOf = (variables = []) =>
+  Object.fromEntries(variables.filter((v) => v && v.id && v.id !== 'fit' && v.default !== undefined).map((v) => [v.id, v.default]));
 
 const paramOf = (v) => {
   const what = (v.description || v.label || v.id).replace(/\s+/g, ' ').trim();
@@ -237,6 +254,16 @@ const convert = (item, kind, html, commit, sibling) => {
   if (unwrapped) changes.push('its composition taken out of the <template> that holds it for a host');
   // One mounted composition reads its declared variables from the page's root element.
   if (mounts.length === 1 && mounts[0].raw && !/<html[^>]*data-composition-variables/i.test(s)) s = s.replace(/<html\b/i, () => "<html data-composition-variables='" + mounts[0].raw + "'");
+  // Web fonts and font files: roles of the Skill's font library, linked from the project. Before the general rewrites
+  // (which would look a typeface a script loads up among the machine's fonts) and the picture stand-ins (which would take
+  // a font file's url() for a picture).
+  const fonts = fontsToRoles(s, roleCss);
+  if (fonts.changed) {
+    s = fonts.html;
+    if (fonts.roles.length) changes.push('its fonts drawn by roles of the Skill\'s font library, linked from the project (../css/<role>.css)');
+    if (fonts.standIns.length) placeholders.push(fonts.standIns.map((f) => f.family + ' drawn in ' + f.drawnIn.replace(/ Variable$/, '')).join(', '));
+    if (fonts.unknown.length) placeholders.push(fonts.unknown.join(', ') + ' drawn in the fonts of the machine');
+  }
   // The general rewrites (tools/video/hyperframes-rules.mjs): sound, footage, reserved names.
   const ctx = { placeholders, pictures: 0, read: sibling, three: threeFile, shaders: shaderOf, vendor: (rel) => readFileSync(path.join(here, 'hyperframes-vendor', rel), 'utf8'), addons: [], inlined: [], compacted: [], vendored: [], missing: [] };
   if (patchChange(item.name)) changes.push(patchChange(item.name));
@@ -266,8 +293,10 @@ const convert = (item, kind, html, commit, sibling) => {
   });
   if (external) return { skip: 'loads a script the Skill does not supply' };
   changes.push('GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN');
-  if (/<link\b[^>]*>/i.test(s) || /@import\b/i.test(s)) { placeholders.push('web fonts are replaced by the fonts of the machine'); changes.push('web font links removed'); }
-  s = s.replace(/<link\b[^>]*>\s*/gi, '').replace(/@import\s+url\([^)]*\)[^;]*;\s*/gi, '').replace(/@import\s+["'][^"']*["'][^;]*;\s*/gi, '');
+  // Any other link or import (none loads a font now) is removed.
+  const OTHER_LINK = /<link\b(?![^>]*\bhref=["']\.\.\/css\/[a-z0-9-]+\.css["'])[^>]*>\s*/gi;
+  if (OTHER_LINK.test(s) || /@import\b/i.test(s)) changes.push('its other links and imports removed');
+  s = s.replace(OTHER_LINK, '').replace(/@import\s+url\([^)]*\)[^;]*;\s*/gi, '').replace(/@import\s+["'][^"']*["'][^;]*;\s*/gi, '');
   // Pictures become slots with a drawn stand-in.
   let pictures = ctx.pictures;
   s = s.replace(/<img\b([^>]*?)\bsrc=["']([^"']*)["']([^>]*)>/gi, (tag, a, src, b) => {
@@ -278,9 +307,9 @@ const convert = (item, kind, html, commit, sibling) => {
     return '<img' + styled + ' src="' + standInSvg(pictures) + '" data-slot="picture-' + (pictures - ctx.pictures) + '">';
   });
   let urls = 0;
-  s = s.replace(/(?<![\w$.-])url\(\s*(["']?)([^)"']+)\1\s*\)/gi, (m, _q, u) => { if (u.startsWith('#') || u.startsWith('data:')) return m; urls++; return standInCss(urls); });
+  s = s.replace(/(?<![\w$.-])url\(\s*(["']?)([^)"']+)\1\s*\)/gi, (m, _q, u) => { if (u.startsWith('#') || u.startsWith('data:') || u.startsWith('../fonts/')) return m; urls++; return standInCss(urls); });
   if (pictures > ctx.pictures || urls) { const n = pictures - ctx.pictures; placeholders.push((n ? n + ' picture' + (n === 1 ? '' : 's') + ' as slots (picture-1 ...) with a drawn stand-in' : '') + (n && urls ? ', ' : '') + (urls ? urls + ' CSS picture' + (urls === 1 ? '' : 's') + ' as a gradient' : '')); changes.push('pictures replaced by slots and drawn stand-ins'); }
-  const fileUse = /["'`][^"'`\n]*\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov|mp3|wav|ogg|woff2?|ttf|otf|glb|gltf|hdr)["'`]|__hyperframes\.assetUrl/i.exec(s.replace(/\sdata-composition-variables='[^']*'/gi, ''));
+  const fileUse = /["'`](?![^"'`\n]*\.\.\/fonts\/)[^"'`\n]*\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov|mp3|wav|ogg|woff2?|ttf|otf|glb|gltf|hdr)["'`]|__hyperframes\.assetUrl/i.exec(s.replace(/\sdata-composition-variables='[^']*'/gi, ''));
   if (fileUse) return { skip: 'loads picture, footage, sound or font files from its script or its data (material the Skill does not ship): ' + fileUse[0].slice(0, 80) };
   if (/\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i.test(s) || /\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i.test(s)) return { skip: 'still loads something from the network after the rewrite' };
   if (/\bMath\.random\s*\(/.test(s)) { s = s.replace(/\bMath\.random\s*\(/g, 'window.__popostRandom('); changes.push('Math.random replaced by a seeded generator'); }
@@ -289,7 +318,7 @@ const convert = (item, kind, html, commit, sibling) => {
   // The composition's own size, from the registry item or its root.
   const w = Number(/data-width=["'](\d+)["']/.exec(s)?.[1] ?? item.dimensions?.width ?? 1920), h = Number(/data-height=["'](\d+)["']/.exec(s)?.[1] ?? item.dimensions?.height ?? 1080);
   const params = [{ name: 'fit', type: 'choice', default: 'contain', options: ['contain', 'cover'], what: 'how the ' + w + 'x' + h + ' composition is fitted into the canvas: whole with bars, or filling it and cropped' }, ...declaredVars.filter((v, i, list) => v && v.id && v.id !== 'fit' && !pics.names.includes(v.id) && list.findIndex((x) => x.id === v.id) === i).map(paramOf)];
-  const given = Object.assign({}, ...mounts.map((m) => m.given), pics.given);
+  const given = Object.assign({}, defaultsOf(item.variables), ...mounts.map((m) => ({ ...defaultsOf(m.declared), ...m.given })), pics.given);
   const starts = mounts.filter((m) => m.id && m.start > 0).map((m) => ({ id: m.id, start: m.start }));
   // "transition:" in a sentence would read as a CSS transition to the scene lint.
   const about = (item.description || item.title || item.name).replace(/\s+/g, ' ').replace(/\btransition\s*:/gi, 'transition,').trim();
@@ -391,7 +420,8 @@ const readPage = async (browser, file) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e).split('\n')[0]));
-  page.on('requestfailed', (r) => errors.push('did not load: ' + r.url().split('/').pop()));
+  // The font roles a scene links are not installed in the scratch project: they change no timeline and no cue.
+  page.on('requestfailed', (r) => { if (!/\/(?:css\/[a-z0-9-]+\.css|fonts\/[a-z0-9-]+\/[^/]+)$/.test(r.url())) errors.push('did not load: ' + r.url().split('/').pop()); });
   try {
     await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: 20000 });
     const read = await page.evaluate(READ_PAGE);
@@ -418,11 +448,13 @@ const effectsPage = (catalogue, source) => {
     'Every example scene of the Skill: ' + catalogue.entries.length + ' scenes, each seekable by time (a paused GSAP timeline handed to the engine, or `render(seconds)`), with declared parameters and declared sound cues. Find one, look at it, write it into the project:', '',
     '```bash', 'popost video scene example --search "bounce ball"            # entries that have every word, the best first; --class text narrows', 'popost video scene example <name> --sheet look/<name>.jpg   # a sheet of its frames, each with its time; no project needed',
     'popost video scene example <name> --set fit=cover --size 1080x1920 --out project/scenes/shot-03.html', 'popost video scene library project --name gsap             # the libraries the entry names: gsap (and its plugins), motion, three',
+    'popost video scene font project --roles latin-inter         # the fonts it names ("fonts:" in its Libraries cell)',
     'popost video scene check project && popost video scene cues project', '```', '',
     '- **Libraries**: `gsap` entries hand a paused GSAP timeline to the engine (`gsap-custom-ease` and `gsap-motion-path` add a GSAP plugin, loaded after it); `motion` entries draw with the Skill\'s motion helper; `three` entries draw lit 3D. Put each into the project once with `scene library`.',
     '- **Parameters**: `--set name=value`, checked against the entry\'s declaration (`popost video scene example <name>` prints them). `fit` (contain, cover) places a ported 1920x1080 composition into any canvas.',
     '- **Cues**: seconds from the start of the scene, by kind (`video-motion.md`, "Sound cues"). A ported entry\'s cues are derived from its tweens by rule; check them against its sheet.',
-    '- **Stand-ins**: where the original loaded pictures or web fonts, the entry has slots (`picture-1` ...) with a drawn stand-in and uses the fonts of the machine. Give the slots your pictures in the fill (`"slots": {"picture-1": "../assets/a.webp"}`).',
+    '- **Fonts**: an entry draws in roles of the Skill\'s font library, linked from the project; install them once with `scene font` (`scene example` prints the command). Where the library lacks the original\'s family, the closest role it has stands in, named under the entry.',
+    '- **Stand-ins**: where the original loaded pictures, the entry has slots (`picture-1` ...) with a drawn stand-in. Give the slots your pictures in the fill (`"slots": {"picture-1": "../assets/a.webp"}`).',
     '- A ported entry is a starting point with the original\'s motion, not a finished shot: replace its sample text and colours with the reference\'s, and hold its sheet against the reference\'s frames.', ''];
   if (source) L.push('Ported entries come from the registry of [HyperFrames](https://github.com/heygen-com/hyperframes) at commit `' + source.commit + '` (Copyright 2026 HeyGen, Inc., Apache-2.0): ' + source.found + ' blocks, components and examples found, ' + source.ported + ' ported, ' + source.skipped + ' not ported (listed at the end with the reason). Each ported file names its source and the changes made.', '');
   const classes = [...new Set(catalogue.entries.map((e) => e.class))].sort((a, b) => Object.keys(CLASS_TITLES).indexOf(a) - Object.keys(CLASS_TITLES).indexOf(b));
@@ -431,7 +463,7 @@ const effectsPage = (catalogue, source) => {
     L.push('## ' + (CLASS_TITLES[c] ?? c), '', '| Name | What it shows | Seconds | Libraries | Parameters | Cues (seconds) |', '|---|---|---|---|---|---|');
     for (const e of catalogue.entries.filter((x) => x.class === c)) {
       const cell = (t) => String(t).replace(/\|/g, '/').replace(/\s+/g, ' ');
-      L.push('| `' + e.name + '` | ' + cell(e.about.length > 180 ? e.about.slice(0, 177) + '...' : e.about) + (e.placeholders ? ' *Stand-ins: ' + cell(e.placeholders) + '.*' : '') + ' | ' + e.seconds + ' | ' + (e.libraries.join(', ') || '-') + ' | ' + (e.params.slice(0, 8).join(', ') + (e.params.length > 8 ? ', +' + (e.params.length - 8) : '') || '-') + ' | ' + cell(cueText(e.cues)) + ' |');
+      L.push('| `' + e.name + '` | ' + cell(e.about.length > 180 ? e.about.slice(0, 177) + '...' : e.about) + (e.placeholders ? ' *Stand-ins: ' + cell(e.placeholders) + '.*' : '') + ' | ' + e.seconds + ' | ' + ([...e.libraries, ...(e.fonts?.length ? ['fonts: ' + e.fonts.join(', ')] : [])].join(', ') || '-') + ' | ' + (e.params.slice(0, 8).join(', ') + (e.params.length > 8 ? ', +' + (e.params.length - 8) : '') || '-') + ' | ' + cell(cueText(e.cues)) + ' |');
     }
     L.push('');
   }
@@ -443,6 +475,8 @@ const effectsPage = (catalogue, source) => {
   return L.join('\n');
 };
 
+/** The font roles a scene links from the project (../css/<role>.css). */
+const fontsOf = (html) => [...new Set([...html.matchAll(/<link\b[^>]*\bhref=["']\.\.\/css\/([a-z0-9-]+)\.css["']/gi)].map((m) => m[1]))];
 const librariesOf = (html) => [...new Set([...html.matchAll(/<script\b[^>]*\bsrc=["']\.\.\/lib\/([^"']+)["']/gi)].map((m) => ({ 'gsap.min.js': 'gsap', 'CustomEase.min.js': 'gsap-custom-ease', 'MotionPathPlugin.min.js': 'gsap-motion-path', 'popost-motion.js': 'motion', 'three.min.js': 'three', 'popost-screen.js': 'screen' })[m[1]]).filter(Boolean))];
 
 const scratchProject = async () => {
@@ -556,11 +590,16 @@ const main = async () => {
     const old = previous.entries.find((e) => e.name === name);
     entries.push({
       name, file: 'assets/video/examples/' + rel, class: params.class ?? old?.class ?? 'transition', about: params.about ?? '', seconds: seconds || old?.seconds || (Number(params.params?.find((p) => p.name === 'delay')?.default ?? 0) + Number(params.params?.find((p) => p.name === 'duration')?.default ?? 1) + 0.5),
-      libraries: librariesOf(html), params: (params.params ?? []).map((p) => p.name), cues: cues.length || measuredCues[name] ? cues : old?.cues ?? [],
+      libraries: librariesOf(html), ...(fontsOf(html).length ? { fonts: fontsOf(html) } : {}), params: (params.params ?? []).map((p) => p.name), cues: cues.length || measuredCues[name] ? cues : old?.cues ?? [],
       ...(origin ? { source: 'hyperframes:' + origin[1] + '/' + origin[2] } : {}), ...(params.placeholders ? { placeholders: params.placeholders } : stand ? { placeholders: stand } : {}), ...(params.tags ? { tags: params.tags } : {}),
     });
   }
-  const keptSkips = checkout && !flag('--catalogue-only') ? skipped : previous.skipped ?? [];
+  // --only ports a few items: the other items keep the reasons the last whole run gave, in the order a whole run lists them.
+  const KINDS = ['components', 'blocks', 'examples'];
+  const order = (x) => [KINDS.indexOf(x.source.replace(/^hyperframes:/, '').split('/')[0]), x.name];
+  const bySource = (a, b) => order(a)[0] - order(b)[0] || (order(a)[1] < order(b)[1] ? -1 : order(a)[1] > order(b)[1] ? 1 : 0);
+  const rerun = only ? [...(previous.skipped ?? []).filter((x) => !only.includes(x.name)), ...skipped].sort(bySource) : skipped;
+  const keptSkips = checkout && !flag('--catalogue-only') ? rerun : previous.skipped ?? [];
   if (source) { source.ported = entries.filter((e) => e.source).length; source.skipped = keptSkips.length; }
   const catalogue = { version: 1, ...(source ? { source } : {}), entries, skipped: keptSkips };
   await writeFile(path.join(examplesDir, 'catalogue.json'), JSON.stringify(catalogue, null, 1) + '\n');

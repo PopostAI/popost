@@ -11,8 +11,13 @@ it. This page is the whole contract.
 - `html, body` are exactly the canvas (for example 1280x720 CSS pixels), with no margin and `overflow: hidden`.
 - Everything is in the file or in the project: inline `<style>`, inline SVG, pictures and fonts by a path relative to
   the scene file (`../assets/logo.png`). Nothing comes from the network.
-- Chinese text: use the fonts of the machine by family name (`"Noto Sans CJK SC"`), or a font file of the project
-  with `@font-face`.
+- Fonts: a role of the Skill's font library (`popost font list`) drawn the same on every machine. Install it with
+  `popost video scene font <project> --roles latin-inter`, link it in the scene's `<head>` with the tag the command
+  prints (`<link rel="stylesheet" href="../css/latin-inter.css" />`) and name the family it prints. A ported entry of
+  the catalogue links its roles already; `scene example` prints the command for them, `scene check` when one is
+  missing.
+- Chinese text: a CJK role of the library (`cjk-sans`, `cjk-serif` ...) as above; otherwise the fonts of the machine
+  by family name (`"Noto Sans CJK SC"`), or a font file of the project with `@font-face`.
 
 ## Motion: the engine owns the clock
 
@@ -80,6 +85,7 @@ contract are in `video-motion.md`: **read it before writing the scene of any sho
 ```bash
 popost video scene library project --name motion    # lib/popost-motion.js: easings, springs, seeded randomness, effects, sound cues
 popost video scene library project --name three     # lib/three.min.js: three.js r147 for lit 3D, drawn from render(seconds)
+popost video scene font project --roles latin-inter  # css/latin-inter.css, fonts/latin-inter/: a font of the library (popost font list)
 popost video scene example --search "confetti"      # the effects catalogue (video-effects.md): several hundred ready scenes
 popost video scene cues project                     # every scene's sound cues in the video's time, without rendering
 ```

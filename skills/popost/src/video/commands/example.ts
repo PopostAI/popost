@@ -4,8 +4,10 @@
  * renders a sheet of its frames on its own, without a project (--sheet). Each prints one JSON document.
  */
 import { printJson } from '../../core/util';
+import { FontError } from '../../fonts/palette';
 import { ProjectError } from '../render/session';
 import { EXAMPLES, ExampleError, exampleFile, librariesOf, previewScene, readCatalogue, readExample, searchCatalogue, setExample } from '../scene/examples';
+import { fontCommand, fontRolesOf } from '../scene/fonts';
 import { LibraryError } from '../scene/library';
 import { command, userPath, VideoCommandError } from './shared';
 
@@ -42,7 +44,7 @@ export const sceneExample = command(
         const limit = args.number('limit') ?? 20;
         printJson(rt, {
           ok: true, search: words, total: found.length, shown: Math.min(limit, found.length),
-          found: found.slice(0, limit).map((e) => ({ name: e.name, class: e.class, about: e.about, seconds: e.seconds, libraries: e.libraries, params: e.params, cues: e.cues.map((x) => x.cue + '@' + x.at), ...(e.placeholders ? { placeholders: e.placeholders } : {}), ...(e.source ? { source: e.source } : {}) })),
+          found: found.slice(0, limit).map((e) => ({ name: e.name, class: e.class, about: e.about, seconds: e.seconds, libraries: e.libraries, ...(e.fonts?.length ? { fonts: e.fonts } : {}), params: e.params, cues: e.cues.map((x) => x.cue + '@' + x.at), ...(e.placeholders ? { placeholders: e.placeholders } : {}), ...(e.source ? { source: e.source } : {}) })),
           next: found.length ? 'popost video scene example <name> --sheet look/<name>.jpg shows one beside the reference\'s frames; --out project/scenes/shot-NN.html writes it (its libraries: popost video scene library <project> --name <library>)' : 'no entry has all these words: try fewer or other words (references/video-effects.md lists every entry by class)',
         });
         return 0;
@@ -68,18 +70,18 @@ export const sceneExample = command(
       if (out) await rt.fs.writeFile(userPath(rt, out), set.html);
       const entry = (await readCatalogue(rt)).entries.find((e) => e.name === name);
       const length = entry ? entry.seconds : (Number(set.values.delay) || 0) + (Number(set.values.duration) || 1) + 0.5;
-      const libraries = librariesOf(set.html);
+      const libraries = librariesOf(set.html), fonts = fontRolesOf(set.html);
       const drawn = sheet ? await previewScene(rt, { html: set.html, out: userPath(rt, sheet), seconds: args.number('seconds') ?? length, frames: args.number('frames') ?? 12, size }) : undefined;
       printJson(rt, {
         ok: true, example: name, about: ex.about, values: set.values, ...(out ? { file: out } : {}),
-        ...(libraries.length ? { libraries: libraries.map((l) => 'popost video scene library <project> --name ' + l) } : {}), ...(entry ? { cues: entry.cues, ...(entry.placeholders ? { placeholders: entry.placeholders } : {}) } : {}), ...(drawn ? { sheet, seconds: drawn.seconds, grid: [drawn.columns, drawn.rows] } : {}),
+        ...(libraries.length ? { libraries: libraries.map((l) => 'popost video scene library <project> --name ' + l) } : {}), ...(fonts.length ? { fonts: fontCommand('<project>', fonts) } : {}), ...(entry ? { cues: entry.cues, ...(entry.placeholders ? { placeholders: entry.placeholders } : {}) } : {}), ...(drawn ? { sheet, seconds: drawn.seconds, grid: [drawn.columns, drawn.rows] } : {}),
         ...(out || drawn ? {} : { params: ex.params }),
         next: drawn ? 'open ' + sheet + ' beside the reference\'s frames of the effect; change --set and render again until they agree' + (out ? '' : ', then add --out project/scenes/shot-NN.html')
           : out ? 'put the pictures of the two shots into its slots (or your own HTML into its two picture divs), then: popost video scene check <project>' : 'add --sheet look/' + name + '.jpg to see it, --out project/scenes/shot-NN.html to write it',
       });
       return 0;
     } catch (e) {
-      if (e instanceof ExampleError || e instanceof ProjectError || e instanceof LibraryError) throw new VideoCommandError(e.message);
+      if (e instanceof ExampleError || e instanceof ProjectError || e instanceof LibraryError || e instanceof FontError) throw new VideoCommandError(e.message);
       throw e;
     }
   },

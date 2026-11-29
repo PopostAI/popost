@@ -140,7 +140,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {"accent":"#0a84ff","pill_label":"selected"};
+    var vars = {"accent":"#0a84ff","start_x":20.5,"start_y":25.5,"end_x":57,"end_y":52,"pill_label":"selected"};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;
