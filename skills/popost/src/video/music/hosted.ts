@@ -22,13 +22,13 @@
  * runs or is ready. A track that takes long answers `running`: the job is read every 3 s, for at most 15 min.
  */
 import { sha256 } from '../../core/util';
-import { checkUrl, readCapped } from '../../providers/api';
 import { AmbiguousSubmitError, PopostApiError } from '../../providers/errors';
 import { projectTask } from '../../providers/task';
 import { sleep } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { connected, operationKeyOf, quoteMusicTrack, readMusic, startMusic, type Music, type MusicQuote } from '../hosted-api';
 import { runFfmpegOk } from '../media/ffmpeg';
+import { downloadPaid } from '../paid-download';
 import { audioSeconds } from '../voice/index';
 import { POLL_MS, waitAfter } from '../speech/hosted';
 import { ToolError } from '../tool';
@@ -203,10 +203,9 @@ export const musicPrice = async (rt: Runtime, o: MusicOrder): Promise<PriceItem[
   return [{ kind: 'music', what: (o.vocals ? 'music with vocals: ' : 'instrumental music: ') + clip(o.prompt) + (quote.model ? ' (' + quote.model + ')' : ''), credits: quote.credits, seconds: o.seconds }];
 };
 
+/** The paid track from its signed link, tried again after a failure on the way (paid-download.ts). */
 const download = async (rt: Runtime, url: string, out: string): Promise<string> => {
-  const response = await rt.fetch(checkUrl(url, 'music audio'));
-  if (!response.ok) throw new ToolError('The music could not be downloaded (HTTP ' + response.status + '). Run the same command again: the track is paid for and is not charged again.');
-  const bytes = await readCapped(response, MAX_BYTES);
+  const bytes = await downloadPaid(rt, url, { what: 'the music', again: 'Run the same command again: the track is paid for and is downloaded again without a new charge.', maxBytes: MAX_BYTES });
   // An MP3 starts with an ID3 tag or with a frame (eleven set bits).
   const id3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
   if (bytes.length < 128 || !(id3 || (bytes[0] === 0xff && ((bytes[1] ?? 0) & 0xe0) === 0xe0))) throw new ToolError('popost.ai did not return an MP3 for the music. Run the same command again: the track is paid for and is not charged again.');

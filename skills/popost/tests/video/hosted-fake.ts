@@ -77,6 +77,8 @@ export interface FakeOptions {
   speechWords?: unknown;
   /** Bytes served for every audio address (speech results, voice samples). */
   audio?: Uint8Array;
+  /** Downloads of an audio address (the first is 0) that fail: 'drop' drops the connection, a number is the HTTP status answered. */
+  audioFaults?: ('drop' | number | null)[];
   /** Credits a transcription of `seconds` costs. Default: one per started 10 s. */
   price?: (seconds: number) => number;
   /** The words a finished transcription has. */
@@ -139,7 +141,7 @@ export interface FakeOptions {
 export const droppedConnection = (): TypeError => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) });
 
 export const fakePlatform = (o: FakeOptions = {}) => {
-  const sent: Sent[] = [], puts: Put[] = [];
+  const sent: Sent[] = [], puts: Put[] = [], downloads: string[] = [];
   const voices = [MALE];
   const made = new Map<string, { id: string; done: boolean }>();
   type Job = { id: string; key: string; language?: string; uploaded?: Uint8Array; state: 'created' | 'running' | 'ready' | 'failed'; reads: number; charged: number; fails?: boolean };
@@ -215,6 +217,9 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     }
     if (url.origin === AUDIO) {
       expect(request.headers.get('authorization')).toBeNull();
+      const fault = o.audioFaults?.[downloads.push(request.url) - 1];
+      if (fault === 'drop') throw droppedConnection();
+      if (typeof fault === 'number') return new Response('<html>' + fault + '</html>', { status: fault, headers: { 'content-type': 'text/html' } });
       const asked = tracks.get(/\/music\/([^/]+)\.mp3$/.exec(url.pathname)?.[1] ?? '')?.seconds;
       const file = o.musicFile && asked !== undefined ? o.musicFile(asked) : o.music;
       if (url.pathname.endsWith('.mp3')) return new Response((file ?? mp3()) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'audio/mpeg' } });
@@ -348,5 +353,5 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     }
     throw new Error('Unexpected test request ' + request.method + ' ' + path);
   };
-  return { handler, sent, puts, voices, jobs, made, tracks, analyses, account, paths: () => sent.map((s) => s.method + ' ' + s.path) };
+  return { handler, sent, puts, downloads, voices, jobs, made, tracks, analyses, account, paths: () => sent.map((s) => s.method + ' ' + s.path) };
 };
