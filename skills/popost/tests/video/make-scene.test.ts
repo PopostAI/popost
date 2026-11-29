@@ -175,6 +175,26 @@ describe.skipIf(!ready)('scene bases: render (Chrome + ffmpeg)', () => {
     }
   });
 
+  it('lets a scene measure its layout while it loads, though its segment is not on screen yet', async () => {
+    // The scene reads an element's width once its fonts are ready, as a library that lays out text does at load.
+    const loading = page('<div id="ruler"></div><div id="bar"></div><script>document.fonts.ready.then(function () { document.getElementById("bar").style.width = document.getElementById("ruler").getBoundingClientRect().width + "px"; });</script>',
+      '#ruler{position:absolute;left:0;top:0;width:120px;height:4px}#bar{position:absolute;left:0;top:300px;height:10px;width:0;background:#ff00ff}');
+    const d = await projectDir('make-scene-load-measure-', project('scenes/loading.html'));
+    try {
+      await mkdir(path.join(d, 'scenes'));
+      await writeFile(path.join(d, 'scenes', 'loading.html'), loading);
+      const r = await openRenderer(rt, d);
+      try {
+        expect(pixelAt(await decodePng(await r.frame(3)), 100, 305), 'the red segment, nothing of the scene over it').toSatisfy((c: number[]) => isNear(c, [224, 16, 16]));
+        const img = await decodePng(await r.frame(40));
+        expect(pixelAt(img, 100, 305), 'bar 120 px wide').toSatisfy((c: number[]) => isNear(c, MAGENTA));
+        expect(pixelAt(img, 140, 305), 'and no wider').toSatisfy((c: number[]) => isNear(c, GROUND));
+      } finally { await r.close(); }
+    } finally {
+      await rm(d, { recursive: true, force: true });
+    }
+  });
+
   it('takes a timeline a scene hands over to its time, by either name, and rests when it is over', async () => {
     // No library: an object with pause, seek and duration, as a library's timeline has. The square travels 120 px in one second.
     const script = (how: string): string => '<script>var el = document.getElementById("box"); var paused = false; var tl = { pause: function () { paused = true; }, seek: function (s) { if (paused) el.style.transform = "translateX(" + Math.min(1, s) * 120 + "px)"; }, duration: function () { return 1; } }; ' + how + '</script>';

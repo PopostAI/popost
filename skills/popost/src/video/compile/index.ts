@@ -13,6 +13,8 @@ import { extractFootage, probeFootage, type FootageStats } from './footage';
 import { loadWords } from './words';
 import { checkSpeechLocks } from '../generate/speech-lock';
 import { clipMusicRecords, musicOverlap, soundRecords, speakingCuts, speechOverlap } from '../project/check-sound';
+import { fetchEffects, withEffectFiles } from '../sfx/project';
+import { effectLevels } from '../sfx/levels';
 
 export { compilePage } from './page';
 export { loadWords } from './words';
@@ -33,6 +35,8 @@ export interface BuildOptions {
   scale?: number;
   /** An immutable JSON snapshot, supplied by Studio exports. Assets still resolve against projectDir. */
   source?: unknown;
+  /** Fetch the effects of the catalogue the project names and does not have yet (render, preview, draft export). */
+  fetchEffects?: boolean;
 }
 
 /** shown: the file as the user's path names it, for the message. */
@@ -56,13 +60,18 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   if (read.problem) return { problems: [read.problem] };
   const parsed = parseProject(read.json);
   if (!parsed.project) return { problems: parsed.problems };
-  const [probed, words, files] = await Promise.all([probeFootage(rt, parsed.project, projectDir), loadWords(rt, parsed.project, projectDir), readProjectFiles(rt, parsed.project, projectDir)]);
-  const problems = [...parsed.problems, ...checkProject(parsed.project, { files, footage: probed.info, words })];
-  if (problems.some((p) => p.level === 'error')) return { problems, project: parsed.project };
-  const plain = resolve(parsed.project, probed.info, words);
-  problems.push(...await checkSpeechLocks(rt, rt.path.resolve(rt.cwd, projectDir), plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain), ...await clipMusicRecords(rt, rt.path.resolve(rt.cwd, projectDir), plain), ...await soundRecords(rt, rt.path.resolve(rt.cwd, projectDir), parsed.project));
-  if (problems.some(p => p.level === 'error')) return { problems, project: parsed.project };
+  const dir = rt.path.resolve(rt.cwd, projectDir);
+  // Effects named by their id in the catalogue: their files filled in, and fetched where the build is for playing.
+  const named = await withEffectFiles(rt, parsed.project);
+  const project = named.project;
+  const fetched = opts.fetchEffects && !named.problems.length ? await fetchEffects(rt, dir, project) : { problems: [] };
+  const [probed, words, files] = await Promise.all([probeFootage(rt, project, projectDir), loadWords(rt, project, projectDir), readProjectFiles(rt, project, projectDir)]);
+  const problems = [...parsed.problems, ...named.problems, ...fetched.problems, ...checkProject(project, { files, footage: probed.info, words })];
+  if (problems.some((p) => p.level === 'error')) return { problems, project };
+  const plain = resolve(project, probed.info, words);
+  problems.push(...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain));
+  if (problems.some(p => p.level === 'error')) return { problems, project };
   const shows = Object.keys(plain.footage ?? {}).length > 0;
   const { resolved, stats } = shows ? await extractFootage(rt, plain, projectDir, probed, { scale: opts.scale }) : { resolved: plain, stats: undefined };
-  return { html: await compilePage(resolved, opts), resolved, project: parsed.project, problems, ...(stats ? { footage: stats } : {}) };
+  return { html: await compilePage(resolved, opts), resolved, project, problems, ...(stats ? { footage: stats } : {}) };
 };

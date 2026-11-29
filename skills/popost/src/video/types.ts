@@ -81,6 +81,11 @@ export interface Material {
    * when. An audio track that plays this material makes its words addressable by phrase anchors and caption tracks.
    */
   words?: string;
+  /**
+   * Audio only: the id of a sound of the effects catalogue (popost video sfx list). Its file is "file", or
+   * assets/sfx/<id>.<ext> without one; render, preview and draft export fetch it when it is missing (sfx/project.ts).
+   */
+  effect?: string;
 }
 
 /** One token of a words file, as src/align writes it (AlignedToken). Frames from the start of the audio file. */

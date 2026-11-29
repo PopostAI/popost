@@ -94,6 +94,29 @@ const failedPictures = async (scene: SceneNode, doc: Document, src: string): Pro
 const loadScene = async (scene: SceneNode): Promise<void> => {
   const { frame } = scene;
   const src = scene.source ?? frame.getAttribute('src') ?? '';
+  const shown = layOut(frame);
+  try { await loadLaidOut(scene, src); } finally { shown(); }
+};
+
+/**
+ * Lays the scene's layer out while the scene loads, unseen (visibility hidden), when it is not displayed: a scene that
+ * measures its layout while it loads (its fonts ready, its script run) gets the real sizes instead of zeros. Returns
+ * what puts the layer back, unless a frame applied since has set the layer anew (applyLayer writes it whole).
+ */
+const layOut = (frame: HTMLIFrameElement): (() => void) => {
+  const layer = frame.parentElement;
+  if (!layer || layer.style.display !== 'none') return () => undefined;
+  layer.style.display = 'block';
+  layer.style.visibility = 'hidden';
+  return () => {
+    if (layer.style.visibility !== 'hidden') return;
+    layer.style.removeProperty('visibility');
+    layer.style.display = 'none';
+  };
+};
+
+const loadLaidOut = async (scene: SceneNode, src: string): Promise<void> => {
+  const { frame } = scene;
   await new Promise<void>((resolve) => {
     const loaded = () => {
       if (frame.contentDocument?.readyState !== 'complete' || frame.contentDocument.URL === 'about:blank') return;

@@ -8,7 +8,7 @@
 
 <p align="center">Instagram · YouTube · TikTok · X · Xiaohongshu · Douyin</p>
 
-<p align="center"><a href="#quick-start"><sub>Install the Skill</sub></a> &nbsp;·&nbsp; <a href="#video-examples"><sub>Video remakes</sub></a> &nbsp;·&nbsp; <a href="#carousel-examples"><sub>Carousel remakes</sub></a> &nbsp;·&nbsp; <a href="https://popost.ai">Try the web app</a> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a></p>
+<p align="center"><sub><a href="#quick-start">Install the Skill</a> &nbsp;·&nbsp; <a href="#video-examples">Video remakes</a> &nbsp;·&nbsp; <a href="#carousel-examples">Carousel remakes</a> &nbsp;·&nbsp; <a href="https://popost.ai">Try the web app</a> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a></sub></p>
 
 <p align="center">
   <a href="https://github.com/PopostAI/popost/stargazers"><img src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Star%20Popost" alt="GitHub Stars" height="18"></a>
@@ -31,9 +31,9 @@ The stylish grandmother becomes a boldly dressed grandfather. The calm lead and 
 **13,943,561 source video plays** · 10.04s
 
 <!-- video-case:08 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">Reference: stylish grandmother</th><th width="50%">Popost: boldly dressed grandfather</th></tr>
-<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" height="280" alt="Reference: stylish grandmother"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" height="280" alt="Popost: boldly dressed grandfather"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="320" alt="Reference: stylish grandmother"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="320" alt="Popost: boldly dressed grandfather"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the stylish grandmother with a boldly dressed white grandfather, calmly adjusting his outfit and handbag as two people behind him stare.
@@ -57,7 +57,7 @@ Popost is a social content remake and creation Skill. Give your agent a referenc
 **Just say what to change.** Your agent studies the reference’s hook, look, shot order, transitions, captions, and way of speaking, then makes it around your content. For carousels, it studies the cover, slide sequence, and layout.
 
 <table class="readme-types-table" width="100%">
-<tr><th>Type</th><th>Content category</th><th>What to tell your agent</th></tr>
+<tr><th>Type</th><th>Content category</th><th width="9999">What to tell your agent</th></tr>
 <tr><td rowspan="7" width="12%" align="center" valign="middle"><strong>Video</strong></td><td width="27%"><sub>Motion design</sub></td><td rowspan="7" width="61%" valign="middle"><sub>Use Popost to remake this with the same style, structure, and hook. My content: XX</sub></td></tr>
 <tr><td width="27%"><sub>AI presenters</sub></td></tr>
 <tr><td width="27%"><sub>Creative brand ads</sub></td></tr>
@@ -76,16 +76,11 @@ Popost is a social content remake and creation Skill. Give your agent a referenc
 
 ## Install once. Start with a link next time.
 
-Send these commands to Codex, Claude Code, or another Skill-compatible agent, or run them in your terminal. Install the current video-enabled version from `develop`:
+Send this instruction to Codex, Claude Code, or another Skill-compatible agent:
 
 <!-- install:start -->
-```bash
-git clone --branch develop --depth 1 https://github.com/PopostAI/popost.git
-cd popost
-npm ci
-npm run build:skill
-npm install -g ./skills/popost
-popost install
+```text
+npm install -g popost && popost install — help me install Popost and remake viral content.
 ```
 <!-- install:end -->
 
@@ -132,7 +127,7 @@ The commerce example is above; here are six more formats. Every pair includes th
 <!-- video-case:18 -->
 <table width="100%">
 <tr><th width="50%">Reference: CeraVe × sandworm</th><th width="50%">Popost: Colgate × dragon</th></tr>
-<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-49ede9a2eb46.webp" height="280" alt="Reference: CeraVe × sandworm"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-2ec7f68f6845.webp" height="280" alt="Popost: Colgate × dragon"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-49ede9a2eb46.webp" width="1000" alt="Reference: CeraVe × sandworm"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-2ec7f68f6845.webp" width="1000" alt="Popost: Colgate × dragon"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace CeraVe with Colgate and the sandworm keeper with a dragon dentist. He complains that one tooth takes forever to brush—then a dragon opens its mouth. Spoken in English.
@@ -148,7 +143,7 @@ The commerce example is above; here are six more formats. Every pair includes th
 <!-- video-case:22 -->
 <table width="100%">
 <tr><th width="50%">Reference: Grok Bot promo</th><th width="50%">Popost: social content remakes</th></tr>
-<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-e78159553174.webp" height="280" alt="Reference: Grok Bot promo"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-da6d707a4a28.webp" height="280" alt="Popost: social content remakes"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-e78159553174.webp" width="1000" alt="Reference: Grok Bot promo"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-da6d707a4a28.webp" width="1000" alt="Popost: social content remakes"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace Grok Bot with Popost. Three coworkers send Instagram, TikTok, and X links, and their AI agent remakes the posts for their own content.
@@ -162,9 +157,9 @@ The commerce example is above; here are six more formats. Every pair includes th
 **165,830 source X post views** · 43.60s
 
 <!-- video-case:14 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">Reference: vertical kinetic type</th><th width="50%">Popost: “Just five minutes”</th></tr>
-<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" height="280" alt="Reference: vertical kinetic type"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" height="280" alt="Popost: “Just five minutes”"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" width="320" alt="Reference: vertical kinetic type"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" width="320" alt="Popost: “Just five minutes”"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the copy to “Just five minutes”: five minutes become five hours, the clock turns into dark circles, and the last line is “I’ll go to bed early tomorrow.” Text in English.
@@ -178,9 +173,9 @@ The commerce example is above; here are six more formats. Every pair includes th
 **31,648 source X post views** · 17.80s
 
 <!-- video-case:17 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">Reference: AI double introduction</th><th width="50%">Popost: male fitness coach</th></tr>
-<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" height="280" alt="Reference: AI double introduction"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" height="280" alt="Popost: male fitness coach"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" width="320" alt="Reference: AI double introduction"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" width="320" alt="Popost: male fitness coach"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the woman with an American male fitness coach: “My face. My voice. But the me telling you to get up is still in bed.”
@@ -196,7 +191,7 @@ The commerce example is above; here are six more formats. Every pair includes th
 <!-- video-case:24 -->
 <table width="100%">
 <tr><th width="50%">Reference: Pixar Gatto trailer</th><th width="50%">Popost: a corgi’s debt adventure</th></tr>
-<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-850feb91e380.webp" height="280" alt="Reference: Pixar Gatto trailer"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-69e8d35e35cc.webp" height="280" alt="Popost: a corgi’s debt adventure"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-850feb91e380.webp" width="1000" alt="Reference: Pixar Gatto trailer"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-69e8d35e35cc.webp" width="1000" alt="Popost: a corgi’s debt adventure"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the black cat with a corgi who owes a pigeon gang 300 fries. The Venice chase becomes its adventure to repay the debt. Spoken in English.
@@ -212,7 +207,7 @@ The commerce example is above; here are six more formats. Every pair includes th
 <!-- video-case:04 -->
 <table width="100%">
 <tr><th width="50%">Reference: bold type and numbers</th><th width="50%">Popost: Clipcat commerce ideas</th></tr>
-<tr><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-fe26b789f431.webp" height="280" alt="Reference: bold type and numbers"></a></td><td align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-1355b60b3ec4.webp" height="280" alt="Popost: Clipcat commerce ideas"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-fe26b789f431.webp" width="1000" alt="Reference: bold type and numbers"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-1355b60b3ec4.webp" width="1000" alt="Popost: Clipcat commerce ideas"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the topic to Clipcat: 30,000+ real viral commerce videos, free prompts, and a way to remake an idea for your own product. Narrated in Chinese by a male voice.

@@ -12,7 +12,8 @@ import { scrub } from '../../providers/secrets';
 import type { Runtime } from '../../runtime';
 import { readUserJson } from '../../workflow/io';
 import { characterAnchor } from '../generate/character';
-import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest } from '../generate/index';
+import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport } from '../generate/index';
+import { sleep } from '../../providers/time';
 import type { Problem } from '../types';
 import { CONFIRM_EXIT, Wallet } from '../wallet';
 import { CREDIT_OPTIONS, ceilingOf } from './credits';
@@ -66,6 +67,44 @@ const budgeted = (generator: Generator, wallet: Wallet | undefined, approve: rea
   },
 });
 
+/** A generator whose sent clips are paid for when they are sent: what a pending clip charged comes off the budget then. */
+const payingPending = (generator: Generator, wallet: Wallet | undefined): Generator => ({
+  make: (kind, request, out, env) =>
+    generator.make(kind, request, out, env).catch((e: unknown) => {
+      if (e instanceof StillMaking) wallet?.pay(e.pending.chargedCredits ?? 0);
+      throw e;
+    }),
+});
+
+/** How often the clips being made are looked at again while materials waits for them. */
+const LOOK_AGAIN_MS = 15_000;
+/** How long materials waits for clips without --no-wait (POPOST_GEN_WAIT_MIN, as the generator). */
+const waitLimitMs = (rt: Runtime): number => (Number(rt.env.POPOST_GEN_WAIT_MIN) > 0 ? Number(rt.env.POPOST_GEN_WAIT_MIN) : 30) * 60_000;
+
+const PENDING_NEXT =
+  'The clips are being made on popost.ai, all at once (a few minutes each) and paid for. Go on with the steps that do not need them (scenes, captions, the voice-over, the music, the timeline with the clips\' places), then run this same command again to pick them up before they are placed or rendered: nothing is paid twice. Clips queued after another are sent once that one is there.';
+
+/**
+ * Runs the list once (submitOnly: every clip that can be sent is sent, none is waited for) or, without noWait, again
+ * every LOOK_AGAIN_MS until no clip is being made, so that the clips are made at the same time, not one after another.
+ * What the runs made and charged is added up.
+ */
+const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait: boolean): Promise<MaterialsReport> => {
+  let r = await once();
+  const made = new Set(r.materials.filter((m) => m.made).map((m) => m.file));
+  let charged = r.chargedCredits;
+  const deadline = rt.now().getTime() + waitLimitMs(rt);
+  while (!noWait && r.materials.some((m) => m.pending || m.queued) && rt.now().getTime() < deadline) {
+    const [making, queued] = [r.materials.filter((m) => m.pending).length, r.materials.filter((m) => m.queued).length];
+    rt.stderr(making + ' clip' + (making === 1 ? '' : 's') + ' being made on popost.ai' + (queued ? ', ' + queued + ' queued after them' : '') + '\n');
+    await sleep(rt, LOOK_AGAIN_MS);
+    r = await once();
+    for (const m of r.materials) if (m.made) made.add(m.file);
+    charged += r.chargedCredits;
+  }
+  return { ...r, chargedCredits: charged, materials: r.materials.map((m) => (made.has(m.file) && !m.made && !m.error ? { ...m, made: true } : m)) };
+};
+
 const UNPLANNED_NEXT =
   'Nothing was charged for these clips: they are not among the clips the user agreed to (a new clip, a regeneration or variant, or a changed request), and generated video is the expensive item. Show the user each clip, why it is needed and its price; only after a yes, run the same command again with --approve-unplanned <key> for each clip they approved.';
 const PRICE_NEXT =
@@ -100,6 +139,7 @@ export const materials = command(
       { flag: '--character', metavar: 'ID', help: 'a character of your popost.ai character library as the anchor: its picture is downloaded into the project and every clip keeps that person' },
       ...CREDIT_OPTIONS,
       { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'the user said yes to this clip, which is not among the agreed clips (its key is in confirm.clip of exit code 3); repeat it for each' },
+      { flag: '--no-wait', kind: 'flag', help: 'send every clip that can be sent and return at once: they are made on popost.ai at the same time while you do the other steps; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
     ],
   },
   async (args, rt) => {
@@ -123,19 +163,26 @@ export const materials = command(
     if (!generator) throw new VideoCommandError('No generator is configured: set POPOST_GEN_CMD to a tool of yours (skills/popost/tools/video/ has examples), or to "popost video generate" (popost.ai, paid in credits), or use --check.');
     const picture = image !== undefined ? await givenAnchor(rt, dir, image) : character !== undefined ? await characterOf(rt, dir, character) : undefined;
     const wallet = max !== undefined ? new Wallet(max) : undefined;
-    const r = await makeMaterials(rt, {
-      requests, dir, generator: budgeted(generator, wallet, args.list('approve-unplanned')), plan: wallet !== undefined,
+    const noWait = args.flag('no-wait');
+    const musicTrack = await hasMusicTrack(rt, dir);
+    const r = await allRuns(rt, () => makeMaterials(rt, {
+      requests, dir, generator: payingPending(budgeted(generator, wallet, args.list('approve-unplanned')), wallet), plan: wallet !== undefined, submitOnly: true,
       // The template's beats give spoken lines their times; a video with a music track of its own gets clips without music.
-      ...(times ? { times } : {}), ...(modes ? { modes } : {}), music: await hasMusicTrack(rt, dir),
+      ...(times ? { times } : {}), ...(modes ? { modes } : {}), music: musicTrack,
       ...(off ? { anchor: false } : args.flag('anchor') ? { anchor: true } : {}), ...(picture ? { picture } : {}),
       // A clip takes minutes: a person watching sees which one, on stderr; stdout keeps the one JSON document.
       onStep: (file, done, total) => rt.stderr(file + ' (' + (done + 1) + '/' + total + ')\n'),
-    });
+    }), noWait);
     const agree = toAgree(r.materials, r.clipMusic);
     printJson(rt, {
       ok: errorsIn(r.problems) === 0, dir, notes: rt.path.join(dir, NOTES),
-      made: r.materials.filter((m) => m.made).length, kept: r.materials.filter((m) => !m.made && !m.error && !m.waiting).length, failed: r.materials.filter((m) => m.error && !m.confirm).length,
+      made: r.materials.filter((m) => m.made).length, kept: r.materials.filter((m) => !m.made && !m.error && !m.waiting && !m.pending && !m.queued).length, failed: r.materials.filter((m) => m.error && !m.confirm).length,
       ...(r.materials.some((m) => m.waiting) ? { waiting: r.materials.filter((m) => m.waiting).length } : {}),
+      ...(r.materials.some((m) => m.pending || m.queued) ? {
+        pending: r.materials.filter((m) => m.pending).map((m) => ({ file: m.file, ...(m.task ? { task: m.task } : {}) })),
+        ...(r.materials.some((m) => m.queued) ? { queued: r.materials.filter((m) => m.queued).map((m) => ({ file: m.file, after: m.waitsFor })) } : {}),
+        ...(agree ? {} : { next: PENDING_NEXT }),
+      } : {}),
       credits: r.credits, chargedCredits: r.chargedCredits, ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
       materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...groupingAdvice(requests)],
     });

@@ -23,14 +23,15 @@
 // (default 2: drawing waits on the browser more than it computes). --propose file: for every entry whose cues are not
 // all on their change, the cues it should have (proposeCues) as { name: { cues, moved, removed } }; saved as
 // tools/video/hyperframes-cues.json, port-hyperframes.mjs writes them into the ported scenes. --curves file: the
-// curves. Run it under the machine's lock for heavy jobs.
+// curves. --level N: the grey levels a pixel must change by to count as moved (default 6); --faint N: a fainter change
+// that counts where it covers a large share of the frame (default 2; 0 turns it off): a slow dissolve or flash. Run it under the machine's lock for heavy jobs.
 import { writeFile, readFile } from 'node:fs/promises';
 import { createDiskRuntime } from '../../src/testing/disk';
 import { runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { openSession } from '../../src/video/render/session';
 import { librariesOf, readCatalogue, readExample, setExample } from '../../src/video/scene/examples';
 import { addLibrary } from '../../src/video/scene/library';
-import { curvesOfGrey, judgeCues, proposeCues, type CueVerdict, type Proposal } from './cue-curve';
+import { curvesOfGrey, FAINT_LEVEL, judgeCues, LEVEL, proposeCues, seenCurves, type CueVerdict, type Proposal } from './cue-curve';
 
 const FPS = 30, BATCH = 8, SCALE = 0.5, LEAD = 6;
 /** The curve is measured on the frames shrunk to this size (by area): a 640x360 drawing, four pixels to one. */
@@ -42,6 +43,13 @@ const rt = await createDiskRuntime();
 const arg = (name: string): string | undefined => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
 const cat = await readCatalogue(rt);
 const only = process.argv[2] ? process.argv[2].split(',') : undefined;
+/** The grey levels a pixel must change by to count as moved (--level, default cue-curve.ts LEVEL), and a faint change over a large area (--faint, default FAINT_LEVEL; 0: none): to compare thresholds on kept frames. */
+const level = Number(arg('--level') ?? LEVEL), faintLevel = Number(arg('--faint') ?? FAINT_LEVEL);
+/** The curves the cues are judged on (seenCurves), from grey frames. */
+const curvesOfRaw = (raw: Uint8Array): { d: number[]; fresh: number[] } => {
+  const strong = curvesOfGrey(raw, GREY[0], GREY[1], level);
+  return faintLevel > 0 ? seenCurves(strong, curvesOfGrey(raw, GREY[0], GREY[1], faintLevel)) : strong;
+};
 const given = arg('--cues') ? (JSON.parse(await readFile(arg('--cues') as string, 'utf8')) as Record<string, { at: number; cue: string; gain: number }[]>) : undefined;
 const entries = cat.entries.filter((e) => (!only || only.includes(e.name)) && (given ? given[e.name] : e.cues.length));
 
@@ -49,7 +57,7 @@ const entries = cat.entries.filter((e) => (!only || only.includes(e.name)) && (g
 const curvesOf = async (dir: string, n: number, keep?: string): Promise<{ d: number[]; fresh: number[] }> => {
   const raw = (await runFfmpegOk(rt, ['-loglevel', 'error', '-framerate', String(FPS), '-start_number', '0', '-i', rt.path.join(dir, 'f%05d.png'), '-frames:v', String(n), '-vf', 'scale=' + GREY.join(':') + ':flags=area,format=gray', '-f', 'rawvideo', '-'])).stdout as Buffer;
   if (keep) await writeFile(keep, raw);
-  return curvesOfGrey(raw, GREY[0], GREY[1]);
+  return curvesOfRaw(raw);
 };
 
 const out: Record<string, CueVerdict[]> = {};
@@ -68,7 +76,7 @@ const fromGrey = async (dir: string): Promise<void> => {
   for (const e of entries) {
     const raw = await readFile(rt.path.join(dir, e.name + '.gray')).catch(() => undefined);
     if (!raw) { out[e.name] = [{ cue: 'error', at: 0, frame: 0, offsetFrames: 0, verdict: 'error', note: 'no kept frames' }]; continue; }
-    const { d, fresh } = curvesOfGrey(raw, GREY[0], GREY[1]);
+    const { d, fresh } = curvesOfRaw(raw);
     judge(e.name, d, fresh, cuesOf(e.name));
   }
 };

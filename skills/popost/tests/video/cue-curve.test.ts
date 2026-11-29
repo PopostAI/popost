@@ -3,7 +3,7 @@
  * change curve, how far a sound cue sits from it, and what the check proposes for a misplaced cue.
  */
 import { describe, expect, it } from 'vitest';
-import { changesOf, curvesOfGrey, judgeCues, proposeCues } from '../../tools/video/cue-curve';
+import { changesOf, curvesOfGrey, FAINT_LEVEL, judgeCues, LEVEL, proposeCues, seenCurves } from '../../tools/video/cue-curve';
 
 /** A curve of n frames, quiet but for the values given at their frames. */
 const curve = (n: number, at: Record<number, number>): number[] => Array.from({ length: n }, (_v, f) => at[f] ?? 0);
@@ -26,6 +26,38 @@ describe('the change curve', () => {
     expect(d[4]).toBeGreaterThan(d[3] as number);
     expect(fresh[4]).toBeCloseTo(6 / (w * h), 5);
     expect(fresh[3]).toBe(0);
+  });
+
+  /** Frames of a flat grey picture in which a box brightens from frame 8 on, by step(f) grey levels on frame f. */
+  const ramp = (box: [number, number, number, number], step: (f: number) => number): Uint8Array => {
+    const w = 320, h = 180, frames = 30, raw = new Uint8Array(w * h * frames).fill(40), [x0, y0, bw, bh] = box;
+    let level = 40;
+    for (let f = 8; f < frames; f++) {
+      level += step(f);
+      for (let y = y0; y < y0 + bh; y++) raw.fill(level, f * w * h + y * w + x0, f * w * h + y * w + x0 + bw);
+    }
+    return raw;
+  };
+  const seen = (raw: Uint8Array) => seenCurves(curvesOfGrey(raw, 320, 180, LEVEL), curvesOfGrey(raw, 320, 180, FAINT_LEVEL));
+
+  it('sees a slow change over a large area start, as a dissolve or a flash through white does', () => {
+    // A 100 x 60 box (10% of the frame) brightens by 3 levels a frame from frame 8: under LEVEL, over FAINT_LEVEL.
+    const raw = ramp([110, 60, 100, 60], () => 3);
+    expect(curvesOfGrey(raw, 320, 180).d.some((v) => v > 0)).toBe(false);
+    const { d, fresh } = seen(raw);
+    expect(d[7]).toBe(0);
+    expect(d[8]).toBeCloseTo(6000 / (320 * 180), 5);
+    expect(judgeCues(d, [{ at: 8 / 30, cue: 'whoosh' }], 30, fresh)[0]?.verdict).toBe('ok');
+    // Faster from frame 14 (7 levels a frame), it passes LEVEL there: its pixels are not new, they have moved for frames.
+    const raw2 = ramp([110, 60, 100, 60], (f) => (f < 14 ? 3 : 7));
+    expect(curvesOfGrey(raw2, 320, 180).fresh[14]).toBeGreaterThan(0);
+    expect(seen(raw2).fresh[14]).toBe(0);
+  });
+
+  it('does not count a faint change over a small area: the edge of a card easing out of rest', () => {
+    // A 100 x 2 strip (0.3% of the frame) brightening by 3 levels a frame is not yet seen.
+    const { d } = seen(ramp([110, 60, 100, 2], () => 3));
+    expect(d.every((v) => v === 0)).toBe(true);
   });
 });
 

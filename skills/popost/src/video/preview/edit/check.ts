@@ -10,17 +10,19 @@ import { probeFootage } from '../../compile/footage';
 import { checkProject, readProjectFiles } from '../../project/check';
 import { parseProject } from '../../project/schema';
 import { resolve } from '../../timeline/resolve';
+import { withEffectFiles } from '../../sfx/project';
 import type { Problem } from '../../types';
 
 /** Everything check finds in the JSON of a project, errors and warnings, as "popost video check" reports them. */
 export const checkJson = async (rt: Runtime, json: unknown, dir: string): Promise<Problem[]> => {
   const parsed = parseProject(json);
   if (!parsed.project) return parsed.problems;
-  const [probed, words, files] = await Promise.all([probeFootage(rt, parsed.project, dir), loadWords(rt, parsed.project, dir), readProjectFiles(rt, parsed.project, dir)]);
-  const problems = [...parsed.problems, ...checkProject(parsed.project, { files, footage: probed.info, words })];
+  const { project, problems: named } = await withEffectFiles(rt, parsed.project);
+  const [probed, words, files] = await Promise.all([probeFootage(rt, project, dir), loadWords(rt, project, dir), readProjectFiles(rt, project, dir)]);
+  const problems = [...parsed.problems, ...named, ...checkProject(project, { files, footage: probed.info, words })];
   if (problems.some((p) => p.level === 'error')) return problems;
   try {
-    resolve(parsed.project, probed.info, words);
+    resolve(project, probed.info, words);
     return problems;
   } catch (e) {
     return [...problems, { level: 'error', at: '(root)', message: 'Building the timeline failed: ' + (e instanceof Error ? e.message : String(e)), fix: 'Undo this edit; run "popost video check" and report the failure if check passes.' }];

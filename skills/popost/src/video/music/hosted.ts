@@ -61,6 +61,8 @@ export interface MusicOrder {
   out: string;
   /** The video's length in seconds: a longer track is cut to it with a fade-out (it does not change the order). */
   fit?: number;
+  /** Send the order and return while the track is being made (pending); the same order later picks it up. */
+  noWait?: boolean;
 }
 
 interface Receipt {
@@ -242,11 +244,21 @@ export const fitTrack = async (rt: Runtime, file: string, seconds: number): Prom
 };
 
 /** seconds: of the file written. track: the track as it came, when it was longer and was cut here (its length and the fade). */
-export interface MadeMusic { seconds: number; chargedCredits: number; /** The track was paid for by an earlier run. */ kept?: true; track?: { seconds: number; fadeOut: number } }
+export interface MadeMusic {
+  seconds: number;
+  chargedCredits: number;
+  /** The track was paid for by an earlier run. */
+  kept?: true;
+  track?: { seconds: number; fadeOut: number };
+  /** noWait: the order was sent (and paid for) and the track is still being made; job is its id on the platform. */
+  pending?: true;
+  job?: string;
+}
 
 /**
  * The track of this order in o.out. Paid for before: the file that is there, or the same track downloaded again, for
- * nothing. Otherwise it is quoted, held against what is left in `wallet`, made, waited for and downloaded.
+ * nothing. Otherwise it is quoted, held against what is left in `wallet`, made, waited for and downloaded; with
+ * o.noWait a track still being made once the order is sent comes back pending, and the same order later picks it up.
  */
 export const makeMusic = async (rt: Runtime, o: MusicOrder, wallet: Wallet): Promise<MadeMusic> => {
   let receipt = await receiptOf(rt, o);
@@ -261,6 +273,11 @@ export const makeMusic = async (rt: Runtime, o: MusicOrder, wallet: Wallet): Pro
       receipt = { ...receipt, id: job.id };
       await keep(rt, o.out, receipt);
     }
+  }
+  if (o.noWait && job.state === 'running') {
+    if (paidBefore) return { seconds: o.seconds, chargedCredits: 0, pending: true, job: job.id };
+    wallet.pay(job.chargedCredits);
+    return { seconds: o.seconds, chargedCredits: job.chargedCredits, pending: true, job: job.id };
   }
   job = await untilDone(rt, job);
   if (job.state === 'failed') return failed(rt, o.out, receipt, job);

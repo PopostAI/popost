@@ -41,11 +41,20 @@ const ROW_GAP = 0.4;
 /** Cues heard at the hit of their change, not at its start. */
 export const PEAK_CUES = new Set(['impact', 'pop']);
 
+/** A pixel moved when its grey level changed by more than this from one frame to the next. */
+export const LEVEL = 6;
+/**
+ * A slow, smooth change (a dissolve, a flash through white, a rack focus) moves its pixels by 2 or 3 levels a frame,
+ * under LEVEL: such a faint change counts where it covers at least FAINT_AREA of the frame. A small faint change (the
+ * edge of a card easing out of rest, under a pixel a frame) is not yet seen, and does not count.
+ */
+export const FAINT_LEVEL = 2, FAINT_AREA = 0.02;
+
 /**
  * The curves of grey frames (w x h bytes each, one after another): d, the share of pixels that moved by more than
  * level; fresh, the share that moved where no pixel within FRESH_GROW moved in the FRESH_BACK steps before.
  */
-export const curvesOfGrey = (raw: Uint8Array, w: number, h: number, level = 6): { d: number[]; fresh: number[] } => {
+export const curvesOfGrey = (raw: Uint8Array, w: number, h: number, level = LEVEL): { d: number[]; fresh: number[] } => {
   const size = w * h, n = Math.floor(raw.length / size), d = [0], fresh = [0];
   let recent: Uint8Array[] = [];
   for (let f = 1; f < n; f++) {
@@ -60,6 +69,20 @@ export const curvesOfGrey = (raw: Uint8Array, w: number, h: number, level = 6): 
     fresh.push(newCount / size);
   }
   return { d, fresh };
+};
+
+/**
+ * The curves the cues are judged on: each frame's share moved by LEVEL, or by FAINT_LEVEL where that covers FAINT_AREA;
+ * new pixels by LEVEL, but by FAINT_LEVEL while a large faint change runs (pixels a dissolve has been moving for frames
+ * are not new where they pass LEVEL).
+ */
+export const seenCurves = (strong: { d: readonly number[]; fresh: readonly number[] }, faint: { d: readonly number[]; fresh: readonly number[] }): { d: number[]; fresh: number[] } => {
+  const large = (f: number): boolean => (faint.d[f] ?? 0) >= FAINT_AREA;
+  const running = (f: number): boolean => Array.from({ length: FRESH_BACK + 1 }, (_v, k) => f - k).some((g) => g >= 1 && large(g));
+  return {
+    d: strong.d.map((v, f) => Math.max(v, large(f) ? (faint.d[f] as number) : 0)),
+    fresh: strong.fresh.map((v, f) => (running(f) ? (faint.fresh[f] ?? 0) : v)),
+  };
 };
 
 const at = (v: readonly number[], f: number): number => v[f] ?? 0;

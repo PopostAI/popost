@@ -51,6 +51,7 @@ export const MaterialSchema = z.object({
   prompt: z.string().optional(),
   note: z.string().optional(),
   words: z.string().min(1).optional(),
+  effect: z.string().min(1).optional(),
 });
 
 export const TransitionSchema = z.object({

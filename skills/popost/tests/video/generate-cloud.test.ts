@@ -48,6 +48,26 @@ describe('popost video generate video', () => {
     expect(waited).toEqual([10_000, 10_000]);
   });
 
+
+  it('with --no-wait sends the clip and returns at once (exit code 4, pending); the same command later downloads it without paying again', async () => {
+    const { rt, stub, waited } = await scene({ POPOST_GEN_MAX_CREDITS: '60' });
+    const req = await request(rt, { prompt: 'a desk by a window', seconds: 5 });
+    const first = await generate(rt, 'video', req, '/work/out.mp4', '--no-wait');
+    expect(first.code).toBe(4);
+    expect(first.data).toEqual({ pending: { task: 'vt_1', state: 'queued', chargedCredits: 25 } });
+    expect(oneLine(first.stderr)).toContain('Run the same command again later');
+    expect(waited).toEqual([]);
+    expect(await rt.fs.stat('/work/out.mp4')).toBeNull();
+    // POPOST_GEN_NO_WAIT=1 is the same as --no-wait: still being made, nothing new is sent or charged.
+    const again = await generate({ ...rt, env: { ...rt.env, POPOST_GEN_NO_WAIT: '1' } }, 'video', req, '/work/out.mp4');
+    expect(again.code).toBe(4);
+    expect(again.data).toMatchObject({ pending: { task: 'vt_1', chargedCredits: 0 } });
+    const done = await generate(rt, 'video', req, '/work/out.mp4');
+    expect(done.code).toBe(0);
+    expect(done.data).toMatchObject({ chargedCredits: 0 });
+    expect(await rt.fs.readFile('/work/out.mp4')).toEqual(CLIP);
+    expect(stub.calls('POST', '/videos/generations')).toHaveLength(1);
+  });
   it('answers a request for the price only with the price, inside a budget and with --yes too, and makes nothing', async () => {
     const { rt, stub, api } = await scene({ POPOST_GEN_MAX_CREDITS: '100' });
     const req = await request(rt, { prompt: 'a desk', seconds: 5, images: ['/work/product.png'], priceOnly: true });

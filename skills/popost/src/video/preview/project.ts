@@ -148,7 +148,7 @@ const pageOf = async (resolved: Resolved | undefined, problems: Problem[], dir: 
 
 /** buildPage, with an unexpected failure (a bug, not a problem of the project) reported as a problem instead of a 500. */
 const safeBuild = (rt: Runtime, dir: string): Promise<BuiltPage> =>
-  buildPage(rt, dir).catch((e: unknown): BuiltPage => ({
+  buildPage(rt, dir, { fetchEffects: true }).catch((e: unknown): BuiltPage => ({
     problems: [{ level: 'error', at: '(root)', message: 'Building the page failed: ' + (e instanceof Error ? e.message : String(e)), fix: 'Run "popost video check ' + dir + '" and report the failure if check passes.' }],
   }));
 

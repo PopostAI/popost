@@ -12,7 +12,8 @@
  * not one of the agreed clips is "unplanned": ConfirmNeeded with reason "unplanned", whatever the budget, until the
  * user approved it on its own (--approve-unplanned <key>). Then POST /videos/generations with the quote and an idempotency key
  * derived from the request, GET /videos/generations?id= every 10 s until the task ends, and the clip is downloaded
- * from the signed link of the task. Model and resolution come from the environment (POPOST_VIDEO_MODEL,
+ * from the signed link of the task. With --no-wait (POPOST_GEN_NO_WAIT=1, which materials sets) a clip that is not done
+ * once it is sent is reported as pending (StillMaking, exit code 4), and the same call later downloads it. Model and resolution come from the environment (POPOST_VIDEO_MODEL,
  * POPOST_VIDEO_RESOLUTION), never from the request; unset, the platform chooses.
  *
  * A retry never pays twice. What was sent for a request (its uploads, its quote, its task) is kept in a small record in
@@ -32,7 +33,7 @@ import { sleep, timeoutSignal } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { readWav } from '../media/wav';
 import { clipStanding, projectOf, recordClip, shortWhat, type ClipGate, type UnplannedClip } from './approved';
-import { ConfirmNeeded, type GenerateKind, type GenerateRequest, type PriceToConfirm } from './index';
+import { ConfirmNeeded, StillMaking, type GenerateKind, type GenerateRequest, type PriceToConfirm } from './index';
 
 /** A failure of the generator, with the exit code it ends with (1: refused or failed; 2: the request or the setup needs fixing). */
 export class GenerateError extends Error {
@@ -53,6 +54,8 @@ export interface CloudSettings {
   readonly maxCredits?: number;
   /** POPOST_GEN_WAIT_MIN: how long a clip is waited for. */
   readonly waitMinutes: number;
+  /** --no-wait or POPOST_GEN_NO_WAIT=1: a clip that is not done once it is sent is reported as pending (StillMaking). */
+  readonly noWait?: boolean;
   /** --yes: the user has agreed to the price. */
   readonly yes: boolean;
   /** Where the agreement of the clip is looked for (approved.ts); project undefined: the folders above the output file. */
@@ -64,6 +67,7 @@ export interface CloudSettings {
 /** What the command line adds to the environment: --confirm --max-credits N, --yes, --approve-unplanned, --project. */
 export interface CloudFlags {
   readonly yes: boolean;
+  readonly noWait?: boolean;
   readonly maxCredits?: number;
   readonly approve?: readonly string[];
   readonly project?: string;
@@ -109,6 +113,7 @@ export const cloudSettings = (rt: Runtime, flags: CloudFlags): CloudSettings => 
     maxCredits: flags.maxCredits ?? numberSetting(rt, 'POPOST_GEN_MAX_CREDITS', '60'),
     waitMinutes: numberSetting(rt, 'POPOST_GEN_WAIT_MIN', '30') || DEFAULT_WAIT_MIN,
     yes: flags.yes,
+    ...(flags.noWait || setting(rt, 'POPOST_GEN_NO_WAIT') === '1' ? { noWait: true } : {}),
     gate: { ...(project ? { project } : {}), ...(file ? { file } : {}), ...(planned ? { planned } : {}), approve: [...(flags.approve ?? []), ...keysOf(setting(rt, 'POPOST_GEN_APPROVE'))] },
     ...(what?.trim() ? { what: what.trim() } : {}),
   };
@@ -226,6 +231,8 @@ interface Sent {
   readonly uploads: Readonly<Record<string, Upload>>;
   readonly quote?: Quote;
   readonly taskId?: string;
+  /** The task whose failure (or expiry) a call has already reported: the next call makes a new attempt. */
+  readonly told?: string;
 }
 
 const recordFile = (rt: Runtime, key: string): string => rt.path.join(defaultTaskDir(rt), 'videos', key + '.json');
@@ -523,6 +530,12 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
   const file = recordFile(rt, key);
   let sent = await readRecord(rt, file, key);
   let task = sent.taskId ? await findTask(client, sent.taskId) : undefined;
+  // A clip sent without waiting (noWait) that failed meanwhile is reported once, by the call that finds it out, as a
+  // waiting call reports it; only the call after that makes a new attempt.
+  if (task && sent.taskId && sent.told !== sent.taskId && (task.status === 'failed' || task.status === 'expired')) {
+    await save(rt, file, { ...sent, told: sent.taskId });
+    throw ended(task);
+  }
   if (sent.taskId && (!task || task.status === 'failed' || task.status === 'expired')) {
     // That attempt is over and nothing more comes of it: the next one has a key of its own.
     sent = { key, attempt: sent.attempt + 1, uploads: sent.uploads };
@@ -541,8 +554,14 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
     };
     task = await submit(rt, client, s, { request, seconds, refs, file, silent, onPaid, ...(unplanned ? { unplanned } : {}) }, sent);
   }
+  // Sent and paid for, and not done yet: told as pending, and picked up by the same call later.
+  if (s.noWait && !ENDED.includes(task.status))
+    throw new StillMaking({ task: task.id, state: task.status, chargedCredits: charged }, 'The clip is being made on popost.ai (task ' + task.id + ', ' + task.status + '); it takes a few minutes. Run the same command again later to pick it up: it is not paid twice.');
   const done = await waitFor(rt, client, task, s.waitMinutes);
-  if (done.status !== 'succeeded') throw ended(done);
+  if (done.status !== 'succeeded') {
+    await save(rt, file, { ...(await readRecord(rt, file, key)), told: done.id });
+    throw ended(done);
+  }
   await fetchClip(rt, client, done, out);
   return { ...(typeof done.credits === 'number' ? { credits: done.credits } : {}), chargedCredits: charged, key };
 };

@@ -7,7 +7,10 @@
  * (references and frames as paths; frames never together with references; "audio": false asks for a clip without a
  * sound track, which a generator may ignore: materials takes the track out of a silent clip that still has one); on
  * success it prints one JSON line, { "credits"?: number }. A command that wants the user to agree to a price first
- * makes nothing, charges nothing, prints { "confirm": { "credits": n, ... } } and exits with 3 (ConfirmNeeded). Such a
+ * makes nothing, charges nothing, prints { "confirm": { "credits": n, ... } } and exits with 3 (ConfirmNeeded). With
+ * POPOST_GEN_NO_WAIT=1 in its environment a command may send the request and return before the file is made: it
+ * prints { "pending": { "task"?, "state"?, "chargedCredits"? } } and exits with 4 (StillMaking); the same call later
+ * picks the file up, without paying again (a command that does not know POPOST_GEN_NO_WAIT waits, as before). Such a
  * command answers a request with "priceOnly": true the same way whatever budget it has: only the price is wanted.
  * `popost video generate` is such a command on popost.ai (cloud.ts); skills/popost/tools/video/ has examples of tools
  * of your own. Which model runs, at what resolution and under what spending limit is the command's business (and its
@@ -103,6 +106,23 @@ export class ConfirmNeeded extends Error {
 /** The exit code of a generator that asks for the user's agreement to a price. */
 export const CONFIRM_EXIT = 3;
 
+/** What a generator says of a request it sent and that is still being made: its task, how it stands, what this call charged. */
+export interface Pending { task?: string; state?: string; chargedCredits?: number }
+
+/** The request was sent and is paid for; the file is still being made. The same call later picks it up without a new charge. */
+export class StillMaking extends Error {
+  override name = 'StillMaking';
+  constructor(
+    readonly pending: Pending,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The exit code of a generator that sent the request and returned before the file was made (POPOST_GEN_NO_WAIT=1). */
+export const PENDING_EXIT = 4;
+
 /** What a generator says it made: what the file cost and, when it says so, what this call charged and the request key. */
 export interface Made { credits?: number; chargedCredits?: number; key?: string }
 
@@ -130,6 +150,7 @@ const lastObject = (stdout: string): Record<string, unknown> => {
 };
 
 const isPrice = (value: unknown): value is PriceToConfirm => value !== null && typeof value === 'object' && typeof (value as { credits?: unknown }).credits === 'number';
+const isPending = (value: unknown): value is Pending => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The generator behind POPOST_GEN_CMD, or undefined when it is not set. It runs its command through `rt`. */
 export const commandGenerator = (rt: Runtime): Generator | undefined => {
@@ -144,6 +165,7 @@ export const commandGenerator = (rt: Runtime): Generator | undefined => {
         const said = lastObject(r.stdout);
         const why = r.stderr.trim().split('\n').slice(-2).join(' | ');
         if (r.code === CONFIRM_EXIT && isPrice(said.confirm)) throw new ConfirmNeeded(said.confirm, why || 'It costs ' + said.confirm.credits + ' credits and needs the user\'s agreement first; nothing was charged.');
+        if (r.code === PENDING_EXIT && isPending(said.pending)) throw new StillMaking(said.pending, why || 'It is still being made.');
         if (r.code !== 0) throw new Error(why || 'The generator exited with ' + r.code + '.');
         const count = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
         const [credits, chargedCredits] = [count(said.credits), count(said.chargedCredits)];
@@ -176,7 +198,11 @@ export interface MaterialRequest extends GenerateRequest {
 }
 
 /** motionAmount: how much a clip's picture moves (measure/amount.ts), to hold against the reference shot it is for. */
-export interface MadeMaterial { file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm }
+/**
+ * pending: sent and paid for, still being made (submitOnly); task is its task on the platform. queued: not sent yet,
+ * because what it starts from (waitsFor) is still being made; a later run sends it.
+ */
+export interface MadeMaterial { file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
 /**
  * toConfirm: the prices the user has to agree to before the files that wait for them are made. anchor: the picture the
  * clips got as a reference, and where it came from. A material with waiting was not made because the anchor clip is
@@ -469,7 +495,7 @@ const afterFailure = (message: string): string =>
  * to (approved.ts). o.plan (materials --confirm): the clips of
  * this list become the agreed clips when the project has none yet.
  */
-export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; times?: BeatTimes; music?: boolean; modes?: ModeContext; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
+export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; times?: BeatTimes; music?: boolean; modes?: ModeContext; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
   const replication = await materialReplicationProblems(rt, o.dir, o.requests);
   if (replication.problems.some(p => p.level === 'error')) return { materials: [], credits: 0, chargedCredits: 0, problems: replication.problems };
   if (replication.forbidNewSpeech) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + ' Do not add dialogue, voice-over, spoken narration or lip-synced speech. Preserve the requested music, effects and ambience; absence of narration does not mean silence.' })) };
@@ -540,7 +566,7 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
   const source: AnchorSource | undefined = o.picture ? (o.picture.person ? 'character' : 'image') : fromClip ? 'clip' : undefined;
   let picture: string | undefined = o.picture?.file;
   /** The clips that were asked for and are not there: failed (or waiting themselves), or priced and waiting for the user. */
-  const absent = new Map<string, 'failed' | 'priced'>();
+  const absent = new Map<string, 'failed' | 'priced' | 'pending'>();
   for (const [i, original] of order.entries()) {
     const cast = locked.get(original.file);
     const voice = voices.get(original.file);
@@ -590,6 +616,13 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
         materials.push({ ...entry, waiting: true, waitsFor: failed });
         continue;
       }
+      // What it starts from is still being made: it is sent by a later run, once that file is there.
+      const making = needs.find((f) => absent.get(f) === 'pending');
+      if (making) {
+        absent.set(asked.file, 'pending');
+        materials.push({ ...entry, queued: true, waitsFor: making });
+        continue;
+      }
       const priced = needs.find((f) => absent.get(f) === 'priced');
       const priceOnly = priced !== undefined;
       await rt.fs.mkdir(rt.path.dirname(target));
@@ -604,7 +637,7 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
         const request: GenerateRequest = { prompt: r.prompt + (sent ? speechPrompt(sent) : '') + tail, ...(mode === 'silent' ? { audio: false as const } : {}), ...(r.seconds ? { seconds: r.seconds } : {}), ...(r.aspect ? { aspect: r.aspect } : {}), ...references, ...frames, ...(priceOnly ? { priceOnly: true as const } : {}) };
         // The project (its task, for pictures too) and, for a clip, which agreed clip it is.
         // POPOST_GEN_WHAT: the clip in the request's own words, for the agreed list and the user (not the sentences added here).
-        const agreement: Record<string, string> = { POPOST_GEN_PROJECT: o.dir, ...(kind === 'video' ? { POPOST_GEN_FILE: original.file, POPOST_GEN_REQUEST: requestHash(rt, original), POPOST_GEN_WHAT: original.prompt } : {}) };
+        const agreement: Record<string, string> = { POPOST_GEN_PROJECT: o.dir, ...(kind === 'video' ? { POPOST_GEN_FILE: original.file, POPOST_GEN_REQUEST: requestHash(rt, original), POPOST_GEN_WHAT: original.prompt } : {}), ...(o.submitOnly ? { POPOST_GEN_NO_WAIT: '1' } : {}) };
         const made = await o.generator.make(kind, request, partial, agreement);
         const charged = made.chargedCredits ?? made.credits;
         if(made.credits!==undefined)entry={...entry,credits:made.credits};
@@ -622,6 +655,12 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
       } catch (e) {
         await rt.fs.rm(partial);
         for(const ext of ['.speech.wav','.speech.json'])await rt.fs.rm(partial+ext);
+        if (e instanceof StillMaking) {
+          absent.set(asked.file, 'pending');
+          const charged = e.pending.chargedCredits;
+          materials.push({ ...entry, pending: true, ...(e.pending.task ? { task: e.pending.task } : {}), ...(charged !== undefined ? { chargedCredits: charged } : {}) });
+          continue;
+        }
         absent.set(asked.file, e instanceof ConfirmNeeded ? 'priced' : 'failed');
         materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced } : {}) });
         continue;
@@ -656,7 +695,7 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
         : error(m.file, 'It was not made: it costs ' + m.confirm.credits + ' credits, and the user has not agreed to that price. Nothing was charged.', 'Show the user the price (confirm has the total). Only after they agree, or when it fits what is left of the agreed budget, run again with --confirm --max-credits N.')
       : error(m.file, 'It could not be made: ' + m.error, afterFailure(m.error ?? '') + (source && m.file !== anchorFile && takesAnchor(o.requests.find((r) => r.file === m.file) as MaterialRequest) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : '')),
   );
-  const held = materials.filter((m) => m.waiting && !m.confirm).map((m) =>
+  const held = materials.filter((m) => m.waiting && !m.confirm && !m.queued).map((m) =>
     error(m.file, 'It was not sent: it waits for ' + m.waitsFor + ' (' + why(m) + '), and that clip is not there' + (materials.some((x) => x.file === m.waitsFor && !x.error && !x.waiting) ? ' as a file a frame can be read from' : '') + '. Nothing was charged for it.',
       'Get ' + m.waitsFor + ' made first (its own problem says how; a file no frame can be read from is deleted and made again), then run the command again.' + (m.waitsFor === anchorFile ? ' --no-anchor makes the clips now, without a shared picture.' : '')));
   const loose = materials.filter((m) => m.unanchored).map((m) => warning(m.file, 'It was made without ' + (o.requests.some((r) => r.file === m.file && r.continues) ? 'the frame it should start from' : 'the anchor picture') + ': the generator was asked for its price only ("priceOnly": true in the request) while ' + m.waitsFor + ' waited for the user\'s agreement, and made the clip.', 'Look at it beside the other clips; when it does not match them, delete the file and run the command again once ' + m.waitsFor + ' exists.'));

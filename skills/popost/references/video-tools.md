@@ -204,6 +204,7 @@ alone), what it cost, and that the user can swap or remove `assets/music.mp3` in
 ```bash
 popost video music quote --video reference.mp4                 # or --seconds N, or --project project; free
 popost video music make --project project --prompt "<genre, mood, tempo, instruments>" --out project/assets/music.mp3 --confirm --max-credits <left>
+# --no-wait: send it and go on; the same command again picks the track up ("pending" until it is there), not charged twice
 ```
 
 - `quote` prints `{ "ok": true, "available": true, "seconds", "credits", "model"?, "maxTrackSeconds"? }`: the tier
@@ -236,10 +237,26 @@ popost video music make --project project --prompt "<genre, mood, tempo, instrum
   after the track was made keeps it.
 - `popost usage` lists the track under the video's task as an item of kind `music`, with its `seconds`.
 
+## Sound effects
+
+Free sound effects (CC0) come from the Skill's catalogue, not from the reference: `popost video sfx list` finds them by
+cue name, `popost video sfx get <id> <project>` brings one in with its record, and a material that names an effect
+by id is fetched at render. Nothing is paid. How to choose, place and level them: `video-sfx.md`.
+
 ## Generated clips
 
 `popost video materials requests.json --out project --template template --confirm --max-credits <left>` makes the clips and
-pictures of a list through the generator (`POPOST_GEN_CMD`), one after another; `--check` only reads the list.
+pictures of a list through the generator (`POPOST_GEN_CMD`); `--check` only reads the list. The clips are sent all at
+once and made on popost.ai at the same time (a clip that starts from another, or takes a frame of the anchor clip, is
+sent once that one is there); without `--no-wait` the command waits until they are all there.
+
+**Do not wait for generation.** A clip takes minutes, the music about one. Right after the user agreed to the plan
+and its price, send the clips with `--no-wait` and the music with `music make ... --no-wait`, then do the steps that
+do not need them (scenes, captions, the voice-over, the timeline with the clips' places). `--no-wait` returns at once
+with `pending` (the files being made, paid for when sent) and `queued` (the files sent once what they start from is
+there). Run the same command again (with the same options) before the clips are placed or rendered: it picks up what is
+ready, sends what was queued, and says what is still being made; nothing is paid twice. Pictures are made while the
+command runs (about a minute each).
 `--template` gives the lines people say their times (below) and holds the list to the template's on-camera beats. A file
 that exists is never made again, so running it twice costs once, and what each file shows goes to
 `project/materials.json`. Paid generation follows the money rule ("Paying for popost.ai") and the agreed clips ("The
@@ -474,7 +491,10 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `describe`: `leftOut` lists on-screen text or speech | The reader or transcriber is not set up (no account connected and no tool of the user's own), `--no-speech` was given, or the transcription failed (`because` says which): the template has no caption or spoken beats, and the speech kind is `unknown`, so the video gets no voice-over. A failed transcription: run the same command again. Otherwise go on; look at the pictures. `toAdd` says how to add it (`popost auth login` first). |
 | `template save`: the speech kind is unconfirmed | `popost video speech-kind show ref`, open the pictures, then `popost video speech-kind confirm ref` with a kind for every phrase (video.md, step 1). |
 | `template check` or `template fill`: the reference has no narration | Leave the voice out, as the fix says. `--voice-asked "<the user's words>"` only when the user asked for a narration. |
-| `"sound"` or an audio track has no record of where it came from | A sound is a file the user gave (`popost video music own`) or generated music the user agreed to. Remove anything else; never mix a narration by hand or take sound from the reference. |
+| `"sound"` or an audio track has no record of where it came from | A sound is a file the user gave (`popost video music own`) or generated music the user agreed to; an effect comes from `sfx get` or `sfx place`. Remove anything else; never mix a narration by hand or take sound from the reference. |
+| `sfx place`: `Nothing placed: the reading of the reference says it has no sound effects` (or nobody listened) | That is the rule (R5): deliver without effects and say so in the notes. `--asked "<the user's words>"` only when the user asked for effects. `no reading of its sound was found`: add `--reading ref`. |
+| `check`: an effect is heard over a spoken line, jumps out of the video, or `effects start between` | Write the `"gain"` the fix names, or delete the effect; `sfx place --density low` thins them all. After a fill, `sfx place` again (video.md, step 6). |
+| `render`: `The effect "..." could not be downloaded` | No network and the sound was never fetched on this machine: connect and render again, or delete its `sfx` tracks and say so in the notes. |
 | An on-camera beat is said by no clip | Make the clip of that shot with `speech.lines` naming the beat ("Lines a person says"). When it costs more than is left, stop and tell the user the price. |
 | A paid command ends with exit code 3 and `confirm` | Nothing was made or charged. Within what is left of the agreed budget: run it again with `--confirm --max-credits <left>`. Above it, or the scope changed: show the user `confirm` and ask. `"reason": "unplanned"`: "The built-in generator". |
 | `describe`: `while decoding frames for the sheets`, `Error initializing filters`, `Cannot allocate memory` on a longer reference | Earlier video test builds made a deeply nested FFmpeg selection expression. Update to a build with balanced frame selection, rebuild the matching CLI, and retry the same reference. This error alone does not prove missing dependencies or insufficient physical memory. |

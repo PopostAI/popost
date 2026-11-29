@@ -56,7 +56,7 @@ const cached = async (rt: Runtime, file: string, make: (temporary: string) => Pr
 
 /** Render reusable segments locally; the native installer copies them into the editor's permanent draft folder. */
 export const prepareDraft = async (rt: Runtime, dir: string, source: Project): Promise<PreparedDraft> => {
-  const built = await buildPage(rt, dir, { source }), r = built.resolved;
+  const built = await buildPage(rt, dir, { source, fetchEffects: true }), r = built.resolved;
   if (!r || built.problems.some(p => p.level === 'error')) throw new Error(built.problems.map(p => p.message).join('\n'));
   const hash = await draftSourceHash(rt, dir, source), directory = rt.path.join(dir, '.studio', 'drafts', hash.slice(0, 16));
   const visual = rt.path.join(directory, 'visual.mp4');

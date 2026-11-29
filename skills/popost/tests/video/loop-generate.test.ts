@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { anchorIndex, anchorSentence, checkRequests, commandGenerator, ConfirmNeeded, lastFrameFile, makeMaterials, type Generator, type GenerateRequest } from '../../src/video/generate/index';
+import { anchorIndex, anchorSentence, checkRequests, commandGenerator, ConfirmNeeded, lastFrameFile, makeMaterials, StillMaking, type Generator, type GenerateRequest } from '../../src/video/generate/index';
 import { createDiskRuntime } from '../../src/testing/disk';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { soundTail } from '../../src/video/sound/modes';
@@ -160,6 +160,37 @@ describe('generate: shared product continuity', () => {
     expect([none.problems, none.anchor]).toEqual([[], undefined]);
     expect(plain.map((q) => q.prompt)).toEqual(requests.slice(0, 3).map((q) => q.prompt + AMB));
     expect(existsSync(path.join(off, 'assets', 'anchor.jpg'))).toBe(false);
+  });
+
+  it.skipIf(!ffmpeg)('sends the clips without waiting for them (submitOnly): those still being made are pending, those that start from one are queued, and later runs pick them up', async () => {
+    const sentOnce = new Set<string>();
+    const envs: (Readonly<Record<string, string>> | undefined)[] = [];
+    const generator: Generator = {
+      make: async (kind, _request, out, env) => {
+        envs.push(env);
+        if (kind !== 'video') { await writeFile(out, 'picture'); return { credits: 20 }; }
+        const file = path.basename(out).split('.')[0] ?? out;
+        if (!sentOnce.has(file)) { sentOnce.add(file); throw new StillMaking({ task: 'vt-' + file, state: 'queued', chargedCredits: 45 }, 'still being made'); }
+        await runFfmpegOk(rt, ['-y', '-f', 'lavfi', '-i', 'testsrc=size=90x160:rate=30:duration=1', '-pix_fmt', 'yuv420p', out]);
+        return { credits: 45, chargedCredits: 0 };
+      },
+    };
+    const dir = path.join(root, 'no-wait');
+    await mkdir(path.join(dir, 'assets'), { recursive: true });
+    await writeFile(path.join(dir, 'assets', 'product.png'), 'p');
+    const state = (r: Awaited<ReturnType<typeof makeMaterials>>) => r.materials.map((m) => [m.file, m.made ? 'made' : m.pending ? 'pending' : m.queued ? 'queued:' + m.waitsFor : 'kept']);
+    const first = await makeMaterials(rt, { requests, dir, generator, submitOnly: true });
+    expect(first.problems).toEqual([]);
+    expect(state(first)).toEqual([['assets/gen-02.mp4', 'pending'], ['assets/gen-01.mp4', 'queued:assets/gen-02.mp4'], ['assets/gen-03.mp4', 'queued:assets/gen-02.mp4'], ['assets/logo.png', 'made']]);
+    expect(first.materials[0]).toMatchObject({ task: 'vt-gen-02', chargedCredits: 45 });
+    expect(first.chargedCredits).toBe(45 + 20);
+    expect(envs.every((e) => e?.POPOST_GEN_NO_WAIT === '1')).toBe(true);
+    // The anchor clip is there now: the two that start from it are sent, at once.
+    const second = await makeMaterials(rt, { requests, dir, generator, submitOnly: true });
+    expect(state(second)).toEqual([['assets/gen-02.mp4', 'made'], ['assets/gen-01.mp4', 'pending'], ['assets/gen-03.mp4', 'pending'], ['assets/logo.png', 'kept']]);
+    expect(second.anchor).toEqual({ picture: 'assets/anchor.jpg', from: 'clip' });
+    const third = await makeMaterials(rt, { requests, dir, generator, submitOnly: true });
+    expect([third.problems, state(third).map(([, s]) => s)]).toEqual([[], ['kept', 'made', 'made', 'kept']]);
   });
 
   it('asks only for what a clip shares with the picture, so a clip of a product alone gets no person', () => {
