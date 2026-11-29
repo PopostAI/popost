@@ -151,10 +151,10 @@ const filesOf = (it: Item, side: Side): Partial<Record<Kind, string>> => {
   const video = relDir(it) + '/' + side + '.mp4', strip = relDir(it) + '/' + side + '-strip.webp';
   return existsSync(path.join(outDir, video)) && existsSync(path.join(outDir, strip)) ? { [side]: video, [side === 'ours' ? 'oursStrip' : 'originalStrip']: strip } : {};
 };
-/** Takes over what a record says of an item: its length (unported), and every side whose key it still has. */
-const recall = (it: Item, r: Record_ | undefined, fresh: Partial<Record<Side, string>>): Side[] => {
+/** Takes over what a record says of an item: its length (unported), and every side whose key it still has (--force: none). */
+const recall = (it: Item, r: Record_ | undefined, fresh: Partial<Record<Side, string>>, redraw = force): Side[] => {
   if (!r) return [];
-  const kept = (['ours', 'original'] as const).filter((side) => !force && fresh[side] !== undefined && r.keys[side] === fresh[side] && (!r.drawn[side] || Object.keys(filesOf(it, side)).length));
+  const kept = (['ours', 'original'] as const).filter((side) => !redraw && fresh[side] !== undefined && r.keys[side] === fresh[side] && (!r.drawn[side] || Object.keys(filesOf(it, side)).length));
   for (const side of kept) { it.keys[side] = r.keys[side]; it.notes[side] = r.notes[side] ?? []; Object.assign(it.files, filesOf(it, side)); }
   if (it.status === 'unported' && kept.includes('original') && r.strip?.length === STRIP) Object.assign(it, { seconds: r.seconds, frames: r.frames, strip: r.strip });
   if (kept.length === 2 || (kept.length === 1 && it.status !== 'ported')) it.diff = r.diff;
@@ -436,7 +436,7 @@ for (const it of items) {
   if (!chosen.includes(it)) {
     const r = await readRecord(it);
     if (!r) continue;
-    recall(it, r, r.keys);
+    recall(it, r, r.keys, false);
   } else if (!existsSync(recordFile(it))) continue;
   const note = [...it.notes.ours, ...it.notes.original];
   listed.push({
