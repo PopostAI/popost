@@ -12,7 +12,31 @@ export const nativeFootage = (doc: Document, r: Resolved) => {
   };
   r.segments.forEach(s => { if (s.base.kind === 'video') add('[data-segment="' + CSS.escape(s.id) + '"]', s.base.play); });
   r.items.forEach(it => { if (it.play) add('[data-item="' + CSS.escape(it.id) + '"]', it.play); });
+  const prepare = (clip: Clip, frame: number): void => {
+    if (clip.video) return;
+    const source = r.footage?.[clip.play.material], parent = clip.img.parentElement;
+    if (!source || !parent) return;
+    const video = doc.createElement('video');
+    video.muted = true; video.playsInline = true; video.preload = 'auto'; video.hidden = true;
+    video.style.display = 'none'; video.dataset.previewVideo = clip.play.material;
+    const time = sourceFrame(clip.play, source, r.canvas.fps, Math.max(frame, clip.play.start)) / source.fps;
+    video.addEventListener('loadedmetadata', () => {
+      if (video.paused && video.isConnected) video.currentTime = time;
+    }, { once: true });
+    video.src = '/project/' + source.src.split('/').map(encodeURIComponent).join('/');
+    parent.append(video); clip.video = video;
+  };
+  const release = (clip: Clip): void => {
+    clip.video?.pause(); clip.video?.removeAttribute('src'); clip.video?.load(); clip.video?.remove();
+    clip.video = undefined; clip.active = false; clip.img.style.visibility = '';
+  };
   const sync = (frame: number, playing: boolean, speed: number): void => {
+    // Bound decoder and network use: visible layers plus the next two clips, including their in-point seeks.
+    const next = clips.filter(c => c.play.start > frame).sort((a, b) => a.play.start - b.play.start).slice(0, 2);
+    for (const clip of clips) {
+      if (next.includes(clip) || clip.img.parentElement?.style.display !== 'none') prepare(clip, frame);
+      else if (clip.video) release(clip);
+    }
     for (const clip of clips) {
       const source = r.footage?.[clip.play.material];
       const parent = clip.img.parentElement;
@@ -24,12 +48,7 @@ export const nativeFootage = (doc: Document, r: Resolved) => {
         continue;
       }
       if (!source || !parent) continue;
-      const video = clip.video ?? doc.createElement('video');
-      if (!clip.video) {
-        video.src = '/project/' + source.src.split('/').map(encodeURIComponent).join('/'); video.muted = true; video.playsInline = true; video.preload = 'auto';
-        video.dataset.previewVideo = clip.play.material;
-        parent.append(video); clip.video = video;
-      }
+      const video = clip.video!;
       video.hidden = false;
       video.style.cssText = clip.img.style.cssText + ';position:absolute;inset:0;pointer-events:none;';
       clip.img.style.visibility = video.readyState >= 2 ? 'hidden' : '';
@@ -37,12 +56,13 @@ export const nativeFootage = (doc: Document, r: Resolved) => {
       const time = sourceFrame(clip.play, source, r.canvas.fps, frame) / source.fps;
       const rate = speed * clip.play.speed;
       video.playbackRate = Math.max(.0625, Math.min(16, rate));
-      if (!clip.active || (!video.seeking && Math.abs(video.currentTime - time) > .25)) video.currentTime = time;
+      const tolerance = clip.active ? .25 : 1 / source.fps;
+      if (!video.seeking && Math.abs(video.currentTime - time) > tolerance) video.currentTime = time;
       const held = frame < clip.play.start || time >= (source.frames - 1) / source.fps;
       if (held) video.pause();
       else if (video.paused) void video.play().catch(() => undefined);
       clip.active = true;
     }
   };
-  return { sync, dispose: (): void => { for (const c of clips) { c.video?.pause(); c.video?.removeAttribute('src'); c.video?.remove(); c.img.style.visibility = ''; } } };
+  return { sync, dispose: (): void => { clips.forEach(release); } };
 };
