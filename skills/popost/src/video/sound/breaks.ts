@@ -8,7 +8,9 @@
  * more under the median level of the BREAK_AROUND_SECONDS before and after them. Not a break: anything in the first or
  * last BREAK_EDGE_SECONDS (intro, outro), anything outside the music the listener heard (its sections, when it gave
  * them), a quiet stretch longer than DIP_MAX_SECONDS, and a kind of break that comes more often than once every
- * BREAK_RARE_SECONDS (the gaps between the notes of a sparse music, the pauses of a voice over a quiet bed).
+ * BREAK_RARE_SECONDS (the gaps between the notes of a sparse music, the pauses of a voice over a quiet bed). In a
+ * reference with speech (the listener heard some, or a confirmed speech kind other than none) only silences count: a
+ * pause of the voice over a quiet bed is a dip too, so dips are left out and counted (dipsUnderSpeech).
  */
 import { SILENCE_DB, type SoundMeasure } from './measure';
 
@@ -30,8 +32,17 @@ export const BREAK_EDGE_SECONDS = 0.5;
 /** Breaks are rare: a kind of break that comes more often than once every this many seconds is the texture of the sound. */
 export const BREAK_RARE_SECONDS = 3;
 
-/** What the reading says of the music: whether a listener heard it, and its sections when the listener gave them. */
-export interface HeardMusic { music: string; sections?: readonly { from: number; to: number }[] }
+/**
+ * What the reading says of the music: whether a listener heard it, its sections when the listener gave them, and
+ * whether the reference has speech (then dips are not breaks).
+ */
+export interface HeardMusic { music: string; sections?: readonly { from: number; to: number }[]; speech?: boolean }
+
+/** The breaks of a reading, and the dips left out of them because the reference has speech. */
+export interface BreaksRead { breaks: MusicBreak[]; dipsUnderSpeech: number }
+
+/** Whether speech kinds say the reference has speech: any kind other than none (unknown is no answer). */
+export const speaks = (kinds: readonly string[] | undefined): boolean => (kinds ?? []).some((k) => k !== 'none' && k !== 'unknown');
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -86,18 +97,22 @@ const rare = (list: readonly MusicBreak[], [start, end]: [number, number]): Musi
 const overlaps = (b: MusicBreak, spans: readonly [number, number][]): boolean => spans.some(([a, z]) => Math.min(z, b.to) > Math.max(a, b.from));
 
 /**
- * The music breaks of a reference, in time order: none unless a listener heard music (music "yes"). measured may be
- * partial (a reading written by hand): what is missing gives no break.
+ * The music breaks of a reference, in time order: none unless a listener heard music (music "yes"); only silences,
+ * with the dips counted apart, when it has speech. measured may be partial (a reading written by hand): what is
+ * missing gives no break.
  */
-export const musicBreaksOf = (measured: Partial<SoundMeasure> | undefined, heard: HeardMusic): MusicBreak[] => {
+export const readMusicBreaks = (measured: Partial<SoundMeasure> | undefined, heard: HeardMusic): BreaksRead => {
   const seconds = measured?.seconds ?? 0, db = measured?.level?.db ?? [], step = measured?.level?.step ?? 0.5;
-  if (heard.music !== 'yes' || !(seconds > 2 * BREAK_EDGE_SECONDS) || !(step > 0)) return [];
+  if (heard.music !== 'yes' || !(seconds > 2 * BREAK_EDGE_SECONDS) || !(step > 0)) return { breaks: [], dipsUnderSpeech: 0 };
   const n = Math.max(1, Math.round(BREAK_AROUND_SECONDS / step)), span = musicSpan(seconds, heard.sections);
   const silences = measured?.silences ?? [];
   const quiet = rare(silenceBreaks(silences, db, step, n), span);
   const dips = rare(dipBreaks(db, step, n, seconds).filter((d) => !overlaps(d, silences)), span);
-  return [...quiet, ...dips].sort((a, b) => a.from - b.from);
+  if (heard.speech) return { breaks: quiet, dipsUnderSpeech: dips.length };
+  return { breaks: [...quiet, ...dips].sort((a, b) => a.from - b.from), dipsUnderSpeech: 0 };
 };
+
+export const musicBreaksOf = (measured: Partial<SoundMeasure> | undefined, heard: HeardMusic): MusicBreak[] => readMusicBreaks(measured, heard).breaks;
 
 const s1 = (v: number): string => v.toFixed(1);
 
@@ -108,6 +123,17 @@ export const breaksSaid = (breaks: readonly MusicBreak[]): string =>
 /** The sentence of the default plan about the breaks. */
 export const breaksSentence = (breaks: readonly MusicBreak[]): string =>
   'Music: the reference\'s music stops at ' + breaksSaid(breaks) + '; the bed stops there too (its "gaps"), unless the user wants it to play straight through (popost video music plan --breaks none).';
+
+/** Why dips were left out: the reference has speech. */
+export const speechNote = (dips: number): string =>
+  (dips === 1 ? '1 dip of its level is' : dips + ' dips of its level are') + ' not taken for music breaks, because the reference has speech and a pause of the voice over a quiet bed looks the same; only full silences count';
+
+/** What the default plan says of the breaks and of the dips left out under speech; undefined when there is neither. */
+export const breaksSays = (breaks: readonly MusicBreak[], dipsUnderSpeech = 0): string | undefined => {
+  const note = dipsUnderSpeech > 0 ? speechNote(dipsUnderSpeech) : '';
+  if (breaks.length) return breaksSentence(breaks) + (note ? ' ' + note.charAt(0).toUpperCase() + note.slice(1) + '.' : '');
+  return note ? 'Music: ' + note + ', and the reference has none: the bed plays straight through.' : undefined;
+};
 
 /**
  * The gaps of the re-make's bed for these breaks (seconds of the reference), in seconds of the video. map: the re-flow

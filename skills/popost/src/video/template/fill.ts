@@ -24,6 +24,7 @@ import { AUDIO_FILE, fillReplicationProblems, readAudio } from '../replication/p
 import { copyReplicationSoundEvidence, REFERENCE_SOUND_RECEIPT } from '../replication/audio-provenance';
 import { copyObservedSpeech } from '../replication/speech-observed';
 import { breaksToFollow } from '../music/provenance';
+import { factsUnderSpeech } from '../sound/reading';
 
 /** The voice track of a spoken fill, relative to the project directory. */
 export const VOICE_FILE = 'assets/voice.m4a';
@@ -143,7 +144,8 @@ export const fillPackage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<Fil
   // What the clips really said, when speech-check measured it: their lines' captions follow it.
   const heard = dialogue.length ? await heardShifts(rt, o.fill, o.outDir) : {};
   // The reference's music breaks the bed follows (the music plan's, else the template's reading): gaps on the music track.
-  const musicBreaks = o.fill.sound ? await breaksToFollow(rt, o.outDir, pkg.template.sound?.musicBreaks) : [];
+  const reading = pkg.template.sound ? factsUnderSpeech(pkg.template.sound, pkg.template.speech?.kinds) : undefined;
+  const musicBreaks = o.fill.sound ? await breaksToFollow(rt, o.outDir, reading?.musicBreaks) : [];
   const input = { measure: inputs.measure, ...(inputs.text ? { text: inputs.text } : {}), ...(inputs.beats ? { beats: inputs.beats } : {}), ...(pace ? { pace } : {}), plan: o.fill, ...(dialogue.length ? { dialogue } : {}), ...(Object.keys(heard).length ? { heard } : {}), ...(musicBreaks.length ? { musicBreaks } : {}) };
   const transcriber = commandTranscriber(rt, o.wallet);
   const spoken = pre.speaker ? await speakRetarget(rt, { input, outDir: o.outDir, speaker: pre.speaker, ...(transcriber ? { transcriber } : {}), ...(o.hold ? { hold: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) }) : undefined;

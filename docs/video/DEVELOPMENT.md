@@ -203,7 +203,9 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   (`sound/breaks.ts`, `facts.musicBreaks`), recorded with a bed in `music-plan.json` (`breaks`, or `breaksOff` from
   `--breaks none`), written by `template fill` as `gaps` of the music track (`gapsOf`, moved by the re-flow's map),
   resolved into `Duck.gaps` (`withGaps`: silence, linear fades of 80 ms before and 40 ms after, the render's gain
-  taken every 64 samples) and held against the plan by `musicBreakGaps`.
+  taken every 64 samples) and held against the plan by `musicBreakGaps`. With speech (the listener's, or a confirmed
+  speech kind other than none: `factsUnderSpeech`, applied by describe, template save, the music plan and the fill)
+  only silences are breaks; the dips are counted in `dipsUnderSpeech` and the plan says why.
 - R3, the mode of a clip's sound: `sound/modes.ts` (`SOUND_MODES` in `types.ts`; the request's `"sound"`, the
   timeline's `"soundMode"`, the receipt `<clip>.mode.json` read by `media/footage.ts`), applied per materials run by
   `generate/clip-sound.ts`. A silent clip asks for `generateAudio: false` only where the model's `audioOptional` is

@@ -136,7 +136,8 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   里找出（`sound/breaks.ts`，`facts.musicBreaks`），有背景音乐的计划把它们记进 `music-plan.json`（`breaks`；
   `--breaks none` 记为 `breaksOff`），`template fill` 写成音乐轨的 `gaps`（`gapsOf`，重排时间时按重排的映射移动），
   解析进 `Duck.gaps`（`withGaps`：静音，之前 80 ms、之后 40 ms 的线性淡变，渲染每 64 个采样取一次增益），
-  `musicBreakGaps` 按计划检查。
+  `musicBreakGaps` 按计划检查。有语音时（听者听到语音，或确认的语音类型不是 none：`factsUnderSpeech`，describe、
+  保存模板、音乐计划和填充都会用）只有静音算停顿；电平的下陷记进 `dipsUnderSpeech`，计划里说明原因。
 - R3，片段声音的模式：`sound/modes.ts`（`types.ts` 的 `SOUND_MODES`；请求里的 `"sound"`、时间线里的 `"soundMode"`、
   片段旁的回执 `<clip>.mode.json`，由 `media/footage.ts` 读取），每次 materials 由 `generate/clip-sound.ts` 应用。
   静音片段只在模型的 `audioOptional` 为 true 时请求 `generateAudio: false`（`generate/cloud.ts`），否则去掉音轨。
