@@ -34,7 +34,7 @@ import { clipAmount } from '../measure/index';
 import { error, warning } from '../project/check-common';
 import type { Problem } from '../types';
 import { sha256 } from '../../core/util';
-import { requestHash, startPlan, type UnplannedClip } from './approved';
+import { requestHash, startPlan, unplannedNext, type UnplannedClip } from './approved';
 import { castImages, personPrompt, readCast } from './cast';
 import { finalizeSpeech, isVisibleSpeech, speakersOf, speechAudio, speechPrompt, type SentSpeech, type VisibleSpeech } from './speech';
 import { coverageProblems, dialogueProblems, isDialogue, NO_MUSIC, timedDialogue, type BeatTimes } from './dialogue';
@@ -691,7 +691,7 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
   const failed = materials.filter((m) => m.error).map((m) =>
     m.confirm
       ? m.confirm.reason === 'unplanned'
-        ? error(m.file, 'It was not made: it is not one of the clips the user agreed to (a new clip, a regeneration or variant, or a changed request), and it costs ' + m.confirm.credits + ' credits. Nothing was charged.', 'Show the user the clip, why it is needed and its price. Only after a yes, run again with --approve-unplanned ' + (m.confirm.clip?.key ?? '<key>') + '.')
+        ? error(m.file, 'It was not made: it is outside the recorded clip plan and costs ' + m.confirm.credits + ' credits. Nothing was charged for it.', unplannedNext(m.confirm.clip?.key))
         : error(m.file, 'It was not made: it costs ' + m.confirm.credits + ' credits, and the user has not agreed to that price. Nothing was charged.', 'Show the user the price (confirm has the total). Only after they agree, or when it fits what is left of the agreed budget, run again with --confirm --max-credits N.')
       : error(m.file, 'It could not be made: ' + m.error, afterFailure(m.error ?? '') + (source && m.file !== anchorFile && takesAnchor(o.requests.find((r) => r.file === m.file) as MaterialRequest) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : '')),
   );

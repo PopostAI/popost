@@ -1,7 +1,8 @@
 /**
  * `popost install [--agent ID]... [--dir SKILLS_DIR] [--force] [--dry-run]`: copies the Skill (SKILL.md, references/,
  * templates/, agents/, assets/) from this package into the skills directory of the coding agents on this machine, so
- * `npx popost@latest install` is the whole setup, the same on macOS, Windows and Linux. No network, no key.
+ * `npm install -g popost && popost install` supplies the CLI and its Skill. This copy step needs no key or network;
+ * account access and task-specific media dependencies are prepared only when the work needs them.
  */
 import { UsageError, withArgs, type CommandSpec, type ParsedArgs } from '../args';
 import { errorText, fail, printJson } from '../core/util';
@@ -94,13 +95,20 @@ const plan = async (rt: Runtime, args: ParsedArgs, homeDir: string | undefined):
 
 const nextStep = (page: string) =>
   msg(
-    'Restart the agent to load the Skill; keep the supplied companion CLI when using a pinned build. How to use it, for example:\n' +
-      'Reproduce a post: "Use popost to reproduce this post link XX; my content is XX."\n' +
-      'Create a post: "Use popost to create a TikTok product post for me; my product photo is XX."\n' +
-      'To reproduce a post without a social media link, upload reference images instead. To create a post, describe what you want and the style, let it search the template library, or name a template style to follow.\n' +
-      `For hosted services run popost auth login, share its verification link and device code, then wait for approval. Manage access at ${page}. Connection does not authorize spending.`,
-    '重启 Agent 以加载 Skill；使用固定版本时保留随附的 CLI。怎么用，例如：\n复刻图文：用 popost 复刻这个图文链接 XX，我的内容是 XX。\n创作图文：用 popost 给我创作一个 TikTok 带货图文，我的产品图是 XX。\n复刻图文如果没有社媒链接，可以上传参考图做参考。创作图文可以说出创作要求和风格，也可以自动检索模板库，或指定模板风格去生成。\n' +
-      `使用托管服务时运行 popost auth login，把验证链接和设备码发给用户，然后等待批准。在 ${page} 管理访问。连接账户不代表授权消费。`,
+    'Restart the agent only if it has not discovered the Skill; keep the supplied companion CLI when using a pinned build. How to use it, for example:\n' +
+      'Reproduce a video: Reference video: XX link. Use popost to reproduce its style, structure and hook; my content is: XX.\n' +
+      'Reproduce an image post: Reference post: XX link. Use popost to create the same viral image-post structure and hook; my content is: XX.\n' +
+      'Create an image post: Use popost to create a viral image-post series; my content is: XX.\n' +
+      'Save inspiration: Save this link to My Inspirations: XX.\n' +
+      'Local videos, pictures and screenshots can also be references. For image creation, describe the content/style or search the template library. If a task was already supplied, continue it directly. Prepare only its required dependencies.\n' +
+      `Popost cloud is the recommended integrated route for models and compute. Supported user-provided services or available Agent tools are alternatives; preserve an existing choice. For Popost services reuse the account connection or run popost auth login, share its verification link and device code, and wait for browser approval and verified CLI success. Manage access at ${page}. Connection does not authorize spending; covered work proceeds within existing scope and budget without repeated approval.`,
+    '如果 Agent 尚未发现 Skill，再刷新或重启 Agent；使用固定版本时保留随附的 CLI。怎么用，例如：\n' +
+      '复刻视频：参考视频：XX链接。用popost复刻，生成同款风格、结构、钩子，我的内容是：XX。\n' +
+      '复刻图文：参考图文：XX链接。用popost复刻，生产同款爆款图文结构、钩子，我的内容是：XX。\n' +
+      '创作图文：用popost创作一组爆款图文，我的内容是：XX。\n' +
+      '收藏灵感：把这个链接收藏到我的灵感：XX。\n' +
+      '也可以提供本地参考视频、图片或截图；创作图文可以补充内容和风格，或自动检索模板库。已有任务就直接继续，只准备当前任务需要的依赖。\n' +
+      `需要云端模型或算力时，优先推荐 Popost；也可使用受支持的自带服务或 Agent 工具，并保留已有选择。使用 Popost 服务时，复用账号连接或运行 popost auth login，把验证链接和设备码发给用户，等待浏览器授权和 CLI 验证成功。在 ${page} 管理访问。连接账户不代表授权消费；已有授权覆盖的任务，在范围和预算内继续执行，不重复确认。`,
   );
 
 const run = async (rt: Runtime, args: ParsedArgs): Promise<number> => {

@@ -6,13 +6,18 @@
  * by content); the endpoint binding is unchanged; the live price still equals the quoted one; the cap holds; the request
  * hash matches. Then the ledger reserves the quote, the provider submits, and the ledger settles. An unknown outcome is
  * recorded `ambiguous` and never retried.
+ *
+ * `--no-wait` (popost): the generation goes to the task endpoint and the command returns while it is being made, with
+ * exit code 4 and the ledger at `submitted`. The same generate later picks it up: it reads the task (never sends it
+ * again), saves the pictures and settles the ledger (cli-pending.ts).
  */
 import { createHash } from 'node:crypto';
 import { readJson, sha256File, writeAtomic } from '../core/util';
 import { msg } from '../i18n';
-import type { BaseImageProvider, JsonRecord, Ref, SubmitOptions } from './base';
+import { isRecord, type BaseImageProvider, type JsonRecord, type Ref, type SubmitOptions } from './base';
 import { canonicalJson } from './canonical';
 import { creditCap, endpointBinding, ledgerPathOf, makeProvider, normalizePrompt, parseCredits, providerConfig, quoteDirOf, recordIntegrityHash, requestHash, type Ctx, type PricingSnapshot, type QuotePayload } from './cli-config';
+import { lookAt, pendingAnswer, settleFailure, submittedMeta } from './cli-pending';
 import { buildRefs, isFree, readPrompt, serverQuote } from './cli-quote';
 import { Decimal, decimalOf } from './decimal';
 import { AmbiguousSubmitError, CapabilityError, CliReject, ImageProviderError } from './errors';
@@ -34,6 +39,10 @@ export interface GenerateArgs {
   pollInterval?: number;
   pollTimeout?: number;
   idempotencyKey?: string;
+  /** popost: send it to the task endpoint and return while it is being made (exit code 4); the same generate picks it up. */
+  noWait?: boolean;
+  /** Only pick up the generation this quote already sent (image jobs): never submits one. */
+  pickUp?: boolean;
 }
 
 export interface QuoteRecord extends JsonRecord {
@@ -109,7 +118,7 @@ const bindRequest = async (ctx: Ctx, a: GenerateArgs, record: QuoteRecord): Prom
 const dryRunPlan = async (ctx: Ctx, a: GenerateArgs, record: QuoteRecord, bound: Bound): Promise<JsonRecord> => {
   const prov = makeProvider(ctx, record.provider);
   prov.dryRun = true;
-  const options: SubmitOptions | undefined = prov instanceof PopostProvider ? { idempotencyKey: idempotencyKey(a, record), maxCredits: record.totalCredits } : undefined;
+  const options: SubmitOptions | undefined = prov instanceof PopostProvider ? { idempotencyKey: idempotencyKey(a, record), maxCredits: record.totalCredits, ...(a.noWait ? { noWait: true } : {}) } : undefined;
   try {
     const plan = await prov.submit(bound.prompt, { aspect: record.aspect, refs: bound.refs, model: record.model, count: Number(record.count), options });
     const message = msg('dry run: nothing was reserved, queried, submitted or charged', 'dry-run：未预占、未联网查询、未提交、未扣费');
@@ -218,18 +227,32 @@ const markConsumed = (ctx: Ctx, record: QuoteRecord, path: string): Promise<void
   return writeAtomic(ctx.rt, path, JSON.stringify(record, null, 2));
 };
 
-const finish = async (ctx: Ctx, a: GenerateArgs, ledgerPath: string, record: QuoteRecord, qpath: string, prov: BaseImageProvider, submitted: JsonRecord): Promise<JsonRecord[]> => {
+type Finished = { readonly materials: JsonRecord[] } | { readonly pending: JsonRecord };
+
+const finish = async (ctx: Ctx, a: GenerateArgs, ledgerPath: string, record: QuoteRecord, qpath: string, prov: BaseImageProvider, submitted: JsonRecord): Promise<Finished> => {
   const taskId = submitted.taskId as string | undefined;
   if (!taskId) {
     await ledger.settle(ctx.rt, ledgerPath, record.quoteId, 'ambiguous', { reason: 'no taskId' });
     throw new CliReject(1, msg('no taskId was returned; recorded as ambiguous, do not retry automatically', '未取得 taskId，记 ambiguous，禁止自动重试'));
   }
+  // A popost task sent without waiting: being made (and charged), or already ended.
+  if (a.noWait && prov instanceof PopostProvider && submitted.status === 'running') {
+    await ledger.settle(ctx.rt, ledgerPath, record.quoteId, 'submitted', submittedMeta(submitted));
+    return { pending: pendingAnswer(record.quoteId, ledgerPath, record.totalCredits, submitted) };
+  }
+  if (a.noWait && prov instanceof PopostProvider && submitted.status === 'failed')
+    return settleFailure(ctx, ledgerPath, record.quoteId, taskId, { failure: submitted.failure, credits: submitted.costCredits });
   await waitForTask(ctx, a, ledgerPath, record, prov, submitted, taskId);
   const final = await prov.status(taskId);
   if (final.status !== 'completed') {
     await ledger.settle(ctx.rt, ledgerPath, record.quoteId, 'ambiguous', { reason: `task ${String(final.status)}`, taskId });
     throw new CliReject(1, msg(`the task ended as ${String(final.status)}, not completed`, `任务终态非 completed：${String(final.status)}`));
   }
+  return { materials: await deliver(ctx, a, ledgerPath, record, qpath, prov, taskId) };
+};
+
+/** Saves the pictures of a completed task and settles the quote as consumed; a failed save is fetched again, never regenerated. */
+const deliver = async (ctx: Ctx, a: GenerateArgs, ledgerPath: string, record: QuoteRecord, qpath: string, prov: BaseImageProvider, taskId: string): Promise<JsonRecord[]> => {
   try {
     const materials = await prov.materialize(taskId, resolveOut(ctx, a));
     await ledger.settle(ctx.rt, ledgerPath, record.quoteId, 'consumed', { taskId, materials });
@@ -250,6 +273,36 @@ const finish = async (ctx: Ctx, a: GenerateArgs, ledgerPath: string, record: Quo
   }
 };
 
+/**
+ * A later generate of a quote whose generation is being made (ledger `submitted`): it reads the task and never sends
+ * anything. Still being made: the pending answer again (with --no-wait at once, else after waiting up to the generation
+ * timeout). Done: the pictures are saved and the quote is consumed. Failed: settled and reported once.
+ */
+const pickUp = async (ctx: Ctx, a: GenerateArgs, ledgerPath: string, record: QuoteRecord, qpath: string, row: ledger.LedgerRow): Promise<JsonRecord> => {
+  const meta = isRecord(row.meta) ? row.meta : {};
+  const taskId = typeof meta.taskId === 'string' ? meta.taskId : '';
+  if (!taskId) throw new CliReject(1, msg(`the ledger records quote ${a.quoteId} as being made without a task id; check the generation history on popost.ai by hand`, `账本记录 quote ${a.quoteId} 正在生成，但没有任务 id；请到 popost.ai 人工核对生成记录`));
+  if (ctx.g.dryRun) return { ok: true, dryRun: true, quoteId: a.quoteId, taskId, message: msg('dry run: this quote\'s generation is being made; nothing was read, downloaded or charged', 'dry-run：这个报价的生成正在进行；未读取、未下载、未扣费') };
+  if (!a.outDir) throw new CliReject(2, msg('generate needs --out-dir to save the results', 'generate 需要 --out-dir 落地素材'));
+  const prov = makeProvider(ctx, record.provider);
+  const look = await lookAt(ctx, prov, taskId, !a.noWait, { name: record.provider, interval: a.pollInterval, timeout: a.pollTimeout });
+  if (look.status === 'running') return pendingAnswer(a.quoteId, ledgerPath, record.totalCredits, meta, look.note);
+  if (look.status === 'failed') return settleFailure(ctx, ledgerPath, a.quoteId, taskId, look.data);
+  if (look.status !== 'completed')
+    throw new CliReject(1, msg(`task ${taskId} reads ${look.status}; it stays recorded as being made and is never sent again`, `任务 ${taskId} 状态为 ${look.status}；仍记为生成中，不会再次发送`));
+  const materials = await deliver(ctx, a, ledgerPath, record, qpath, prov, taskId);
+  const sent: JsonRecord = { taskId, idempotencyKey: meta.idempotencyKey, costCredits: look.data.credits ?? meta.chargedCredits };
+  return { ...summary(a, ledgerPath, record, sent, materials, pricedOf(record), Number(record.count)), pickedUp: true };
+};
+
+/** The price a quote was confirmed at, for the summary of a generation picked up later. */
+const pricedOf = (record: QuoteRecord): Rechecked => ({
+  options: undefined,
+  unit: record.pricingSnapshot.unitCredits === null ? null : decimalOf(record.pricingSnapshot.unitCredits),
+  total: record.totalCredits ? decimalOf(record.totalCredits) : null,
+  extraBilling: {},
+});
+
 const resolveOut = (ctx: Ctx, a: GenerateArgs): string => ctx.rt.path.resolve(ctx.rt.cwd, a.outDir as string);
 
 // ---------------- the command ----------------
@@ -263,9 +316,19 @@ export const cmdGenerate = async (ctx: Ctx, a: GenerateArgs): Promise<JsonRecord
       ),
     );
   const { record, path: qpath } = await loadQuote(ctx, a.quoteId);
-  // The ledger is consulted first: whatever the record says, one quote id is submitted at most once.
+  // The ledger is consulted first: whatever the record says, one quote id is submitted at most once; a generation it
+  // sent without waiting is picked up, never sent again.
   const ledgerPath = ledgerPathOf(ctx);
   const existing = await ledger.get(ctx.rt, ledgerPath, a.quoteId);
+  if (existing?.state === 'submitted') return pickUp(ctx, a, ledgerPath, record, qpath, existing);
+  if (a.pickUp)
+    throw new CliReject(
+      1,
+      msg(
+        `quote ${a.quoteId} has no generation being made (ledger: ${existing ? String(existing.state) : 'no record'}); nothing was sent`,
+        `quote ${a.quoteId} 没有正在进行的生成（账本：${existing ? String(existing.state) : '无记录'}）；未发送任何请求`,
+      ),
+    );
   if (existing) throw new CliReject(1, msg(`quote ${a.quoteId} is ${String(existing.state)} in the ledger; it must not be submitted again`, `quote ${a.quoteId} 在 ledger 中为 ${String(existing.state)}，禁止重复调用`));
   checkUsable(ctx, record, a.quoteId);
   const bound = await bindRequest(ctx, a, record);
@@ -292,9 +355,10 @@ export const cmdGenerate = async (ctx: Ctx, a: GenerateArgs): Promise<JsonRecord
   const meta: JsonRecord = { model: record.model, aspect: record.aspect, count };
   if (priced.options) Object.assign(meta, { idempotencyKey: priced.options.idempotencyKey, maxCredits: priced.options.maxCredits });
   await ledger.reserve(ctx.rt, ledgerPath, a.quoteId, rh, name, meta);
-  const submitted = await submitReserved(ctx, ledgerPath, record, prov, bound, priced.options);
-  const materials = await finish(ctx, a, ledgerPath, record, qpath, prov, submitted);
-  return summary(a, ledgerPath, record, submitted, materials, priced, count);
+  const options = priced.options && a.noWait ? { ...priced.options, noWait: true } : priced.options;
+  const submitted = await submitReserved(ctx, ledgerPath, record, prov, bound, options);
+  const finished = await finish(ctx, a, ledgerPath, record, qpath, prov, submitted);
+  return 'pending' in finished ? finished.pending : summary(a, ledgerPath, record, submitted, finished.materials, priced, count);
 };
 
 const summary = (a: GenerateArgs, ledgerPath: string, record: QuoteRecord, submitted: JsonRecord, materials: JsonRecord[], priced: Rechecked, count: number): JsonRecord => {

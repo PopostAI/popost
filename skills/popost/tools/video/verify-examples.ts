@@ -18,13 +18,20 @@
 // check, and the port again. Run it under the machine's lock for heavy jobs; it takes about half an hour.
 import { writeFile } from 'node:fs/promises';
 import { createDiskRuntime } from '../../src/testing/disk';
+import { DEFAULT_FONT_BASE_URL } from '../../src/fonts/source';
 import { runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { openSession } from '../../src/video/render/session';
 import { librariesOf, readCatalogue, readExample, setExample } from '../../src/video/scene/examples';
+import { addFonts, fontRolesOf } from '../../src/video/scene/fonts';
 import { addLibrary } from '../../src/video/scene/library';
 import { lintScene } from '../../src/video/scene/lint';
 
-const rt = await createDiskRuntime();
+// The font roles scenes link come from the download cache, or from the public font bucket into it: the only network
+// this check uses.
+const rt = await createDiskRuntime({
+  env: Object.fromEntries(['HOME', 'POPOST_CACHE_DIR'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : []))),
+  fetchHandler: (request) => (request.url.startsWith(DEFAULT_FONT_BASE_URL + '/') ? fetch(request) : Promise.reject(new Error('only the font library is downloaded here'))),
+});
 
 /** The share of the pixels of two pictures of one size that differ by more than 32 levels. */
 const differing = async (a: Buffer, b: Buffer): Promise<number> => {
@@ -43,6 +50,14 @@ const BATCH = 8, FPS = 30;
 const HIDDEN_SHARE = 0.02;
 /** The local frames both drawings are compared at, and the later-shot pictures of them, by entry. */
 const probes = new Map<string, { frames: number[]; pictures: Buffer[]; html: string; libs: string[] }>();
+/** The font roles scenes link, installed into their project: downloaded once into the cache, so tried three times. */
+const installFonts = async (dir: string, pages: readonly string[]): Promise<void> => {
+  const roles = [...new Set(pages.flatMap(fontRolesOf))];
+  for (let attempt = 1; roles.length; attempt++) {
+    try { await addFonts(rt, dir, roles); return; } catch (e) { if (attempt >= 3) throw e; }
+  }
+};
+
 const out: Record<string, { ok: boolean; why?: string }> = {};
 for (let b = 0; b < entries.length; b += BATCH) {
   const batch = entries.slice(b, b + BATCH);
@@ -60,6 +75,7 @@ for (let b = 0; b < entries.length; b += BATCH) {
     segs.push({ id: e.name, frames: Math.max(30, Math.round(Math.min(8, e.seconds || 3) * FPS)), base: { scene: 'scenes/' + e.name + '.html' } });
   }
   for (const l of libs) await addLibrary(rt, dir, l);
+  await installFonts(dir, await Promise.all(segs.flatMap((s) => ('scene' in s.base ? [rt.fs.readText(rt.path.join(dir, s.base.scene))] : []))));
   await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({ version: 1, canvas: { width: 1280, height: 720, fps: FPS }, materials: [], segments: segs, tracks: [] }));
   try {
     const session = await openSession(rt, dir, { reuse: false, scale: 0.5 });
@@ -113,6 +129,7 @@ const projectOf = async (name: string, p: { frames: number[]; html: string; libs
   await rt.fs.mkdir(rt.path.join(dir, 'scenes'));
   await rt.fs.writeFile(rt.path.join(dir, 'scenes', name + '.html'), p.html);
   for (const l of p.libs) await addLibrary(rt, dir, l);
+  await installFonts(dir, [p.html]);
   const scene = { id: name, frames: Math.max(...p.frames) + 1, base: { scene: 'scenes/' + name + '.html' } };
   await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({ version: 1, canvas: { width: 1280, height: 720, fps: FPS }, materials: [], segments: later ? [{ id: 'first', frames: LEAD, base: { color: '#222222' } }, scene] : [scene], tracks: [] }));
   return dir;

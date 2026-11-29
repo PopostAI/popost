@@ -144,7 +144,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {"register":"reshape","swap_at":0.9,"accent":"violet"};
+    var vars = {"swap_at":0.9,"register":"reshape","accent":"violet","exit":"none"};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;

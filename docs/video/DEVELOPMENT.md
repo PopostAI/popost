@@ -160,7 +160,10 @@ With a connected popost.ai account (`popost auth login`), voice-over and transcr
 a music bed can be generated there when the music plan has one (`popost video music`, `src/video/music/`), paid in
 credits like images: a paid command prices its work and stops with exit code 3 unless it gets `--confirm --max-credits N`
 (the rest of the video's one budget), and prints `chargedCredits`; generated clips outside the agreed list need
-`--approve-unplanned <key>` (`production/approved-clips.json`). Every Open API request made in a project carries the
+`--approve-unplanned <key>` (`production/approved-clips.json`). Clips, pictures and music can be sent without waiting
+(`--no-wait`; `materials` always sends them so): the command answers `pending` with exit code 4, and the same command
+later picks the file up without paying again (`src/video/generate/cloud.ts`, `cloud-image.ts`; pictures use the image
+task endpoint, `src/providers/popost-async.ts`). Every Open API request made in a project carries the
 project's task (`x-popost-task`, `x-popost-task-title`, `x-popost-agent-session`; `src/providers/task.ts`), and
 `popost usage --dir P` reads what the platform booked under it (`--title TEXT` names the task first). Environment variables, all optional: `POPOST_FFMPEG`,
 `POPOST_CHROME`; `POPOST_OCR_CMD`, `POPOST_ASR_CMD`, `POPOST_TTS_CMD`, `POPOST_TTS_MODEL` (the local readers and a speaker

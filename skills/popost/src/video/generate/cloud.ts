@@ -10,7 +10,7 @@
  * which materials sets to what is left of its own --max-credits), or with --yes once the user has seen it. Otherwise
  * nothing is charged and ConfirmNeeded carries the price. In a project with an agreement (approved.ts) a clip that is
  * not one of the agreed clips is "unplanned": ConfirmNeeded with reason "unplanned", whatever the budget, until the
- * user approved it on its own (--approve-unplanned <key>). Then POST /videos/generations with the quote and an idempotency key
+ * caller applies valid user authorization to that exact key (--approve-unplanned <key>). Then POST /videos/generations with the quote and an idempotency key
  * derived from the request, GET /videos/generations?id= every 10 s until the task ends, and the clip is downloaded
  * from the signed link of the task. With --no-wait (POPOST_GEN_NO_WAIT=1, which materials sets) a clip that is not done
  * once it is sent is reported as pending (StillMaking, exit code 4), and the same call later downloads it. Model and resolution come from the environment (POPOST_VIDEO_MODEL,
@@ -32,7 +32,7 @@ import { defaultTaskDir } from '../../providers/paths';
 import { sleep, timeoutSignal } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { readWav } from '../media/wav';
-import { clipStanding, projectOf, recordClip, shortWhat, type ClipGate, type UnplannedClip } from './approved';
+import { clipStanding, projectOf, recordClip, shortWhat, unplannedNext, type ClipGate, type UnplannedClip } from './approved';
 import { ConfirmNeeded, StillMaking, type GenerateKind, type GenerateRequest, type PriceToConfirm } from './index';
 
 /** A failure of the generator, with the exit code it ends with (1: refused or failed; 2: the request or the setup needs fixing). */
@@ -54,7 +54,7 @@ export interface CloudSettings {
   readonly maxCredits?: number;
   /** POPOST_GEN_WAIT_MIN: how long a clip is waited for. */
   readonly waitMinutes: number;
-  /** --no-wait or POPOST_GEN_NO_WAIT=1: a clip that is not done once it is sent is reported as pending (StillMaking). */
+  /** --no-wait or POPOST_GEN_NO_WAIT=1: a clip or picture that is not done once it is sent is reported as pending (StillMaking). */
   readonly noWait?: boolean;
   /** --yes: the user has agreed to the price. */
   readonly yes: boolean;
@@ -119,9 +119,6 @@ export const cloudSettings = (rt: Runtime, flags: CloudFlags): CloudSettings => 
   };
 };
 
-const UNPLANNED_NEXT =
-  'This clip is not one of the clips the user agreed to (a new clip, a regeneration or variant, or a changed request), so nothing was charged, whatever the budget. Show the user the clip, why it is needed and its price; only after a yes, run again with --approve-unplanned <its key>.';
-
 /**
  * Goes on only with the user's agreement to the price: within the budget of the call when one is set (--max-credits,
  * POPOST_GEN_MAX_CREDITS; --yes never passes it), else with --yes. A balance that cannot pay is said first: there is
@@ -130,7 +127,7 @@ const UNPLANNED_NEXT =
 export const agreeToPrice = (s: CloudSettings, price: PriceToConfirm, unplanned?: UnplannedClip): void => {
   if (typeof price.balance === 'number' && price.balance < price.credits)
     throw new GenerateError('Not enough credits: this needs ' + price.credits + ' credits and the balance is ' + price.balance + '. Nothing was charged; popost account shows the balance and where to buy more. [INSUFFICIENT_CREDITS]');
-  if (unplanned) throw new ConfirmNeeded({ ...price, reason: 'unplanned', clip: unplanned }, UNPLANNED_NEXT);
+  if (unplanned) throw new ConfirmNeeded({ ...price, reason: 'unplanned', clip: unplanned }, unplannedNext(unplanned.key));
   if (s.maxCredits !== undefined ? price.credits <= s.maxCredits : s.yes) return;
   throw new ConfirmNeeded(
     price,

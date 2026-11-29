@@ -3,12 +3,15 @@ import { requireSingleProvider } from './batch-jobs';
  * `image run` for several quoted jobs (`--quote-id q1,q2,q3`, or `--all-quoted`), side by side. Each job is exactly the
  * single run it would have been: its own quote, idempotency key, ledger entry and job file, and an unknown outcome is
  * never resubmitted. The pool only starts them together and collects one result per job; a job that fails neither
- * cancels nor retries the others.
+ * cancels nor retries the others. With `noWait` every job returns while its picture is being made (`pending`), and the
+ * same batch later picks them up: `--all-quoted` takes the jobs being made too.
  */
 import type { Project } from '../core/project';
+import { PENDING_EXIT } from '../providers/cli-pending';
 import * as ledger from '../providers/ledger';
 import { boundQuotes, failureOf, readEntries, runPool, worstCode, type BatchCall, type BatchResult, type Entry } from './batch-jobs';
 import { JobError } from './jobs';
+import { pendingQuote } from './pending';
 import { ledgerPathOf, submissionKey } from './retry';
 import { quoteOrRun } from './run';
 import { msg } from '../i18n';
@@ -38,9 +41,10 @@ const entriesForQuotes = (entries: readonly Entry[], quoteIds: readonly string[]
   return picked;
 };
 
-/** Why `--all-quoted` leaves a job out: what a run of its bound quote would be refused for anyway. */
+/** Why `--all-quoted` leaves a job out: what a run of its bound quote would be refused for anyway. A job being made is picked up. */
 const notReady = async (project: Project, entry: Entry): Promise<string | null> => {
   const { job } = entry;
+  if (await pendingQuote(project, job, entry.path)) return null;
   const quoteId = job.quoteId;
   if (job.provider.channel === 'host')
     return msg('host channel: generate it with the host image tool, then image complete', 'host 通道：用宿主的图片工具生成，再运行 image complete');
@@ -63,7 +67,7 @@ const quotedJobs = async (project: Project): Promise<{ picked: { entry: Entry; q
   for (const entry of await readEntries(project)) {
     const reason = await notReady(project, entry);
     if (reason) skipped.push({ id: entry.id, reason });
-    else picked.push({ entry, quoteId: String(entry.job.quoteId) });
+    else picked.push({ entry, quoteId: (await pendingQuote(project, entry.job, entry.path)) ?? String(entry.job.quoteId) });
   }
   if (!picked.length) {
     const why = skipped.map((s) => `${s.id}: ${s.reason}`).join('; ');
@@ -90,6 +94,13 @@ const alreadyRun = async (project: Project, entry: Entry, quoteId: string): Prom
       )
     : null;
 
+/** How to pick up the jobs whose pictures are being made: the same batch again. */
+const pendingNext = (dir: string, quoteIds: readonly string[]): string =>
+  msg(
+    `the pictures are being made on popost.ai and are paid for; do the work that does not need them (write the pages), then pick them up with image run --dir ${dir} --quote-id ${quoteIds.join(',')} (or --all-quoted); nothing is sent or charged again`,
+    `图片正在 popost.ai 生成，已扣费；先做不需要它们的工作（写页面），再用 image run --dir ${dir} --quote-id ${quoteIds.join(',')}（或 --all-quoted）取图；不会再次发送或扣费`,
+  );
+
 /** What to do about runs whose outcome is unknown: check first, re-quote only if needed; the key is reused. */
 const ambiguousNext = (dir: string, ids: readonly string[]): string =>
   msg(
@@ -101,6 +112,8 @@ const ambiguousNext = (dir: string, ids: readonly string[]): string =>
 const standing = async (project: Project, quoteId: string): Promise<Pick<Row, 'outcome' | 'charged'>> => {
   const attempt = await ledger.attempt(project.rt, ledgerPathOf(project), quoteId).catch(() => null);
   if (attempt?.state === 'consumed') return { outcome: 'failed', charged: true }; // made and paid for, but not saved: download it again
+  if (attempt?.state === 'failed') return { outcome: 'failed', charged: true }; // the task failed and its credits are still held
+  if (attempt?.state === 'submitted') return { outcome: 'pending', charged: true }; // being made; its status could not be read now
   if (attempt && attempt.charged !== false) return { outcome: 'ambiguous', charged: 'unknown' };
   return { outcome: 'failed', charged: false };
 };
@@ -118,8 +131,12 @@ const runOne = async (project: Project, entry: Entry, quoteId: string, call: Bat
   const done = await alreadyRun(project, entry, quoteId);
   if (done) return failedRow(project, entry, quoteId, 1, done);
   try {
-    const outcome = await quoteOrRun(project, entry.job, entry.path, 'run', { config: call.config, quoteId, confirm: true, acceptUnknownCost: call.acceptUnknownCost });
+    const outcome = await quoteOrRun(project, entry.job, entry.path, 'run', { config: call.config, quoteId, confirm: true, acceptUnknownCost: call.acceptUnknownCost, ...(call.noWait ? { noWait: true } : {}) });
     if (outcome.code === 0) return { id: entry.id, outcome: 'ok', ...outcome.result };
+    if (outcome.code === PENDING_EXIT) {
+      const { next: _one, ...said } = outcome.result; // the batch says the next step once, for all of them
+      return { id: entry.id, outcome: 'pending', ...said };
+    }
     return await failedRow(project, entry, quoteId, outcome.code, outcome.result.error);
   } catch (error) {
     const { code, message } = failureOf(error);
@@ -139,19 +156,24 @@ export const runBatch = async (project: Project, dir: string, target: readonly s
     ({ entry, quoteId }) => runOne(project, entry, quoteId, call),
     ({ entry, quoteId }): Row => ({ id: entry.id, quoteId, outcome: 'failed', charged: false, ok: false, code: 1, error: msg('cancelled before this job was submitted; nothing was sent or charged', '这个任务提交前已取消；未发送任何内容，也未扣费') }),
   );
-  const code = worstCode(rows.map((row) => (row.ok ? 0 : Math.max(1, Number(row.code)))));
+  // A failure decides the exit code; with none, a picture still being made is exit code 4.
+  const failure = worstCode(rows.map((row) => (row.ok ? 0 : Math.max(1, Number(row.code)))));
+  const pending = rows.filter((row) => row.outcome === 'pending');
+  const code = failure || (pending.length ? PENDING_EXIT : 0);
   const ambiguous = rows.filter((row) => row.outcome === 'ambiguous');
+  const next = [...(ambiguous.length ? [ambiguousNext(dir, ambiguous.map((row) => row.id))] : []), ...(pending.length ? [pendingNext(dir, pending.map((row) => String(row.quoteId)))] : [])];
   const document: Record<string, unknown> = {
-    ok: code === 0,
+    ok: failure === 0,
     action: 'run',
     total: rows.length,
     succeeded: count(rows, 'ok'),
     failed: count(rows, 'failed'),
     ambiguous: ambiguous.length,
+    ...(pending.length ? { pending: pending.length } : {}),
     concurrency: call.concurrency,
     jobs: rows,
     ...(skipped.length ? { skipped } : {}),
-    ...(ambiguous.length ? { next: ambiguousNext(dir, ambiguous.map((row) => row.id)) } : {}),
+    ...(next.length ? { next: next.join('; ') } : {}),
   };
   return { document, code };
 };

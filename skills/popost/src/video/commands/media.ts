@@ -32,12 +32,12 @@ const HOSTED_NOTE = {
   speak: 'popost: voices (popost:default-male, popost:default-female, popost:<id> from popost video voice list), with word times; recommended',
   transcribe: 'popost.ai transcribes the speech' + ' (a transcriber of your own in POPOST_ASR_CMD goes first when it is set)',
   music: 'popost video music make: background music generated from a description, priced by its length (popost video music quote); planned from the reading of the reference (popost video music plan) and made only as the user agreed. When the generator is not available the quote says so and the plan has no generated bed',
-  paid: 'in credits, at least 1 a call: each paid command prints its price without --confirm (exit code 3) and charges only with --confirm --max-credits N',
+  paid: 'read live prices before paid work; each paid command prints its price without --confirm (exit code 3) and charges only with --confirm --max-credits N under valid scope/account/cost authorization',
 };
-const CONNECT = 'Connect a popost.ai account with popost auth login (recommended): voice-over and transcription then work without local tools. Or set POPOST_TTS_CMD / POPOST_ASR_CMD to tools of your own (skills/popost/tools/video/ has examples).';
+const CONNECT = 'When this task needs hosted speech or generation, reuse an existing connection or use popost auth login (recommended). Supported voice-over/transcription then need no local models; the built-in clip generator is selected through POPOST_GEN_CMD="popost video generate". Preserve any selected profile prefix in that command. User tools in POPOST_TTS_CMD / POPOST_ASR_CMD / POPOST_GEN_CMD remain options. Local work needs no account login; connection does not authorize spending.';
 
 /** What a person timing a first run should know: a reader or transcriber may fetch its model then (minutes). */
-const FIRST_RUN = 'The first run of a text reader or a transcriber may download its model (several hundred MB; it took 15 minutes on one new machine): run it once on a short clip before timing anything.';
+const FIRST_RUN = 'Prepare only a selected local reader/transcriber this task needs. Its first run may require substantial model downloads: apply the preparation scope first, reuse compatible caches, and verify a short real input before production. Hosted services do not require local speech-model installation; paid checks still need fee authorization.';
 
 const doctor = command(
   'what this machine has for video: ffmpeg, a browser to draw frames with, the CPU budget the work keeps to, and the optional tools named in the environment',

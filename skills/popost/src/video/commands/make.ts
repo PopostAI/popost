@@ -18,6 +18,8 @@ import type { SceneText } from '../scene/author';
 import { checkScenes, shotFileName } from '../scene/check';
 import { readCues } from '../scene/cues';
 import { sourcePictureProblems } from '../source/used';
+import { FontError } from '../../fonts/palette';
+import { addFonts } from '../scene/fonts';
 import { addLibrary, LIBRARIES, LibraryError } from '../scene/library';
 import { writeScenes } from '../scene/write';
 import { readFacts } from '../template/facts';
@@ -325,4 +327,21 @@ const sceneCues = command(
 );
 
 /** Command groups with commands of their own, e.g. `popost video scene check`. */
-export const makeGroups: Readonly<Record<string, Commands>> = { scene: { check: sceneCheck, write: sceneWrite, library: sceneLibrary, example: sceneExample, cues: sceneCues } };
+const sceneFont = command(
+  'install font roles of the Skill\'s library into the project for its scenes to draw in (popost font list names them): css/<role>.css and fonts/<role>/; a scene links the stylesheet and names the family',
+  { positionals: [PROJECT], options: [{ flag: '--roles', required: true, help: 'comma-separated role ids, for example latin-inter,latin-anton (scene example names the ones an entry draws in)' }] },
+  async (args, rt) => {
+    const typed = args.req('project-dir');
+    const roles = args.req('roles').split(',').map((r) => r.trim()).filter(Boolean);
+    try {
+      const added = await addFonts(rt, userPath(rt, typed), roles);
+      printJson(rt, { ok: true, fonts: added.map((f) => ({ role: f.role, family: f.family, file: rt.path.join(typed, f.css), tag: f.tag })),
+        next: 'In a scene (a file in scenes/): the tag in its <head>, then font-family: "<family>" (a ported entry already links it and names its own family). Then: popost video scene check ' + typed });
+    } catch (e) {
+      if (e instanceof FontError) throw new VideoCommandError(e.message);
+      throw e;
+    }
+  },
+);
+
+export const makeGroups: Readonly<Record<string, Commands>> = { scene: { check: sceneCheck, write: sceneWrite, library: sceneLibrary, font: sceneFont, example: sceneExample, cues: sceneCues } };

@@ -156,7 +156,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {"titles":"Upload received,Transcode started,Scenes detected,Draft ready","bodies":"clip_final_v3.mp4 landed in the inbox,1080p and 4K renditions in flight,14 scenes cut on speech pauses,Storyboard open for review","expand":1,"cues":"0.2,0.8,1.4,2.0","accent":"blue"};
+    var vars = {"titles":"Upload received,Transcode started,Scenes detected,Draft ready","bodies":"clip_final_v3.mp4 landed in the inbox,1080p and 4K renditions in flight,14 scenes cut on speech pauses,Storyboard open for review","expand":1,"cues":"0.2,0.8,1.4,2.0","accent":"blue","exit":"none"};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;

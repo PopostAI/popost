@@ -363,7 +363,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {};
+    var vars = {"prompt":"What's the best CRM for a small team?","lead":"Here are the top picks:","rowA":"Brand A","rowB":"Brand B","rowC":"Brand C","brand":"Your brand","brandRank":"1","accent":"#16a34a","ink":"#18181b","ground":"#fcfcfb"};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;
