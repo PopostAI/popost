@@ -3,6 +3,9 @@ import { z } from 'zod';
 import type { Problem } from '../types';
 
 export const REPLICATION_FILE = 'replication.json';
+export const REVIEW_FILE = 'replication.review.json';
+/** Where a schema error's fix points: the command that prints every field of these files (replication/schema.ts). */
+export const SCHEMA_HINT = 'popost video replication schema lists every field with its type and allowed values, and a valid event and evidence entry.';
 export const REPLICATION_FORMAT = 'popost-video-replication';
 export const PRESENCE = ['present', 'absent', 'unknown'] as const;
 export const AUDIO_ROLES = ['dialogue', 'narration', 'music', 'effects', 'ambient', 'unknown'] as const;
@@ -49,7 +52,7 @@ export type ReplicationClock = z.infer<typeof clockSchema>;
 const sourceSchema = clockSchema.extend({ fingerprint: hash });
 export type ReplicationSource = z.infer<typeof sourceSchema>;
 
-const reviewSchema = z.strictObject({
+export const reviewSchema = z.strictObject({
   sourceFingerprint: hash,
   sourceRevision: hash.optional(),
   production: z.enum(['planned', 'generating', 'rendered', 'failed']),
@@ -63,7 +66,7 @@ const reviewSchema = z.strictObject({
 });
 export type ReplicationReview = z.infer<typeof reviewSchema>;
 
-const eventSchema = z.strictObject({
+export const eventSchema = z.strictObject({
   id: text,
   kind: z.enum(EVENT_KINDS),
   /** The half-open interval on the original reference clock, in reference frames. */
@@ -79,7 +82,7 @@ const eventSchema = z.strictObject({
 });
 export type ReplicationEvent = z.infer<typeof eventSchema>;
 
-const contractSchema = z.strictObject({
+export const contractSchema = z.strictObject({
   format: z.literal(REPLICATION_FORMAT),
   version: z.literal(1),
   source: sourceSchema,
@@ -144,17 +147,17 @@ export const effectiveTargetSpeech = (c: ReplicationContract): typeof PRESENCE[n
   return songOnly && c.audio.music !== 'preserve' ? 'absent' : c.audio.sourceSpeech;
 };
 
-const problemsOf = (issues: readonly z.core.$ZodIssue[]): Problem[] => issues.map(i => ({
+const problemsOf = (file: string, issues: readonly z.core.$ZodIssue[]): Problem[] => issues.map(i => ({
   level: 'error', at: ['replication', ...i.path].map(String).join('.'), message: i.message,
-  fix: 'Correct replication.json using actual reference facts, media evidence and explicit user instructions.',
+  fix: 'Correct ' + file + ' using actual reference facts, media evidence and explicit user instructions. ' + SCHEMA_HINT,
 }));
 
 /** Absence of a sidecar is handled by the caller; malformed or unsupported sidecars are never silently ignored. */
 export const parseReplicationContract = (value: unknown): { contract?: ReplicationContract; problems: Problem[] } => {
   const r = contractSchema.safeParse(value);
-  return r.success ? { contract: r.data, problems: [] } : { problems: problemsOf(r.error.issues) };
+  return r.success ? { contract: r.data, problems: [] } : { problems: problemsOf(REPLICATION_FILE, r.error.issues) };
 };
 export const parseReplicationReview = (value: unknown): { review?: ReplicationReview; problems: Problem[] } => {
   const r = reviewSchema.safeParse(value);
-  return r.success ? { review: r.data, problems: [] } : { problems: problemsOf(r.error.issues) };
+  return r.success ? { review: r.data, problems: [] } : { problems: problemsOf(REVIEW_FILE, r.error.issues) };
 };

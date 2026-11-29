@@ -15,7 +15,9 @@ popost video replication init ref --reference inputs/reference.mp4
 popost video replication check ref --reference inputs/reference.mp4
 ```
 
-Initialization binds the real source file's fingerprint and clock. It is not an automatic assertion that the agent has understood its visual style, speech, or story. Complete the inventory and evidence from the inspected source before choosing or buying production media. A successful local check is not a semantic content recognizer.
+Initialization binds the real source file's fingerprint and clock. When the describe reading of the same video is in the directory, it also writes in what that reading established, with evidence pointing at `speech.json` and `sound.json`: speech presence and `narration` from confirmed speech kinds (none gives `absent` and `forbid`), and the `music`, `effects` and `ambient` roles a listener heard. It is not an automatic assertion that the agent has understood its visual style, speech, or story. Complete the inventory and evidence from the inspected source before choosing or buying production media. A successful local check is not a semantic content recognizer.
+
+`popost video replication schema` prints the format of `replication.json`, the review, `replication.audio.json` and `replication.plan.json`: every field path with its type and allowed values, and a valid event and evidence entry (`--file <name>` for one file). Read it instead of guessing enum values from check errors.
 
 Record these source invariants:
 

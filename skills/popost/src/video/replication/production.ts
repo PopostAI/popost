@@ -6,7 +6,7 @@ import type { Problem, Project, Resolved } from '../types';
 import { error } from '../project/check-common';
 import { isOutside } from '../project/check';
 import type { MaterialRequest } from '../generate/index';
-import { evidenceSchema, effectiveTargetSpeech, explicitSpeechOverride, type ReplicationContract, type ReplicationAudioUse } from './contract';
+import { evidenceSchema, effectiveTargetSpeech, explicitSpeechOverride, SCHEMA_HINT, type ReplicationContract, type ReplicationAudioUse } from './contract';
 import { checkReplicationAudio, checkReplicationReadiness } from './check';
 import { evidenceProblems, readReplication, replicationWithIntent } from './io';
 import { voiceSpanProblems } from './voice-spans';
@@ -18,7 +18,7 @@ const plannedSpeechRole = (c: ReplicationContract): 'narration' | 'dialogue' =>
   c.audio.narration === 'requested' ? 'narration' : c.audio.sourceRoles.includes('dialogue') ? 'dialogue' :
     c.audio.sourceRoles.includes('narration') ? 'narration' : explicitSpeechOverride(c.audio.userOverride) ? 'dialogue' : 'narration';
 const evidence = z.array(evidenceSchema);
-const audioSchema = z.object({ version: z.literal(1), items: z.array(z.object({
+export const audioSchema = z.object({ version: z.literal(1), items: z.array(z.object({
   file: z.string().min(1), sha256: z.string().regex(/^[a-f0-9]{64}$/i),
   kind: z.enum(['speak', 'sound', 'native', 'bed']),
   role: z.enum(['dialogue', 'narration', 'music', 'effects', 'ambient', 'unknown']),
@@ -31,7 +31,7 @@ export const readAudio = async (rt: Runtime, root: string): Promise<{ audio?: Re
   if (!await rt.fs.stat(rt.path.join(root, AUDIO_FILE))) return { problems: [] };
   try {
     const result = audioSchema.safeParse(await json(rt, root, AUDIO_FILE));
-    if (!result.success) return { problems: [error(AUDIO_FILE, 'The audio inventory is invalid: ' + result.error.message, 'Declare every real output audio file, role and speech intent.')] };
+    if (!result.success) return { problems: [error(AUDIO_FILE, 'The audio inventory is invalid: ' + result.error.message, 'Declare every real output audio file, role and speech intent. ' + SCHEMA_HINT)] };
     const problems = await evidenceProblems(rt, root, result.data);
     for (const item of result.data.items) {
       if (isOutside(item.file)) problems.push(error(AUDIO_FILE, 'An audio file is outside the project.', 'Copy it inside and bind its actual SHA-256.'));
@@ -110,7 +110,7 @@ export const outputAudioProblems = async (rt: Runtime, dir: string, c: Replicati
   return problems;
 };
 
-const planSchema = z.object({ version: z.literal(1), visual: z.object({
+export const planSchema = z.object({ version: z.literal(1), visual: z.object({
   medium: z.string().min(1), style: z.array(z.string().min(1)).min(1), evidence,
   userOverride: z.object({ instruction: z.string().min(1), evidence }).optional(),
 }), events: z.array(z.object({
@@ -124,7 +124,7 @@ export type ReplicationPlan = z.infer<typeof planSchema>;
 export const outputPlanProblems = async (rt: Runtime, dir: string, c: ReplicationContract, r: Resolved): Promise<Problem[]> => {
   try {
     const parsed = planSchema.safeParse(await json(rt, dir, PLAN_FILE));
-    if (!parsed.success) return [error(PLAN_FILE, 'The implementation map is invalid: ' + parsed.error.message, 'Map each required event to its real target frames, scene/segment and drawing method.')];
+    if (!parsed.success) return [error(PLAN_FILE, 'The implementation map is invalid: ' + parsed.error.message, 'Map each required event to its real target frames, scene/segment and drawing method. ' + SCHEMA_HINT)];
     const plan = parsed.data, problems = await evidenceProblems(rt, dir, plan);
     const override = plan.visual.userOverride?.evidence.some(e => e.kind === 'user');
     if (plan.visual.medium !== c.visual.medium && !override) problems.push(error(PLAN_FILE + '.visual', 'The target changes the reference visual medium without a user instruction.', 'Preserve the observed medium and finish; failed generation is not permission to substitute a simpler rendering.'));

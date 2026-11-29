@@ -32,15 +32,36 @@
  * quotes lyrics or asks for harm).
  *
  * The bytes go to the signed uploadUrl with PUT and Content-Type audio/wav, without the platform's headers.
+ *
+ * The three requests that charge (POST /music, /transcriptions/{id}/run, /sound-analyses/{id}/run) are idempotent on
+ * what they send: the operation key of the music job, the id of a job that is charged once. An unknown outcome (a dropped
+ * connection, no answer in time, an answer without the job) is asked again a few times with the same request
+ * (submit-retry.ts) before the AmbiguousSubmitError reaches the caller.
  */
 import { sha256 } from '../core/util';
 import { PopostClient } from '../providers/api';
 import { isRecord } from '../providers/base';
+import { AmbiguousSubmitError } from '../providers/errors';
 import type { Runtime } from '../runtime';
+import { sendIdempotent } from './submit-retry';
 
 /** A run waits up to about 45 s (music: 80 s) and answers `running` after that; a proxy on the way ends any answer at 100 s. */
 const LONG_SECONDS = 120;
 export const platform = (rt: Runtime, timeoutSec = 180): PopostClient => new PopostClient(rt, { timeoutSec });
+
+/**
+ * A POST that charges, on an endpoint idempotent on what it sends: an unknown outcome, or an answer `read` cannot take
+ * (it names no job), is sent again with the same body; after the last try it throws AmbiguousSubmitError with `hint`.
+ */
+const paidPost = <T>(rt: Runtime, path: string, body: Record<string, unknown>, hint: string, read: (data: unknown) => T): Promise<T> =>
+  sendIdempotent(rt, async () => {
+    const data = await platform(rt, LONG_SECONDS).request('POST', path, { body, ambiguous: true, hint });
+    try {
+      return read(data);
+    } catch {
+      throw new AmbiguousSubmitError(('popost.ai answered without the job it was asked for, so whether it took the request is unknown. ' + hint).trimEnd());
+    }
+  });
 
 /** A stable operation key (a version-4 UUID shape) for what `parts` describes: the same request sent again is the same operation. */
 export const operationKeyOf = (parts: unknown): string => {
@@ -141,9 +162,9 @@ const transcriptionOf = (data: unknown): Transcription => {
   };
 };
 
-/** Runs an uploaded transcription, charging at most maxCredits. A request that may charge: an unknown outcome throws AmbiguousSubmitError. */
-export const runTranscription = async (rt: Runtime, id: string, maxCredits: number, hint: string): Promise<Transcription> =>
-  transcriptionOf(await platform(rt, LONG_SECONDS).request('POST', '/transcriptions/' + encodeURIComponent(id) + '/run', { body: { maxCredits }, ambiguous: true, hint }));
+/** Runs an uploaded transcription, charging at most maxCredits (once per job). An unknown outcome is asked again (paidPost), then throws AmbiguousSubmitError. */
+export const runTranscription = (rt: Runtime, id: string, maxCredits: number, hint: string): Promise<Transcription> =>
+  paidPost(rt, '/transcriptions/' + encodeURIComponent(id) + '/run', { maxCredits }, hint, transcriptionOf);
 
 /** A transcription as it is now; reading it never charges. */
 export const readTranscription = async (rt: Runtime, id: string): Promise<Transcription> =>
@@ -193,9 +214,8 @@ const musicOf = (data: unknown): Music => {
 
 export interface MusicRequest { operationKey: string; prompt: string; seconds: number; instrumental: boolean; maxCredits: number }
 
-/** Asks for a track, charging at most maxCredits. A request that may charge: an unknown outcome throws AmbiguousSubmitError. */
-export const startMusic = async (rt: Runtime, o: MusicRequest, hint: string): Promise<Music> =>
-  musicOf(await platform(rt, LONG_SECONDS).request('POST', '/music', { body: { ...o }, ambiguous: true, hint }));
+/** Asks for a track, charging at most maxCredits (once per operation key). An unknown outcome is asked again (paidPost), then throws AmbiguousSubmitError. */
+export const startMusic = (rt: Runtime, o: MusicRequest, hint: string): Promise<Music> => paidPost(rt, '/music', { ...o }, hint, musicOf);
 
 /** A music job as it is now; reading it never charges. */
 export const readMusic = async (rt: Runtime, id: string): Promise<Music> =>
@@ -260,9 +280,9 @@ export const quoteSoundAnalysis = async (rt: Runtime, seconds: number): Promise<
   return data.credits;
 };
 
-/** Runs an uploaded analysis, charging at most maxCredits; it answers when the analysis is done. An unknown outcome throws AmbiguousSubmitError. */
-export const runSoundAnalysis = async (rt: Runtime, id: string, maxCredits: number, hint: string): Promise<SoundAnalysis> =>
-  soundAnalysisOf(await platform(rt, LONG_SECONDS).request('POST', '/sound-analyses/' + encodeURIComponent(id) + '/run', { body: { maxCredits }, ambiguous: true, hint }));
+/** Runs an uploaded analysis, charging at most maxCredits (once per job); it answers when the analysis is done. An unknown outcome is asked again (paidPost), then throws AmbiguousSubmitError. */
+export const runSoundAnalysis = (rt: Runtime, id: string, maxCredits: number, hint: string): Promise<SoundAnalysis> =>
+  paidPost(rt, '/sound-analyses/' + encodeURIComponent(id) + '/run', { maxCredits }, hint, soundAnalysisOf);
 
 /** An analysis as it is now; reading it never charges. */
 export const readSoundAnalysis = async (rt: Runtime, id: string): Promise<SoundAnalysis> =>

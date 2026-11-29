@@ -85,7 +85,7 @@ export interface FakeOptions {
   runBroken?: boolean;
   /** A run takes long: it answers `running`, and the job is ready (or failed) after this many reads. */
   runningReads?: number;
-  /** Runs (1 for the first) that start their job, then their answer is cut off (a proxy ends it): the outcome is unknown. */
+  /** Run requests (1 for the first, every run sent) whose answer is cut off after the platform handled them (a proxy ends it): the outcome is unknown. */
   cutRuns?: number[];
   /** Runs (1 for the first) whose job ends `failed` instead of `ready`. */
   failRuns?: number[];
@@ -101,6 +101,10 @@ export interface FakeOptions {
   balance?: number;
   /** Credits one line of speech costs. Default 1. */
   speechPrice?: number;
+  /** Speech requests (1 for the first) whose connection drops after the platform handled them: the outcome is unknown. */
+  dropSpeech?: number[];
+  /** Speech requests (1 for the first) answered as busy (RATE_LIMITED), as the platform answers a key whose line it is still speaking. */
+  busySpeech?: number[];
   /** Credits a music track of `seconds` costs. Default: 1.8 a second, rounded up. */
   musicPrice?: (seconds: number) => number;
   /** A new music job answers `running`, and is done after this many reads. */
@@ -111,6 +115,8 @@ export interface FakeOptions {
   musicSuggestion?: string;
   /** POST /music refuses with this code, before any job is made. */
   musicRefusal?: string;
+  /** POST /music requests (1 for the first) whose connection drops after the platform handled them: the outcome is unknown. */
+  dropMusic?: number[];
   /** Bytes served for a music address. */
   music?: Uint8Array;
   /** Bytes served for the address of a music job, by the seconds it was asked for (before `music`). */
@@ -129,13 +135,16 @@ export interface FakeOptions {
   soundPrice?: (seconds: number) => number;
 }
 
+/** What fetch throws when the connection drops after the request went out (undici's "other side closed"). */
+export const droppedConnection = (): TypeError => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) });
+
 export const fakePlatform = (o: FakeOptions = {}) => {
   const sent: Sent[] = [], puts: Put[] = [];
   const voices = [MALE];
   const made = new Map<string, { id: string; done: boolean }>();
   type Job = { id: string; key: string; language?: string; uploaded?: Uint8Array; state: 'created' | 'running' | 'ready' | 'failed'; reads: number; charged: number; fails?: boolean };
   const jobs = new Map<string, Job>();
-  let runs = 0, reads = 0;
+  let runs = 0, runRequests = 0, reads = 0, speeches = 0, musicPosts = 0;
   const account = { balance: o.balance ?? 0, charged: 0 };
   const charge = (credits: number): void => void ((account.balance -= credits), (account.charged += credits));
   const price = o.price ?? ((s: number) => Math.ceil(s / 10));
@@ -177,6 +186,21 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     id: j.id, state: j.state, language: j.language ?? 'zh', seconds: secondsOf(j), chargedCredits: j.charged,
     words: o.heard ?? [{ text: '你', start: 0.1, end: 0.3 }, { text: '好', start: 0.3, end: 0.5 }, { text: '，', start: 0.5, end: 0.55 }, { text: 'Hello', start: 0.6, end: 0.9 }, { text: 'world', start: 0.9, end: 1.2 }],
   });
+  /** POST /music: one operation key is one job; asked for again, it is answered as it is and never charged again. */
+  const order = (body: Record<string, unknown> | null): Response => {
+    const key = String(body?.operationKey);
+    const known = [...tracks.values()].find((t) => t.key === key);
+    if (known) return known.state === 'failed' ? failedTrack(known) : ok(track(known));
+    if (o.musicRefusal) return Response.json({ success: false, data: null, error: { code: o.musicRefusal, message: 'Refused.', details: o.musicSuggestion ? { suggestion: o.musicSuggestion } : {} } }, { status: 422 });
+    const seconds = Number(body?.seconds), credits = musicPrice(seconds);
+    if (credits > Number(body?.maxCredits))
+      return Response.json({ success: false, data: null, error: { code: 'CREDIT_LIMIT_EXCEEDED', message: 'The price is above maxCredits.', details: { required: credits, maxCredits: Number(body?.maxCredits) } } }, { status: 402 });
+    const made: Track = { id: 'm-' + (tracks.size + 1), key, seconds, state: 'running', reads: o.musicReads ?? 0, charged: credits, failure: o.musicFailures?.[tracks.size] ?? null };
+    tracks.set(made.id, made);
+    charge(credits);
+    if (!made.reads) settle(made);
+    return made.state === 'failed' ? failedTrack(made) : ok(track(made));
+  };
   const handler = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     if (url.origin === UPLOADS) {
@@ -208,11 +232,14 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     }
     if (path === '/voices/quote') return ok({ credits: speechPrice });
     if (path === '/voices/speech') {
+      speeches += 1;
+      if (o.busySpeech?.includes(speeches)) return Response.json({ success: false, data: null, error: { code: 'RATE_LIMITED', message: 'This line is still being spoken.' } }, { status: 429 });
       if (speechPrice > Number(body?.maxCredits))
         return Response.json({ success: false, data: null, error: { code: 'CREDIT_LIMIT_EXCEEDED', message: 'The price is above maxCredits.' } }, { status: 402 });
       // One operation key is charged once.
       const key = String(body?.operationKey);
       if (!spoken.has(key)) void (spoken.add(key), charge(speechPrice));
+      if (o.dropSpeech?.includes(speeches)) throw droppedConnection();
       return ok({ audioUrl: AUDIO + '/speech.wav', chargedCredits: speechPrice, words: o.speechWords });
     }
     if (path === '/voices' && request.method === 'POST') {
@@ -265,19 +292,10 @@ export const fakePlatform = (o: FakeOptions = {}) => {
       return ok(analysis(a));
     }
     if (path === '/music' && request.method === 'POST') {
-      // One operation key is one job: asked for again, it is answered as it is and never charged again.
-      const key = String(body?.operationKey);
-      const known = [...tracks.values()].find((t) => t.key === key);
-      if (known) return known.state === 'failed' ? failedTrack(known) : ok(track(known));
-      if (o.musicRefusal) return Response.json({ success: false, data: null, error: { code: o.musicRefusal, message: 'Refused.', details: o.musicSuggestion ? { suggestion: o.musicSuggestion } : {} } }, { status: 422 });
-      const seconds = Number(body?.seconds), credits = musicPrice(seconds);
-      if (credits > Number(body?.maxCredits))
-        return Response.json({ success: false, data: null, error: { code: 'CREDIT_LIMIT_EXCEEDED', message: 'The price is above maxCredits.', details: { required: credits, maxCredits: Number(body?.maxCredits) } } }, { status: 402 });
-      const made: Track = { id: 'm-' + (tracks.size + 1), key, seconds, state: 'running', reads: o.musicReads ?? 0, charged: credits, failure: o.musicFailures?.[tracks.size] ?? null };
-      tracks.set(made.id, made);
-      charge(credits);
-      if (!made.reads) settle(made);
-      return made.state === 'failed' ? failedTrack(made) : ok(track(made));
+      const answer = order(body);
+      musicPosts += 1;
+      if (o.dropMusic?.includes(musicPosts)) throw droppedConnection();
+      return answer;
     }
     const song = /^\/music\/([^/]+)$/.exec(path);
     if (song && request.method === 'GET') {
@@ -301,12 +319,13 @@ export const fakePlatform = (o: FakeOptions = {}) => {
       if (o.runBroken) return new Response('<html>gateway timeout</html>', { status: 504 });
       const job = jobs.get(run[1] ?? '');
       if (!job?.uploaded) return Response.json({ success: false, data: null, error: { code: 'INVALID_REQUEST', message: 'Upload the sound first.', details: { issues: [{ path: 'audio' }] } } }, { status: 400 });
-      if (job.state !== 'created') return ok(result(job));
+      runRequests += 1;
+      const cut = o.cutRuns?.includes(runRequests) ?? false;
+      if (job.state !== 'created') return cut ? new Response('<html>origin timed out</html>', { status: 524 }) : ok(result(job));
       const credits = price(secondsOf(job));
       if (credits > Number(body?.maxCredits))
         return Response.json({ success: false, data: null, error: { code: 'CREDIT_LIMIT_EXCEEDED', message: 'The price is above maxCredits.', details: { required: credits, maxCredits: Number(body?.maxCredits) } } }, { status: 402 });
       runs += 1;
-      const cut = o.cutRuns?.includes(runs) ?? false;
       job.fails = o.failRuns?.includes(runs) ?? false;
       if (o.runningReads || cut) Object.assign(job, { state: 'running', reads: o.runningReads ?? 2 });
       else if (job.fails) job.state = 'failed';

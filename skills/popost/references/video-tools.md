@@ -91,6 +91,9 @@ promising a fixed tariff or a subscription entitlement.
 - `INSUFFICIENT_CREDITS` is distinct from authentication/permission failure. Read `popost account` for the real
   balance and purchase options, report the gap once and preserve the checkpoint. Never top up or switch billing
   routes automatically. Reconcile ambiguous requests under their original keys before any new paid submission.
+- A paid video request whose answer is lost (dropped connection, timeout) is asked again under the same key a few
+  times by the command itself. When its error still says the outcome is unknown, running the same command again is
+  safe: it sends the same key, which is never charged twice.
 
 ## Tools
 

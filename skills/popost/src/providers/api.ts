@@ -14,7 +14,8 @@
  *   task.ts), so that its charges are grouped on the account page.
  * - Answers are an envelope `{success, data, error, meta}`; `error.code` (not the HTTP status) decides.
  * - A POST that may charge (`ambiguous: true`) whose outcome is unknown (timeout, dropped connection, unparsable body,
- *   non-envelope 5xx, TIMEOUT / INTERNAL_ERROR) throws `AmbiguousSubmitError`; the caller records it and never retries.
+ *   non-envelope 5xx, TIMEOUT / INTERNAL_ERROR) throws `AmbiguousSubmitError`; the caller records it and never retries
+ *   (the video engine asks again only where the endpoint is idempotent on the request's key: video/submit-retry.ts).
  */
 import { createHash } from 'node:crypto';
 import { isHostBlocked, isTimeout, networkReason } from '../core/error-text';

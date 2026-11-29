@@ -130,9 +130,14 @@ describe('the hosted transcriber', () => {
     await expect(hostedTranscriber(rt, new Wallet(5))!.transcribe('/work/fast.wav')).rejects.toThrow('16 kHz, one-channel, 16-bit');
     await expect(hostedTranscriber(rt, new Wallet(5))!.transcribe('/work/text.wav')).rejects.toMatchObject({ name: 'ToolError', message: expect.stringContaining('not a WAV') });
     expect(platform.sent).toHaveLength(0);
-    const broken = setup({}, { runBroken: true });
+    // The run is asked three times for the same job, then the error says the same command is safe.
+    const broken = clocked({}, { runBroken: true });
     await broken.rt.fs.writeFile('/work/a.wav', wav());
-    await expect(hostedTranscriber(broken.rt, new Wallet(5))!.transcribe('/work/a.wav')).rejects.toMatchObject({ name: 'ToolError', message: expect.stringContaining('the same sound reuses the same transcription job') });
+    const failure = hostedTranscriber(broken.rt, new Wallet(5))!.transcribe('/work/a.wav');
+    await expect(failure).rejects.toMatchObject({ name: 'ToolError', message: expect.stringContaining('the same sound reuses the same transcription job') });
+    await expect(failure).rejects.toThrow('Asked 3 times with the same key. Running the same command again is safe');
+    expect(broken.platform.paths().filter((x) => x.endsWith('/run'))).toEqual(Array(3).fill('POST /transcriptions/t-1/run'));
+    expect(broken.sleeps).toEqual([2000, 4000]);
   });
 
   it('keeps a confidence the platform gives and leaves out words without a time', () => {
@@ -166,7 +171,8 @@ describe('a transcription that runs long', () => {
   });
 
   it('a rerun finds the job running: it waits for it without uploading, running or spending again', async () => {
-    const { rt, platform } = clocked({}, { cutRuns: [1], runningReads: 3 });
+    // Every run of the command is cut off: it ends unknown, and the next command finds the job.
+    const { rt, platform } = clocked({}, { cutRuns: [1, 2, 3], runningReads: 3 });
     await rt.fs.writeFile('/work/a.wav', wav({ seconds: 4 }));
     await expect(hostedTranscriber(rt, new Wallet(1))!.transcribe('/work/a.wav')).rejects.toMatchObject({ name: 'ToolError', message: expect.stringContaining('the same sound reuses the same transcription job') });
     expect(platform.jobs.get('t-1')?.state).toBe('running');
@@ -180,6 +186,15 @@ describe('a transcription that runs long', () => {
     await expect(again.transcribe('/work/b.wav')).resolves.toBeDefined();
   });
 
+  it('a run whose answer is cut off is asked again for the same job within the command, and is charged once', async () => {
+    const { rt, platform, sleeps } = clocked({}, { cutRuns: [1], runningReads: 3 });
+    await rt.fs.writeFile('/work/a.wav', wav({ seconds: 4 }));
+    expect((await hostedTranscriber(rt, new Wallet(1))!.transcribe('/work/a.wav')).words).toHaveLength(4);
+    const runs = platform.sent.filter((x) => x.path.endsWith('/run'));
+    expect(runs.map((x) => [x.path, x.body])).toEqual([['/transcriptions/t-1/run', { maxCredits: 1 }], ['/transcriptions/t-1/run', { maxCredits: 1 }]]);
+    expect([platform.jobs.size, platform.puts.length, platform.account.charged, sleeps[0]]).toEqual([1, 1, 1, 2000]);
+  });
+
   it('waits as long as a rate limit asks, and reports a failed job', async () => {
     const limited = clocked({}, { runningReads: 2, limitFirstRead: 7 });
     await limited.rt.fs.writeFile('/work/a.wav', wav({ seconds: 2 }));
@@ -191,7 +206,7 @@ describe('a transcription that runs long', () => {
   });
 
   it('a rerun after a failed job starts one new job, and a rerun after that finds the new job', async () => {
-    const { rt, platform } = clocked({}, { runningReads: 2, failRuns: [1], cutRuns: [2] });
+    const { rt, platform } = clocked({}, { runningReads: 2, failRuns: [1], cutRuns: [2, 3, 4] });
     await rt.fs.writeFile('/work/a.wav', wav({ seconds: 4 }));
     await expect(hostedTranscriber(rt, new Wallet(5))!.transcribe('/work/a.wav')).rejects.toThrow('failed; run the same command again to start a new one');
     expect(platform.jobs.get('t-1')?.state).toBe('failed');
@@ -210,7 +225,8 @@ describe('a transcription that runs long', () => {
     expect(creates().slice(3)).toEqual([first, next]);
     expect(platform.jobs.size).toBe(2);
     expect(platform.puts).toHaveLength(2);
-    expect(platform.paths().filter((x) => x.endsWith('/run'))).toHaveLength(2);
+    // t-1 ran once; t-2's cut run was asked three times, for the same job.
+    expect(platform.paths().filter((x) => x.endsWith('/run'))).toEqual(['POST /transcriptions/t-1/run', ...Array(3).fill('POST /transcriptions/t-2/run')]);
   });
 
   it('steps past at most 5 failed jobs, then gives up on the sound without uploading', async () => {
