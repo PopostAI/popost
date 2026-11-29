@@ -12,6 +12,7 @@ import { withTempDir } from '../host';
 import { writeSheets } from '../look/sheets';
 import { error } from '../project/check-common';
 import { renderVideo } from '../render/index';
+import { addFonts, fontRolesOf } from './fonts';
 import { addLibrary, libraryOfFile } from './library';
 import type { Problem } from '../types';
 
@@ -184,6 +185,9 @@ export const previewScene = (rt: Runtime, o: PreviewOptions): Promise<{ file: st
     await rt.fs.writeFile(rt.path.join(dir, 'scenes', 'example.html'), o.html);
     // The script files the scene loads from ../lib/ (an animation library, a helper of the Skill).
     for (const name of librariesOf(o.html)) await addLibrary(rt, dir, name);
+    // The font roles it links from ../css/ (a ported entry draws in the fonts its original loaded).
+    const roles = fontRolesOf(o.html);
+    if (roles.length) await addFonts(rt, dir, roles);
     await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({
       version: 1, canvas: { width: o.size[0], height: o.size[1], fps: PREVIEW_FPS }, materials: [],
       segments: [{ id: 'example', frames: total, base: { scene: 'scenes/example.html' } }], tracks: [],
