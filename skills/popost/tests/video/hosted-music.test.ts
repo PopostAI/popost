@@ -116,6 +116,23 @@ describe('popost video music make', () => {
     expect(platform.account.charged).toBe(54);
   });
 
+  it('with --no-wait sends the order and returns at once while the track is made; the same command picks it up later, paid once', async () => {
+    const { rt, platform, sleeps, make, posts } = setup({ musicReads: 12 });
+    expect((await make('--confirm', '--max-credits', '60', '--no-wait')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ ok: true, file: OUT, pending: { job: 'm-1' }, chargedCredits: 54, next: expect.stringContaining('run this same command again') });
+    expect(sleeps).toEqual([]);
+    expect(await rt.fs.stat(OUT)).toBeNull();
+    // Still being made: pending again, nothing new sent or charged.
+    expect((await make('--no-wait')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ pending: { job: 'm-1' }, chargedCredits: 0 });
+    // Without --no-wait it waits for the same job and writes the track.
+    expect((await make()).code).toBe(0);
+    expect(rt.json()).toMatchObject({ ok: true, seconds: 30, chargedCredits: 0, kept: true });
+    expect(await rt.fs.readFile(OUT)).toEqual(mp3());
+    expect(posts()).toHaveLength(1);
+    expect(platform.account.charged).toBe(54);
+  });
+
   it('the same command again pays nothing: the file is kept, a deleted one is downloaded again, a lost receipt finds the same job', async () => {
     const { rt, platform, make, posts } = setup();
     expect((await make('--confirm', '--max-credits', '60')).code).toBe(0);

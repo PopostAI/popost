@@ -204,6 +204,7 @@ alone), what it cost, and that the user can swap or remove `assets/music.mp3` in
 ```bash
 popost video music quote --video reference.mp4                 # or --seconds N, or --project project; free
 popost video music make --project project --prompt "<genre, mood, tempo, instruments>" --out project/assets/music.mp3 --confirm --max-credits <left>
+# --no-wait: send it and go on; the same command again picks the track up ("pending" until it is there), not charged twice
 ```
 
 - `quote` prints `{ "ok": true, "available": true, "seconds", "credits", "model"?, "maxTrackSeconds"? }`: the tier
@@ -245,7 +246,17 @@ by id is fetched at render. Nothing is paid. How to choose, place and level them
 ## Generated clips
 
 `popost video materials requests.json --out project --template template --confirm --max-credits <left>` makes the clips and
-pictures of a list through the generator (`POPOST_GEN_CMD`), one after another; `--check` only reads the list.
+pictures of a list through the generator (`POPOST_GEN_CMD`); `--check` only reads the list. The clips are sent all at
+once and made on popost.ai at the same time (a clip that starts from another, or takes a frame of the anchor clip, is
+sent once that one is there); without `--no-wait` the command waits until they are all there.
+
+**Do not wait for generation.** A clip takes minutes, the music about one. Right after the user agreed to the plan
+and its price, send the clips with `--no-wait` and the music with `music make ... --no-wait`, then do the steps that
+do not need them (scenes, captions, the voice-over, the timeline with the clips' places). `--no-wait` returns at once
+with `pending` (the files being made, paid for when sent) and `queued` (the files sent once what they start from is
+there). Run the same command again (with the same options) before the clips are placed or rendered: it picks up what is
+ready, sends what was queued, and says what is still being made; nothing is paid twice. Pictures are made while the
+command runs (about a minute each).
 `--template` gives the lines people say their times (below) and holds the list to the template's on-camera beats. A file
 that exists is never made again, so running it twice costs once, and what each file shows goes to
 `project/materials.json`. Paid generation follows the money rule ("Paying for popost.ai") and the agreed clips ("The
