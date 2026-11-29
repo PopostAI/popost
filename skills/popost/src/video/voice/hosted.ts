@@ -1,9 +1,10 @@
 import type { Runtime } from '../../runtime';
 import { sha256 } from '../../core/util';
-import { PopostClient, checkUrl, readCapped } from '../../providers/api';
+import { PopostClient } from '../../providers/api';
 import { isRecord } from '../../providers/base';
 import { AmbiguousSubmitError, PopostApiError } from '../../providers/errors';
 import { operationKeyOf, speechAnswerOf, type SpeechAnswer } from '../hosted-api';
+import { downloadPaid } from '../paid-download';
 import { sendIdempotent } from '../submit-retry';
 import type { PriceItem, Wallet } from '../wallet';
 import type { Speaker } from './index';
@@ -37,16 +38,19 @@ export const quoteHostedVoice = async (rt: Runtime, voiceId: string, text: strin
   if (!isRecord(result) || typeof result.credits !== 'number' || !Number.isSafeInteger(result.credits) || result.credits < 0) throw new Error('Invalid voice quote.');
   return result.credits;
 };
-export const downloadVoiceAudio = async (rt: Runtime, url: string, out: string): Promise<void> => {
-  const response = await rt.fetch(checkUrl(url, 'voice audio'));
-  if (!response.ok) throw new Error('The voice audio could not be downloaded.');
-  const bytes = await readCapped(response, 50 * 1024 * 1024);
+/**
+ * The WAV at a signed link (a spoken line, a voice's sample), tried again after a failure on the way (paid-download.ts);
+ * again: the last sentence of the error, what the user can do (a paid line says it is downloaded without a new charge).
+ */
+export const downloadVoiceAudio = async (rt: Runtime, url: string, out: string, again = 'Run the same command again.'): Promise<void> => {
+  const bytes = await downloadPaid(rt, url, { what: 'the voice audio', again, maxBytes: 50 * 1024 * 1024 });
   const tag = (a: number, b: number) => String.fromCharCode(...bytes.subarray(a, b));
   if (tag(0, 4) !== 'RIFF' || tag(8, 12) !== 'WAVE' || bytes.length <= 44) throw new Error('The speech service did not return a WAV recording.');
   await rt.fs.writeFile(out, bytes);
 };
 export const hostedOperationKey = (voiceId: string, text: string, speed: number, out: string): string => operationKeyOf({ voiceId, text, speed, out });
 const SPEECH_HINT = 'Run the same command again: the same line in the same voice sends the same operation key, which is never charged twice.';
+const LINE_AGAIN = 'Run the same command again: the line is paid for, and the same line in the same voice is downloaded again without a new charge.';
 /** The platform answers a key whose line it is still speaking as busy (RATE_LIMITED): a later try waits for it. */
 const busy = (error: unknown): boolean => error instanceof PopostApiError && error.code === 'RATE_LIMITED';
 /**
@@ -72,7 +76,7 @@ export const hostedSpeech = async (rt: Runtime, voice: HostedVoice, text: string
   wallet.check(credits, 'Speaking "' + clip(text) + '" with popost.ai');
   const operationKey = hostedOperationKey(voice.id, text, speed, operationPath);
   const result = await speak(rt, { voiceId: voice.id, text, operationKey, maxCredits: credits, speed });
-  await downloadVoiceAudio(rt, result.audioUrl, out);
+  await downloadVoiceAudio(rt, result.audioUrl, out, LINE_AGAIN);
   const words = result.words.map(({ text: t, start, end }) => ({ text: t, start, end }));
   if (words.length) await rt.fs.writeFile(out + '.words.json', JSON.stringify({ words }, null, 1) + '\n');
   else await rt.fs.rm(out + '.words.json');

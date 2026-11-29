@@ -79,6 +79,9 @@ export const checkUrl = (url: string, what: string): string => {
 
 class TooLarge extends Error {}
 
+/** The failure of `readCapped` for a body over its limit (any other failure of it is the network's). */
+export const isTooLarge = (error: unknown): boolean => error instanceof TooLarge;
+
 /** Reads a body but stops (and cancels the stream) once it exceeds `limit` bytes. */
 export const readCapped = async (response: Response, limit: number): Promise<Uint8Array> => {
   const declared = Number(response.headers.get('content-length'));

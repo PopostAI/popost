@@ -94,6 +94,8 @@ promising a fixed tariff or a subscription entitlement.
 - A paid video request whose answer is lost (dropped connection, timeout) is asked again under the same key a few
   times by the command itself. When its error still says the outcome is unknown, running the same command again is
   safe: it sends the same key, which is never charged twice.
+- A paid track or line whose download fails is tried again too; when its error says it is paid for, run the same
+  command again: it downloads it again (from a new link) without a new charge.
 
 ## Tools
 
