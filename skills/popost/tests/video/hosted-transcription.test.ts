@@ -46,7 +46,7 @@ describe('which transcriber', () => {
     expect(platform.sent).toHaveLength(0);
   });
 
-  it('video doctor names the hosted transcriber when connected, and says to connect first when not', async () => {
+  it('video doctor names the hosted transcriber when connected, and offers connection when absent', async () => {
     const ready = setup().rt;
     await runCli(ready, ['video', 'doctor']);
     expect(ready.json()).toMatchObject({ tools: { transcribe: 'popost.ai', speak: 'popost.ai' }, hosted: { transcribe: expect.stringContaining('popost.ai transcribes') } });
@@ -57,7 +57,7 @@ describe('which transcriber', () => {
     expect(own.json()).toMatchObject({ tools: { transcribe: 'POPOST_ASR_CMD', speak: 'popost.ai' } });
     const offline = createTestRuntime();
     await runCli(offline, ['video', 'doctor']);
-    expect(offline.json()).toMatchObject({ tools: { transcribe: null, speak: null }, connect: expect.stringMatching(/^Connect a popost.ai account with popost auth login \(recommended\)/) });
+    expect(offline.json()).toMatchObject({ tools: { transcribe: null, speak: null }, connect: expect.stringContaining('popost auth login (recommended)') });
     expect(offline.json().hosted).toBeUndefined();
   });
 });

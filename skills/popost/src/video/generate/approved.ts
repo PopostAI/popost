@@ -3,7 +3,8 @@
  * item, so the built-in generator (cloud.ts) pays for a clip only when it is one of them; any other paid clip (a new
  * one, a regeneration or variant, a changed request: another prompt, length, resolution, model or reference) is
  * "unplanned" and stops with exit code 3 and { confirm: { credits, reason: "unplanned", clip } }, whatever the budget,
- * until the user said yes to that one clip (--approve-unplanned <key>).
+ * until the caller applies authorization to that exact clip (--approve-unplanned <key>). Authorization may be a
+ * valid existing commission covering its scope, account, price and repair allowance; a new prompt is not mandatory.
  *
  * The record has two lists. `plan`: the clips the first `popost video materials --confirm --max-credits N` of the
  * project was asked for, by file and by a hash of the request as written; each is made once (its key is kept), and a
@@ -18,6 +19,10 @@ import type { Runtime } from '../../runtime';
 
 export const APPROVED_FILE = 'production/approved-clips.json';
 
+/** Apply existing user authority to explicit keys; the clip guard does not infer a commission's scope. */
+export const unplannedNext = (key = '<key>'): string =>
+  'Nothing was charged for the blocked clip(s), which are outside the recorded plan. Check each exact clip, its purpose, billing account/model, price and any repair against the existing authorization, actual charges and pending reservations. If already covered, record that coverage and rerun with --approve-unplanned ' + key + ' and --confirm --max-credits N (a finite remaining allocation), repeating the key flag only for covered clips. Otherwise show the required work and price and obtain authorization first. Remaining budget alone does not authorize new work or every repair.';
+
 /** A clip paid for under the agreement. */
 export interface ApprovedClip {
   /** The request key: the idempotency key of its first attempt (a retry after a failure keeps it). */
@@ -29,7 +34,7 @@ export interface ApprovedClip {
   readonly seconds?: number;
   /** The agreed price. */
   readonly credits: number;
-  /** plan: one of the clips of the agreed list; user: approved on its own with --approve-unplanned. */
+  /** plan: one of the agreed list; user: specific authorization applied with --approve-unplanned. */
   readonly by: 'plan' | 'user';
   readonly at: string;
 }
@@ -63,7 +68,7 @@ export interface ClipGate {
   readonly file?: string;
   /** Set by materials: the hash of the request as written (requestHash), for a run under the agreed plan. */
   readonly planned?: string;
-  /** Keys the user approved one by one (--approve-unplanned). */
+  /** Exact keys covered by user authorization and explicitly applied with --approve-unplanned. */
   readonly approve: readonly string[];
 }
 

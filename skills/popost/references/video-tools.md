@@ -24,9 +24,23 @@ must satisfy the repository's engine requirements. Then run `popost video doctor
 must both be available. If either is missing, install it or set its program path in the table below, then rerun
 `doctor`. ffprobe is not required. A successful `doctor` checks program availability, not reference-reading quality.
 
+Follow the shared [dependency policy](onboarding.md#prepare-dependencies-for-the-next-useful-result). Within existing
+installation authorization, prepare only a missing tool needed now. For example, on macOS with Homebrew selected,
+`brew install ffmpeg`; on Windows with winget selected, `winget install --id Gyan.FFmpeg.Shared -e`; on Linux use the
+host's package manager. Verify `ffmpeg -version` in the CLI's environment. Reuse an installed compatible Chrome or
+Chromium; otherwise use its official installer or the host's supported browser package, set `POPOST_CHROME` to its
+actual executable if discovery needs it, and rerun `doctor`. Do not install every platform's tools or a new package
+manager merely to run these examples. System changes outside the agreed preparation scope require a decision.
+
+No mandatory Python, uv or WhisperX setup comes with video replication. Prepare a selected local model only when
+that capability is needed and the user chose its preparation scope, including substantial downloads. A cloud quote
+or login is not permission to run a paid capability test. Preserve a user's selected host image tool for image
+assets inside videos too: use its real [prepare/complete workflow](providers.md#宿主) and import the completed asset,
+rather than silently routing those images through the built-in cloud generator.
+
 The text reader, transcriber, speaker and generator are optional and installed separately. A `null` entry means
-that capability is unavailable, rather than a broken core installation. Test each configured reader or speaker on
-a short local input first: the first run may need model downloads. Installing a tool without its model files is
+that capability is unavailable, rather than a broken core installation. Verify only a capability this task needs on
+a short input, under the existing preparation and fee authorization: the first run may need model downloads. Installing a tool without its model files is
 not enough; verify a real output before using it in a reference test. Keep existing user-selected tools and billing
 providers when diagnosing an unrelated failure.
 
@@ -43,44 +57,40 @@ terminated through that owned process handle. Screenshot capture waits for the b
 | `POPOST_VIDEO_WORK` | where caches and scratch files go (a voice's measured pace, test renders) | `.popost/video` under the working directory |
 | `TMPDIR` | temporary files (frames, audio); point it at a disk when `/tmp` is small | the system's |
 
-## Paying for popost.ai: one budget per video
+## Paying for popost.ai under the shared authorization
 
-With a connected account, voice-over and transcription are done on popost.ai by default, and generated clips and
-pictures with the built-in generator, and a generated music bed when the music plan has one ("Generated music"); tools of the user's own (below) remain an option and go first when set. Each
-call costs at least 1 credit; any plan can use them while the balance covers the price (creating a personal voice
-needs a paid plan). They are paid as images are, under one money rule:
+[Onboarding.md](onboarding.md#plan-query-authorize-execute) owns account selection, cost explanation, authorization,
+repair coverage, reservations and recovery for both image and video work. Reuse an existing commission or standing
+authorization within scope. Login and an available balance establish access, not spending authority.
 
-- Before the reference is read, the exact transcription price (`popost video transcript reference.mp4 --quote`,
-  free), which the user agrees to on its own. Once it is read (video.md, the end of step 1), one cost overview: the
-  voice-over estimate when the reference has narration (`popost video voice quote --voice <voice> --text
-  "<script>"`, free), a little for pace calibration, the generated clips and pictures (`popost video generate
-  --models` has the credits; a person who speaks on camera is a clip with speech), the total, and the balance
-  (`popost account`). The user agrees one budget for the whole video.
-- What is spent is what popost.ai counts. Every Open API call made for a project carries the project's task (its id,
-  kept in `production/task.json` of a video project or the `projectId` of an image project; its title; the agent's
-  session), and the account page shows the project as one line, "Task: <title>", item by item. The title is the one
-  `popost usage --dir <project> --title "<a few words>"` gave (step 0); without it, the first request in the project
-  keeps one: the reference's file name (not `reference`), the first words of the brief or fill, else the folder's
-  name. `popost usage --dir
-  <project> --budget <agreed>` (free) prints that count, `credits` (net, refunds subtracted), the `items`, and
-  `budget.left`; with the agreed clips (`production/approved-clips.json`) also their count and price. A 404 means the
-  connected popost.ai does not report it yet: then add up `chargedCredits`.
-- Every paid command (`transcript`, `describe`, `readback`, `plan --voice`, `template fill --speak`, `retarget
-  --speak`, `voice speak`, `music make`, `materials`, `generate`) then runs with `--confirm --max-credits <left>`, `<left>` from
-  `popost usage`. Its JSON has `chargedCredits`, a quick check: a run that stopped after paying (a timeout) prints
-  none, while usage counts it. Inside a command the ceiling is counted down call by call, and a call it does not cover
-  is refused before anything is sent. `transcript`, `describe` and `voice create` have no project of their own: give
-  them `--project <project>` so that they are booked under it too.
-- Without `--confirm` a paid command makes and charges nothing: it prices its work (quotes are free) and ends with exit
-  code 3 and `{ "confirm": { "credits", "balance"?, "items": [...] }, "next" }`; a price above `--max-credits` ends the
-  same way, with `maxCredits`. Ask the user again only when the price is more than what is left or the scope changed.
-- A balance known to be short is `INSUFFICIENT_CREDITS` before anything is made: `popost account` shows the balance
-  and where to add credits.
-- Generated clips: see "The built-in generator" for the clips the user agreed to and "unplanned" clips.
+With a selected connected account, transcription/voice-over use Popost by default; the built-in generator supplies
+supported clips/images and the music service supplies an agreed generated bed when needed. Explicit user-selected
+adapters take precedence. Read live account/model information for availability, plan access and prices rather than
+promising a fixed tariff or a subscription entitlement.
 
-The same work sent again is not charged twice: speech by its operation key, a transcription by its sound (a render's
-own sound is a new one: a `readback` that should hear it is paid; `--no-speech` leaves it out), a clip by its request,
-a music track by its project, description, length and `--vocals`.
+- Cover needed paid reference analysis before running it. `popost video transcript reference.mp4 --quote` reads its
+  exact price without generating. That analysis may already be included in the commission; otherwise agree an
+  initial analysis stage. A known speech-free reference needs no paid transcript just to start.
+- After reading the reference, show the remaining work and its estimate: narration only when needed (`video voice
+  quote --voice <voice> --text "<script>"`), any necessary pace calibration, clip/image generation (`video generate
+  --models` exposes current clip rates), music and any covered quality-repair allowance. Reuse accepted assets.
+  Keep estimates distinct from measured usage; refine the plan without repeating consent for covered work.
+- Every project request carries its task ID (`production/task.json` for video, `projectId` for image posts), title
+  and Agent session. `popost usage --dir P --title "<title>"` names its account-page line, "Task: <title>".
+  `popost usage --dir P --budget N` reads booked net credits/items and `budget.left`, including paid clips from an
+  interrupted run and refunds. If usage is unavailable, retain receipts and uncertain reservations; missing usage
+  or a timeout is not evidence of no charge. The clip record is not a server-wide budget.
+- Every paid command (`transcript`, `describe`, `readback`, `plan --voice`, `template fill --speak`, `retarget --speak`,
+  `voice speak`, `music make`, `materials`, `generate`) keeps `--confirm --max-credits N`, with a finite allocation
+  that fits the commission after actual charges and pending reservations. For parallel work, reserve the batch
+  once and give each command a non-overlapping allowance; do not hand every process the same remaining budget.
+  `transcript`, `describe` and `voice create` also need `--project P` for their task attribution.
+- A price confirmation exits 3 without submitting that blocked operation. Apply existing scope/cost coverage and
+  continue with the request cap; ask only when coverage is missing. A clip outside its recorded plan remains
+  blocked with `reason: "unplanned"` until an exact covered key is passed to `--approve-unplanned` (below).
+- `INSUFFICIENT_CREDITS` is distinct from authentication/permission failure. Read `popost account` for the real
+  balance and purchase options, report the gap once and preserve the checkpoint. Never top up or switch billing
+  routes automatically. Reconcile ambiguous requests under their original keys before any new paid submission.
 
 ## Tools
 
@@ -363,13 +373,20 @@ the needed clip exists.
 ## The built-in generator
 
 `popost video generate` makes clips and pictures on popost.ai, in the user's own popost.ai account. Every clip and
-every picture costs popost.ai credits. Set it up once:
+every picture costs popost.ai credits. Select it only when required and not already supplied by a user-selected
+adapter. Reuse the current account connection; login is needed only if it is missing. Preserve the installed
+Agent's `--profile` prefix in every command and in `POPOST_GEN_CMD`; do not switch accounts by omitting it.
+For a settled host/custom image route, prepare those image assets through [providers.md](providers.md), independently
+of this clip-generator choice. Set up the selected built-in generator once:
 
 ```bash
-popost auth login                         # the account (or POPOST_API_KEY; POPOST_BASE_URL for another address)
+popost auth login                         # only if a selected account connection is missing
 export POPOST_GEN_CMD="popost video generate"
 popost video generate --models            # the video models: ids, resolutions, seconds, aspect ratios, reference limits, credits
 ```
+
+In a shell without `export`, set the same environment value using its native syntax. Connection and a model listing
+are read-only access/preparation; paid submissions still follow the shared authorization and finite command caps.
 
 | Variable | What it sets | Unset |
 |---|---|---|
@@ -385,13 +402,13 @@ References are uploaded to the account first: `"images"` JPEG, PNG or WebP, `"vi
 WAV (clips and sounds for a clip only). `"firstFrame"` and `"lastFrame"` (pictures) go the same way, for a model that
 `--models` lists with `"frames": true`; another model refuses them and says so, and nothing is charged.
 
-**The price is agreed before anything is charged.** Every request is priced first. Without `--confirm` nothing is
+**The price must be covered before anything is charged.** Every request is priced first. Without `--confirm` nothing is
 charged: `generate` prints one line,
 `{"confirm": {"credits": 25, "model": "<id>", "resolution": "480p", "seconds": 5, "aspectRatio": "9:16", "balance": 900}}`,
 and exits with 3; `popost video materials` puts that price on the file (`confirm`), the total of the list in
 `confirm.credits` and `items`, makes nothing that waits for it, and exits with 3. Within the agreed budget (the money
-rule above), run `materials` again with `--confirm --max-credits <left>`: it makes the files one by one within
-that ceiling (it hands what is left to the generator as `POPOST_GEN_MAX_CREDITS`) and prints `chargedCredits`. A price
+rule above), run `materials` again with `--confirm --max-credits <left>`: it submits independent clips concurrently within
+that command's allocation (it hands what is left to the generator as `POPOST_GEN_MAX_CREDITS`) and prints `chargedCredits`. A price
 above what is left asks again. Without enough credits it fails before asking (`popost account` shows the balance).
 `POPOST_GEN_MAX_CREDITS` and `--yes` (`POPOST_GEN_CMD="popost video generate --yes"`) still work as before.
 
@@ -402,10 +419,14 @@ that is unplanned: a new clip, a regeneration or variant (a new request key), or
 length, resolution, model or reference). `materials` and `generate` (also when it is called on its own with an output
 file inside the project) stop it whatever the budget, charge nothing, and exit with 3:
 `{"confirm": {"credits": 25, "reason": "unplanned", "clip": {"key": "video-...", "file": "assets/b.mp4", "what": "...", "seconds": 5}}}`.
-Never regenerate a clip to fix its quality, or add one, without showing the user the clip, the reason and the price
-and getting a yes. Only then run the same command again with `--approve-unplanned <key>` (once per approved clip, on
-`materials` or `generate`); the clip is added to the record. Running an agreed clip again is not new: it neither asks
-nor charges. Pictures and speech are not part of the record: the budget alone covers them.
+Inspect the specific clip, why it is needed, its account/model and price against the shared commission record,
+actual charges and pending reservations. If its work and any required quality repair are already authorized,
+record that coverage and run the same command with `--approve-unplanned <key>` for each covered clip and a finite
+remaining `--max-credits` allocation. If not, show the work and cost and obtain authorization first. Budget remaining
+alone does not authorize new variants or every quality repair. The guard does not infer scope from
+`fee-authorization.json`; the Agent applies the user's actual authorization to explicit keys. Existing plan/key and
+price/cap checks remain in place. Running an already submitted key retrieves that task, not a fresh paid variant.
+Pictures and speech are outside this clip record but still need the same account/scope/cost authorization.
 
 Then the clip is made on popost.ai, which takes minutes: the command checks every 10 seconds, downloads the clip to
 out-file and prints `{"credits": n, "chargedCredits": n, "key": "video-..."}`: what the clip cost, what this call
@@ -510,7 +531,7 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `scene check`: `shows the same flat picture` | Its elements are invisible (opacity, colour on the ground, outside the canvas) or its motion starts after the shot. |
 | `plan --voice`: `needs a speaker` | No speaker: run `plan` without `--voice`. |
 | `materials`: `the user has not agreed to that price` | Nothing was charged. Within what is left of the agreed budget, run `materials` again with `--confirm --max-credits <left>`; above it, show the user `confirm` and ask first. |
-| `materials` / `generate`: `"reason": "unplanned"` | The clip is not one of the agreed clips; nothing was charged. Show the user the clip, why it is needed and its price; only after a yes run again with `--approve-unplanned <confirm.clip.key>`. |
+| `materials` / `generate`: `"reason": "unplanned"` | The blocked clip is outside the recorded plan and was not charged. Check its exact key, purpose, account, price, repair coverage and reservations against existing authorization. Covered: record the reason and rerun with `--approve-unplanned <confirm.clip.key>` and a finite remaining cap. Uncovered: explain and obtain authorization first. |
 | `capture`: `The page answered HTTP 429` (or 503) | Wait a minute and run it again, or record another page. |
 | `capture` notes: `the scroll does not move` | The page is shorter than the plan: scroll to a heading from `--outline` or to `"bottom"`. |
 | `capture` notes: `a fixed element ... covers` | Add the selector it names to `--hide`; keep the site's header if you want it. |

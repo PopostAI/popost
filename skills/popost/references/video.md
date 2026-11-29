@@ -3,6 +3,9 @@
 Re-creating a reference video with new content ("the same effects and motion, about my topic") with `popost video`.
 Read this page once, then do steps 0 to 7 in order; "Done when" says what must be true before the next step.
 
+Installation, dependency preparation, service choice and spending follow the shared [onboarding policy](onboarding.md).
+Use the user's existing task and authorization rather than starting a second welcome, setup or fee interview for video.
+
 For every new reference replication, also read [strict replication](video-replication.md). Its internal source
 contract, complete event inventory, target map, audio/pair checks and artifact-bound review are required throughout
 the steps below. The user need not supply a detailed motion prompt. Existing projects without a replication sidecar
@@ -13,24 +16,34 @@ keep their previous behavior; an approved repair uses a separate project and doe
 - For Jianying Pro or CapCut delivery, use [direct desktop draft export](video-draft-export.md). Local Studio saves into the application's drafts folder and offers Open/Restart after success; a ZIP download is not this interaction.
 
 - For any generated people or audible dialogue, read [people and shared voices](video-performers.md). Follow explicit user character requirements/material first; otherwise match the role and mood with a new face. Keeping a presenter, avatar window or layout does not select the original person's identity. One generated clip may define its new person in the prompt; multiple generated clips reuse one new identity image. Visible mouths and the final audio share one timing source; a mixed video uses one registered voice profile for its speaker and voice-over. A person who speaks on camera in the reference speaks on camera in the re-make, in a generated clip that says the lines; never silent footage with a voice-over on top.
+- Before authoring a continuously moving shot or any motion-graphics reference, read [video-motion.md](video-motion.md)
+  and search the [effects catalogue](video-effects.md). Before planning voice, music, clip audio or effects, read
+  [video-sound.md](video-sound.md); before placing effects, read [video-sfx.md](video-sfx.md). These production
+  checks remain required when onboarding or authorization has already been completed.
 
-- Money: one budget for the whole video. What costs credits is popost.ai voice-over, transcription, generated clips
-  and pictures (each call at least 1 credit). Step 0 agrees the transcription, at its exact quote; step 1 ends with
-  one cost overview and one total budget the user agrees to, once the reference has been read. Every paid call is booked under the project's task, and `popost usage --dir project --budget <agreed>` prints
+- Money: apply one commission authorization, with a budget for this video or an allocation inside an authorized batch.
+  Popost voice-over, transcription, generated clips/pictures and music are paid when used; quotes are read-only.
+  Cover any necessary paid reference analysis before it runs, within existing authorization or a separately agreed
+  analysis stage. After reading the reference, refine the remaining production estimate and any covered repair allowance;
+  obtain a new decision only for work, accounts or costs outside the agreement. Every paid call is booked under the project's task, and `popost usage --dir project --budget <agreed>` prints
   what popost.ai counts as spent so far (refunds included, also clips paid by a run that stopped) and `budget.left`,
   what is left. Before each paid command (`transcript`, `describe`, `plan --voice`, `template fill --speak`,
-  `retarget --speak`, `readback`, `voice speak`, `materials`), run it and pass `--confirm --max-credits <left>`. The
-  `chargedCredits` each command prints is a quick check, not the count. A command that ends with exit code 3 and
-  `confirm` made and charged nothing: ask the user again only when its credits are more than what is left or the scope
-  changed (more or longer shots, another voice); otherwise run it again within what is left. `INSUFFICIENT_CREDITS`:
+  `retarget --speak`, `readback`, `voice speak`, `music make`, `materials`, `generate`), run it and pass a finite
+  `--confirm --max-credits <left>` allocation, reserving parallel work under the shared policy. The
+  `chargedCredits` each command prints is a quick check, not the count. Exit code 3 with `confirm` blocks the named
+  operation without charging it; other items of a batch may already have been submitted or paid, so reconcile them.
+  Ask again only when its work/account/price is outside the agreement; otherwise continue within the remaining
+  allocation. Keep an Agent-side record of the authorization,
+  reservations and any covered repairs as [onboarding.md](onboarding.md#commission-budget-and-reuse) describes. `INSUFFICIENT_CREDITS`:
   the balance is short; `popost account` shows it and where to add credits. Tell the user once that the video's
   charges show as one line, "Task: <the title step 0 gave it>", with its items, on their popost.ai account page.
-- Generated video is the expensive item. Never regenerate a clip to fix its quality, make a variant, change a clip's
-  request (prompt, length, references, model, resolution) or add a clip without showing the user the clip, the reason
-  and the price, and getting a yes. `materials` and `generate` stop such a clip on their own, whatever the budget:
-  exit code 3 with `"reason": "unplanned"` and `confirm.clip` (its key, file, what it shows); only after the yes run
-  the same command again with `--approve-unplanned <confirm.clip.key>`. Running an agreed clip again is not new: it
-  downloads the clip already paid for.
+- Generated clips retain a separate plan guard. `materials` and `generate` stop a new/changed clip outside the
+  recorded plan with exit code 3, `"reason": "unplanned"` and `confirm.clip`/`confirm.clips`; the blocked clip is not
+  charged. Inspect its exact key, purpose, account/model, quote, remaining budget and repair coverage. If valid
+  authorization already covers that work, record the reason and continue with `--approve-unplanned <key>` for each
+  covered key and a finite command cap. Otherwise show what is needed and its price and obtain authorization first.
+  Remaining budget alone does not authorize extra variants or repairs outside their coverage. Keep pending keys and receipts intact:
+  resuming an agreed submitted key retrieves the already paid clip rather than creating a new generation.
 - Run `mkdir -p work && cd work` once; every path below is relative to `work/`. If `popost` is not on PATH,
   write `node <skill>/dist/cli.js` instead of `popost`.
 - Every command prints one JSON document. `"ok": true` means it worked. Otherwise read `error`, or `problems`:
@@ -54,43 +67,56 @@ keep their previous behavior; an approved repair uses a separate project and doe
 popost video doctor
 ```
 
-- `"ok": false`: ffmpeg or the browser is missing, and no video can be made. Tell the user what `missing` says; stop.
+- `"ok": false`: inspect `missing`. Within the existing preparation authorization, install the missing FFmpeg or
+  compatible browser, or select its existing executable, then rerun `doctor` and verify the needed operation.
+  Follow [video-tools.md](video-tools.md#check-the-installation-before-testing-a-reference). If preparation cannot
+  proceed, report the specific blocker and preserve work; stop dependent steps, not unrelated useful local work.
 - `tools`: `"popost.ai"` is the connected account (`hosted` says what it does), an environment variable name is a
   tool of the user's own (it goes first), `null` means not set up. What each costs:
-  - `readText` null: the reference's captions are not read, so the template has no caption beats. Read the words
-    off the pictures (step 1) and put them into the scenes (step 5); footage shots stay without words.
+  - `readText` null: automatic caption reading is unavailable. Read the words from the actual pictures (step 1) and
+    put them into the scenes (step 5), or prepare a selected reader if needed. Do not omit required caption beats.
   - `transcribe` `"popost.ai"`: what the reference says is transcribed on popost.ai, paid in credits (in the cost
     overview below). `null`, with `connect`: no account is connected and there is no transcriber of the user's own,
-    so what the reference says is not read; only its captions make beats. Tell the user once that connecting an
+    so what the reference says has not been read. If the reference has speech that the task needs, tell the user once that connecting an
     account (`popost auth login`, recommended) adds transcription and voice-over; a tool of their own in
-    `POPOST_ASR_CMD` is the other way (`video-tools.md`).
+    `POPOST_ASR_CMD` is the other way (`video-tools.md`). Resolve that gap before claiming speech/timing analysis;
+    a reference known to have no speech does not require paid transcription or a local speech-model installation.
   - `speak` `"popost.ai"`: voice-over with `popost:` voices (`popost:default-male`, `popost:default-female`,
     `popost:VOICE_ID`; `video-performers.md`), paid in credits. `null`: no voice-over. Leave out `--voice`, `"voice"`,
-    `--speak`, `--keep-length`, `--fit-tempo` and `--pace` below; say in the delivery that the video has no voice.
+    `--speak`, `--keep-length`, `--fit-tempo` and `--pace` below when voice-over is not required. If required narration
+    cannot be made, resolve the chosen speaker service or obtain user audio/a decision before proceeding without it.
   - `music` `"popost.ai"` (with a connected account): a music bed can be generated on popost.ai when the reading of
     the reference has music; the music plan decides (`video-sound.md`, read it before step 1's cost overview).
     `null`: no generated music; the video's sound is its voice-over, a sound file the user gave, or the sound its
-    clips came with.
-  - `generate` null: no generated clips; use captured pages, the user's files and scenes.
+    clips came with. A missing service does not authorize silently dropping sound required by the brief/reference.
+  - `generate` null: use captured pages, user footage and scenes when sufficient. If clips are required, offer the
+    integrated generator or preserve the user's chosen adapter, configure only that capability, and quote it before
+    submission (`video-tools.md`, "The built-in generator"). Missing footage is not permission to replace it with an
+    unrelated scene or leave an empty slot.
   - `generate` set: generated clips cost money; with the built-in generator (`popost video generate`) popost.ai
     credits (`video-tools.md`, "The built-in generator").
 
-Then, before step 1:
+Put the actual source at `reference.mp4` (`cp` a supplied local file, or download a readable video file URL) before
+quoting speech analysis. Before the first paid call, give the project its task title (free). Inspect the account only when using Popost services;
+quote hosted reference transcription when the reference reading needs it:
 
 ```bash
 popost usage --dir project --title "<a few words naming this video for the user: the product and the platform>"
-popost account                                         # the balance
-popost video transcript reference.mp4 --quote          # transcription of the reference: its exact price, free
+popost account                                         # selected Popost account and balance, when needed
+popost video transcript reference.mp4 --quote          # when hosted speech analysis is needed; quote is free
 ```
 
 The first line names the video's line on the account page, in the user's language (for example "Coffee grinder
-for TikTok"); run it once, before the first paid command (it is free and creates `project/`). The transcription is
-the one paid item before the reference is read: tell the user its price and the balance and get a yes to it. Quote
-nothing else yet, and propose no voice-over: whether the video has one, and whether its people speak, is decided by
-what the reference says and who says it (step 1). The whole cost overview and the one budget come at the end of
-step 1.
+for TikTok"); run it once, before the first paid command (it is free and creates `project/`). Any paid transcription
+must be covered before it runs: apply the existing analysis/commission authorization, or explain its quote and obtain
+an initial analysis authorization. Do not require a separate yes when already covered. Propose no voice-over yet:
+whether the video has one, and whether its people speak, is decided by
+what the reference says and who says it (step 1). Refine the remaining production estimate after step 1, applying any
+existing commission budget and obtaining a new decision only for missing coverage.
 
-Done when: `"ok": true`, you know which tools are `null`, and the user agreed to the transcription (or said no to it).
+Done when: required local tools work, missing optional capabilities are understood, and any necessary paid analysis
+is covered. If the user declines a capability essential to faithful production, agree a concrete alternative/input
+instead of silently omitting it.
 
 ## 1. Read the reference
 
@@ -223,7 +249,9 @@ The cost overview and the one budget, now that the reference is read (leave out 
   with its price; put its `show` lines in front of the user, then record what they agree to (`video-sound.md`).
   When it says generated music is not available, say that one line and plan without a generated bed.
 
-Show the user the items, the total and the balance, and agree one budget for the whole video (the money rule above).
+Show the remaining items, estimated total and balance, including any proposed quality-repair allowance. Apply the
+existing commission/batch allocation when it covers them; agree a new scope/budget only where coverage is missing
+(the shared money rule above). Do not make every video in an already authorized batch repeat the same fee interview.
 The user agrees once; do not ask per command after that. When speaking people cost more than the user wants to spend,
 the user decides what to do: never turn a speaking person into silent footage with a narration to save money.
 

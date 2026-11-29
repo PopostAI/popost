@@ -131,8 +131,9 @@ popost video speech-check project --confirm --max-credits <left>
 
 Each clip with a script is transcribed once (the user's own transcriber, or popost.ai's, priced first), and its
 words are held against the script: a clip that says less than 80% of its words is an error (`speech-not-as-written`)
-that names what is missing; show the user and the price of a remake, and make it again only after their yes
-(`materials --approve-unplanned <key>`). The measured word times go into the clip's receipt: the mix lowers other
+that names what is missing. Explain the required repair and apply the shared [authorization policy](onboarding.md):
+continue with the exact `materials --approve-unplanned <key>` only when that repair and price are already covered;
+otherwise obtain authorization first. Keep the failed result and receipt. The measured word times go into the clip's receipt: the mix lowers other
 sound on what was really said, and `template fill` puts the caption of each spoken line on the time it was said.
 
 ## Sound effects: the `sfx` item

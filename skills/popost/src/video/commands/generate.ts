@@ -132,7 +132,7 @@ const generate: Subcommand = {
       { flag: '--yes', kind: 'flag', help: 'the user agreed to the price this call was shown; a budget set in POPOST_GEN_MAX_CREDITS still holds' },
       { flag: '--no-wait', kind: 'flag', help: 'a clip: send it and return; while it is being made, prints {"pending": {...}} with exit code 4, and the same command later downloads it without paying again (POPOST_GEN_NO_WAIT=1 does the same; a picture is always waited for)' },
       ...CREDIT_OPTIONS,
-      { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'the user said yes to this clip, which is not among the agreed clips of its project (its key is in confirm.clip of exit code 3)' },
+      { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'apply user authorization to this exact clip outside the project plan (key from confirm.clip); existing authorization must cover its scope/account/price and any repair, otherwise obtain it first' },
       { flag: '--project', metavar: 'DIR', help: 'the project the file is for: its agreed clips hold (production/approved-clips.json) and its charges join its line on the account page; by default the project around the output file' },
     ],
   },

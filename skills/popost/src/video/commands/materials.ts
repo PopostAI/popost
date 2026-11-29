@@ -4,7 +4,8 @@
  * without --confirm nothing is charged and the prices come back with exit code 3; with --confirm --max-credits N (what is
  * left of the one budget of the video) the files are made within N, and chargedCredits says what was spent. The first
  * confirmed run of a project makes its clips the agreed clips (production/approved-clips.json); a paid clip that is
- * not one of them is asked about on its own (reason "unplanned"), and made only with --approve-unplanned <key>.
+ * not one of them is blocked (reason "unplanned") until its exact key is covered by user authorization and applied
+ * with --approve-unplanned <key>; existing commission authorization can supply that coverage.
  */
 import { errorText } from '../../core/error-text';
 import { isFile, printJson } from '../../core/util';
@@ -12,6 +13,7 @@ import { scrub } from '../../providers/secrets';
 import type { Runtime } from '../../runtime';
 import { readUserJson } from '../../workflow/io';
 import { characterAnchor } from '../generate/character';
+import { unplannedNext } from '../generate/approved';
 import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport } from '../generate/index';
 import { sleep } from '../../providers/time';
 import type { Problem } from '../types';
@@ -105,8 +107,6 @@ const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait
   return { ...r, chargedCredits: charged, materials: r.materials.map((m) => (made.has(m.file) && !m.made && !m.error ? { ...m, made: true } : m)) };
 };
 
-const UNPLANNED_NEXT =
-  'Nothing was charged for these clips: they are not among the clips the user agreed to (a new clip, a regeneration or variant, or a changed request), and generated video is the expensive item. Show the user each clip, why it is needed and its price; only after a yes, run the same command again with --approve-unplanned <key> for each clip they approved.';
 const PRICE_NEXT =
   'Nothing was charged for these files. When the credits fit what is left of the budget the user agreed to for this video, run the same command again with --confirm --max-credits <what is left>; otherwise show the user the credits (and the balance) and run it so once they agree.';
 
@@ -121,7 +121,7 @@ const toAgree = (materials: readonly MadeMaterial[], clipMusic: readonly ClipMus
   const clips = unplanned.map((m) => ({ ...m.confirm?.clip, credits: m.confirm?.credits ?? 0 }));
   const music = clipMusic.length ? { clipMusic } : {};
   return unplanned.length
-    ? { confirm: { credits: sum(unplanned), ...(balance !== undefined ? { balance } : {}), reason: 'unplanned', clip: clips[0], clips, items, ...music }, next: UNPLANNED_NEXT }
+    ? { confirm: { credits: sum(unplanned), ...(balance !== undefined ? { balance } : {}), reason: 'unplanned', clip: clips[0], clips, items, ...music }, next: unplannedNext() }
     : { confirm: { credits: sum(asked), ...(balance !== undefined ? { balance } : {}), items, ...music }, next: PRICE_NEXT };
 };
 
@@ -138,7 +138,7 @@ export const materials = command(
       { flag: '--anchor-image', metavar: 'FILE', help: 'a picture of yours as the anchor of every clip (the person, the product); no clip is made first' },
       { flag: '--character', metavar: 'ID', help: 'a character of your popost.ai character library as the anchor: its picture is downloaded into the project and every clip keeps that person' },
       ...CREDIT_OPTIONS,
-      { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'the user said yes to this clip, which is not among the agreed clips (its key is in confirm.clip of exit code 3); repeat it for each' },
+      { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'apply user authorization to this exact clip outside the recorded plan (key from confirm.clip); reuse existing scope/account/budget and repair coverage when valid, otherwise obtain authorization first; repeat only for covered keys' },
       { flag: '--no-wait', kind: 'flag', help: 'send every clip that can be sent and return at once: they are made on popost.ai at the same time while you do the other steps; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
     ],
   },

@@ -1,5 +1,7 @@
 # 图像通道与真实执行
 
+Installation, service selection and spending authorization follow [onboarding.md](onboarding.md) for image posts and image assets used in videos. Preserve an existing user-selected host/custom route; the video task does not change its image provider. This reference describes actual image execution, not video-model compatibility.
+
 项目 settings 保存 channel=official|host|custom 和可选 model，不保存密钥。`image` 命令统一管理任务；每个正式素材有自己的 id，唯一整组构图任务 id 固定 composition、count=1。
 
 ## 官方（popost.ai）
@@ -34,7 +36,7 @@ official 通道由 popost CLI 自身直接调用 popost.ai 平台 OpenAPI（HTTP
 
 `image quote` 调用真实报价，未获费用授权不提交。展示阶段合计与每项用途；多个素材是多个不同任务，不把不同提示合成 count。获得明确确认或已生效授权后 `image run --quote-id Q --confirm`，复用绑定参数、校验本地参考哈希、重查价格与账本。状态不确定（ambiguous）不自动重提，先核查任务状态与账户记录，确需重试只用原幂等键（见上）；成功结果复用。CLI 不会自动选择或扩大预算。
 
-整个项目的 prepare 与 quote 可以交给 `popost setup`（一份 spec 一次完成，见 SKILL.md“工程命令”）；它只报价，用户确认后仍是 `image run --all-quoted --confirm`。
+整个项目的 prepare 与 quote 可以交给 `popost setup`（一份 spec 一次完成，见 [图文工程命令](image-workflow.md#工程命令)）；它只报价，已有授权覆盖或用户确认后仍是 `image run --all-quoted --confirm`。
 
 图片任务可通过 `image prepare --purpose material --id hero ... --aspect 9:16` 创建。所选模型必须确实支持该比例；最终画幅由 HTML 裁切排版，不伪报支持。
 
