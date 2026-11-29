@@ -3,7 +3,7 @@ import type { Runtime } from '../../runtime';
 import { printJson, sha256File } from '../../core/util';
 import { probe } from '../media/ffmpeg';
 import { buildPage } from '../compile/index';
-import { REPLICATION_FILE, REPLICATION_FORMAT, parseReplicationReview, type ReplicationContract, type ReplicationEvidence } from '../replication/contract';
+import { REPLICATION_FILE, REPLICATION_FORMAT, REVIEW_FILE, parseReplicationReview, type ReplicationContract, type ReplicationEvidence } from '../replication/contract';
 import { assessReplication, checkReplicationReadiness, checkReplicationSource } from '../replication/check';
 import { readReplication, evidenceProblems } from '../replication/io';
 import { artifactFacts, outputAudioProblems, outputPlanProblems } from '../replication/production';
@@ -13,6 +13,8 @@ import { preserveReferenceSound } from '../replication/audio-provenance';
 import { sourceRevision } from '../replication/revision';
 import { observeNativeSpeech } from '../replication/speech-observed';
 import { inspectSourceClock } from '../replication/source-clock';
+import { prefillAudio, readingIn } from '../replication/prefill';
+import { replicationSchema, SCHEMA_FILES } from '../replication/schema';
 import type { Problem, Resolved } from '../types';
 import { error } from '../project/check-common';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
@@ -35,13 +37,26 @@ const init = command('bind a reference SHA-256 and its own frame clock; write an
   if (rt.fs.copyFile) { await rt.fs.mkdir(rt.path.dirname(target)); await rt.fs.copyFile(source, target); }
   else await rt.fs.writeFile(target, await rt.fs.readFile(source));
   const evidence: ReplicationEvidence = { kind: 'measured', detail: measured.hasAudio ? 'An audio stream exists; its speech and audible roles still need listening.' : 'The source has no audio stream.', file: relative, sha256: fingerprint, media: 'video' };
-  const c: ReplicationContract = {
+  const draft: ReplicationContract = {
     format: REPLICATION_FORMAT, version: 1, source: { fingerprint, fps: measured.fps, frames: measured.frames },
     audio: { sourceSpeech: measured.hasAudio ? 'unknown' : 'absent', sourceRoles: [], narration: 'preserve', evidence: [evidence] },
     visual: { medium: 'unknown', style: [], evidence: [] }, inventory: { status: 'unknown', evidence: [] }, events: [],
   };
+  // What the reading beside it (describe's speech.json and sound.json) established is written in, with its evidence.
+  const { reading, why } = await readingIn(rt, dir, draft.source);
+  const { audio, prefilled } = prefillAudio(draft.audio, reading);
+  const c: ReplicationContract = { ...draft, audio };
   await writeJson(rt, file, c);
-  printJson(rt, { ok: true, file, source: c.source, ready: false, next: 'Watch the reference and complete its audio, visual and temporal-event inventory, then run video replication check.' });
+  printJson(rt, {
+    ok: true, file, source: c.source, ready: false, ...(Object.keys(prefilled).length ? { prefilled } : {}), ...(why ? { readingSkipped: why } : {}),
+    next: 'Watch the reference and complete its audio, visual and temporal-event inventory, then run video replication check. popost video replication schema lists every field and its allowed values.',
+  });
+});
+
+const schema = command('print the format of replication.json and the other files replication check reads: every field path, its type and allowed values, a valid event and evidence entry; local and free', {
+  options: [{ flag: '--file', choices: SCHEMA_FILES, help: 'only this file' }],
+}, async (args, rt) => {
+  printJson(rt, { ok: true, ...replicationSchema(args.string('file')) }, true);
 });
 
 const helpers = command('write the shipped deterministic typing, digit-roll, viewport and motion helpers into a project', {
@@ -166,7 +181,7 @@ const check = command('check source readiness, or an exact final artifact and it
     }
   }
   let input: unknown;
-  try { input = JSON.parse(await rt.fs.readText(userPath(rt, args.string('review') ?? rt.path.join(dir, 'replication.review.json')))); }
+  try { input = JSON.parse(await rt.fs.readText(userPath(rt, args.string('review') ?? rt.path.join(dir, REVIEW_FILE)))); }
   catch (e) { problems.push(error('replication.review', String(e), 'Review the final file and bind the findings to its exact bytes.')); }
   const parsed = parseReplicationReview(input);
   problems.push(...parsed.problems, ...await evidenceProblems(rt, dir, parsed.review));
@@ -179,4 +194,4 @@ const check = command('check source readiness, or an exact final artifact and it
   return accepted ? 0 : 2;
 });
 
-export const replicationCommands: Commands = { init, check, helpers, timeline, sound, observe, clock };
+export const replicationCommands: Commands = { init, check, schema, helpers, timeline, sound, observe, clock };
