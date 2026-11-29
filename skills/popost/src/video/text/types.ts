@@ -27,6 +27,8 @@ export interface TextCue {
    * in-picture: text that belongs to the footage (a web page, a document, a sign), not laid on in the edit.
    */
   role: TextRole;
+  /** A visual reading explicitly confirmed this role; later speech heuristics must preserve it. */
+  roleConfirmed?: boolean;
   /** Height of the line as a fraction of the frame's height. */
   size: number;
   /** How many samples saw it, and the mean confidence of the reader. */

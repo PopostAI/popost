@@ -73,6 +73,7 @@ const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floo
 /** A cue with a role and its reason; the share heard only when it was judged. Key order is fixed for byte-identical files. */
 const cueWith = (c: TextCue, role: TextRole, why: string | undefined, said?: number): TextCue => ({
   text: c.text, start: c.start, end: c.end, box: c.box, size: c.size, samples: c.samples, confidence: c.confidence, role,
+  ...(c.roleConfirmed ? { roleConfirmed: true } : {}),
   ...(why ? { why } : {}), ...(said !== undefined ? { said } : {}),
 });
 
@@ -109,6 +110,9 @@ export const rolesWithSpeech = (track: TextTrack, transcript: Transcript | undef
   };
   const seen = track.cues.map((c): Seen => {
     const silent = !within(c, Math.round(QUIET_SECONDS * fps)).length;
+    // Confirmed page text is not a caption candidate even when its words also occur in narration. Confirmed
+    // captions anchor the band without changing their wording, measured geometry or timing.
+    if (c.roleConfirmed) return { c, mark: c.role === 'watermark', silent, ...(c.role === 'caption' ? { said: 1 } : {}) };
     const judged = c.role !== 'watermark' && !silent && c.size >= MIN_SIZE && (c.end - c.start) / fps <= LONGEST_SECONDS;
     // The edges of a cue are exact to about half a sampling step, and a caption may lead or trail its words a little.
     const said = judged ? saidShare(c.text, within(c, Math.max(1, track.step))) : undefined;
@@ -119,6 +123,7 @@ export const rolesWithSpeech = (track: TextTrack, transcript: Transcript | undef
   const anySaid = seen.some((s) => !s.mark && (s.said ?? 0) >= SAID);
   const cues = seen.map((s): TextCue => {
     const { c } = s;
+    if (c.roleConfirmed) return c;
     if (s.mark) return cueWith(c, 'watermark', c.role === 'watermark' ? c.why : 'the same words as a watermark');
     if ((s.said ?? 0) >= SAID && inBand(c)) return cueWith(c, 'caption', 'said (' + pct(s.said ?? 0) + ' of its words heard), in the caption band at ' + pct(centreOf(c)), s.said);
     if (s.silent && c.role === 'caption' && (!anySaid || inBand(c))) return cueWith(c, 'caption', anySaid ? 'shown while nothing is said, in the band of the said captions' : c.why);

@@ -46,11 +46,11 @@ export const withCaptionRoles = (text: TextTrack, e: Elements, m: Measure): Text
     const s = e.shots.find((s) => s.shot === ms.index + 1);
     if (!s || s.captions?.lines === undefined) return [{ ...c, start, end }];
     const line = captionOf(s, c);
-    return [{ ...c, start, end, ...(line ? { role: 'caption' as const, text: line } : c.role === 'caption' ? { role: 'in-picture' as const } : {}) }];
+    return [{ ...c, start, end, roleConfirmed: true, ...(line ? { role: 'caption' as const, text: line } : c.role === 'caption' ? { role: 'in-picture' as const } : {}) }];
     });
     return pieces.reduce<TextCue[]>((out, next) => {
       const prev = out[out.length - 1];
-      if (prev && prev.end === next.start && prev.role === next.role && prev.text === next.text) prev.end = next.end;
+      if (prev && prev.end === next.start && prev.role === next.role && prev.text === next.text && prev.roleConfirmed === next.roleConfirmed) prev.end = next.end;
       else out.push(next);
       return out;
     }, []);

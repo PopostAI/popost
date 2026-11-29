@@ -1,7 +1,7 @@
 ---
 name: popost
 metadata:
-  version: "4.6.4"
+  version: "4.6.5"
 description: Reproduce reference videos with new content; create, reproduce and edit social image posts; save supported social links to My Inspirations. Use for video remakes, single-image posts, carousels, editable canvas/Studio projects and inspiration saving from TikTok, Instagram, X, Xiaohongshu, Douyin or YouTube links, local media and written briefs. Retrieve only the source content supported by the selected link service.
 ---
 

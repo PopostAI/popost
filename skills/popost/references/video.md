@@ -70,6 +70,10 @@ them even when a filename and timestamp stay the same. An unreadable or invalid 
 `POPOST_VIDEO_CACHE=off` to diagnose a cold run; do not delete accepted projects or media to make a benchmark cold.
 The cache contains measurements, not a quality verdict. Every changed final render still needs its own review.
 
+Visually confirmed caption roles remain authoritative when a template later checks them against speech. Page text
+that a reading excluded cannot become a subtitle again merely because the narrator mentions similar words. Keep
+the confirmed reading instead of repairing the same extra caption or voice fragment in every fill.
+
 Request all moments needed from one video in a single `look --at` call. Review pictures are extracted together at
 the exact requested source frames, including explicit original/remake pairs; batching does not reduce their number
 or resolution. Reuse the described reference and its pictures instead of calling `describe` again after a scene edit.

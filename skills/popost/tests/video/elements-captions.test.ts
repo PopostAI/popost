@@ -4,6 +4,8 @@ import { readElements } from '../../src/video/elements/read';
 import type { Elements } from '../../src/video/elements/types';
 import type { TextCue, TextTrack } from '../../src/video/text/types';
 import type { Measure } from '../../src/video/types';
+import { rolesWithSpeech } from '../../src/video/text/speech';
+import type { Transcript } from '../../src/video/speech/types';
 
 const m = { source: { fps: 30 }, shots: [{ index: 0, start: 0, end: 60 }, { index: 1, start: 60, end: 120 }] } as Measure;
 const reading = (): Elements => ({ shots: [0, 1].map((k) => ({ shot: k + 1, time: [k * 2, (k + 1) * 2], layout: 'a page with a subtitle', captions: { base: 'white outline', lines: k === 0 ? ['A clear caption line'] : [] }, layers: [{ id: 'caption', kind: 'caption', role: 'design', box: [0.2, 0.8, 0.6, 0.1], look: 'white outline' }] })) });
@@ -46,5 +48,26 @@ describe('visually confirmed captions', () => {
     }
     e.shots[0]!.captions!.lines = ['100 examples'];
     expect(captionHintProblems(e, m, track([cue('Page 12 | 100 examples', 'in-picture')]))).toEqual([]);
+  });
+  it('keeps visually confirmed roles when template preparation applies speech classification again', () => {
+    const e = reading();
+    const original = track([cue('A clear caption line', 'caption'), cue('Website heading', 'caption')]);
+    const confirmed = withCaptionRoles(original, e, m);
+    const speech: Transcript = { fps: 30, language: 'en', words: [
+      { text: 'Website', start: 12, end: 25, confidence: 1 },
+      { text: 'heading', start: 25, end: 45, confidence: 1 },
+    ] };
+    expect(rolesWithSpeech(original, speech).cues[1]?.role).toBe('caption');
+    const again = rolesWithSpeech(confirmed, speech);
+    expect(again.cues).toEqual(confirmed.cues);
+    expect(again.cues.map(c => c.role)).toEqual(['caption', 'in-picture']);
+    expect(again.cues.every(c => c.roleConfirmed)).toBe(true);
+    expect(rolesWithSpeech(again, speech)).toEqual(again);
+  });
+  it('limits role confirmation to the shots the visual reading actually confirmed', () => {
+    const e = reading(); delete e.shots[1]!.captions!.lines;
+    const result = withCaptionRoles(track([{ ...cue('A clear caption line', 'caption'), start: 30, end: 90 }]), e, m);
+    expect(result.cues).toMatchObject([{ start: 30, end: 60, roleConfirmed: true }, { start: 60, end: 90 }]);
+    expect(result.cues[1]?.roleConfirmed).toBeUndefined();
   });
 });
