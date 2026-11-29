@@ -18,7 +18,9 @@
 //     one row;
 //   - item.json: what the drawing found (an unported item's length, notes), the diff, and the content key of each side.
 // A side is drawn again only when its content key changed (the settings above and the scene's HTML, or every file of
-// the registry item and the runtime), or with --force (both sides of the items picked, or the side named). After every
+// the registry item and the runtime), or with --force (both sides of the items picked, or the side named); an entry
+// ported since its original was drawn as a skipped item takes that drawing over when the page and the frames are the
+// same. After every
 // run <dir>/effects.json lists every item drawn so far, with its times, files (relative to <dir>), diff and note. diff
 // is the mean absolute grey difference of the two strips' frames shrunk to 64x36 (0..1): a sort key, not a score, since
 // a picture slot of ours shows a drawn stand-in where the original shows its own picture, and ours uses the fonts of
@@ -45,7 +47,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -165,12 +167,31 @@ const recall = (it: Item, r: Record_ | undefined, fresh: Partial<Record<Side, st
 };
 const oursKey = async (it: Item): Promise<string> => sha(SETTINGS, String(it.frames), setExample(await readExample(rt, it.name), [], canvasOf(it.size)).html);
 let runtimeHash = '';
-const originalKey = async (it: Item): Promise<string> => {
+const originalKey = async (it: Item, length = it.status === 'unported' ? 'page length' : String(it.frames)): Promise<string> => {
   const dir = path.join(checkout as string, it.source as string);
   const names = (await readdir(dir).catch(() => [] as string[])).filter((f) => !MEDIA.test(f)).sort();
-  const parts: (string | Buffer)[] = [SETTINGS, it.status === 'unported' ? 'page length' : String(it.frames), runtimeHash];
+  const parts: (string | Buffer)[] = [SETTINGS, length, runtimeHash];
   for (const f of names) parts.push(f, await readFile(path.join(dir, f)).catch(() => Buffer.alloc(0)));
   return sha(...parts);
+};
+/**
+ * An entry ported since its original was drawn as a skipped item takes that drawing over (copied beside ours) when it
+ * is the same page drawn for the same frames; true when it did.
+ */
+const adopt = async (it: Item, key: string): Promise<boolean> => {
+  if (it.status !== 'ported' || !it.source) return false;
+  const was: Item = { ...it, status: 'unported', name: path.basename(it.source) };
+  const r = await readRecord(was);
+  if (!r?.drawn.original || r.frames !== it.frames || r.keys.original !== (await originalKey(was, 'page length'))) return false;
+  const files = filesOf(was, 'original');
+  if (!files.original || !files.originalStrip) return false;
+  await mkdir(path.join(outDir, relDir(it)), { recursive: true });
+  await copyFile(path.join(outDir, files.original), path.join(outDir, relDir(it), 'original.mp4'));
+  await copyFile(path.join(outDir, files.originalStrip), path.join(outDir, relDir(it), 'original-strip.webp'));
+  Object.assign(it.files, filesOf(it, 'original'));
+  it.keys.original = key;
+  it.notes.original = r.notes.original ?? [];
+  return true;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -390,9 +411,11 @@ await mkdir(outDir, { recursive: true });
 const scripts = withOriginals ? await pageScripts() : undefined;
 runtimeHash = scripts ? sha(scripts.runtime, ...scripts.head, ...scripts.body) : '';
 const wanted = new Map<Item, Partial<Record<Side, string>>>();
+const adopted = new Set<Item>();
 for (const it of chosen) {
   const fresh: Partial<Record<Side, string>> = { ...(it.status !== 'unported' ? { ours: await oursKey(it) } : {}), ...(it.source && withOriginals ? { original: await originalKey(it) } : {}) };
   const kept = recall(it, await readRecord(it), fresh);
+  if (fresh.original && !kept.includes('original') && !forced('original') && (await adopt(it, fresh.original))) { kept.push('original'); adopted.add(it); }
   wanted.set(it, Object.fromEntries(Object.entries(fresh).filter(([side]) => !kept.includes(side as Side))));
 }
 const t0 = Date.now();
@@ -427,7 +450,7 @@ if (scripts && originals.length) {
   } finally { await browser.close(); }
 }
 for (const it of chosen) {
-  if (!Object.keys(wanted.get(it) ?? {}).length) continue;
+  if (!Object.keys(wanted.get(it) ?? {}).length && !adopted.has(it)) continue;
   it.diff = await diffOf(it);
   await writeRecord(it, { ours: !!it.files.ours, original: !!it.files.original });
 }
@@ -452,5 +475,5 @@ const manifest = {
 };
 await writeFile(path.join(outDir, 'effects.json'), JSON.stringify(manifest, null, 1) + '\n');
 const has = (k: Kind, st?: Status): number => listed.filter((e) => e.files[k] && (!st || e.status === st)).length;
-console.log(JSON.stringify({ selected: chosen.length, drawnOurs: ours.length, drawnOriginals: originals.length, seconds: Math.round((Date.now() - t0) / 1000), listed: listed.length, ours: has('ours'), originals: has('original', 'ported'), unportedOriginals: has('original', 'unported'), notes: listed.filter((e) => e.note).length }));
+console.log(JSON.stringify({ selected: chosen.length, drawnOurs: ours.length, drawnOriginals: originals.length, adoptedOriginals: adopted.size, seconds: Math.round((Date.now() - t0) / 1000), listed: listed.length, ours: has('ours'), originals: has('original', 'ported'), unportedOriginals: has('original', 'unported'), notes: listed.filter((e) => e.note).length }));
 await rt.cleanup();
