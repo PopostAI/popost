@@ -2,13 +2,16 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/components/caption-kinetic-slam, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; web font links removed; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; its fonts drawn by roles of the Skill's font library, linked from the project (../css/<role>.css); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1920, height=1080" />
     <title>Kinetic Slam</title>
+    
+    
+    
     <script src="../lib/gsap.min.js"></script>
     <style>
       *,
@@ -60,7 +63,8 @@
         visibility: hidden;
       }
     </style>
-  <style id="popost-fit">
+  <link rel="stylesheet" href="../css/latin-anton.css" />
+<style id="popost-fit">
   html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; }
   :where(html, body) { background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
@@ -76,7 +80,6 @@
   "typography",
   "slam"
  ],
- "placeholders": "web fonts are replaced by the fonts of the machine",
  "seconds": 7.8,
  "params": [
   {

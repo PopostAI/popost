@@ -313,7 +313,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {"tone":"dark","target_x":67.9,"target_y":40.5,"target2_x":63.3,"target2_y":73.7,"enter_from":"right","exit_to":"right"};
+    var vars = {"tone":"dark","target_x":67.9,"target_y":40.5,"target2_x":63.3,"target2_y":73.7,"enter_from":"right","exit_to":"right","blur":1};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;

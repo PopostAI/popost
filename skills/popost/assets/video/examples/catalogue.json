@@ -529,6 +529,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-dm-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -545,7 +548,6 @@
     }
    ],
    "source": "hyperframes:blocks/app-showcase",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "showcase",
     "app",
@@ -915,6 +917,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -931,7 +936,6 @@
     }
    ],
    "source": "hyperframes:blocks/beat-freeze-cut",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "transition",
     "music",
@@ -1456,6 +1460,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-lora"
+   ],
    "params": [
     "fit"
    ],
@@ -1467,7 +1474,7 @@
     }
    ],
    "source": "hyperframes:blocks/canopy-part-title",
-   "placeholders": "web fonts are replaced by the fonts of the machine; 2 pictures its script loads drawn as stand-ins",
+   "placeholders": "Gelasio drawn in Lora; web fonts are replaced by the fonts of the machine; 2 pictures its script loads drawn as stand-ins",
    "tags": [
     "3d-motion",
     "title-card",
@@ -1593,6 +1600,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-poppins"
+   ],
    "params": [
     "fit"
    ],
@@ -1679,7 +1689,6 @@
     }
    ],
    "source": "hyperframes:components/caption-clip-wipe",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -1696,6 +1705,10 @@
    "seconds": 8,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-inter",
+    "latin-playfair-display"
    ],
    "params": [
     "fit"
@@ -1723,7 +1736,6 @@
     }
    ],
    "source": "hyperframes:components/caption-editorial-emphasis",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -1741,6 +1753,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-manrope"
+   ],
    "params": [
     "fit"
    ],
@@ -1752,7 +1767,7 @@
     }
    ],
    "source": "hyperframes:components/caption-emoji-pop",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Gabarito drawn in Manrope",
    "tags": [
     "captions",
     "caption-style",
@@ -1769,6 +1784,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "geometric-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -1780,7 +1798,6 @@
     }
    ],
    "source": "hyperframes:components/caption-glitch-rgb",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -1798,6 +1815,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-montserrat"
+   ],
    "params": [
     "fit"
    ],
@@ -1809,7 +1829,6 @@
     }
    ],
    "source": "hyperframes:components/caption-gradient-fill",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -1826,6 +1845,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-montserrat"
+   ],
    "params": [
     "fit"
    ],
@@ -1837,7 +1859,6 @@
     }
    ],
    "source": "hyperframes:components/caption-highlight",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -1854,6 +1875,9 @@
    "seconds": 7.8,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-anton"
    ],
    "params": [
     "fit"
@@ -1941,7 +1965,6 @@
     }
    ],
    "source": "hyperframes:components/caption-kinetic-slam",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -1959,6 +1982,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "geometric-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -1970,7 +1996,6 @@
     }
    ],
    "source": "hyperframes:components/caption-matrix-decode",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -1988,6 +2013,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-montserrat"
+   ],
    "params": [
     "fit"
    ],
@@ -1999,7 +2027,6 @@
     }
    ],
    "source": "hyperframes:components/caption-neon-accent",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -2017,6 +2044,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-manrope"
+   ],
    "params": [
     "fit"
    ],
@@ -2028,7 +2058,7 @@
     }
    ],
    "source": "hyperframes:components/caption-neon-glow",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Outfit drawn in Manrope",
    "tags": [
     "captions",
     "caption-style",
@@ -2046,6 +2076,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-playfair-display"
+   ],
    "params": [
     "fit"
    ],
@@ -2057,7 +2090,7 @@
     }
    ],
    "source": "hyperframes:components/caption-parallax-layers",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Instrument Serif drawn in Playfair Display",
    "tags": [
     "captions",
     "caption-style",
@@ -2074,6 +2107,9 @@
    "seconds": 8.03,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-manrope"
    ],
    "params": [
     "fit"
@@ -2116,7 +2152,7 @@
     }
    ],
    "source": "hyperframes:components/caption-particle-burst",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Outfit drawn in Manrope",
    "tags": [
     "captions",
     "caption-style",
@@ -2134,6 +2170,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-poppins"
+   ],
    "params": [
     "fit"
    ],
@@ -2145,7 +2184,6 @@
     }
    ],
    "source": "hyperframes:components/caption-pill-karaoke",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -2162,6 +2200,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-anton"
+   ],
    "params": [
     "fit",
     "texture"
@@ -2174,7 +2215,6 @@
     }
    ],
    "source": "hyperframes:components/caption-texture",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -2191,6 +2231,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-montserrat"
+   ],
    "params": [
     "fit"
    ],
@@ -2202,7 +2245,6 @@
     }
    ],
    "source": "hyperframes:components/caption-weight-shift",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "captions",
     "caption-style",
@@ -2246,10 +2288,13 @@
    "file": "assets/video/examples/hf/caret-swap.html",
    "class": "transition",
    "about": "A gradient caret expands over one phrase, collapses to the left, then types its replacement with a blinking caret.",
-   "seconds": 3.22,
+   "seconds": 3.26,
    "libraries": [
     "gsap",
     "gsap-custom-ease"
+   ],
+   "fonts": [
+    "latin-inter"
    ],
    "params": [
     "fit",
@@ -2268,7 +2313,7 @@
      "gain": 0.5
     },
     {
-     "at": 1.54,
+     "at": 1.51,
      "cue": "whoosh",
      "gain": 0.5
     },
@@ -2284,7 +2329,7 @@
     }
    ],
    "source": "hyperframes:components/caret-swap",
-   "placeholders": "1 CSS picture as a gradient",
+   "placeholders": "Geist drawn in Inter",
    "tags": [
     "motion-primitive",
     "text-effects",
@@ -3096,6 +3141,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -3107,7 +3155,6 @@
     }
    ],
    "source": "hyperframes:blocks/chatgpt-exchange",
-   "placeholders": "3 CSS pictures as a gradient",
    "tags": [
     "showcase",
     "mock-ui",
@@ -3126,6 +3173,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -3137,7 +3189,7 @@
     }
    ],
    "source": "hyperframes:blocks/chromatic-radial-split",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -3201,6 +3253,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -3212,7 +3269,7 @@
     }
    ],
    "source": "hyperframes:blocks/cinematic-zoom",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -3226,6 +3283,10 @@
    "seconds": 20.53,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-cormorant-garamond",
+    "latin-inter"
    ],
    "params": [
     "fit"
@@ -3298,7 +3359,7 @@
     }
    ],
    "source": "hyperframes:blocks/claude-exchange",
-   "placeholders": "5 CSS pictures as a gradient",
+   "placeholders": "EB Garamond drawn in Cormorant Garamond",
    "tags": [
     "showcase",
     "mock-ui",
@@ -3514,6 +3575,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -3525,7 +3589,7 @@
     }
    ],
    "source": "hyperframes:blocks/code-slice-hero",
-   "placeholders": "3 CSS pictures as a gradient",
+   "placeholders": "Geist drawn in Inter; 2 CSS pictures as a gradient",
    "tags": [
     "3d-motion",
     "transition",
@@ -4115,6 +4179,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -4126,7 +4195,7 @@
     }
    ],
    "source": "hyperframes:blocks/cross-warp-morph",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -4208,6 +4277,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -4219,7 +4291,6 @@
     }
    ],
    "source": "hyperframes:blocks/cuboid-carousel",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "3d-motion",
     "carousel",
@@ -4587,6 +4658,10 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-libre-baskerville",
+    "latin-roboto"
+   ],
    "params": [
     "fit"
    ],
@@ -4608,7 +4683,7 @@
     }
    ],
    "source": "hyperframes:blocks/data-chart",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Libre Franklin drawn in Roboto",
    "tags": [
     "data",
     "chart",
@@ -4623,6 +4698,9 @@
    "seconds": 10.1,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-inter"
    ],
    "params": [
     "fit"
@@ -4644,8 +4722,7 @@
      "gain": 0.5
     }
    ],
-   "source": "hyperframes:examples/decision-tree",
-   "placeholders": "web fonts are replaced by the fonts of the machine"
+   "source": "hyperframes:examples/decision-tree"
   },
   {
    "name": "decline-chart",
@@ -4720,6 +4797,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -4731,7 +4813,7 @@
     }
    ],
    "source": "hyperframes:blocks/domain-warp-dissolve",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -4898,6 +4980,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -4909,7 +4994,6 @@
     }
    ],
    "source": "hyperframes:blocks/exploded-stack",
-   "placeholders": "2 CSS pictures as a gradient",
    "tags": [
     "3d-object",
     "three-js",
@@ -4968,6 +5052,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -4979,7 +5066,6 @@
     }
    ],
    "source": "hyperframes:blocks/extruded-logo",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "3d-object",
     "three-js",
@@ -5118,6 +5204,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -5129,7 +5220,7 @@
     }
    ],
    "source": "hyperframes:blocks/flash-through-white",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -5143,6 +5234,9 @@
    "seconds": 10.1,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-inter"
    ],
    "params": [
     "fit"
@@ -5165,7 +5259,6 @@
     }
    ],
    "source": "hyperframes:blocks/flowchart-vertical",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "diagram",
     "flowchart",
@@ -5181,6 +5274,9 @@
    "seconds": 10.1,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-inter"
    ],
    "params": [
     "fit"
@@ -5203,7 +5299,6 @@
     }
    ],
    "source": "hyperframes:blocks/flowchart",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "diagram",
     "flowchart",
@@ -5499,6 +5594,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -5510,7 +5608,6 @@
     }
    ],
    "source": "hyperframes:blocks/glass-hero",
-   "placeholders": "web fonts are replaced by the fonts of the machine; 1 CSS picture as a gradient",
    "tags": [
     "3d-object",
     "three-js",
@@ -5531,6 +5628,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -5542,7 +5642,7 @@
     }
    ],
    "source": "hyperframes:blocks/glass-shard-title",
-   "placeholders": "1 picture its script loads drawn as stand-ins; web fonts are replaced by the fonts of the machine; 3 CSS pictures as a gradient",
+   "placeholders": "Geist drawn in Inter; 1 picture its script loads drawn as stand-ins",
    "tags": [
     "3d-motion",
     "title-card",
@@ -5562,6 +5662,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -5573,7 +5678,7 @@
     }
    ],
    "source": "hyperframes:blocks/glitch",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -5746,6 +5851,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -5757,7 +5867,7 @@
     }
    ],
    "source": "hyperframes:blocks/gravitational-lens",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -5961,6 +6071,10 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-cormorant-garamond",
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -5972,7 +6086,7 @@
     }
    ],
    "source": "hyperframes:blocks/heygen-avatar-promo-card",
-   "placeholders": "5 footage clips as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; 1 picture its script loads drawn as stand-ins; 3 pictures as slots (picture-1 ...) with a drawn stand-in, 5 CSS pictures as a gradient",
+   "placeholders": "EB Garamond drawn in Cormorant Garamond; 5 footage clips as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; 1 picture its script loads drawn as stand-ins; 3 pictures as slots (picture-1 ...) with a drawn stand-in",
    "tags": [
     "showcase",
     "avatar",
@@ -6031,6 +6145,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-caveat"
+   ],
    "params": [
     "fit"
    ],
@@ -6052,7 +6169,6 @@
     }
    ],
    "source": "hyperframes:components/hw-arrow",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "annotation",
@@ -6068,6 +6184,9 @@
    "seconds": 5.98,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-caveat"
    ],
    "params": [
     "fit"
@@ -6090,7 +6209,6 @@
     }
    ],
    "source": "hyperframes:components/hw-boil",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "effect",
@@ -6105,6 +6223,9 @@
    "seconds": 5.98,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-caveat"
    ],
    "params": [
     "fit"
@@ -6132,7 +6253,6 @@
     }
    ],
    "source": "hyperframes:components/hw-box-label",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "annotation",
@@ -6147,6 +6267,9 @@
    "seconds": 5.98,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-caveat"
    ],
    "params": [
     "fit"
@@ -6179,7 +6302,6 @@
     }
    ],
    "source": "hyperframes:components/hw-callout-circle",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "annotation",
@@ -6195,6 +6317,9 @@
    "seconds": 7.98,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-caveat"
    ],
    "params": [
     "fit"
@@ -6222,7 +6347,6 @@
     }
    ],
    "source": "hyperframes:blocks/hw-frame",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "frame",
@@ -6238,6 +6362,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-caveat"
+   ],
    "params": [
     "fit"
    ],
@@ -6249,7 +6376,6 @@
     }
    ],
    "source": "hyperframes:blocks/hw-path-text",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "typography",
@@ -6265,6 +6391,9 @@
    "seconds": 6.98,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-caveat"
    ],
    "params": [
     "fit"
@@ -6297,7 +6426,6 @@
     }
    ],
    "source": "hyperframes:blocks/hw-pipeline",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "diagram",
@@ -6355,6 +6483,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-caveat"
+   ],
    "params": [
     "fit"
    ],
@@ -6366,7 +6497,6 @@
     }
    ],
    "source": "hyperframes:blocks/hw-text-cloud",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "speech-bubble",
@@ -6382,6 +6512,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-caveat"
+   ],
    "params": [
     "fit"
    ],
@@ -6393,7 +6526,6 @@
     }
    ],
    "source": "hyperframes:blocks/hw-title",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "typography",
@@ -6409,6 +6541,9 @@
    "seconds": 3.98,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-caveat"
    ],
    "params": [
     "fit"
@@ -6431,7 +6566,6 @@
     }
    ],
    "source": "hyperframes:components/hw-underline",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "annotation",
@@ -6447,6 +6581,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-caveat"
+   ],
    "params": [
     "fit"
    ],
@@ -6458,7 +6595,6 @@
     }
    ],
    "source": "hyperframes:blocks/hw-write-title",
-   "placeholders": "1 CSS picture as a gradient",
    "tags": [
     "handwritten",
     "typography",
@@ -6637,6 +6773,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-dm-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -6648,7 +6787,7 @@
     }
    ],
    "source": "hyperframes:blocks/instagram-follow",
-   "placeholders": "web fonts are replaced by the fonts of the machine; 1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
    "tags": [
     "social",
     "overlay",
@@ -6759,6 +6898,9 @@
     "gsap",
     "gsap-custom-ease"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit",
     "text",
@@ -6780,7 +6922,7 @@
     }
    ],
    "source": "hyperframes:components/kinetic-center-build",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Geist drawn in Inter",
    "tags": [
     "motion-primitive",
     "text-effects",
@@ -6837,6 +6979,10 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter",
+    "latin-playfair-display"
+   ],
    "params": [
     "fit"
    ],
@@ -6878,7 +7024,7 @@
     }
    ],
    "source": "hyperframes:examples/kinetic-type",
-   "placeholders": "1 footage clip as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; web fonts are replaced by the fonts of the machine; 1 CSS picture as a gradient"
+   "placeholders": "1 footage clip as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; 1 CSS picture as a gradient"
   },
   {
    "name": "lens-flare",
@@ -6932,12 +7078,17 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
    "cues": [],
    "source": "hyperframes:blocks/light-leak",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -7213,6 +7364,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -7229,7 +7383,6 @@
     }
    ],
    "source": "hyperframes:blocks/logo-outro",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "branding",
     "outro",
@@ -7307,6 +7460,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit",
     "title",
@@ -7325,7 +7481,6 @@
     }
    ],
    "source": "hyperframes:blocks/lottie-character-walk",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "character",
     "character-animation",
@@ -7687,6 +7842,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -7698,7 +7856,6 @@
     }
    ],
    "source": "hyperframes:blocks/macos-notification",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "social",
     "overlay",
@@ -7797,6 +7954,10 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-caveat",
+    "latin-ibm-plex-mono"
+   ],
    "params": [
     "fit",
     "top",
@@ -7833,7 +7994,7 @@
     }
    ],
    "source": "hyperframes:components/marker-checklist-card",
-   "placeholders": "2 CSS pictures as a gradient",
+   "placeholders": "Permanent Marker drawn in Caveat, Courier Prime drawn in IBM Plex Mono",
    "tags": [
     "motion-primitive",
     "handwritten",
@@ -8463,6 +8624,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -8474,7 +8638,7 @@
     }
    ],
    "source": "hyperframes:components/morph-text",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Figtree drawn in Inter",
    "tags": [
     "text",
     "text-effect",
@@ -8683,6 +8847,10 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-caveat",
+    "latin-ibm-plex-mono"
+   ],
    "params": [
     "fit",
     "titleL1",
@@ -8788,7 +8956,7 @@
     }
    ],
    "source": "hyperframes:blocks/notes-reveal",
-   "placeholders": "1 picture variable as picture slots (brandLogo) with a drawn stand-in; 3 CSS pictures as a gradient",
+   "placeholders": "Permanent Marker drawn in Caveat, Courier Prime drawn in IBM Plex Mono; 1 picture variable as picture slots (brandLogo) with a drawn stand-in",
    "tags": [
     "showcase",
     "mock-ui",
@@ -9125,6 +9293,10 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-libre-baskerville",
+    "latin-roboto"
+   ],
    "params": [
     "fit"
    ],
@@ -9146,7 +9318,7 @@
     }
    ],
    "source": "hyperframes:examples/nyt-graph",
-   "placeholders": "web fonts are replaced by the fonts of the machine"
+   "placeholders": "Libre Franklin drawn in Roboto"
   },
   {
    "name": "obsidian",
@@ -9236,6 +9408,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-roboto"
+   ],
    "params": [
     "fit"
    ],
@@ -9247,7 +9422,7 @@
     }
    ],
    "source": "hyperframes:blocks/orbit-card",
-   "placeholders": "2 CSS pictures as a gradient",
+   "placeholders": "Archivo drawn in Roboto",
    "tags": [
     "3d-motion",
     "cards",
@@ -9634,6 +9809,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -9645,7 +9823,6 @@
     }
    ],
    "source": "hyperframes:components/parallax-unzoom",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "transition",
     "reveal",
@@ -9664,6 +9841,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -9675,7 +9855,6 @@
     }
    ],
    "source": "hyperframes:components/parallax-zoom",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "transition",
     "zoom",
@@ -9984,6 +10163,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-lexend"
+   ],
    "params": [
     "fit"
    ],
@@ -10005,7 +10187,7 @@
     }
    ],
    "source": "hyperframes:examples/play-mode",
-   "placeholders": "1 footage clip as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; web fonts are replaced by the fonts of the machine"
+   "placeholders": "Nunito drawn in Lexend; 1 footage clip as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time"
   },
   {
    "name": "press-ripple",
@@ -10079,6 +10261,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -10089,8 +10274,7 @@
      "gain": 0.5
     }
    ],
-   "source": "hyperframes:examples/product-promo",
-   "placeholders": "web fonts are replaced by the fonts of the machine"
+   "source": "hyperframes:examples/product-promo"
   },
   {
    "name": "product-turntable",
@@ -10101,6 +10285,9 @@
    "libraries": [
     "gsap",
     "three"
+   ],
+   "fonts": [
+    "latin-inter"
    ],
    "params": [
     "fit"
@@ -10113,7 +10300,6 @@
     }
    ],
    "source": "hyperframes:blocks/product-turntable",
-   "placeholders": "web fonts are replaced by the fonts of the machine; 1 CSS picture as a gradient",
    "tags": [
     "3d-object",
     "three-js",
@@ -10302,6 +10488,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-dm-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -10313,7 +10502,6 @@
     }
    ],
    "source": "hyperframes:blocks/reddit-post",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "social",
     "overlay",
@@ -10357,6 +10545,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -10368,7 +10561,7 @@
     }
    ],
    "source": "hyperframes:blocks/ridged-burn",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -10383,6 +10576,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -10394,7 +10592,7 @@
     }
    ],
    "source": "hyperframes:blocks/ripple-waves",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -10641,6 +10839,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -10652,7 +10855,7 @@
     }
    ],
    "source": "hyperframes:blocks/sdf-iris",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -10994,6 +11197,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -11060,7 +11266,7 @@
     }
    ],
    "source": "hyperframes:blocks/slack-notification-ad",
-   "placeholders": "2 pictures its script loads drawn as stand-ins; 3 CSS pictures as a gradient",
+   "placeholders": "2 pictures its script loads drawn as stand-ins",
    "tags": [
     "showcase",
     "mock-ui",
@@ -11280,6 +11486,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -11291,7 +11500,6 @@
     }
    ],
    "source": "hyperframes:blocks/spain-map",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "data",
     "map",
@@ -11438,6 +11646,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -11449,7 +11660,6 @@
     }
    ],
    "source": "hyperframes:blocks/spotify-card",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "social",
     "overlay",
@@ -12172,6 +12382,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -12183,7 +12398,7 @@
     }
    ],
    "source": "hyperframes:blocks/swirl-vortex",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -12572,6 +12787,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -12583,7 +12803,7 @@
     }
    ],
    "source": "hyperframes:blocks/thermal-distortion",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -12750,6 +12970,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-dm-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -12761,7 +12984,7 @@
     }
    ],
    "source": "hyperframes:blocks/tiktok-follow",
-   "placeholders": "web fonts are replaced by the fonts of the machine; 1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
    "tags": [
     "social",
     "overlay",
@@ -13826,6 +14049,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -13872,7 +14098,6 @@
     }
    ],
    "source": "hyperframes:blocks/ui-3d-reveal",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "showcase",
     "3d",
@@ -13925,6 +14150,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -13941,7 +14169,6 @@
     }
    ],
    "source": "hyperframes:blocks/us-map-bubble",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "data",
     "map",
@@ -13959,6 +14186,9 @@
    "seconds": 9.6,
    "libraries": [
     "gsap"
+   ],
+   "fonts": [
+    "latin-inter"
    ],
    "params": [
     "fit"
@@ -14031,7 +14261,6 @@
     }
    ],
    "source": "hyperframes:blocks/us-map-flow",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "data",
     "map",
@@ -14051,6 +14280,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14067,7 +14299,6 @@
     }
    ],
    "source": "hyperframes:blocks/us-map-hex",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "data",
     "map",
@@ -14086,6 +14317,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14097,7 +14331,6 @@
     }
    ],
    "source": "hyperframes:blocks/us-map",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "data",
     "map",
@@ -14115,6 +14348,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-roboto"
+   ],
    "params": [
     "fit",
     "text",
@@ -14131,7 +14367,7 @@
     }
    ],
    "source": "hyperframes:components/variable-font-flex",
-   "placeholders": "1 CSS picture as a gradient",
+   "placeholders": "Roboto Flex drawn in Roboto",
    "tags": [
     "motion-primitive",
     "experiment",
@@ -14243,12 +14479,14 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
    "cues": [],
    "source": "hyperframes:blocks/vfx-liquid-background",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "html-in-canvas",
     "liquid",
@@ -14267,6 +14505,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14278,7 +14519,6 @@
     }
    ],
    "source": "hyperframes:blocks/vfx-liquid-glass",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "html-in-canvas",
     "webgl"
@@ -14319,6 +14559,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14330,7 +14573,6 @@
     }
    ],
    "source": "hyperframes:blocks/vfx-portal",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "html-in-canvas",
     "webgl"
@@ -14346,6 +14588,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14357,7 +14602,6 @@
     }
    ],
    "source": "hyperframes:blocks/vfx-shatter",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "html-in-canvas",
     "webgl"
@@ -14640,6 +14884,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit",
     "text",
@@ -14660,7 +14907,7 @@
     }
    ],
    "source": "hyperframes:blocks/weight-wave",
-   "placeholders": "1 CSS picture as a gradient",
+   "placeholders": "Recursive drawn in Inter",
    "tags": [
     "typography",
     "kinetic-type",
@@ -14712,6 +14959,11 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-jetbrains-mono",
+    "latin-bebas-neue",
+    "latin-open-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -14723,7 +14975,7 @@
     }
    ],
    "source": "hyperframes:blocks/whip-pan",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "placeholders": "Space Mono drawn in JetBrains Mono, Lato drawn in Open Sans",
    "tags": [
     "transition",
     "shader"
@@ -14774,6 +15026,9 @@
     "gsap",
     "three"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14790,7 +15045,7 @@
     }
    ],
    "source": "hyperframes:blocks/wireframe-portal-title",
-   "placeholders": "3 CSS pictures as a gradient",
+   "placeholders": "Geist drawn in Inter",
    "tags": [
     "3d-motion",
     "title-card",
@@ -14842,6 +15097,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14853,7 +15111,6 @@
     }
    ],
    "source": "hyperframes:blocks/world-map",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "data",
     "map",
@@ -14917,6 +15174,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-inter"
+   ],
    "params": [
     "fit"
    ],
@@ -14928,7 +15188,6 @@
     }
    ],
    "source": "hyperframes:blocks/x-post",
-   "placeholders": "web fonts are replaced by the fonts of the machine",
    "tags": [
     "social",
     "overlay",
@@ -15098,6 +15357,9 @@
    "libraries": [
     "gsap"
    ],
+   "fonts": [
+    "latin-dm-sans"
+   ],
    "params": [
     "fit"
    ],
@@ -15109,7 +15371,7 @@
     }
    ],
    "source": "hyperframes:blocks/yt-lower-third",
-   "placeholders": "web fonts are replaced by the fonts of the machine; 1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
    "tags": [
     "social",
     "overlay",

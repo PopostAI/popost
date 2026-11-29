@@ -194,7 +194,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {"direction":"center","dot_size":"large","dissolve_at":1,"accent":"blue"};
+    var vars = {"dot_size":"large","direction":"center","dissolve_at":1,"accent":"blue","exit":"none"};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;
