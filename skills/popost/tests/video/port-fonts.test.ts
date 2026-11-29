@@ -105,6 +105,14 @@ describe('the web fonts of a ported page', () => {
     expect(still.html).not.toContain(LOAD_FALLBACK);
   });
 
+  it('draws a stand-in at the width of the family it stands in for', () => {
+    const page = '<html><head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&display=swap" /></head><body></body></html>';
+    const r = fontsToRoles(page, roleCss);
+    expect(r.html).toContain('font-family: "Instrument Serif";\n  size-adjust: 74.8%;');
+    expect(aliasRules(roleCss('latin-inter').css, 'latin-inter', 'Inter')).not.toContain('size-adjust');
+    for (const [family, v] of Object.entries(FAMILY_ROLES)) if (v.sizeAdjust !== undefined) expect(v.standIn, family).toBe(true);
+  });
+
   it('leaves a page without web fonts as it is', () => {
     const page = '<html><head><style>p { color: red; }</style></head><body></body></html>';
     expect(fontsToRoles(page, roleCss)).toEqual({ html: page, roles: [], standIns: [], unknown: [], changed: false });
