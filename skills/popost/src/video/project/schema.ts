@@ -243,6 +243,7 @@ export const AudioTrackSchema = z.object({
   at: z.number().int().min(0).optional(),
   lead: z.literal(true).optional(),
   cue: z.string().optional(),
+  gaps: z.array(z.tuple([z.number().min(0), z.number().min(0)])).max(500).optional(),
 });
 /** Empty cue text parses; check reports it with the cue's place. */
 export const CueSchema = z.object({ text: z.string(), during: SpanSchema, spans: textSpans.optional(), note: z.string().optional() });

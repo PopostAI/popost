@@ -202,6 +202,10 @@ popost video music plan --project project --music generated --style "<the agreed
   no generated bed and says so in one line (`unavailable`), `music quote` prints `"available": false`, and
   `materials` repeats the line in its notes. Say it once to the user; their own file still works. Do not ask again
   and again: nothing waits for the generator.
+- Music breaks: where the reference's music stops for a moment (a drop, a tape stop), the bed stops too. A plan with
+  a bed records the reading's breaks (`breaks`, listed in `show`), and `template fill` writes them on the music track
+  as `"gaps": [[from, to], ...]`, seconds of the video, silent with short fades. `--breaks none` plays the bed
+  straight through, `--breaks follow` brings them back (`video-sound.md`, "Music breaks").
 
 The user may say no to the music and still have the video. No music is generated that the user did not agree to
 there, or later with a clear yes to its style and price. `materials` reads the plan: every clip is asked for without

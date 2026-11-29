@@ -14,7 +14,8 @@ import { PopostApiError } from '../../providers/errors';
 import type { Runtime } from '../../runtime';
 import { connected, quoteMusicTrack, type MusicQuote } from '../hosted-api';
 import { BASIS_MEANS, CLIP_MUSIC_BASES, isClipMusicBasis, type ClipMusicBasis } from '../sound/modes';
-import { isSoundFile, SOUND_FILE, type SoundFacts } from '../sound/reading';
+import { breaksSaid } from '../sound/breaks';
+import { factsWithBreaks, isSoundFile, SOUND_FILE, type SoundFacts } from '../sound/reading';
 import { FACTS_FILE } from '../template/facts';
 import { loadTemplate } from '../template/save';
 import type { ClipMusicException, MusicPlan } from './provenance';
@@ -69,7 +70,7 @@ export interface Reading { facts: SoundFacts; from: string; seconds?: number }
 const fromDescribe = async (rt: Runtime, dir: string): Promise<Reading | undefined> => {
   const file = dir.endsWith('.json') ? dir : rt.path.join(dir, SOUND_FILE);
   const data = await rt.fs.readText(file).then((t) => JSON.parse(t) as unknown, () => undefined);
-  return isSoundFile(data) ? { facts: data.facts, from: file, ...(data.measured ? { seconds: data.measured.seconds } : {}) } : undefined;
+  return isSoundFile(data) ? { facts: factsWithBreaks(data), from: file, ...(data.measured ? { seconds: data.measured.seconds } : {}) } : undefined;
 };
 
 const fromTemplate = async (rt: Runtime, dir: string): Promise<Reading | undefined> => {
@@ -143,4 +144,27 @@ export const departure = (music: MusicPlan['music'], reading: Reading | undefine
   if (music === 'generated' && reading.facts.music === 'no') return 'The reference has no music (' + reading.from + '), and music follows the reading, not taste (video-sound.md, R5). Record generated music only on the user\'s own words: --asked "<their words>".';
   if (music === 'none' && reading.facts.music === 'yes') return 'The reference has music (' + reading.from + '): its plan is one bed (video-sound.md, R2). Record none only when the user said so: --asked "<their words>".';
   return undefined;
+};
+
+/** follow: the bed stops where the reference's music does (the default); none: it plays straight through. */
+export type BreaksChoice = 'follow' | 'none';
+
+/**
+ * The plan with its music breaks: none without a bed; off when the choice (else the kept plan) says none; else the
+ * reading's breaks, or the ones the kept plan recorded when no reading is at hand.
+ */
+export const withBreaks = (plan: MusicPlan, o: { reading?: Reading; choice?: BreaksChoice; kept?: MusicPlan }): MusicPlan => {
+  const { breaks: _b, breaksOff: _o, ...rest } = plan;
+  if (plan.music === 'none') return rest;
+  if (o.choice === 'none' || (o.choice === undefined && o.kept?.breaksOff)) return { ...rest, breaksOff: true };
+  const breaks = o.reading ? o.reading.facts.musicBreaks ?? [] : o.kept?.breaks ?? [];
+  return breaks.length ? { ...rest, breaks } : rest;
+};
+
+/** The lines for the user about the breaks of a plan with a bed. */
+export const breakLines = (plan: MusicPlan): string[] => {
+  if (plan.music === 'none') return [];
+  if (plan.breaksOff) return ['Music breaks: off, the bed plays straight through the moments the reference\'s music stops (--breaks follow brings them back).'];
+  if (!plan.breaks?.length) return [];
+  return ['Music breaks: the bed stops where the reference\'s music does, at ' + breaksSaid(plan.breaks) + ' (seconds of the reference: template fill writes them as "gaps" of the music track, moved with the shots when it re-times the video to spoken lines, else at these times). --breaks none plays it straight through.'];
 };

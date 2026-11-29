@@ -45,7 +45,8 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   `border`, `shadow`, `z`. A text's `style` is a name (`headline`, `subtitle`, `label`, `caption`) or an object
   (`size` as a fraction of the canvas height, `weight`, `color`, `align`, `stroke`, `background`, `spans`, ...).
   A `caption` track holds `cues`, each a `text` with its own `during`. An `audio` track plays a material, with
-  `gain` in dB.
+  `gain` in dB, and `gaps`, `[[from, to], ...]` in seconds of the video, on which it is silent (the music breaks of
+  the reference, `video-sound.md`).
 - **During**: when an item is on screen. `{ "segment": "shot-02", "from": 4, "to": 60 }` counts frames from the start
   of that segment (`to` may run past its end). `{ "phrase": "every word on time", "lead": 4, "hold": 10 }` puts it on
   the words of a voice that has a words file, so it moves with the voice.

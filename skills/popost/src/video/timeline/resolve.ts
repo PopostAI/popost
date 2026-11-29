@@ -12,7 +12,7 @@ import { fillColor, isGradient } from '../presets/fill';
 import { fullMove } from '../presets/camera';
 import { spanFrames, timelineOf, wholeVideo, type Timeline } from './spans';
 import { resolveItems } from './items';
-import { duckOf, givingWay, heardSpan, joinSpans, SFX_DUCK_DB } from './mix';
+import { duckOf, givingWay, heardSpan, joinSpans, SFX_DUCK_DB, withGaps } from './mix';
 import { trackWords, type TrackWords, type WordsTable } from './words';
 
 export { resolveMotion } from './items';
@@ -88,7 +88,7 @@ const resolveSegment = (ctx: Ctx, s: Segment, k: number): ResolvedSegment => {
 };
 
 /** An audio track on the timeline, with what the mix needs to know of it. */
-interface TrackSound { sound: ResolvedAudio; role?: 'voice' | 'music' | 'sfx'; bed: boolean; fixed: boolean; lines: [number, number][]; material: string; lead: boolean }
+interface TrackSound { sound: ResolvedAudio; role?: 'voice' | 'music' | 'sfx'; bed: boolean; fixed: boolean; lines: [number, number][]; material: string; lead: boolean; gaps: [number, number][] }
 
 const trackSounds = (ctx: Ctx): TrackSound[] =>
   ctx.project.tracks.flatMap((t): TrackSound[] => {
@@ -104,7 +104,9 @@ const trackSounds = (ctx: Ctx): TrackSound[] =>
     // A voice's lines are counted from the track's start; what lies past its end is not heard.
     const lines = t.role === 'voice' ? (t.lines ?? []).flatMap(([a, b]): [number, number][] => { const x: [number, number] = [span.start + a, Math.min(span.end, span.start + b)]; return x[1] > x[0] ? [x] : []; }) : [];
     // The gain of an effect is its level in the mix (the placement rule's), not a wish to stay out of it: only "lead" keeps it up under a voice.
-    return [{ sound, ...(t.role ? { role: t.role } : {}), bed: t.bed === true, fixed: t.gain !== undefined && t.role !== 'sfx', lines, material: t.material, lead: t.lead === true }];
+    // Its gaps (seconds of the video) on the frames of the timeline: it is silent there whatever its layer.
+    const gaps = (t.gaps ?? []).map(([a, b]): [number, number] => [Math.round(a * ctx.fps), Math.round(b * ctx.fps)]);
+    return [{ sound, ...(t.role ? { role: t.role } : {}), bed: t.bed === true, fixed: t.gain !== undefined && t.role !== 'sfx', lines, material: t.material, lead: t.lead === true, gaps }];
   });
 
 const itemSounds = (ctx: Ctx, items: readonly ResolvedItem[]): ResolvedAudio[] => {
@@ -196,7 +198,7 @@ const mixedAudio = (ctx: Ctx, segments: readonly ResolvedSegment[], items: reado
   const saidBy = (not?: string): [number, number][] => dialogue.filter((d) => d.id !== not).flatMap((d) => d.spans);
   // Clips that bring music of their own (an exhibit; a clip made with music on a recorded basis): the music track gives way for them.
   const clipMusic = clips.filter((c) => c.music && !c.carried).map((c) => ({ id: c.sound.id, file: c.sound.src, span: [c.sound.start, c.sound.end ?? ctx.tl.total] as [number, number], exhibit: c.music?.exhibit === true, ...(c.music?.basis ? { basis: c.music.basis } : {}) }));
-  const fromTracks = tracks.map((t) => {
+  const layered = (t: TrackSound): ResolvedAudio => {
     const speaks = t.bed && (factsOf(ctx, t.material).speech?.length ?? 0) > 0;
     if (t.role === 'sfx') {
       // An effect sits above the music and below speech: a little lower while someone speaks, unless it leads its moment.
@@ -208,6 +210,10 @@ const mixedAudio = (ctx: Ctx, segments: readonly ResolvedSegment[], items: reado
     if (t.role !== 'music') return lowered;
     const duck = givingWay(lowered.duck, clipMusic.map((c) => c.span).filter(([s, e]) => e > t.sound.start && s < (t.sound.end ?? ctx.tl.total)), ctx.fps);
     return duck ? { ...lowered, duck } : lowered;
+  };
+  const fromTracks = tracks.map((t) => {
+    const a = layered(t), duck = withGaps(a.duck, t.gaps, ctx.fps);
+    return duck ? { ...a, duck } : a;
   });
   const fromClips = clips.filter((c) => !c.carried).map((c) => (c.fixed || c.speech.length ? c.sound : under([...voice, ...saidBy(c.sound.id)], c.sound)));
   const heard = voice.length || dialogue.length ? { speech: { voice, dialogue } } : {};

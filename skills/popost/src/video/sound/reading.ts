@@ -6,6 +6,7 @@
  * means none; a reading that could not tell says so and plans none until someone listens. Pure.
  */
 import type { SoundAnalysisResult } from '../hosted-api';
+import { breaksSaid, breaksSentence, musicBreaksOf, type MusicBreak } from './breaks';
 import type { SoundMeasure } from './measure';
 
 export const SOUND_FILE = 'sound.json';
@@ -32,6 +33,8 @@ export interface SoundFacts {
   bpm?: number;
   vocals?: 'none' | 'sung' | 'spoken-sample' | 'rap';
   sections?: { from: number; to: number; what: string }[];
+  /** Where the music stops on purpose for a moment (sound/breaks.ts), in seconds; absent when it never does or nobody heard music. */
+  musicBreaks?: MusicBreak[];
   ambience: Known;
   ambienceWhat?: string;
   /** One-shot effects a listener named, with their times in seconds. */
@@ -78,6 +81,7 @@ export const planOf = (f: Omit<SoundFacts, 'plan'>, status: AnalysisStatus): Sou
   const music = f.music === 'yes' ? 'bed' : f.music === 'no' ? 'none' : 'ask';
   const says: string[] = [];
   if (music === 'bed') says.push('Music: one bed under the whole video. The user\'s own file first (popost video music own); else one generated track in the reference\'s style (popost video music make), priced and shown to the user with the clips. Every clip is asked for without music.');
+  if (music === 'bed' && f.musicBreaks?.length) says.push(breaksSentence(f.musicBreaks));
   else if (music === 'none') says.push('Music: none, the reference has none. A music track is added only on the user\'s own words (popost video music plan --music generated|own records them).');
   else says.push('Music: not known (' + (status === 'done' ? 'the listener could not tell' : WHY[status as keyof typeof WHY] ?? 'nobody listened') + (f.music === 'likely' ? '; the measurement finds a steady pulse, which is most often music' : '') + '). Ask the user, or run describe with the sound analysis; until then no music is planned.');
   says.push(f.sfx === 'yes' ? 'Effects: the reference has sound effects on its actions (' + f.effects.length + ' named): place effects on the re-make\'s own events (popost video sfx place).'
@@ -99,13 +103,16 @@ export const factsOf = (o: { hasAudio: boolean; measured?: SoundMeasure; analysi
   const music: SoundFacts['music'] = silent ? 'no' : heard ? (heard.music.present ? 'yes' : 'no') : likely ? 'likely' : 'unknown';
   const bpm = heard?.music.present && heard.music.bpm ? heard.music.bpm : music !== 'no' ? sure?.bpm : undefined;
   const cuts = o.measured?.cuts;
+  const sections = heard?.music.present && heard.music.sections.length ? heard.music.sections : undefined;
+  const breaks = musicBreaksOf(o.measured, { music, ...(sections ? { sections } : {}) });
   const facts: Omit<SoundFacts, 'plan'> = {
     music,
     ...(heard?.music.present && styleOf(heard.music) ? { style: styleOf(heard.music) } : {}),
     ...(heard?.music.present && heard.music.tempo ? { tempo: heard.music.tempo } : {}),
     ...(bpm ? { bpm } : {}),
     ...(heard?.music.present ? { vocals: heard.music.vocals } : {}),
-    ...(heard?.music.present && heard.music.sections.length ? { sections: heard.music.sections } : {}),
+    ...(sections ? { sections } : {}),
+    ...(breaks.length ? { musicBreaks: breaks } : {}),
     ambience: silent ? 'no' : heard ? (heard.ambience.present ? 'yes' : 'no') : 'unknown',
     ...(heard?.ambience.present && heard.ambience.description ? { ambienceWhat: heard.ambience.description } : {}),
     effects: heard?.effects ?? [],
@@ -118,6 +125,17 @@ export const factsOf = (o: { hasAudio: boolean; measured?: SoundMeasure; analysi
 export const soundFileOf = (o: { hasAudio: boolean; audioSha256?: string; measured?: SoundMeasure; analysis: SoundAnalysisRecord }): SoundFile => ({
   format: SOUND_FORMAT, version: 1, ...(o.audioSha256 ? { audioSha256: o.audioSha256 } : {}), ...(o.measured ? { measured: o.measured } : {}), analysis: o.analysis, facts: factsOf(o),
 });
+
+/**
+ * The facts of a sound.json; one written before music breaks were read gets them from what it measured (the same rule,
+ * so the same reading gives the same breaks).
+ */
+export const factsWithBreaks = (file: SoundFile): SoundFacts => {
+  const f = file.facts;
+  if (f.musicBreaks !== undefined || !file.measured) return f;
+  const breaks = musicBreaksOf(file.measured, f);
+  return breaks.length ? { ...f, musicBreaks: breaks } : f;
+};
 
 export const isSoundFile = (v: unknown): v is SoundFile =>
   typeof v === 'object' && v !== null && (v as SoundFile).format === SOUND_FORMAT && (v as SoundFile).version === 1 && typeof (v as SoundFile).facts === 'object' && (v as SoundFile).facts !== null;
@@ -141,6 +159,7 @@ export const soundLines = (file: SoundFile): string[] => {
   const f = file.facts, m = file.measured, status = file.analysis.status;
   const out: string[] = [musicLine(f, status)];
   if (f.sections?.length) out.push('Music sections: ' + f.sections.map((s) => s1(s.from) + '-' + s1(s.to) + ' s ' + s.what).join('; '));
+  if (f.musicBreaks?.length) out.push('Music breaks (the music stops for a moment): ' + breaksSaid(f.musicBreaks));
   out.push(f.ambience === 'yes' ? 'Ambience: yes' + (f.ambienceWhat ? ': ' + f.ambienceWhat : '') : f.ambience === 'no' ? 'Ambience: none' : 'Ambience: not known');
   out.push(f.sfx === 'yes' ? 'Sound effects: ' + f.effects.slice(0, 12).map((e) => s1(e.at) + ' s ' + (e.kind ? e.kind + ' (' + e.what + ')' : e.what)).join('; ') + (f.effects.length > 12 ? '; +' + (f.effects.length - 12) + ' more in ' + SOUND_FILE : '')
     : f.sfx === 'no' ? 'Sound effects: none heard' : 'Sound effects: not known');
@@ -161,6 +180,7 @@ export const soundSection = (file: SoundFile): string[] => {
   const L: string[] = ['## Sound', '', 'What was measured (onsets, beat grid) and, when a listener ran, what was heard. Times are seconds of the reference. All of it, as data, is in ' + SOUND_FILE + '.', ''];
   L.push('- ' + musicLine(f, file.analysis.status));
   for (const s of f.sections ?? []) L.push('- music ' + s1(s.from) + '-' + s1(s.to) + ' ' + s.what);
+  for (const b of f.musicBreaks ?? []) L.push('- music break ' + b.from.toFixed(2) + '-' + b.to.toFixed(2) + ' ' + b.kind + (b.kind === 'dip' ? ', ' + s1(b.depthDb) + ' dB under the music around it' : ''));
   for (const e of f.effects) L.push('- effect ' + e.at.toFixed(2) + ' ' + (e.kind || 'effect') + ': ' + e.what);
   if (m?.tempo) L.push('- beat grid: ' + s1(m.tempo.bpm) + ' beats a minute, first beat ' + m.tempo.first.toFixed(2) + ' s, every ' + m.tempo.period.toFixed(3) + ' s, confidence ' + m.tempo.confidence.toFixed(2));
   const strong = [...(m?.onsets ?? [])].sort((a, b) => b.strength - a.strength).slice(0, 24).sort((a, b) => a.t - b.t);

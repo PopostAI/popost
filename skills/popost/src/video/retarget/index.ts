@@ -12,6 +12,7 @@ import type { Transcript } from '../speech/types';
 import type { TextCue, TextTrack } from '../text/types';
 import { DUCK_DB } from '../timeline/mix';
 import type { KindRange } from '../describe/speech-kind';
+import { gapsOf } from '../sound/breaks';
 import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
 import { projectFps } from './fps';
@@ -166,6 +167,11 @@ export interface RetargetInput {
    * voice for the whole video, lowered while a line is spoken (timeline/mix.ts), and fades out like any sound of a plan.
    */
   music?: string;
+  /**
+   * Where the reference's music stops for a moment (sound/breaks.ts; seconds of the reference), as the music plan
+   * records them: the music track gets a gap on each, moved with the shots when time is re-flowed.
+   */
+  musicBreaks?: readonly { from: number; to: number }[];
 }
 
 /** How far music lies under a spoken line, in dB (timeline/mix.ts, DUCK_DB); in the pauses and without speech it plays at its own level. */
@@ -457,6 +463,11 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     const frames = lengths.slice(a - 1, b).reduce((n, x) => n + x, 0);
     tracks.push({ id: 'bed-' + (i + 1), type: 'audio', material: use(bed.footage, 'video'), bed: true, ...(from ? { in: from } : {}), ...(bed.audio !== undefined ? { gain: bed.audio } : {}), during: { segment: 'shot-' + two(a), from: 0, to: frames } });
   });
+  // The music stops where the reference's does: gaps on the music track, on the re-flowed clock when time was re-flowed.
+  const gaps = gapsOf(input.musicBreaks ?? [], { fps, ...(flow ? { map: flow.map } : {}), total: total / fps });
+  const gapped = gaps.length ? { gaps } : {};
+  const musicHere = Boolean((plan.sound && !input.wordsFile) || (input.music && input.music !== plan.sound));
+  if (gaps.length && musicHere) notes.push('The music stops where the reference\'s does (the music plan\'s breaks): "gaps" ' + gaps.map(([a, b]) => a.toFixed(2) + '-' + b.toFixed(2) + ' s').join(', ') + (flow ? ', moved with the re-flowed shots.' : ', at the reference\'s times.'));
   if (plan.sound) {
     const id = use(plan.sound, 'audio');
     const material = materials.find((x) => x.id === id);
@@ -464,10 +475,10 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     // The voice the engine mixed is as long as the video; a file of the plan's own may be longer and then ends softly.
     // The layers of the mix (timeline/mix.ts): the voice with the frames its lines are spoken on, or the plan's sound as music.
     const spokenLines = flow && input.spoken ? input.spoken.frames.flatMap((n, i): [number, number][] => (n > 0 ? [[flow.starts[i] ?? 0, Math.min(total, (flow.starts[i] ?? 0) + n)]] : [])) : [];
-    tracks.push(input.wordsFile ? { id: 'sound', type: 'audio', material: id, role: 'voice', lines: spokenLines } : { id: 'sound', type: 'audio', material: id, role: 'music', fadeOut: SOUND_FADE_SECONDS });
+    tracks.push(input.wordsFile ? { id: 'sound', type: 'audio', material: id, role: 'voice', lines: spokenLines } : { id: 'sound', type: 'audio', material: id, role: 'music', fadeOut: SOUND_FADE_SECONDS, ...gapped });
   }
   if (input.music && input.music !== plan.sound) {
-    tracks.push({ id: 'music', type: 'audio', material: use(input.music, 'audio'), role: 'music', fadeOut: SOUND_FADE_SECONDS });
+    tracks.push({ id: 'music', type: 'audio', material: use(input.music, 'audio'), role: 'music', fadeOut: SOUND_FADE_SECONDS, ...gapped });
     notes.push('The fill\'s sound (' + input.music + ') lies under the voice: ' + -UNDER_VOICE_DB + ' dB lower while a line is spoken, at its own level in the pauses.');
   }
   const dialogue = (input.dialogue ?? []).filter((i) => (lines[i] ?? '').trim());

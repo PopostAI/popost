@@ -4,11 +4,13 @@
  * audio track has a record of where its sound came from: the voice template fill --speak mixed, generated music, or a
  * file the user gave (music/provenance.ts). An audio track written into video.json by hand with a file of another
  * origin (a narration put together with other tools, the reference's own sound) is refused. A video with music has it
- * to its end, unless its music plan says it ends without on purpose (musicEnding, a warning).
+ * to its end, unless its music plan says it ends without on purpose (musicEnding, a warning). A bed follows the music
+ * breaks its plan records (musicBreakGaps, a warning).
  */
 import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { clipMusicExceptions, effectRecorded, readMusicPlan, recordedMusicSeconds, SOUND_FIX, soundSource } from '../music/provenance';
+import { breaksSaid, type MusicBreak } from '../sound/breaks';
 import { overlapOf } from '../timeline/mix';
 import type { Problem, Project, Resolved } from '../types';
 import { audioSeconds } from '../voice/index';
@@ -190,4 +192,27 @@ export const musicEndingProblems = async (rt: Runtime, dir: string, project: Pro
     return [t.id, { file, ...(seconds !== undefined ? { seconds } : {}) }];
   }));
   return musicEnding(r, new Map(files.filter((x): x is [string, MusicFile] => x !== undefined)));
+};
+
+/**
+ * The bed follows the reference's music breaks (sound/breaks.ts): a warning when there are breaks to follow and the
+ * music tracks have fewer gaps than there are breaks. Only their number is compared, not their times: a fill re-timed
+ * to its spoken lines moves the gaps with the shots.
+ */
+export const musicBreakGaps = (r: Resolved, project: Project, breaks: readonly MusicBreak[]): Problem[] => {
+  const tracks = r.music?.tracks ?? [];
+  const bed = tracks[0];
+  if (!breaks.length || !bed) return [];
+  const gaps = tracks.reduce((n, t) => { const x = project.tracks.find((y) => y.id === t.id); return n + (x?.type === 'audio' ? x.gaps?.length ?? 0 : 0); }, 0);
+  if (gaps >= breaks.length) return [];
+  const example = JSON.stringify(breaks.map((b) => [b.from, b.to]));
+  return [warning('tracks.' + bed.id, 'The reference\'s music stops ' + breaks.length + (breaks.length === 1 ? ' time' : ' times') + ' (' + breaksSaid(breaks) + ', seconds of the reference) and the music plan follows it, but the music track has ' + (gaps ? 'only ' + gaps + ' "gaps"' : 'no "gaps"') + ': the bed plays straight through those stops.',
+    'Run template fill again: it writes the gaps from the music plan, moved with the shots when the video is re-timed. Or add "gaps": ' + example + ' to the music track (seconds of this video: the reference\'s times when the video keeps its timing). When the bed should play straight through, record it: popost video music plan --project <dir> --breaks none.')];
+};
+
+/** musicBreakGaps for a project directory: the breaks its music plan records, unless it turns them off. */
+export const musicBreakProblems = async (rt: Runtime, dir: string, project: Project, r: Resolved): Promise<Problem[]> => {
+  if (!r.music?.tracks.length) return [];
+  const plan = await readMusicPlan(rt, dir);
+  return plan && !plan.breaksOff && plan.music !== 'none' ? musicBreakGaps(r, project, plan.breaks ?? []) : [];
 };

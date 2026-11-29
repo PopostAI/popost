@@ -4,6 +4,7 @@
  * while the voice-over speaks a line (the voice track's "lines") the other clips' own sound is lowered by DUCK_DB and
  * comes back in the pauses; music lies under everything, lowered the same way while any speech is heard. Every time is
  * known to the program, so a sound is lowered over the spans themselves with short ramps: no level is measured.
+ * A track may also be silent on spans of its own ("gaps": the music breaks of the reference), with short fades.
  * The render writes the envelope as an ffmpeg volume expression (render/encode.ts), the Studio reads it per frame.
  * Pure.
  */
@@ -24,6 +25,15 @@ export const GIVE_WAY_RAMP_SECONDS = 0.5;
  * effect that is the lead of its moment (a cue marked "lead") keeps its level.
  */
 export const SFX_DUCK_DB = 6;
+/**
+ * A gap of a track (its "gaps": the reference's music stops there, sound/breaks.ts) is silence, so that the stop is
+ * heard as one: the level goes to nothing over GAP_OUT_SECONDS before the gap, quick and without a click, and comes
+ * back over GAP_IN_SECONDS after it, so that what follows the stop lands. Linear in amplitude; at least a frame each.
+ */
+export const GAP_OUT_SECONDS = 0.08;
+export const GAP_IN_SECONDS = 0.04;
+/** How far a whole gap lowers a sound in dB where a level is set in dB (the Studio): far under anything heard. */
+export const GAP_DB = 120;
 
 export type Span = readonly [number, number];
 
@@ -59,10 +69,25 @@ export const duckOf = (spans: readonly Span[], fps: number, db = DUCK_DB, rampSe
 const depthAt = (spans: readonly Span[], ramp: number, frame: number): number =>
   spans.reduce((most, [start, end]) => Math.max(most, Math.min(1, Math.max(0, (frame - (start - ramp)) / ramp), Math.max(0, (end + ramp - frame) / ramp))), 0);
 
-/** How far the envelope lowers its sound at a frame, in dB: 0 outside, db inside a span, linear in dB on the ramps; the spans it gives way on are added. */
+const clip01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** 0..1: how far into a gap a frame is: 1 inside a span, linear on the fade before it ("out" frames) and after it ("in" frames). */
+export const gapDepthAt = (gaps: Duck['gaps'], frame: number): number => {
+  if (!gaps) return 0;
+  const { out, in: back } = gaps;
+  return gaps.spans.reduce((most, [start, end]) => Math.max(most, Math.min(clip01((frame - (start - out)) / out), clip01((end + back - frame) / back))), 0);
+};
+
+/** The gaps as a lowering in dB: 0 outside, GAP_DB inside, 20 log10 of the amplitude on the fades. */
+const gapDbAt = (gaps: Duck['gaps'], frame: number): number => {
+  const depth = gapDepthAt(gaps, frame);
+  return depth <= 0 ? 0 : depth >= 1 ? GAP_DB : Math.min(GAP_DB, -20 * Math.log10(1 - depth));
+};
+
+/** How far the envelope lowers its sound at a frame, in dB: 0 outside, db inside a span, linear in dB on the ramps; the spans it gives way on and its gaps are added. */
 export const duckAt = (duck: Duck | undefined, frame: number): number => {
   if (!duck) return 0;
-  return duck.db * depthAt(duck.spans, duck.ramp, frame) + (duck.away ? duck.away.db * depthAt(duck.away.spans, duck.away.ramp, frame) : 0);
+  return duck.db * depthAt(duck.spans, duck.ramp, frame) + (duck.away ? duck.away.db * depthAt(duck.away.spans, duck.away.ramp, frame) : 0) + (duck.gaps ? gapDbAt(duck.gaps, frame) : 0);
 };
 
 /**
@@ -74,6 +99,17 @@ export const givingWay = (duck: Duck | undefined, spans: readonly Span[], fps: n
   const joined = joinSpans(spans, 2 * ramp);
   if (!joined.length) return duck;
   return { spans: duck?.spans ?? [], db: duck?.db ?? DUCK_DB, ramp: duck?.ramp ?? Math.max(1, Math.round(DUCK_RAMP_SECONDS * fps)), away: { spans: joined, db: GIVE_WAY_DB, ramp } };
+};
+
+/**
+ * The envelope of a sound that is also silent on these spans (timeline frames: its track's gaps); what it had stays.
+ * undefined when there is neither.
+ */
+export const withGaps = (duck: Duck | undefined, spans: readonly Span[], fps: number): Duck | undefined => {
+  const joined = joinSpans(spans);
+  if (!joined.length) return duck;
+  const gaps = { spans: joined, out: Math.max(1, Math.round(GAP_OUT_SECONDS * fps)), in: Math.max(1, Math.round(GAP_IN_SECONDS * fps)) };
+  return { spans: duck?.spans ?? [], db: duck?.db ?? DUCK_DB, ramp: duck?.ramp ?? Math.max(1, Math.round(DUCK_RAMP_SECONDS * fps)), ...(duck?.away ? { away: duck.away } : {}), gaps };
 };
 
 /** The frames of the timeline on which a stretch of a clip (seconds of its file) is heard, for a use of the clip; undefined when none is. */

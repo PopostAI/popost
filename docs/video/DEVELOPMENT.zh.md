@@ -132,7 +132,11 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   从报价取档位和最长时长，超过时带着平台的 `maxSeconds` 拒绝，比视频长的音轨裁到视频长度并淡出（`fitTrack`）。多要
   4 秒不加价时（按整首计价的档位）就多要（`orderLength`，操作键仍按所要的长度）；回答给出文件实测的长度，比视频短时
   带 `short`。构建步骤和渲染在音乐比视频早结束 1 秒以上时警告（`project/check-sound.ts` 的 `musicEnding`，长度取自
-  回执），音乐计划记了 `silentEnd` 时不警告。
+  回执），音乐计划记了 `silentEnd` 时不警告。音乐停顿（参考视频的音乐有意停一下）：听者听到音乐时，从测得的电平和静音
+  里找出（`sound/breaks.ts`，`facts.musicBreaks`），有背景音乐的计划把它们记进 `music-plan.json`（`breaks`；
+  `--breaks none` 记为 `breaksOff`），`template fill` 写成音乐轨的 `gaps`（`gapsOf`，重排时间时按重排的映射移动），
+  解析进 `Duck.gaps`（`withGaps`：静音，之前 80 ms、之后 40 ms 的线性淡变，渲染每 64 个采样取一次增益），
+  `musicBreakGaps` 按计划检查。
 - R3，片段声音的模式：`sound/modes.ts`（`types.ts` 的 `SOUND_MODES`；请求里的 `"sound"`、时间线里的 `"soundMode"`、
   片段旁的回执 `<clip>.mode.json`，由 `media/footage.ts` 读取），每次 materials 由 `generate/clip-sound.ts` 应用。
   静音片段只在模型的 `audioOptional` 为 true 时请求 `generateAudio: false`（`generate/cloud.ts`），否则去掉音轨。
