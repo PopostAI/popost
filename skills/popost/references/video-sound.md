@@ -152,4 +152,7 @@ An effect is an audio track of role `sfx`, placed by the frame its file starts o
 - `cue`: the event it was placed for, for the record; `fadeOut` as on any audio track.
 - In a project made from a reference, an effect's file has a record of where it came from like any other sound
   (`<file>.sfx.json`, written by the command that brought the effect in).
-- The effects catalogue lists free effects (CC0) by name and use, served from popost.ai's public storage.
+- The effects catalogue lists free effects (CC0) by name and use, served from popost.ai's public storage:
+  `popost video sfx list`, `sfx get`, `sfx place` (effects placed by rule on the scenes' cues, transitions and
+  caption reveals, following the reading) and `sfx extract` (effect sounds taken from the reference, for the user's own
+  re-make only). Read [video-sfx.md](video-sfx.md) before placing effects.
