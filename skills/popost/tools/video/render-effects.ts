@@ -62,7 +62,7 @@ import { openSession } from '../../src/video/render/session';
 import { librariesOf, readCatalogue, readExample, setExample } from '../../src/video/scene/examples';
 import { addLibrary } from '../../src/video/scene/library';
 import { addFonts, fontRolesOf } from '../../src/video/scene/fonts';
-import { listRoles } from '../../src/fonts/palette';
+import { listRoles, UnknownRoleError } from '../../src/fonts/palette';
 import { DEFAULT_FONT_BASE_URL } from '../../src/fonts/source';
 
 const FPS = 15, LONG = 540, CANVAS = 1280, MOST_SECONDS = 6, STRIP = 8, STRIP_HEIGHT = 90, BATCH = 8, LEAD = 3;
@@ -238,6 +238,14 @@ const diffOf = async (it: Item): Promise<number | null> => {
   return n ? Math.round((sum / n / 255) * 10000) / 10000 : null;
 };
 
+/** addFonts, tried again after a dropped download (files already in the cache are not fetched again), four times in all. */
+const installFonts = async (dir: string, roles: string[]): Promise<void> => {
+  for (const wait of [0, 3000, 10000, 30000]) {
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+    try { await addFonts(rt, dir, roles); return; } catch (e) { if (e instanceof UnknownRoleError || wait === 30000) throw e; }
+  }
+};
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Ours: entries of one canvas size as the scenes of one scratch project, after a black lead (verify-examples.ts).
 // ---------------------------------------------------------------------------------------------------------------------
@@ -255,7 +263,7 @@ const drawOurs = async (batch: Item[], k: number): Promise<void> => {
   }
   for (const l of libs) await addLibrary(rt, dir, l);
   // The fonts each entry is drawn in; a role that cannot be installed stops the run (ours would fall back to the machine's fonts).
-  if (fonts.size) await addFonts(rt, dir, [...fonts]);
+  if (fonts.size) await installFonts(dir, [...fonts]);
   await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({ version: 1, canvas: { width: canvas[0], height: canvas[1], fps: FPS }, materials: [], segments: segs, tracks: [] }));
   try {
     const session = await openSession(rt, dir, { scale: LONG / CANVAS });
