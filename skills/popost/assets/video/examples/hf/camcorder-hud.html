@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/blocks/camcorder-hud, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (camcorder-hud.html) put into the page, sized and scoped as HyperFrames mounts it (its box given the size its composition declares and its variables as CSS custom properties, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its root-level clips laid out as HyperFrames lays them out; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (camcorder-hud.html) put into the page, sized and scoped as HyperFrames mounts it (its box given the size its composition declares and its variables as CSS custom properties, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; lengths in viewport units given in pixels of its 1920x1080 viewport; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its root-level clips laid out as HyperFrames lays them out; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html lang="en">
   <head>
@@ -221,8 +221,8 @@
       #ch-hud {
         --hf-camcorder-color: #fff;
         --hf-camcorder-accent: #f12c2c;
-        --hf-camcorder-inset: 5vmin;
-        --hf-camcorder-font-size: 3.7vmin;
+        --hf-camcorder-inset: 54px;
+        --hf-camcorder-font-size: 39.96px;
         position: absolute;
         inset: 0;
         color: var(--hf-camcorder-color);
@@ -231,8 +231,8 @@
         font-weight: 700;
         line-height: 1.25;
         pointer-events: none;
-        -webkit-text-stroke: 0.12vmin rgb(0 0 0 / 92%);
-        text-shadow: 0 0.2vmin 0.6vmin rgb(0 0 0 / 90%);
+        -webkit-text-stroke: 1.296px rgb(0 0 0 / 92%);
+        text-shadow: 0 2.16px 6.48px rgb(0 0 0 / 90%);
       }
 
       #ch-hud .ch-corner {
@@ -244,41 +244,41 @@
         left: var(--hf-camcorder-inset);
         display: flex;
         align-items: center;
-        gap: 1.8vmin;
+        gap: 19.44px;
       }
 
       #ch-hud .ch-record-dot {
-        width: 2.2vmin;
-        height: 2.2vmin;
+        width: 23.76px;
+        height: 23.76px;
         border-radius: 50%;
         background: var(--hf-camcorder-accent);
-        box-shadow: 0 0 0.9vmin color-mix(in srgb, var(--hf-camcorder-accent) 55%, transparent);
+        box-shadow: 0 0 9.72px color-mix(in srgb, var(--hf-camcorder-accent) 55%, transparent);
       }
 
       #ch-hud .ch-battery {
         top: var(--hf-camcorder-inset);
         right: var(--hf-camcorder-inset);
-        width: 7vmin;
-        height: 3.5vmin;
-        border: 0.35vmin solid currentcolor;
+        width: 75.6px;
+        height: 37.8px;
+        border: 3.78px solid currentcolor;
       }
 
       #ch-hud .ch-battery::before {
         position: absolute;
-        top: 0.7vmin;
-        left: 0.7vmin;
-        width: 4.7vmin;
-        height: 1.4vmin;
+        top: 7.56px;
+        left: 7.56px;
+        width: 50.76px;
+        height: 15.12px;
         background: currentcolor;
         content: "";
       }
 
       #ch-hud .ch-battery::after {
         position: absolute;
-        top: 0.7vmin;
-        right: -1vmin;
-        width: 0.7vmin;
-        height: 1.4vmin;
+        top: 7.56px;
+        right: -10.8px;
+        width: 7.56px;
+        height: 15.12px;
         background: currentcolor;
         content: "";
       }
@@ -296,8 +296,8 @@
 
       #ch-hud .ch-mode {
         display: block;
-        margin-bottom: 0.7vmin;
-        font-size: 2.6vmin;
+        margin-bottom: 7.56px;
+        font-size: 28.08px;
       }
     </style>
     <div

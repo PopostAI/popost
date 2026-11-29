@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/blocks/organic-light-leak-overlay, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (organic-light-leak-overlay.html) put into the page, sized and scoped as HyperFrames mounts it (its box given the size its composition declares and its variables as CSS custom properties, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; the 960x540 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its root-level clips laid out as HyperFrames lays them out; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (organic-light-leak-overlay.html) put into the page, sized and scoped as HyperFrames mounts it (its box given the size its composition declares and its variables as CSS custom properties, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; lengths in viewport units given in pixels of its 960x540 viewport; the 960x540 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its root-level clips laid out as HyperFrames lays them out; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html lang="en">
   <head>
@@ -240,7 +240,7 @@
         background:
           radial-gradient(ellipse 52% 110% at 10% 58%, rgb(255 241 197 / 92%), transparent 45%),
           radial-gradient(ellipse 72% 120% at 24% 54%, rgb(255 126 57 / 78%), transparent 66%);
-        filter: blur(2.8vmin);
+        filter: blur(15.12px);
       }
 
       #hf-light-leak .hf-leak-red {
@@ -250,7 +250,7 @@
           rgb(255 44 92 / 28%) 48%,
           transparent 76%
         );
-        filter: blur(4vmin);
+        filter: blur(21.6px);
       }
 
       #hf-light-leak .hf-leak-gold {
@@ -262,7 +262,7 @@
           rgb(255 124 48 / 22%) 62%,
           transparent 78%
         );
-        filter: blur(2vmin);
+        filter: blur(10.8px);
       }
     </style>
     <div

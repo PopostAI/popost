@@ -438,6 +438,14 @@ const convert = (item, kind, html, commit, sibling) => {
   if (/(?<![.\w$])(?:window\.)?(?:parent|top|opener)\s*\.|\bwindow\.open\s*\(|(?<![.\w$])(?:window\.|document\.)?location\s*(?:\.\s*\w+\s*)?=[^=]/.test(s)) return { skip: 'its script uses a name the scene lint reserves (parent, top, location)' };
   // The composition's own size, from the registry item or its root.
   const w = Number(/data-width=["'](\d+)["']/.exec(s)?.[1] ?? item.dimensions?.width ?? 1920), h = Number(/data-height=["'](\d+)["']/.exec(s)?.[1] ?? item.dimensions?.height ?? 1080);
+  // Lengths in viewport units are of the viewport the composition was made for (its own size): inside the scene's
+  // scaled stage they would follow the canvas instead.
+  const VIEW_UNIT = /(^|[^\w.#-])(-?(?:\d+\.?\d*|\.\d+))(vw|vh|vmin|vmax)\b/g;
+  const unitPx = { vw: w / 100, vh: h / 100, vmin: Math.min(w, h) / 100, vmax: Math.max(w, h) / 100 };
+  let viewUnits = 0;
+  const toPx = (css) => css.replace(VIEW_UNIT, (_m, pre, n, u) => (viewUnits++, pre + +(Number(n) * unitPx[u]).toFixed(3) + 'px'));
+  s = s.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, a, css, b) => a + toPx(css) + b).replace(/(\sstyle=)(["'])([^"']*)\2/gi, (_m, a, q, css) => a + q + toPx(css) + q);
+  if (viewUnits) changes.push('lengths in viewport units given in pixels of its ' + w + 'x' + h + ' viewport');
   const params = [{ name: 'fit', type: 'choice', default: 'contain', options: ['contain', 'cover'], what: 'how the ' + w + 'x' + h + ' composition is fitted into the canvas: whole with bars, or filling it and cropped' }, ...declaredVars.filter((v, i, list) => v && v.id && v.id !== 'fit' && !pics.names.includes(v.id) && list.findIndex((x) => x.id === v.id) === i).map(paramOf)];
   const given = Object.assign({}, defaultsOf(item.variables), ...mounts.map((m) => ({ ...defaultsOf(m.declared), ...m.given })), pics.given);
   const starts = mounts.filter((m) => m.id && m.start > 0).map((m) => ({ id: m.id, start: m.start }));
