@@ -161,7 +161,18 @@ const SHIM = (native, given = {}, starts = [], slots = false, seekEvents = false
       var W = ${native[0]}, H = ${native[1]}, s = document.getElementById('popost-stage'), cw = Number(size[1]), ch = Number(size[2]);
       var k = (values.fit === 'cover' ? Math.max : Math.min)(cw / W, ch / H);
       s.style.transform = 'translate(' + (cw - W * k) / 2 + 'px,' + (ch - H * k) / 2 + 'px) scale(' + k + ')';
-      var clips = Array.prototype.slice.call(s.querySelectorAll('.clip[data-start]')).filter(function (c) { return isFinite(parseFloat(c.getAttribute('data-start'))) && c.parentNode !== s; });
+      // Timed elements as HyperFrames has them (runtime/clipTree.ts, clipWindow.ts): every element with a data-start but the
+      // root composition, from its start plus the starts of the compositions it sits in, for its data-duration (a
+      // composition without one: its timeline's length); one that runs to the end of the root keeps its last frame.
+      var root = s.querySelector('[data-composition-id]');
+      var clips = Array.prototype.slice.call(s.querySelectorAll('[data-start]')).filter(function (c) { return (root ? c !== root : c.parentNode !== s) && !/^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT)$/.test(c.tagName) && isFinite(parseFloat(c.getAttribute('data-start'))); });
+      var windows = clips.map(function (c) {
+        var a = parseFloat(c.getAttribute('data-start')), d = parseFloat(c.getAttribute('data-duration')), id = c.getAttribute('data-composition-id');
+        for (var p = c.parentElement; p && p !== s; p = p.parentElement) if (p !== root && p.hasAttribute('data-composition-id') && isFinite(parseFloat(p.getAttribute('data-start')))) a += parseFloat(p.getAttribute('data-start'));
+        var tl = !(d > 0) && id && window.__timelines && window.__timelines[id];
+        return [a, d > 0 ? d : tl && tl.duration ? tl.duration() : Infinity];
+      });
+      var rootLength = parseFloat(root && root.getAttribute('data-duration'));
       // A mounted composition that starts later in its host runs on its own time.
       ${JSON.stringify(starts)}.forEach(function (m) {
         var tl = window.__timelines && window.__timelines[m.id];
@@ -171,8 +182,8 @@ const SHIM = (native, given = {}, starts = [], slots = false, seekEvents = false
       scene.render = function (seconds, fps) {${slots ? '\n        ' + SLOT_SYNC : ''}
         if (before) before(seconds, fps);${settle === 'replay' ? "\n        // What its timelines set depends on the frames drawn before (calls and sets that a seek back does not undo): they\n        // go back to the start and then to the time, so a frame follows from its time alone.\n        Object.keys(window.__timelines || {}).forEach(function (k) { var t = window.__timelines[k]; if (t && t.seek) { t.seek(0, false); t.seek(seconds, false); } });" : settle ? "\n        // Its drawing tween comes before later tweens of the same state: seek next to the time, then to it.\n        Object.keys(window.__timelines || {}).forEach(function (k) { var t = window.__timelines[k]; if (t && t.seek) { t.seek(seconds + (seconds > 0.001 ? -0.0001 : 0.0001), false); t.seek(seconds, false); } });" : ''}${seekEvents ? "\n        // A page that draws on the HyperFrames seek event gets it for every frame; what it waits for resolves before the frame is taken.\n        window.dispatchEvent(new CustomEvent('hf-seek', { detail: { time: seconds, waitUntil: function () {} } }));" : ''}
         for (var i = 0; i < clips.length; i++) {
-          var a = parseFloat(clips[i].getAttribute('data-start')), d = parseFloat(clips[i].getAttribute('data-duration'));
-          clips[i].style.visibility = seconds >= a && (!isFinite(d) || seconds < a + d) ? 'visible' : 'hidden';
+          var a = windows[i][0], end = a + windows[i][1];
+          clips[i].style.visibility = seconds >= a - 1e-6 && (seconds < end - 1e-6 || end >= rootLength - 1e-6) ? 'visible' : 'hidden';
         }
       };
     };
@@ -214,6 +225,23 @@ const scopeIds = (html, used, suffix) => {
   return out;
 };
 
+/** Attributes of a tag with CSS added to its style attribute (after what it holds, so that it wins, as a style the runtime sets does). */
+const withStyle = (attrs, css) => (/\bstyle=["']/.test(attrs) ? attrs.replace(/\bstyle=(["'])([^"']*)\1/, (_m, q, v) => 'style=' + q + (v.trim() ? v.trim().replace(/;?$/, '; ') : '') + css + q) : attrs + ' style="' + css + '"');
+
+/**
+ * A mounted composition sized as HyperFrames' loader sizes it (runtime/compositionLoader.ts): its root gets the size it
+ * declares (data-width, data-height) or the whole host, and the host gets the size its composition declares.
+ */
+const sizeMount = (inner, hostAttrs) => {
+  const root = /<([a-z0-9]+)\b([^>]*\bdata-composition-id=["'][^"']+["'][^>]*)>/i.exec(inner);
+  if (!root) return { inner, hostAttrs };
+  const dim = (k) => { const v = Number.parseFloat(new RegExp('\\bdata-' + k + '=["\']([^"\']+)["\']').exec(root[2])?.[1] ?? ''); return v > 0 ? v : undefined; };
+  const w = dim('width'), h = dim('height');
+  const sized = inner.slice(0, root.index) + '<' + root[1] + withStyle(root[2], 'width: ' + (w ? w + 'px' : '100%') + '; height: ' + (h ? h + 'px' : '100%') + ';') + '>' + inner.slice(root.index + root[0].length);
+  const host = (w ? 'width: ' + w + 'px;' : '') + (w && h ? ' ' : '') + (h ? 'height: ' + h + 'px;' : '');
+  return { inner: sized, hostAttrs: host ? withStyle(hostAttrs, host) : hostAttrs };
+};
+
 /** A registry item as a scene, or why not. */
 const convert = (item, kind, html, commit, sibling) => {
   let s = stripFlaggedComments(stripComments(html));
@@ -242,12 +270,13 @@ const convert = (item, kind, html, commit, sibling) => {
     mounted.push(src.replace(/^\.\//, ''));
     // Its scripts run in a scope of their own, as HyperFrames wraps each composition's script: a `const tl` of the page
     // and one of the mount no longer collide.
-    const scoped = scopeIds(inner, used, '--m' + mounts.length).replace(/<script\b(?![^>]*\b(?:src|type)=)([^>]*)>([\s\S]*?)<\/script>/gi, (_m, a, code) => '<script' + a + '>(function () {' + code + '})();</script>');
+    const box = sizeMount(inner, attrs.replace(/\sdata-composition-src=["'][^"']*["']/, ''));
+    const scoped = scopeIds(box.inner, used, '--m' + mounts.length).replace(/<script\b(?![^>]*\b(?:src|type)=)([^>]*)>([\s\S]*?)<\/script>/gi, (_m, a, code) => '<script' + a + '>(function () {' + code + '})();</script>');
     // The host is placed as HyperFrames places a composition's box (absolute, where the page's own rules say nothing).
-    return '<' + el + attrs.replace(/\sdata-composition-src=["'][^"']*["']/, '') + ' data-popost-mount>' + scoped + '</' + el + '>';
+    return '<' + el + box.hostAttrs + ' data-popost-mount>' + scoped + '</' + el + '>';
   });
   if (missing) return { skip: 'mounts ' + missing + ', which has no template to put in' };
-  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own)');
+  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page, placed, sized and scoped as HyperFrames mounts it (its box placed and given the size its composition declares, the ids it shares with the page renamed, its scripts in a scope of their own)');
   // A page that keeps its composition inside a <template> (the mount contract of a component) shows and runs it.
   let unwrapped = 0;
   s = s.replace(/<template\b[^>]*>([\s\S]*?)<\/template>/gi, (t, inner) => (/\bdata-composition-id=/.test(inner) ? (unwrapped++, inner) : t));
@@ -307,7 +336,7 @@ const convert = (item, kind, html, commit, sibling) => {
     return '<img' + styled + ' src="' + standInSvg(pictures) + '" data-slot="picture-' + (pictures - ctx.pictures) + '">';
   });
   let urls = 0;
-  s = s.replace(/(?<![\w$.-])url\(\s*(["']?)([^)"']+)\1\s*\)/gi, (m, _q, u) => { if (u.startsWith('#') || u.startsWith('data:') || u.startsWith('../fonts/')) return m; urls++; return standInCss(urls); });
+  s = s.replace(/(?<![\w$.-])url\(\s*(["']?)([^)"']+)\1\s*\)/gi, (m, _q, u) => { if (u.startsWith('#') || u.startsWith('data:') || u.startsWith('../fonts/') || u.startsWith('${')) return m; urls++; return standInCss(urls); });
   if (pictures > ctx.pictures || urls) { const n = pictures - ctx.pictures; placeholders.push((n ? n + ' picture' + (n === 1 ? '' : 's') + ' as slots (picture-1 ...) with a drawn stand-in' : '') + (n && urls ? ', ' : '') + (urls ? urls + ' CSS picture' + (urls === 1 ? '' : 's') + ' as a gradient' : '')); changes.push('pictures replaced by slots and drawn stand-ins'); }
   const fileUse = /["'`](?![^"'`\n]*\.\.\/fonts\/)[^"'`\n]*\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov|mp3|wav|ogg|woff2?|ttf|otf|glb|gltf|hdr)["'`]|__hyperframes\.assetUrl/i.exec(s.replace(/\sdata-composition-variables='[^']*'/gi, ''));
   if (fileUse) return { skip: 'loads picture, footage, sound or font files from its script or its data (material the Skill does not ship): ' + fileUse[0].slice(0, 80) };
