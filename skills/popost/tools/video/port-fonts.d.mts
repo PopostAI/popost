@@ -9,4 +9,5 @@ export const webFontsOf: (html: string) => WebFont[];
 export const fileFor: (roleCss: string, role: string, weight?: number, style?: string) => string | undefined;
 export const aliasRules: (roleCss: string, role: string, name: string) => string;
 export interface FontsToRoles { html: string; roles: string[]; standIns: { family: string; drawnIn: string }[]; unknown: string[]; changed: boolean }
+export const LOAD_FALLBACK: string;
 export const fontsToRoles: (html: string, roleCss: (role: string) => { family: string; css: string }) => FontsToRoles;

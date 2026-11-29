@@ -61,6 +61,8 @@ export interface CatalogueEntry {
   seconds: number;
   /** The script files it loads (scene library names): gsap, motion, three. */
   libraries: string[];
+  /** The font roles it links from the project (popost video scene font), when it links any. */
+  fonts?: string[];
   params: string[];
   /** Its sound cues in seconds of the scene. */
   cues: { at: number; cue: string; gain: number }[];

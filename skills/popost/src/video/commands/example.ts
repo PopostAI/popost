@@ -44,7 +44,7 @@ export const sceneExample = command(
         const limit = args.number('limit') ?? 20;
         printJson(rt, {
           ok: true, search: words, total: found.length, shown: Math.min(limit, found.length),
-          found: found.slice(0, limit).map((e) => ({ name: e.name, class: e.class, about: e.about, seconds: e.seconds, libraries: e.libraries, params: e.params, cues: e.cues.map((x) => x.cue + '@' + x.at), ...(e.placeholders ? { placeholders: e.placeholders } : {}), ...(e.source ? { source: e.source } : {}) })),
+          found: found.slice(0, limit).map((e) => ({ name: e.name, class: e.class, about: e.about, seconds: e.seconds, libraries: e.libraries, ...(e.fonts?.length ? { fonts: e.fonts } : {}), params: e.params, cues: e.cues.map((x) => x.cue + '@' + x.at), ...(e.placeholders ? { placeholders: e.placeholders } : {}), ...(e.source ? { source: e.source } : {}) })),
           next: found.length ? 'popost video scene example <name> --sheet look/<name>.jpg shows one beside the reference\'s frames; --out project/scenes/shot-NN.html writes it (its libraries: popost video scene library <project> --name <library>)' : 'no entry has all these words: try fewer or other words (references/video-effects.md lists every entry by class)',
         });
         return 0;

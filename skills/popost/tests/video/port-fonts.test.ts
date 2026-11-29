@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { aliasRules, FAMILY_ROLES, familiesOfUrl, familyOfFaceUrl, familyOfFile, fileFor, fontsToRoles, webFontsOf } from '../../tools/video/port-fonts.mjs';
+import { aliasRules, FAMILY_ROLES, familiesOfUrl, familyOfFaceUrl, familyOfFile, fileFor, fontsToRoles, LOAD_FALLBACK, webFontsOf } from '../../tools/video/port-fonts.mjs';
 
 const skill = path.resolve(__dirname, '../..');
 const palette = JSON.parse(readFileSync(path.join(skill, 'assets/fonts/palette.json'), 'utf8')) as { roles: { id: string; family: string; cssPath: string }[] };
@@ -93,6 +93,16 @@ describe('the web fonts of a ported page', () => {
     expect(r.standIns).toEqual([{ family: 'EB Garamond', drawnIn: 'Cormorant Garamond Variable' }]);
     expect(r.html).not.toContain('Caveat-700-latin.woff2');
     for (const name of ['Caveat', 'ChatUI', 'AvatarDisplay']) expect(r.html).toContain('font-family: "' + name + '";');
+  });
+
+  it('lets a load the page waits for resolve where the project lacks the role', () => {
+    const face = '<style>@font-face { font-family: SliceGeist; src: url("./assets/Geist-Bold.ttf") format("truetype"); font-weight: 700; }</style>';
+    const waits = fontsToRoles('<html><head>' + face + '</head><body><script>document.fonts.load("700 420px SliceGeist").then(build);</script></body></html>', roleCss);
+    expect(waits.roles).toEqual(['latin-inter']);
+    expect(waits.html).toContain(LOAD_FALLBACK);
+    expect(waits.html.indexOf(LOAD_FALLBACK)).toBeLessThan(waits.html.indexOf('document.fonts.load("700'));
+    const still = fontsToRoles('<html><head>' + face + '</head><body><p>Hi</p></body></html>', roleCss);
+    expect(still.html).not.toContain(LOAD_FALLBACK);
   });
 
   it('leaves a page without web fonts as it is', () => {

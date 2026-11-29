@@ -136,6 +136,23 @@ const filesToRoles = (html, roleCss) =>
     return local ? { ...acc, html: acc.html.replaceAll(url, local), uses: [...acc.uses, { family, name: family }] } : { ...acc, unknown: [...acc.unknown, family || url] };
   }, { html, uses: [], unknown: [] });
 
+/** A page whose script waits for a font to load (document.fonts.load, new FontFace(...).load()). */
+const WAITS = /\bdocument\.fonts\.load\s*\(|\bnew\s+FontFace\s*\(/;
+
+/**
+ * A load the page waits for resolves when the project lacks the role (its files not installed yet): the text falls back
+ * to the machine's fonts instead of the scene stopping, and scene check names the stylesheet to install.
+ */
+export const LOAD_FALLBACK = `<script>
+  /* popost: a font of the font library loads once the project has its role (popost video scene font); until then, a
+     load the page waits for still resolves and the text falls back to the machine's fonts. */
+  (function () {
+    var set = document.fonts, load = set.load.bind(set), faceLoad = FontFace.prototype.load;
+    set.load = function () { return load.apply(null, arguments).catch(function () { return []; }); };
+    FontFace.prototype.load = function () { var face = this; return faceLoad.call(face).catch(function () { return face; }); };
+  })();
+</script>`;
+
 /**
  * Rewrites a page's web fonts into installed roles. roleCss(role) gives { family, css } of a role of the library.
  * Returns the page, the roles it now links, the stand-ins (the family and the role's family) and the families no role
@@ -156,7 +173,7 @@ export const fontsToRoles = (html, roleCss) => {
   });
   const changed = found.length > 0 || files.uses.length > 0;
   if (!roles.length) return { html: files.html, roles, standIns, unknown, changed };
-  const block = roles.map((r) => '<link rel="stylesheet" href="../css/' + r + '.css" />').join('\n') + (aliases.length ? '\n<style id="popost-fonts">\n' + aliases.join('\n') + '\n</style>' : '');
+  const block = roles.map((r) => '<link rel="stylesheet" href="../css/' + r + '.css" />').join('\n') + (aliases.length ? '\n<style id="popost-fonts">\n' + aliases.join('\n') + '\n</style>' : '') + (WAITS.test(files.html) ? '\n' + LOAD_FALLBACK : '');
   const placed = /<\/head>/i.test(files.html) ? files.html.replace(/<\/head>/i, block + '\n</head>') : block + '\n' + files.html;
   return { html: placed, roles, standIns, unknown, changed };
 };

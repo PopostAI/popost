@@ -16,6 +16,7 @@ import { openSession } from '../../src/video/render/session';
 import { checkScenes } from '../../src/video/scene/check';
 import { readCues, writtenCues } from '../../src/video/scene/cues';
 import { EXAMPLES, librariesOf, readCatalogue, readExample, searchCatalogue, setExample } from '../../src/video/scene/examples';
+import { fontRolesOf } from '../../src/video/scene/fonts';
 import { addLibrary, LIBRARIES } from '../../src/video/scene/library';
 import { lintScene } from '../../src/video/scene/lint';
 
@@ -61,6 +62,7 @@ describe('the effects catalogue', () => {
       const problems = lintScene(set.html, e.name);
       if (problems.length) dirty.push(e.name + ': ' + problems[0]?.message);
       expect(librariesOf(set.html).sort(), e.name).toEqual([...e.libraries].sort());
+      expect(fontRolesOf(set.html).sort(), e.name).toEqual([...(e.fonts ?? [])].sort());
       if (e.source) {
         expect(ex.html, e.name).toContain('Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/' + e.source.replace('hyperframes:', ''));
         expect(ex.html, e.name).toContain('Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0');
@@ -114,7 +116,8 @@ describe.skipIf(!hasChrome())('catalogue entries in the renderer', () => {
     await mkdir(path.join(dir, 'scenes'), { recursive: true });
     const libs = new Set<string>();
     for (const name of SAMPLE) {
-      const html = setExample(await readExample(rt, name), [], [640, 360]).html;
+      // Its font roles are left out: installing them downloads the font files, and fonts are not what this checks.
+      const html = setExample(await readExample(rt, name), [], [640, 360]).html.replace(/<link\b[^>]*\bhref="\.\.\/css\/[a-z0-9-]+\.css"[^>]*>\n?/g, '');
       librariesOf(html).forEach((l) => libs.add(l));
       await writeFile(path.join(dir, 'scenes', name + '.html'), html);
     }
