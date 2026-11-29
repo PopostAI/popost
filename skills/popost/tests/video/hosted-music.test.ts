@@ -3,24 +3,31 @@
  * without --confirm or above --max-credits, nothing asked for), then one job per order under the project's task,
  * waited for while it runs and downloaded as an MP3; the same command again pays nothing twice; a refused description
  * and a failed generator charge nothing and say what to do. It needs a connected account; a generator switched off on
- * the platform (HTTP 503) is said once and nothing is asked again. The platform is the in-memory fake.
+ * the platform (HTTP 503) is said once and nothing is asked again. A few seconds more are ordered when they cost the
+ * same, every answer gives the length of the file as measured, and a file shorter than the video says so. The platform
+ * is the in-memory fake, and ffmpeg a fake that measures and cuts the fake's MP3s (timedMp3).
  */
 import { describe, expect, it } from 'vitest';
-import { createTestRuntime, runCli } from '../../src/testing/memory';
+import { createMemoryFileSystem, createTestRuntime, runCli } from '../../src/testing/memory';
 import { musicSeconds } from '../../src/video/music/hosted';
-import { ENV, fakePlatform, mp3, type FakeOptions } from './hosted-fake';
+import { ENV, fakeAudioPrograms, fakePlatform, timedMp3, type FakeOptions } from './hosted-fake';
 
 const OUT = '/work/p/assets/music.mp3';
 const PROMPT = 'warm lo-fi hip hop, relaxed, 80 bpm, soft piano and vinyl crackle';
 
-const setup = (o: FakeOptions = {}) => {
-  const platform = fakePlatform({ balance: 500, ...o });
+/** The generator delivers the length it was asked for unless musicFile says otherwise; noFfmpeg: no program can run. */
+const setup = (o: FakeOptions & { noFfmpeg?: true } = {}) => {
+  const platform = fakePlatform({ balance: 500, musicFile: (s) => timedMp3(s), ...o });
   const sleeps: number[] = [];
   let t = Date.UTC(2026, 10, 27);
-  const rt = createTestRuntime({ env: ENV, fetchHandler: platform.handler, now: () => new Date(t), sleep: async (ms) => { sleeps.push(ms); t += ms; } });
-  const make = (...more: string[]) => runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', PROMPT, '--seconds', '30', '--out', OUT, ...more]);
+  const { fs } = createMemoryFileSystem();
+  const ffmpeg = fakeAudioPrograms(fs);
+  const rt = createTestRuntime({ fs, ...(o.noFfmpeg ? {} : { programs: ffmpeg.programs }), env: ENV, fetchHandler: platform.handler, now: () => new Date(t), sleep: async (ms) => { sleeps.push(ms); t += ms; } });
+  const makeFor = (seconds: string, ...more: string[]) => runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', PROMPT, '--seconds', seconds, '--out', OUT, ...more]);
+  const make = (...more: string[]) => makeFor('30', ...more);
   const posts = () => platform.sent.filter((s) => s.method === 'POST' && s.path === '/music');
-  return { rt, platform, sleeps, make, posts };
+  const quotes = () => platform.sent.filter((s) => s.path === '/music/quote').map((s) => s.body?.seconds);
+  return { rt, platform, sleeps, make, makeFor, posts, quotes, ffmpeg };
 };
 
 describe('popost video music quote', () => {
@@ -100,9 +107,12 @@ describe('popost video music make', () => {
   });
 
   it('makes the track under the project\'s task, waits while it runs, and writes the MP3 with its receipt', async () => {
-    const { rt, platform, sleeps, make, posts } = setup({ musicReads: 12 });
+    const { rt, platform, sleeps, make, posts, quotes } = setup({ musicReads: 12 });
     expect((await make('--confirm', '--max-credits', '60')).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, file: OUT, seconds: 30, chargedCredits: 54, instrumental: true, next: expect.stringContaining('"sound": "assets/music.mp3"') });
+    expect(rt.json().short).toBeUndefined();
+    // Priced by the second, 4 s more would cost more (54 against 62): the order asks for the video's length.
+    expect(quotes()).toEqual([30, 34, 30, 34]);
     expect(posts()[0]?.body).toMatchObject({ prompt: PROMPT, seconds: 30, instrumental: true, maxCredits: 60 });
     expect(posts()[0]?.body?.operationKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
     // The charge is booked under the task of the project, whose id the project keeps.
@@ -111,8 +121,8 @@ describe('popost video music make', () => {
     expect(platform.paths().filter((p) => p === 'GET /music/m-1')).toHaveLength(12);
     expect(sleeps).toEqual(Array(12).fill(3000));
     expect(rt.err).toEqual(['popost.ai is making 30 s of music (30 s so far)\n']);
-    expect(await rt.fs.readFile(OUT)).toEqual(mp3());
-    expect(JSON.parse(await rt.fs.readText(OUT + '.music.json'))).toMatchObject({ prompt: PROMPT, seconds: 30, vocals: false, id: 'm-1', chargedCredits: 54, failed: [] });
+    expect(await rt.fs.readFile(OUT)).toEqual(timedMp3(30));
+    expect(JSON.parse(await rt.fs.readText(OUT + '.music.json'))).toMatchObject({ prompt: PROMPT, seconds: 30, vocals: false, id: 'm-1', chargedCredits: 54, failed: [], fileSeconds: 30 });
     expect(platform.account.charged).toBe(54);
   });
 
@@ -128,7 +138,7 @@ describe('popost video music make', () => {
     // Without --no-wait it waits for the same job and writes the track.
     expect((await make()).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, seconds: 30, chargedCredits: 0, kept: true });
-    expect(await rt.fs.readFile(OUT)).toEqual(mp3());
+    expect(await rt.fs.readFile(OUT)).toEqual(timedMp3(30));
     expect(posts()).toHaveLength(1);
     expect(platform.account.charged).toBe(54);
   });
@@ -145,7 +155,7 @@ describe('popost video music make', () => {
     expect((await make()).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, chargedCredits: 0, kept: true });
     expect(platform.paths().slice(before)).toEqual(['GET /music/m-1']);
-    expect(await rt.fs.readFile(OUT)).toEqual(mp3());
+    expect(await rt.fs.readFile(OUT)).toEqual(timedMp3(30));
     // Without the receipt the price is asked again, and the same key answers the same job.
     await rt.fs.rm(OUT + '.music.json');
     expect((await make()).code).toBe(3);
@@ -211,9 +221,10 @@ describe('popost video music make', () => {
   });
 
   it('a price the platform finds above the ceiling ends like a quote above it, and a short balance before anything', async () => {
-    // The two quotes (the command's price, then the call's) say 54, and the platform asks 70 when the track is made.
+    // The four quotes (the command's price, then the call's, each of the length and of the length with its margin) say
+    // 54, and the platform asks 70 when the track is made.
     let asked = 0;
-    const { rt, platform, make } = setup({ musicPrice: () => (++asked > 2 ? 70 : 54) });
+    const { rt, platform, make } = setup({ musicPrice: () => (++asked > 4 ? 70 : 54) });
     expect((await make('--confirm', '--max-credits', '60')).code).toBe(3);
     expect(rt.json()).toMatchObject({ ok: false, confirm: { credits: 70, maxCredits: 60 } });
     expect(platform.account.charged).toBe(0);
@@ -241,5 +252,94 @@ describe('popost video music make', () => {
     const offline = createTestRuntime({});
     await runCli(offline, ['video', 'doctor']);
     expect(offline.json()).toMatchObject({ tools: { music: null } });
+  });
+});
+
+/** A tier that makes whole tracks for one price (up to its longest track) and takes the length from the prompt in words. */
+const TRACK_PRICED = { musicPrice: () => 60, musicModel: () => ({ model: 'song', maxTrackSeconds: 180 }) };
+
+describe('the length of the music', () => {
+  it('orders 4 s more when they cost the same credits, keyed on the length asked, and cuts the longer track to the video', async () => {
+    // Asked for 48 s, the tier delivers 2.6 s less.
+    let flat = true;
+    const { rt, platform, makeFor, posts, quotes } = setup({ ...TRACK_PRICED, musicPrice: (s) => (flat ? 60 : Math.ceil(s * 1.4)), musicFile: (s) => timedMp3(s - 2.6) });
+    expect((await makeFor('43.6')).code).toBe(3);
+    expect(rt.json()).toMatchObject({ confirm: { credits: 60, items: [{ kind: 'music', credits: 60, seconds: 44 }] } });
+    expect(quotes()).toEqual([44, 48]);
+    expect((await makeFor('43.6', '--confirm', '--max-credits', '60')).code).toBe(0);
+    expect(posts()[0]?.body).toMatchObject({ seconds: 48, maxCredits: 60 });
+    expect(rt.json()).toMatchObject({ ok: true, seconds: 43.6, chargedCredits: 60, track: { seconds: 45.4, fadeOut: 1 } });
+    expect(rt.json().short).toBeUndefined();
+    expect(rt.err).toEqual([]);
+    expect(JSON.parse(await rt.fs.readText(OUT + '.music.json'))).toMatchObject({ seconds: 44, ordered: 48, fileSeconds: 43.6, track: { seconds: 45.4 } });
+    // The receipt lost and the margin no longer free: the order asks for 44 s under the same key, and the platform
+    // answers the job it already has. Nothing is made or charged twice.
+    await rt.fs.rm(OUT + '.music.json');
+    flat = false;
+    expect((await makeFor('43.6', '--confirm', '--max-credits', '70')).code).toBe(0);
+    expect(posts().map((p) => p.body?.seconds)).toEqual([48, 44]);
+    expect(posts()[1]?.body?.operationKey).toBe(posts()[0]?.body?.operationKey);
+    expect(platform.tracks.size).toBe(1);
+    expect(platform.account.charged).toBe(60);
+    expect(rt.json()).toMatchObject({ ok: true, seconds: 43.6 });
+  });
+
+  it('asks for no more than the tier\'s longest track', async () => {
+    const capped = setup({ ...TRACK_PRICED, musicModel: () => ({ model: 'song', maxTrackSeconds: 46 }) });
+    expect((await capped.makeFor('43.6', '--confirm', '--max-credits', '60')).code).toBe(0);
+    expect(capped.quotes()).toEqual([44, 46, 44, 46]);
+    expect(capped.posts()[0]?.body?.seconds).toBe(46);
+    const full = setup({ ...TRACK_PRICED, musicModel: () => ({ model: 'clip', maxTrackSeconds: 30 }) });
+    expect((await full.make('--confirm', '--max-credits', '60')).code).toBe(0);
+    expect(full.quotes()).toEqual([30, 30]);
+    expect(full.posts()[0]?.body?.seconds).toBe(30);
+    expect(full.rt.json()).not.toHaveProperty('short');
+  });
+
+  it('reports the length of the file and says plainly when it is shorter than the video, in every answer', async () => {
+    const { rt, platform, makeFor, posts } = setup({ ...TRACK_PRICED, musicFile: () => timedMp3(41.43) });
+    expect((await makeFor('43.6', '--confirm', '--max-credits', '60')).code).toBe(0);
+    expect(posts()[0]?.body?.seconds).toBe(48);
+    expect(rt.json()).toMatchObject({ ok: true, seconds: 41.43, chargedCredits: 60, short: { seconds: 41.43, missing: 2.17 } });
+    expect(rt.json().track).toBeUndefined();
+    const line = 'The music is 41.43 s long, 2.17 s shorter than the 43.60 s it is for: the last 2.17 s of the video would have no music. Order a longer track (this command with --seconds 50 is a new order, priced and agreed anew; the music is faded out at the end of the video), or end the video with the music (shorten its last scene by 2.17 s).\n';
+    expect(rt.err).toEqual([line]);
+    expect(JSON.parse(await rt.fs.readText(OUT + '.music.json'))).toMatchObject({ fileSeconds: 41.43 });
+    // The same command again: the file that is there, and a deleted one downloaded again, say the same.
+    expect((await makeFor('43.6')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ kept: true, chargedCredits: 0, seconds: 41.43, short: { seconds: 41.43, missing: 2.17 } });
+    expect(rt.err).toEqual([line]);
+    await rt.fs.rm(OUT);
+    expect((await makeFor('43.6')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ kept: true, chargedCredits: 0, seconds: 41.43, short: { missing: 2.17 } });
+    expect(platform.account.charged).toBe(60);
+    // A shortfall within a quarter of a second is the length of the video.
+    const close = setup({ ...TRACK_PRICED, musicFile: () => timedMp3(43.4) });
+    expect((await close.makeFor('43.6', '--confirm', '--max-credits', '60')).code).toBe(0);
+    expect(close.rt.json()).toMatchObject({ seconds: 43.4 });
+    expect(close.rt.json().short).toBeUndefined();
+    expect(close.rt.err).toEqual([]);
+  });
+
+  it('with --no-wait the margin and the honest length hold: pending until the track is there, then its measured length', async () => {
+    const { rt, platform, makeFor, posts, quotes } = setup({ ...TRACK_PRICED, musicReads: 3, musicFile: (s) => timedMp3(s - 7) });
+    expect((await makeFor('43.6', '--confirm', '--max-credits', '60', '--no-wait')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ pending: { job: 'm-1' }, chargedCredits: 60 });
+    expect(rt.json()).not.toHaveProperty('seconds');
+    expect(JSON.parse(await rt.fs.readText(OUT + '.music.json'))).toMatchObject({ seconds: 44, ordered: 48, id: 'm-1' });
+    expect((await makeFor('43.6', '--no-wait')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ pending: { job: 'm-1' }, chargedCredits: 0 });
+    expect((await makeFor('43.6')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ kept: true, chargedCredits: 0, seconds: 41, short: { seconds: 41, missing: 2.6 } });
+    expect(posts().map((p) => p.body?.seconds)).toEqual([48]);
+    expect(quotes()).toEqual([44, 48, 44, 48]);
+    expect(platform.account.charged).toBe(60);
+  });
+
+  it('says so when the length of the file cannot be read here, and never gives the length asked instead', async () => {
+    const { rt, make } = setup({ noFfmpeg: true });
+    expect((await make('--confirm', '--max-credits', '60')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ ok: true, seconds: null, chargedCredits: 54 });
+    expect(rt.err.join('')).toContain('could not be read here (ffmpeg)');
   });
 });

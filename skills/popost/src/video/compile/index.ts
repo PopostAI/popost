@@ -12,7 +12,7 @@ import { compilePage } from './page';
 import { extractFootage, probeFootage, type FootageStats } from './footage';
 import { loadWords } from './words';
 import { checkSpeechLocks } from '../generate/speech-lock';
-import { clipMusicRecords, musicOverlap, soundRecords, speakingCuts, speechOverlap } from '../project/check-sound';
+import { clipMusicRecords, musicEndingProblems, musicOverlap, soundRecords, speakingCuts, speechOverlap } from '../project/check-sound';
 import { fetchEffects, withEffectFiles } from '../sfx/project';
 import { effectLevels } from '../sfx/levels';
 
@@ -69,7 +69,7 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   const problems = [...parsed.problems, ...named.problems, ...fetched.problems, ...checkProject(project, { files, footage: probed.info, words })];
   if (problems.some((p) => p.level === 'error')) return { problems, project };
   const plain = resolve(project, probed.info, words);
-  problems.push(...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain));
+  problems.push(...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain));
   if (problems.some(p => p.level === 'error')) return { problems, project };
   const shows = Object.keys(plain.footage ?? {}).length > 0;
   const { resolved, stats } = shows ? await extractFootage(rt, plain, projectDir, probed, { scale: opts.scale }) : { resolved: plain, stats: undefined };
