@@ -17,14 +17,18 @@
 //   - ours-strip.webp, original-strip.webp: 8 frames each at the same 8 times (evenly over the length), 90 px high, in
 //     one row;
 //   - item.json: what the drawing found (an unported item's length, notes), the diff, and the content key of each side.
-// A side is drawn again only when its content key changed (the settings above and the scene's HTML, or every file of
-// the registry item and the runtime), or with --force (both sides of the items picked, or the side named); an entry
-// ported since its original was drawn as a skipped item takes that drawing over when the page and the frames are the
-// same. After every
-// run <dir>/effects.json lists every item drawn so far, with its times, files (relative to <dir>), diff and note. diff
-// is the mean absolute grey difference of the two strips' frames shrunk to 64x36 (0..1): a sort key, not a score, since
-// a picture slot of ours shows a drawn stand-in where the original shows its own picture, and ours uses the fonts of
-// the machine.
+// A side is drawn again only when its content key changed (the settings above, the scene's HTML and the font roles it
+// is drawn in; or every file of the registry item and the runtime), or with --force (both sides of the items picked, or
+// the side named); an entry ported since its original was drawn as a skipped item takes that drawing over when the page
+// and the frames are the same. After every run <dir>/effects.json lists every item drawn so far, with its times, files
+// (relative to <dir>), diff and note. diff is the mean absolute grey difference of the two strips' frames shrunk to
+// 64x36 (0..1): a sort key, not a score, since a picture slot of ours shows a drawn stand-in where the original shows
+// its own picture.
+//
+// Ours is drawn in the fonts of its entry (catalogue "fonts", and the roles its scene links from ../css/), installed
+// into the scratch project as `popost video scene font` installs them. The font files come from the Skill's font
+// library: its own assets/fonts/, else the download cache (POPOST_CACHE_DIR, default ~/.cache/popost, shared by every
+// entry and run), else the public font bucket; that bucket is the only host the tool fetches from for ours.
 //
 // The original is drawn as HyperFrames' own renderer draws it (packages/producer/src/services/fileServer.ts and
 // packages/engine/src/services/frameCapture.ts of the checkout): its page is served with the producer's page scripts
@@ -48,7 +52,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import type { Browser, Route } from 'playwright-core';
@@ -57,6 +61,9 @@ import { runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { openSession } from '../../src/video/render/session';
 import { librariesOf, readCatalogue, readExample, setExample } from '../../src/video/scene/examples';
 import { addLibrary } from '../../src/video/scene/library';
+import { addFonts, fontRolesOf } from '../../src/video/scene/fonts';
+import { listRoles } from '../../src/fonts/palette';
+import { DEFAULT_FONT_BASE_URL } from '../../src/fonts/source';
 
 const FPS = 15, LONG = 540, CANVAS = 1280, MOST_SECONDS = 6, STRIP = 8, STRIP_HEIGHT = 90, BATCH = 8, LEAD = 3;
 /** Every setting that changes the pictures: part of each side's content key. */
@@ -91,12 +98,21 @@ interface Item {
   /** registry/<kind>/<name>, when there is an original. */
   source?: string;
   frames: number; strip: number[]; files: Partial<Record<Kind, string>>; notes: Record<Side, string[]>; keys: Partial<Record<Side, string>>; diff: number | null;
+  /** The font roles ours is drawn in. */
+  fonts: string[];
 }
 /** item.json: what a run found out about an item. */
 interface Record_ { seconds: number; frames: number; strip: number[]; notes: Record<Side, string[]>; keys: Partial<Record<Side, string>>; drawn: Partial<Record<Side, boolean>>; diff: number | null }
 
-const rt = await createDiskRuntime();
+// The network is off but for the font library's bucket; its files are kept in the download cache shared by all runs.
+const FONT_HOST = new URL(process.env.POPOST_FONT_BASE_URL || DEFAULT_FONT_BASE_URL).host;
+const rt = await createDiskRuntime({
+  env: { POPOST_CACHE_DIR: process.env.POPOST_CACHE_DIR || path.join(homedir(), '.cache', 'popost'), ...(process.env.POPOST_FONT_BASE_URL ? { POPOST_FONT_BASE_URL: process.env.POPOST_FONT_BASE_URL } : {}) },
+  fetchHandler: (request) => (new URL(request.url).host === FONT_HOST ? fetch(request) : Promise.reject(new Error('not fetched: ' + request.url))),
+});
 const cat = await readCatalogue(rt);
+/** Each font role of the library as the palette describes it (its files' hashes): part of the key of ours. */
+const roleInfo = new Map((await listRoles(rt)).map((r) => [r.id, JSON.stringify(r)]));
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 const sha = (...parts: (string | Buffer)[]): string => parts.reduce((h, p) => h.update(p).update('\0'), createHash('sha256')).digest('hex');
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
@@ -118,10 +134,10 @@ const pageOf = (source: string): string | undefined => {
 // The items, in the order of the review page: ported, own, unported; each by class, then name.
 // ---------------------------------------------------------------------------------------------------------------------
 const items: Item[] = [];
-const blank = { strip: [], files: {}, notes: { ours: [], original: [] }, keys: {}, diff: null };
+const blank = { strip: [], files: {}, notes: { ours: [], original: [] }, keys: {}, diff: null, fonts: [] };
 for (const e of cat.entries) {
-  const native = /var W = (\d+), H = (\d+)/.exec((await readExample(rt, e.name)).html);
-  const it: Item = { ...structuredClone(blank), name: e.name, status: e.source ? 'ported' : 'own', class: e.class, about: e.about || null, reason: null, seconds: e.seconds, size: native ? [Number(native[1]), Number(native[2])] : [1280, 720], cues: e.cues.map((c) => ({ at: c.at, cue: c.cue })), frames: framesOf(e.seconds) };
+  const html = (await readExample(rt, e.name)).html, native = /var W = (\d+), H = (\d+)/.exec(html);
+  const it: Item = { ...structuredClone(blank), fonts: [...new Set([...(e.fonts ?? []), ...fontRolesOf(html)])].sort(), name: e.name, status: e.source ? 'ported' : 'own', class: e.class, about: e.about || null, reason: null, seconds: e.seconds, size: native ? [Number(native[1]), Number(native[2])] : [1280, 720], cues: e.cues.map((c) => ({ at: c.at, cue: c.cue })), frames: framesOf(e.seconds) };
   if (e.source) it.source = 'registry/' + e.source.replace(/^hyperframes:/, '');
   it.strip = stripOf(it.frames);
   items.push(it);
@@ -165,7 +181,8 @@ const recall = (it: Item, r: Record_ | undefined, fresh: Partial<Record<Side, st
   if (kept.length === 2 || (kept.length === 1 && it.status !== 'ported')) it.diff = r.diff;
   return kept;
 };
-const oursKey = async (it: Item): Promise<string> => sha(SETTINGS, String(it.frames), setExample(await readExample(rt, it.name), [], canvasOf(it.size)).html);
+const oursKey = async (it: Item): Promise<string> =>
+  sha(SETTINGS, String(it.frames), setExample(await readExample(rt, it.name), [], canvasOf(it.size)).html, ...it.fonts.map((f) => roleInfo.get(f) ?? f + ' (not in the library)'));
 let runtimeHash = '';
 const originalKey = async (it: Item, length = it.status === 'unported' ? 'page length' : String(it.frames)): Promise<string> => {
   const dir = path.join(checkout as string, it.source as string);
@@ -228,7 +245,7 @@ const drawOurs = async (batch: Item[], k: number): Promise<void> => {
   const canvas = canvasOf(batch[0]?.size ?? [1280, 720]);
   const dir = rt.path.join(rt.dir, 'ours-' + k);
   await rt.fs.mkdir(rt.path.join(dir, 'scenes'));
-  const libs = new Set<string>();
+  const libs = new Set<string>(), fonts = new Set(batch.flatMap((it) => it.fonts));
   const segs: { id: string; frames: number; base: { scene: string } | { color: string } }[] = [{ id: 'lead', frames: LEAD, base: { color: '#000000' } }];
   for (const it of batch) {
     const html = setExample(await readExample(rt, it.name), [], canvas).html;
@@ -237,6 +254,8 @@ const drawOurs = async (batch: Item[], k: number): Promise<void> => {
     segs.push({ id: it.name, frames: it.frames, base: { scene: 'scenes/' + it.name + '.html' } });
   }
   for (const l of libs) await addLibrary(rt, dir, l);
+  // The fonts each entry is drawn in; a role that cannot be installed stops the run (ours would fall back to the machine's fonts).
+  if (fonts.size) await addFonts(rt, dir, [...fonts]);
   await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({ version: 1, canvas: { width: canvas[0], height: canvas[1], fps: FPS }, materials: [], segments: segs, tracks: [] }));
   try {
     const session = await openSession(rt, dir, { scale: LONG / CANVAS });
