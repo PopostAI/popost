@@ -5,7 +5,10 @@
 
 /**
  * The family a page loads -> the role that draws it. Exact where the library ships the family; otherwise the closest
- * role it ships, a stand-in, which the entry names in its placeholders line.
+ * role it ships, a stand-in, which the entry names in its placeholders line. sizeAdjust (percent): the stand-in drawn
+ * at the width of the family it stands in for, so that its lines break where the original's do: a line of text in the
+ * family over the same line in the stand-in, at 400 and 700 (measured in Chrome with the family's own files); left out
+ * within 2%.
  */
 export const FAMILY_ROLES = Object.freeze({
   Anton: { role: 'latin-anton' },
@@ -19,24 +22,24 @@ export const FAMILY_ROLES = Object.freeze({
   Poppins: { role: 'latin-poppins' },
   'Space Grotesk': { role: 'geometric-sans' },
   Caveat: { role: 'latin-caveat' },
-  'Big Shoulders Display': { role: 'latin-oswald', standIn: true },
+  'Big Shoulders Display': { role: 'latin-oswald', standIn: true, sizeAdjust: 82.9 },
   Archivo: { role: 'latin-roboto', standIn: true },
-  'Barlow Condensed': { role: 'condensed-sans', standIn: true },
+  'Barlow Condensed': { role: 'condensed-sans', standIn: true, sizeAdjust: 86.6 },
   'Courier Prime': { role: 'latin-ibm-plex-mono', standIn: true },
-  'EB Garamond': { role: 'latin-cormorant-garamond', standIn: true },
-  Figtree: { role: 'latin-inter', standIn: true },
-  Gabarito: { role: 'latin-manrope', standIn: true },
-  Geist: { role: 'latin-inter', standIn: true },
-  Gelasio: { role: 'latin-lora', standIn: true },
-  'Instrument Serif': { role: 'latin-playfair-display', standIn: true },
-  Lato: { role: 'latin-open-sans', standIn: true },
-  'Libre Franklin': { role: 'latin-roboto', standIn: true },
-  Nunito: { role: 'latin-lexend', standIn: true },
-  Outfit: { role: 'latin-manrope', standIn: true },
-  'Permanent Marker': { role: 'latin-caveat', standIn: true },
-  Recursive: { role: 'latin-inter', standIn: true },
+  'EB Garamond': { role: 'latin-cormorant-garamond', standIn: true, sizeAdjust: 104.4 },
+  Figtree: { role: 'latin-inter', standIn: true, sizeAdjust: 93.5 },
+  Gabarito: { role: 'latin-manrope', standIn: true, sizeAdjust: 94.2 },
+  Geist: { role: 'latin-inter', standIn: true, sizeAdjust: 97.4 },
+  Gelasio: { role: 'latin-lora', standIn: true, sizeAdjust: 103.1 },
+  'Instrument Serif': { role: 'latin-playfair-display', standIn: true, sizeAdjust: 74.8 },
+  Lato: { role: 'latin-open-sans', standIn: true, sizeAdjust: 92.1 },
+  'Libre Franklin': { role: 'latin-roboto', standIn: true, sizeAdjust: 104.7 },
+  Nunito: { role: 'latin-lexend', standIn: true, sizeAdjust: 94 },
+  Outfit: { role: 'latin-manrope', standIn: true, sizeAdjust: 95.9 },
+  'Permanent Marker': { role: 'latin-caveat', standIn: true, sizeAdjust: 146.3 },
+  Recursive: { role: 'latin-inter', standIn: true, sizeAdjust: 102.3 },
   'Roboto Flex': { role: 'latin-roboto', standIn: true },
-  'Space Mono': { role: 'latin-jetbrains-mono', standIn: true },
+  'Space Mono': { role: 'latin-jetbrains-mono', standIn: true, sizeAdjust: 102 },
 });
 
 const KNOWN = new Map(Object.keys(FAMILY_ROLES).map((f) => [f.toLowerCase(), f]));
@@ -102,11 +105,11 @@ export const webFontsOf = (html) => [
  * A role's latin faces (latin and latin-ext files) under another family name, pointing where installing the role puts
  * its files: the stylesheet of the role names its files ../<role>/x.woff2 from the library's css/ directory.
  */
-export const aliasRules = (roleCss, role, name) =>
+export const aliasRules = (roleCss, role, name, sizeAdjust) =>
   [...roleCss.matchAll(/@font-face\s*\{[^}]*\}/g)]
     .map(([rule]) => rule)
     .filter((rule) => /-latin(-ext)?-[^/"')]*\.woff2/.test(rule))
-    .map((rule) => rule.replace(/font-family\s*:\s*[^;]+;/, 'font-family: ' + JSON.stringify(name) + ';').replaceAll('../' + role + '/', '../fonts/' + role + '/'))
+    .map((rule) => rule.replace(/font-family\s*:\s*[^;]+;/, 'font-family: ' + JSON.stringify(name) + ';' + (sizeAdjust ? '\n  size-adjust: ' + sizeAdjust + '%;' : '')).replaceAll('../' + role + '/', '../fonts/' + role + '/'))
     .join('\n');
 
 const facesOf = (css) =>
@@ -168,8 +171,8 @@ export const fontsToRoles = (html, roleCss) => {
   const unknown = [...new Set([...named.filter((u) => !FAMILY_ROLES[u.family]).map((u) => u.family), ...files.unknown])];
   // A face of the page's own name for every name its CSS gives a mapped family (a script names its FontFace itself).
   const aliases = [...new Map(named.filter((u) => FAMILY_ROLES[u.family]).map((u) => [u.name, u])).values()].flatMap((u) => {
-    const role = FAMILY_ROLES[u.family].role, own = roleCss(role);
-    return own.family === u.name ? [] : [aliasRules(own.css, role, u.name)];
+    const { role, sizeAdjust } = FAMILY_ROLES[u.family], own = roleCss(role);
+    return own.family === u.name ? [] : [aliasRules(own.css, role, u.name, sizeAdjust)];
   });
   const changed = found.length > 0 || files.uses.length > 0;
   if (!roles.length) return { html: files.html, roles, standIns, unknown, changed };
