@@ -7,8 +7,8 @@
   "licence": "Apache-2.0",
   "copyright": "Copyright 2026 HeyGen, Inc.",
   "found": 457,
-  "ported": 301,
-  "skipped": 156
+  "ported": 437,
+  "skipped": 20
  },
  "entries": [
   {
@@ -450,6 +450,53 @@
    ]
   },
   {
+   "name": "ai-chat-reveal",
+   "file": "assets/video/examples/hf/ai-chat-reveal.html",
+   "class": "transition",
+   "about": "A question is typed on a rising keyboard, sent, and answered by an AI that streams its reply word by word on a measured token rhythm - thinking dot, uneven bursts, bulleted list - before the app cuts to a branded closing card",
+   "seconds": 16.15,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "botName",
+    "userMessage",
+    "answer1",
+    "answer2",
+    "answer3",
+    "bullet1",
+    "bullet2",
+    "bullet3",
+    "ecHeadline",
+    "ecSub",
+    "ecCta",
+    "ecFooter"
+   ],
+   "cues": [
+    {
+     "at": 0.2,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.1,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/ai-chat-reveal",
+   "placeholders": "1 picture variable as picture slots (brandLogo) with a drawn stand-in; 1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "showcase",
+    "mock-ui",
+    "ai",
+    "chat",
+    "vertical",
+    "ad-template"
+   ]
+  },
+  {
    "name": "animated-bar-chart",
    "file": "assets/video/examples/hf/animated-bar-chart.html",
    "class": "chart",
@@ -503,6 +550,77 @@
     "showcase",
     "app",
     "3d"
+   ]
+  },
+  {
+   "name": "apple-money-count",
+   "file": "assets/video/examples/hf/apple-money-count.html",
+   "class": "chart",
+   "about": "Apple-style finance counter that counts from $0 to $10,000, flashes green, and bursts money icons with sound.",
+   "seconds": 4.76,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 3.19,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 3.28,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.18,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/apple-money-count",
+   "tags": [
+    "showcase",
+    "finance",
+    "kinetic",
+    "youtube",
+    "sfx"
+   ]
+  },
+  {
+   "name": "arc-motion-path",
+   "file": "assets/video/examples/hf/arc-motion-path.html",
+   "class": "shape",
+   "about": "A GSAP MotionPath primitive that flies a callout along a curved arc with autorotation.",
+   "seconds": 5,
+   "libraries": [
+    "gsap",
+    "gsap-motion-path"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0.5,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:components/arc-motion-path",
+   "tags": [
+    "video-primitive",
+    "motionpath",
+    "gsap-plugin",
+    "hyperframes-native"
    ]
   },
   {
@@ -587,6 +705,27 @@
     "gradient",
     "ambient",
     "loopable"
+   ]
+  },
+  {
+   "name": "aurora",
+   "file": "assets/video/examples/hf/aurora.html",
+   "class": "background",
+   "about": "Green and violet aurora curtains ripple across a night sky. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/aurora",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "light",
+    "aurora",
+    "sky"
    ]
   },
   {
@@ -902,6 +1041,136 @@
    ]
   },
   {
+   "name": "blob",
+   "file": "assets/video/examples/hf/blob.html",
+   "class": "shape",
+   "about": "A soft coral and pink blob with a warm highlight slowly changes shape on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/blob",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "abstract",
+    "organic",
+    "gradient"
+   ]
+  },
+  {
+   "name": "blue-sweater-intro-video",
+   "file": "assets/video/examples/hf/blue-sweater-intro-video.html",
+   "class": "logo",
+   "about": "Warm AI creator intro sequence that resolves into an X follow card for @_blue_sweater_.",
+   "seconds": 11.24,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 0.25,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 0.44,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.28,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.56,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.82,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.96,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 2.12,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 2.34,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.14,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 7.44,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 7.94,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 8.74,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 9.96,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 10.5,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 11,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/blue-sweater-intro-video",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "showcase",
+    "ai",
+    "creator",
+    "sfx"
+   ]
+  },
+  {
    "name": "blur-in",
    "file": "assets/video/examples/hf/blur-in.html",
    "class": "text",
@@ -987,6 +1256,72 @@
     "text",
     "letters",
     "reveal"
+   ]
+  },
+  {
+   "name": "browser-device-stage",
+   "file": "assets/video/examples/hf/browser-device-stage.html",
+   "class": "ui",
+   "about": "A generic app surface in token-native device chrome (browser, window, or phone). The screen is a slot for caller img/video/HTML with a token-styled skeleton default; one settle entrance, a readable hold, and an optional screen swap.",
+   "seconds": 4.1,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "chrome",
+    "title",
+    "swap_at",
+    "accent",
+    "exit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:components/browser-device-stage",
+   "tags": [
+    "stage",
+    "product-demo",
+    "device",
+    "browser",
+    "phone",
+    "slot",
+    "chrome"
+   ]
+  },
+  {
+   "name": "camcorder-hud",
+   "file": "assets/video/examples/hf/camcorder-hud.html",
+   "class": "overlay",
+   "about": "Responsive REC, battery, editable date placeholder, and timeline-driven counter overlay for creator-camera and camcorder treatments",
+   "seconds": 4,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/camcorder-hud",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "camcorder",
+    "camera",
+    "recording",
+    "hud",
+    "overlay",
+    "creator",
+    "media-treatment-overlay"
    ]
   },
   {
@@ -1112,6 +1447,38 @@
    ]
   },
   {
+   "name": "canopy-part-title",
+   "file": "assets/video/examples/hf/canopy-part-title.html",
+   "class": "text",
+   "about": "Leaves sweep through the frame and part to reveal the headline.",
+   "seconds": 12,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/canopy-part-title",
+   "placeholders": "web fonts are replaced by the fonts of the machine; 2 pictures its script loads drawn as stand-ins",
+   "tags": [
+    "3d-motion",
+    "title-card",
+    "leaves",
+    "organic",
+    "depth-of-field",
+    "two-headlines",
+    "sweep"
+   ]
+  },
+  {
    "name": "caption-blend-difference",
    "file": "assets/video/examples/hf/caption-blend-difference.html",
    "class": "caption",
@@ -1143,6 +1510,78 @@
     "blend-mode",
     "contrast",
     "inversion"
+   ]
+  },
+  {
+   "name": "caption-camera-follow",
+   "file": "assets/video/examples/hf/caption-camera-follow.html",
+   "class": "caption",
+   "about": "One sentence written across a world far larger than the frame. Each word is sized against everything already written, so the block grows geometrically and the camera pulls back at a steady rate to keep landing the new word at the same size. Old words stay lit and simply become small.",
+   "seconds": 9,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "accent",
+    "framing",
+    "smear"
+   ],
+   "cues": [
+    {
+     "at": 0.52,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.04,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.56,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 2.6,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.12,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.64,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 5.2,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 5.72,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 6.24,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/caption-camera-follow",
+   "tags": [
+    "captions",
+    "caption-style",
+    "camera",
+    "typography",
+    "motion-primitive",
+    "portrait"
    ]
   },
   {
@@ -1348,6 +1787,34 @@
     "glitch",
     "cyber",
     "tech"
+   ]
+  },
+  {
+   "name": "caption-gradient-fill",
+   "file": "assets/video/examples/hf/caption-gradient-fill.html",
+   "class": "caption",
+   "about": "Gradient-clipped text with elastic bounce entrance",
+   "seconds": 8.2,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:components/caption-gradient-fill",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "captions",
+    "caption-style",
+    "gradient",
+    "colorful"
    ]
   },
   {
@@ -1687,6 +2154,35 @@
    ]
   },
   {
+   "name": "caption-texture",
+   "file": "assets/video/examples/hf/caption-texture.html",
+   "class": "caption",
+   "about": "Flowing texture mask over large uppercase text — ships with 6 textures (lava, marble, metal, wood, concrete, rock), configurable via the texture variable",
+   "seconds": 8,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "texture"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:components/caption-texture",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "captions",
+    "caption-style",
+    "texture",
+    "mask"
+   ]
+  },
+  {
    "name": "caption-weight-shift",
    "file": "assets/video/examples/hf/caption-weight-shift.html",
    "class": "caption",
@@ -1743,6 +2239,689 @@
     "transitions-dev-port",
     "card",
     "layout"
+   ]
+  },
+  {
+   "name": "caret-swap",
+   "file": "assets/video/examples/hf/caret-swap.html",
+   "class": "transition",
+   "about": "A gradient caret expands over one phrase, collapses to the left, then types its replacement with a blinking caret.",
+   "seconds": 3.22,
+   "libraries": [
+    "gsap",
+    "gsap-custom-ease"
+   ],
+   "params": [
+    "fit",
+    "from_text",
+    "to_text",
+    "font_size",
+    "font_weight",
+    "color",
+    "caret_color",
+    "caret_color_end"
+   ],
+   "cues": [
+    {
+     "at": 0.67,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.54,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.63,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 1.88,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/caret-swap",
+   "placeholders": "1 CSS picture as a gradient",
+   "tags": [
+    "motion-primitive",
+    "text-effects",
+    "typography",
+    "swap",
+    "typewriter",
+    "remocn-port"
+   ]
+  },
+  {
+   "name": "carousel-circle-1",
+   "file": "assets/video/examples/hf/carousel-circle-1.html",
+   "class": "motion",
+   "about": "Image cards ride a circle with a size gradient by depth angle, sweeping in fast-slow-fast swings (Circle style 1); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-circle-1",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "circle"
+   ]
+  },
+  {
+   "name": "carousel-circle-2",
+   "file": "assets/video/examples/hf/carousel-circle-2.html",
+   "class": "motion",
+   "about": "Image cards ride a circle with a size gradient by depth angle, sweeping in fast-slow-fast swings (Circle style 2); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-circle-2",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "circle"
+   ]
+  },
+  {
+   "name": "carousel-circle-3",
+   "file": "assets/video/examples/hf/carousel-circle-3.html",
+   "class": "motion",
+   "about": "Image cards ride a circle with a size gradient by depth angle, sweeping in fast-slow-fast swings (Circle style 3); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-circle-3",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "circle"
+   ]
+  },
+  {
+   "name": "carousel-circle-4",
+   "file": "assets/video/examples/hf/carousel-circle-4.html",
+   "class": "motion",
+   "about": "Image cards ride a circle with a size gradient by depth angle, sweeping in fast-slow-fast swings (Circle style 4); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-circle-4",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "circle"
+   ]
+  },
+  {
+   "name": "carousel-circle-5",
+   "file": "assets/video/examples/hf/carousel-circle-5.html",
+   "class": "motion",
+   "about": "Image cards ride a circle with a size gradient by depth angle, sweeping in fast-slow-fast swings (Circle style 5); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-circle-5",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "circle"
+   ]
+  },
+  {
+   "name": "carousel-orbit-1",
+   "file": "assets/video/examples/hf/carousel-orbit-1.html",
+   "class": "3d",
+   "about": "Image cards on a spinning 3D Fibonacci sphere, billboarded to the camera, sized by camera distance (Orbit style 1); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-orbit-1",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "orbit",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-orbit-2",
+   "file": "assets/video/examples/hf/carousel-orbit-2.html",
+   "class": "3d",
+   "about": "Image cards on a spinning 3D Fibonacci sphere, billboarded to the camera, sized by camera distance (Orbit style 2); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-orbit-2",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "orbit",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-orbit-3",
+   "file": "assets/video/examples/hf/carousel-orbit-3.html",
+   "class": "3d",
+   "about": "Image cards on a spinning 3D Fibonacci sphere, billboarded to the camera, sized by camera distance (Orbit style 3); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-orbit-3",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "orbit",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-orbit-4",
+   "file": "assets/video/examples/hf/carousel-orbit-4.html",
+   "class": "3d",
+   "about": "Image cards on a spinning 3D Fibonacci sphere, billboarded to the camera, sized by camera distance (Orbit style 4); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-orbit-4",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "orbit",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-orbit-5",
+   "file": "assets/video/examples/hf/carousel-orbit-5.html",
+   "class": "3d",
+   "about": "Image cards on a spinning 3D Fibonacci sphere, billboarded to the camera, sized by camera distance (Orbit style 5); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-orbit-5",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "orbit",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-path-1",
+   "file": "assets/video/examples/hf/carousel-path-1.html",
+   "class": "shape",
+   "about": "Image cards ride an open bezier path (arc, V, diagonal, wave, S-curve) with depth scaling and tangent rotation (Path style 1); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-path-1",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "path"
+   ]
+  },
+  {
+   "name": "carousel-path-2",
+   "file": "assets/video/examples/hf/carousel-path-2.html",
+   "class": "shape",
+   "about": "Image cards ride an open bezier path (arc, V, diagonal, wave, S-curve) with depth scaling and tangent rotation (Path style 2); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-path-2",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "path"
+   ]
+  },
+  {
+   "name": "carousel-path-3",
+   "file": "assets/video/examples/hf/carousel-path-3.html",
+   "class": "shape",
+   "about": "Image cards ride an open bezier path (arc, V, diagonal, wave, S-curve) with depth scaling and tangent rotation (Path style 3); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-path-3",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "path"
+   ]
+  },
+  {
+   "name": "carousel-path-4",
+   "file": "assets/video/examples/hf/carousel-path-4.html",
+   "class": "shape",
+   "about": "Image cards ride an open bezier path (arc, V, diagonal, wave, S-curve) with depth scaling and tangent rotation (Path style 4); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-path-4",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "path"
+   ]
+  },
+  {
+   "name": "carousel-path-5",
+   "file": "assets/video/examples/hf/carousel-path-5.html",
+   "class": "shape",
+   "about": "Image cards ride an open bezier path (arc, V, diagonal, wave, S-curve) with depth scaling and tangent rotation (Path style 5); 24 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-path-5",
+   "placeholders": "24 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "path"
+   ]
+  },
+  {
+   "name": "carousel-vision-1",
+   "file": "assets/video/examples/hf/carousel-vision-1.html",
+   "class": "3d",
+   "about": "A ring of large image cards tilted into a row under a 3D camera, each card turning toward the centre (Vision style 1); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-vision-1",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "vision",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-vision-2",
+   "file": "assets/video/examples/hf/carousel-vision-2.html",
+   "class": "3d",
+   "about": "A ring of large image cards tilted into a row under a 3D camera, each card turning toward the centre (Vision style 2); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-vision-2",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "vision",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-vision-3",
+   "file": "assets/video/examples/hf/carousel-vision-3.html",
+   "class": "3d",
+   "about": "A ring of large image cards tilted into a row under a 3D camera, each card turning toward the centre (Vision style 3); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-vision-3",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "vision",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-vision-4",
+   "file": "assets/video/examples/hf/carousel-vision-4.html",
+   "class": "3d",
+   "about": "A ring of large image cards tilted into a row under a 3D camera, each card turning toward the centre (Vision style 4); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-vision-4",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "vision",
+    "3d"
+   ]
+  },
+  {
+   "name": "carousel-vision-5",
+   "file": "assets/video/examples/hf/carousel-vision-5.html",
+   "class": "3d",
+   "about": "A ring of large image cards tilted into a row under a 3D camera, each card turning toward the centre (Vision style 5); 12 image slots.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "speed",
+    "background"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/carousel-vision-5",
+   "placeholders": "12 picture variables as picture slots (image1, image2, image3 ...) with a drawn stand-in",
+   "tags": [
+    "carousel",
+    "gallery",
+    "images",
+    "showcase",
+    "vision",
+    "3d"
    ]
   },
   {
@@ -1909,6 +3088,36 @@
    ]
   },
   {
+   "name": "chatgpt-exchange",
+   "file": "assets/video/examples/hf/chatgpt-exchange.html",
+   "class": "ui",
+   "about": "A portrait ChatGPT-style exchange types and sends a prompt, streams an answer, assembles a comparison table, and scrolls back through the result",
+   "seconds": 14.15,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 3.91,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/chatgpt-exchange",
+   "placeholders": "3 CSS pictures as a gradient",
+   "tags": [
+    "showcase",
+    "mock-ui",
+    "ai",
+    "chat",
+    "vertical",
+    "ad-template"
+   ]
+  },
+  {
    "name": "chromatic-radial-split",
    "file": "assets/video/examples/hf/chromatic-radial-split.html",
    "class": "transition",
@@ -1932,6 +3141,27 @@
    "tags": [
     "transition",
     "shader"
+   ]
+  },
+  {
+   "name": "chrome-orb",
+   "file": "assets/video/examples/hf/chrome-orb.html",
+   "class": "background",
+   "about": "A mirror-chrome orb reflects a bright studio light, on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/chrome-orb",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "chrome",
+    "metal",
+    "material"
    ]
   },
   {
@@ -1986,6 +3216,96 @@
    "tags": [
     "transition",
     "shader"
+   ]
+  },
+  {
+   "name": "claude-exchange",
+   "file": "assets/video/examples/hf/claude-exchange.html",
+   "class": "ui",
+   "about": "A portrait Claude-style exchange types a prompt, works through search and reasoning steps, then streams a detailed answer with citations and actions",
+   "seconds": 20.53,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 3.65,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 15.67,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 15.99,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 16.23,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 16.51,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 16.87,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 17.23,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 17.63,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 17.99,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 18.27,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 18.59,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 18.91,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 19.73,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/claude-exchange",
+   "placeholders": "5 CSS pictures as a gradient",
+   "tags": [
+    "showcase",
+    "mock-ui",
+    "ai",
+    "chat",
+    "vertical",
+    "ad-template"
    ]
   },
   {
@@ -2186,6 +3506,243 @@
    ]
   },
   {
+   "name": "code-slice-hero",
+   "file": "assets/video/examples/hf/code-slice-hero.html",
+   "class": "ui",
+   "about": "A tiled headline surface flips cell by cell under a sweeping depth field to reveal the rear headline.",
+   "seconds": 8,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "type",
+     "gain": 0.35
+    }
+   ],
+   "source": "hyperframes:blocks/code-slice-hero",
+   "placeholders": "3 CSS pictures as a gradient",
+   "tags": [
+    "3d-motion",
+    "transition",
+    "typography",
+    "tiles",
+    "flip",
+    "webgl2",
+    "shadows",
+    "two-headlines"
+   ]
+  },
+  {
+   "name": "code-snippet-apple-terminal-pro",
+   "file": "assets/video/examples/hf/code-snippet-apple-terminal-pro.html",
+   "class": "ui",
+   "about": "Apple Terminal Pro profile: black background with grey text and lime green cursor, per-character typing animation of a shell session.",
+   "seconds": 6.8,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "type",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/code-snippet-apple-terminal-pro",
+   "tags": [
+    "code",
+    "developer",
+    "showcase",
+    "terminal",
+    "apple",
+    "apple-terminal"
+   ]
+  },
+  {
+   "name": "code-snippet-dark-2026",
+   "file": "assets/video/examples/hf/code-snippet-dark-2026.html",
+   "class": "ui",
+   "about": "VS Code workbench with per-character typing animation in the Dark 2026 theme. Full editor chrome with activity bar, sidebar, tabs, terminal, and status bar.",
+   "seconds": 10.7,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.1,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 1.16,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 1.54,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.82,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.88,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 2.87,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.13,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 3.63,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.07,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.35,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.38,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 7.55,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/code-snippet-dark-2026",
+   "placeholders": "1 CSS picture as a gradient",
+   "tags": [
+    "code",
+    "developer",
+    "showcase",
+    "vscode"
+   ]
+  },
+  {
+   "name": "code-snippet-dark-modern",
+   "file": "assets/video/examples/hf/code-snippet-dark-modern.html",
+   "class": "ui",
+   "about": "VS Code workbench with per-character typing animation in the Dark Modern theme. Full editor chrome with activity bar, sidebar, tabs, terminal, and status bar.",
+   "seconds": 10.7,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.1,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 1.16,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 1.54,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.82,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.88,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 2.87,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.13,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 3.63,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.07,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.35,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.38,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
+     "at": 7.55,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/code-snippet-dark-modern",
+   "placeholders": "1 CSS picture as a gradient",
+   "tags": [
+    "code",
+    "developer",
+    "showcase",
+    "vscode"
+   ]
+  },
+  {
    "name": "code-terminal-run",
    "file": "assets/video/examples/hf/code-terminal-run.html",
    "class": "ui",
@@ -2278,6 +3835,27 @@
     "code-animation",
     "typing",
     "developer"
+   ]
+  },
+  {
+   "name": "color-wheel",
+   "file": "assets/video/examples/hf/color-wheel.html",
+   "class": "background",
+   "about": "A wide gradient slides slowly through the colours of the rainbow. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/color-wheel",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "gradient",
+    "rainbow",
+    "color"
    ]
   },
   {
@@ -2621,11 +4199,43 @@
    ]
   },
   {
+   "name": "cuboid-carousel",
+   "file": "assets/video/examples/hf/cuboid-carousel.html",
+   "class": "3d",
+   "about": "A chain of bevelled cuboids rides a travelling wave as a content carousel.",
+   "seconds": 6.67,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/cuboid-carousel",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "3d-motion",
+    "carousel",
+    "cards",
+    "travelling-wave",
+    "pbr",
+    "shadows",
+    "room-environment"
+   ]
+  },
+  {
    "name": "cursor-annotate",
    "file": "assets/video/examples/hf/cursor-annotate.html",
    "class": "cursor",
    "about": "A marker pen glides onto the frame and hand-draws a loose loop, an underline, or an arrow around a region, the ink laid exactly under its nib, then lifts and leaves.",
-   "seconds": 3.65,
+   "seconds": 3.3,
    "libraries": [
     "gsap"
    ],
@@ -2756,6 +4366,42 @@
    ]
   },
   {
+   "name": "cursor-marquee-select",
+   "file": "assets/video/examples/hf/cursor-marquee-select.html",
+   "class": "cursor",
+   "about": "A cursor drags a selection rectangle across a photo grid; each tile rings and pops a check the frame the rectangle touches it, while a pill counts the selection up.",
+   "seconds": 3.4,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "accent",
+    "start_x",
+    "start_y",
+    "end_x",
+    "end_y",
+    "pill_label"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "click",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/cursor-marquee-select",
+   "placeholders": "12 pictures its script loads drawn as stand-ins",
+   "tags": [
+    "cursor",
+    "motion-primitive",
+    "select",
+    "marquee",
+    "grid",
+    "product-demo"
+   ]
+  },
+  {
    "name": "cursor-text-select",
    "file": "assets/video/examples/hf/cursor-text-select.html",
    "class": "cursor",
@@ -2786,6 +4432,44 @@
     "selection",
     "editor",
     "toolbar"
+   ]
+  },
+  {
+   "name": "cursor-zoom-follow",
+   "file": "assets/video/examples/hf/cursor-zoom-follow.html",
+   "class": "cursor",
+   "about": "Screen-recording auto-zoom: the camera pushes in toward each upcoming click, trails the cursor on a smooth spring, marks every click with a press and a ring, then eases back out to the full screen as the cursor leaves.",
+   "seconds": 5.8,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "zoom",
+    "click1_x",
+    "click1_y",
+    "click2_x",
+    "click2_y",
+    "click3_x",
+    "click3_y",
+    "accent"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "click",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/cursor-zoom-follow",
+   "placeholders": "1 picture variable as picture slots (image) with a drawn stand-in",
+   "tags": [
+    "cursor",
+    "camera",
+    "zoom",
+    "screen-recording",
+    "click",
+    "product-demo"
    ]
   },
   {
@@ -3205,6 +4889,39 @@
    ]
   },
   {
+   "name": "exploded-stack",
+   "file": "assets/video/examples/hf/exploded-stack.html",
+   "class": "3d",
+   "about": "Isometric layer plates explode apart with a label beside each layer, hold, then collapse back into one stack. Built for architecture and system diagrams.",
+   "seconds": 5,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "impact",
+     "gain": 0.85
+    }
+   ],
+   "source": "hyperframes:blocks/exploded-stack",
+   "placeholders": "2 CSS pictures as a gradient",
+   "tags": [
+    "3d-object",
+    "three-js",
+    "webgl",
+    "isometric",
+    "exploded-view",
+    "layers",
+    "diagram",
+    "architecture"
+   ]
+  },
+  {
    "name": "extended-keyframe",
    "file": "assets/video/examples/hf/extended-keyframe.html",
    "class": "transition",
@@ -3239,6 +4956,38 @@
     "after-effects",
     "slide-in",
     "scale-in"
+   ]
+  },
+  {
+   "name": "extruded-logo",
+   "file": "assets/video/examples/hf/extruded-logo.html",
+   "class": "3d",
+   "about": "Beveled 3D letters flip up one by one, the word swings so light runs across the bevels, then settles for a readable hold. Chrome, gold or matte.",
+   "seconds": 5,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 1.7,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/extruded-logo",
+   "placeholders": "1 CSS picture as a gradient",
+   "tags": [
+    "3d-object",
+    "three-js",
+    "webgl",
+    "logo",
+    "text",
+    "extruded",
+    "title-card"
    ]
   },
   {
@@ -3303,6 +5052,61 @@
     "fade",
     "crossfade",
     "scene"
+   ]
+  },
+  {
+   "name": "falling-lines",
+   "file": "assets/video/examples/hf/falling-lines.html",
+   "class": "background",
+   "about": "White lines fall down the frame at varied speeds, each fading into a trail. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/falling-lines",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "texture",
+    "lines",
+    "rain",
+    "monochrome"
+   ]
+  },
+  {
+   "name": "filmed-screen",
+   "file": "assets/video/examples/hf/filmed-screen.html",
+   "class": "3d",
+   "about": "Your scene, filmed off a screen: perspective, depth of field that follows an element you name, LED sub-pixels and per-shot colour grades. Shots glide into each other, focus racks between elements, and the focused element stays sharp.",
+   "seconds": 8,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:components/filmed-screen",
+   "tags": [
+    "filmed",
+    "screen",
+    "monitor",
+    "led",
+    "camera",
+    "depth-of-field",
+    "html-in-canvas",
+    "shader",
+    "webgl",
+    "effect"
    ]
   },
   {
@@ -3407,6 +5211,27 @@
    ]
   },
   {
+   "name": "flowing-gradient",
+   "file": "assets/video/examples/hf/flowing-gradient.html",
+   "class": "background",
+   "about": "Bands of orange and violet flow across the frame in a smooth gradient. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/flowing-gradient",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "gradient",
+    "color",
+    "flow"
+   ]
+  },
+  {
    "name": "focus-blur-resolve",
    "file": "assets/video/examples/hf/focus-blur-resolve.html",
    "class": "camera",
@@ -3500,6 +5325,27 @@
    ]
   },
   {
+   "name": "fractal-noise",
+   "file": "assets/video/examples/hf/fractal-noise.html",
+   "class": "background",
+   "about": "Soft grey fractal noise drifts across the frame like slow clouds. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/fractal-noise",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "noise",
+    "texture",
+    "clouds"
+   ]
+  },
+  {
    "name": "freeze-frame-dressing",
    "file": "assets/video/examples/hf/freeze-frame-dressing.html",
    "class": "ui",
@@ -3531,6 +5377,88 @@
    ]
   },
   {
+   "name": "frost",
+   "file": "assets/video/examples/hf/frost.html",
+   "class": "background",
+   "about": "A frozen blue orb with frost creeping in from its edge, on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/frost",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "orb",
+    "ice",
+    "frost",
+    "material"
+   ]
+  },
+  {
+   "name": "gabor-noise",
+   "file": "assets/video/examples/hf/gabor-noise.html",
+   "class": "background",
+   "about": "Grey streaky noise drifts across the frame like a moving fingerprint. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/gabor-noise",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "texture",
+    "noise",
+    "monochrome"
+   ]
+  },
+  {
+   "name": "gallery-tunnel",
+   "file": "assets/video/examples/hf/gallery-tunnel.html",
+   "class": "3d",
+   "about": "An infinite corridor of panels: a square tunnel receding to a vanishing point, its floor, ceiling and walls tiled with saturated colour slabs and caller-supplied images that swell toward camera and exit past you, the far end dissolving into fog.",
+   "seconds": 12,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit",
+    "images",
+    "imageMix",
+    "speed",
+    "palette",
+    "grid",
+    "fill",
+    "fog",
+    "edgeColor",
+    "edgeOpacity",
+    "backdrop"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/gallery-tunnel",
+   "tags": [
+    "webgl",
+    "3d",
+    "background",
+    "showcase",
+    "depth",
+    "loop"
+   ]
+  },
+  {
    "name": "gesture-tap",
    "file": "assets/video/examples/hf/gesture-tap.html",
    "class": "cursor",
@@ -3559,6 +5487,70 @@
     "tap",
     "interaction",
     "ui-props"
+   ]
+  },
+  {
+   "name": "glass-hero",
+   "file": "assets/video/examples/hf/glass-hero.html",
+   "class": "3d",
+   "about": "A solid glass object rises in front of a giant headline and keeps turning, so the type bends and splits into colour through it.",
+   "seconds": 5,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 1.5,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/glass-hero",
+   "placeholders": "web fonts are replaced by the fonts of the machine; 1 CSS picture as a gradient",
+   "tags": [
+    "3d-object",
+    "three-js",
+    "webgl",
+    "glass",
+    "refraction",
+    "hero",
+    "title-card"
+   ]
+  },
+  {
+   "name": "glass-shard-title",
+   "file": "assets/video/examples/hf/glass-shard-title.html",
+   "class": "text",
+   "about": "Glass shards fly in through fog and tile themselves into the headline.",
+   "seconds": 9,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/glass-shard-title",
+   "placeholders": "1 picture its script loads drawn as stand-ins; web fonts are replaced by the fonts of the machine; 3 CSS pictures as a gradient",
+   "tags": [
+    "3d-motion",
+    "title-card",
+    "glass",
+    "voronoi",
+    "shards",
+    "fog",
+    "hdr"
    ]
   },
   {
@@ -3617,6 +5609,84 @@
     "card",
     "badge",
     "payoff"
+   ]
+  },
+  {
+   "name": "godrays",
+   "file": "assets/video/examples/hf/godrays.html",
+   "class": "background",
+   "about": "Rays of light fan out from a corner and drift across a deep blue field. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/godrays",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "light",
+    "rays"
+   ]
+  },
+  {
+   "name": "goo",
+   "file": "assets/video/examples/hf/goo.html",
+   "class": "shape",
+   "about": "A glossy green liquid ball whose surface bulges and ripples like wet goo, centred on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/goo",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "liquid",
+    "3d",
+    "organic",
+    "orb"
+   ]
+  },
+  {
+   "name": "gooey-split",
+   "file": "assets/video/examples/hf/gooey-split.html",
+   "class": "shape",
+   "about": "A dot splits into a three-dot menu with a gooey metaball neck, spins into a swirl mark under directional shutter motion blur, then breaks back into three dots and merges into one. The goo is an SVG blur-and-threshold filter on the dots; the blur integrates each part along its real trajectory, so the smear follows the direction and speed of the spin.",
+   "seconds": 4.7,
+   "libraries": [
+    "gsap",
+    "gsap-custom-ease"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/gooey-split",
+   "tags": [
+    "effect",
+    "gooey",
+    "metaball",
+    "motion-blur",
+    "morph",
+    "logo",
+    "icon"
    ]
   },
   {
@@ -3853,6 +5923,103 @@
     "slam",
     "impact",
     "exit"
+   ]
+  },
+  {
+   "name": "heatmap",
+   "file": "assets/video/examples/hf/heatmap.html",
+   "class": "chart",
+   "about": "Thermal colours flow through a glowing orb, on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/heatmap",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "heat",
+    "thermal",
+    "glow"
+   ]
+  },
+  {
+   "name": "heygen-avatar-promo-card",
+   "file": "assets/video/examples/hf/heygen-avatar-promo-card.html",
+   "class": "ui",
+   "about": "A portrait HeyGen offer card pairs a moving avatar mosaic with bold promotional typography and a branded callout",
+   "seconds": 10,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/heygen-avatar-promo-card",
+   "placeholders": "5 footage clips as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; 1 picture its script loads drawn as stand-ins; 3 pictures as slots (picture-1 ...) with a drawn stand-in, 5 CSS pictures as a gradient",
+   "tags": [
+    "showcase",
+    "avatar",
+    "promotion",
+    "vertical"
+   ]
+  },
+  {
+   "name": "hologram",
+   "file": "assets/video/examples/hf/hologram.html",
+   "class": "background",
+   "about": "A pale blue holographic orb with scan rings and flicker, on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/hologram",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "hologram",
+    "sci-fi",
+    "blue"
+   ]
+  },
+  {
+   "name": "holographic",
+   "file": "assets/video/examples/hf/holographic.html",
+   "class": "background",
+   "about": "An iridescent foil orb with a shifting rainbow sheen, centred on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/holographic",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "holographic",
+    "iridescent",
+    "rainbow",
+    "orb"
    ]
   },
   {
@@ -4272,6 +6439,35 @@
    ]
   },
   {
+   "name": "hw-write-title",
+   "file": "assets/video/examples/hf/hw-write-title.html",
+   "class": "overlay",
+   "about": "True glyph write-on: filled Caveat letterforms revealed by baked per-glyph centerline strokes traced in real stroke order with a curvature-adaptive pen-velocity ease (fast on straights, slow into curves, inter-stroke pen lifts); optional squiggle underline; boils",
+   "seconds": 5.98,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 4.45,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/hw-write-title",
+   "placeholders": "1 CSS picture as a gradient",
+   "tags": [
+    "handwritten",
+    "typography",
+    "title-card",
+    "write-on",
+    "overlay"
+   ]
+  },
+  {
    "name": "icon-morph-beat",
    "file": "assets/video/examples/hf/icon-morph-beat.html",
    "class": "audio",
@@ -4433,6 +6629,66 @@
    ]
   },
   {
+   "name": "instagram-follow",
+   "file": "assets/video/examples/hf/instagram-follow.html",
+   "class": "ui",
+   "about": "Animated Instagram follow overlay with profile card and follow button",
+   "seconds": 4.05,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 3.8,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/instagram-follow",
+   "placeholders": "web fonts are replaced by the fonts of the machine; 1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "social",
+    "overlay",
+    "instagram"
+   ]
+  },
+  {
+   "name": "ios26-liquid-glass",
+   "file": "assets/video/examples/hf/ios26-liquid-glass.html",
+   "class": "ui",
+   "about": "3D iPhone with a normal iOS 26 home screen, liquid glass app icons, shader wallpaper, dock, and fluid glass notifications that drop from the status area onto a GLTF device model.",
+   "seconds": 15,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/ios26-liquid-glass",
+   "placeholders": "2 pictures its script loads drawn as stand-ins; 25 pictures as slots (picture-1 ...) with a drawn stand-in, 7 CSS pictures as a gradient",
+   "tags": [
+    "liquid-glass-html-in-canvas",
+    "webgpu",
+    "3d",
+    "iphone",
+    "ios26",
+    "notifications",
+    "gltf",
+    "html-in-canvas"
+   ]
+  },
+  {
    "name": "iris-reveal",
    "file": "assets/video/examples/hf/iris-reveal.html",
    "class": "transition",
@@ -4494,6 +6750,46 @@
    ]
   },
   {
+   "name": "kinetic-center-build",
+   "file": "assets/video/examples/hf/kinetic-center-build.html",
+   "class": "text",
+   "about": "Words enter from the right and push the growing phrase left until the final line locks centered.",
+   "seconds": 1.2,
+   "libraries": [
+    "gsap",
+    "gsap-custom-ease"
+   ],
+   "params": [
+    "fit",
+    "text",
+    "font_size",
+    "entry_offset",
+    "color",
+    "font_weight"
+   ],
+   "cues": [
+    {
+     "at": 0.33,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.77,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:components/kinetic-center-build",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "motion-primitive",
+    "text-effects",
+    "kinetic-type",
+    "reveal",
+    "remocn-port"
+   ]
+  },
+  {
    "name": "kinetic-type-swap",
    "file": "assets/video/examples/hf/kinetic-type-swap.html",
    "class": "transition",
@@ -4530,6 +6826,101 @@
     "kinetic-type",
     "word-swap",
     "reveal"
+   ]
+  },
+  {
+   "name": "hf-kinetic-type",
+   "file": "assets/video/examples/hf/kinetic-type.html",
+   "class": "text",
+   "about": "Bold kinetic typography promo",
+   "seconds": 14.7,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    },
+    {
+     "at": 0.9,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 2.2,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.23,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 4.7,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 11.4,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:examples/kinetic-type",
+   "placeholders": "1 footage clip as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; web fonts are replaced by the fonts of the machine; 1 CSS picture as a gradient"
+  },
+  {
+   "name": "lens-flare",
+   "file": "assets/video/examples/hf/lens-flare.html",
+   "class": "background",
+   "about": "A camera lens flare: a bright star burst and a faint rainbow halo that slowly shimmer on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/lens-flare",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "light",
+    "flare",
+    "glow"
+   ]
+  },
+  {
+   "name": "light-edge",
+   "file": "assets/video/examples/hf/light-edge.html",
+   "class": "background",
+   "about": "Purple and cyan light races around the edge of an orb on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/light-edge",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "light",
+    "glow",
+    "neon",
+    "edge"
    ]
   },
   {
@@ -4662,6 +7053,89 @@
     "swap",
     "beat",
     "deterministic"
+   ]
+  },
+  {
+   "name": "liquid-glass-notification",
+   "file": "assets/video/examples/hf/liquid-glass-notification.html",
+   "class": "ui",
+   "about": "Frosted glass notification cards floating over an aurora shader background",
+   "seconds": 8,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 6.72,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 6.9,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/liquid-glass-notification",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "html-in-canvas",
+    "liquid-glass-html-in-canvas",
+    "webgpu"
+   ]
+  },
+  {
+   "name": "liquid-glass-widgets",
+   "file": "assets/video/examples/hf/liquid-glass-widgets.html",
+   "class": "motion",
+   "about": "Frosted glass stat cards, showcase panel and pill chips over an aurora shader background",
+   "seconds": 8,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/liquid-glass-widgets",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "html-in-canvas",
+    "liquid-glass-html-in-canvas",
+    "webgpu"
+   ]
+  },
+  {
+   "name": "liquid-metal",
+   "file": "assets/video/examples/hf/liquid-metal.html",
+   "class": "background",
+   "about": "A chrome sphere ripples and flows like molten metal on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/liquid-metal",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "metal",
+    "chrome",
+    "liquid",
+    "sphere"
    ]
   },
   {
@@ -4822,6 +7296,46 @@
     "social-proof",
     "stagger",
     "prove"
+   ]
+  },
+  {
+   "name": "lottie-character-walk",
+   "file": "assets/video/examples/hf/lottie-character-walk.html",
+   "class": "cursor",
+   "about": "A jointed flat character walks in on planted feet, stops and points at a card; the body acting is a Lottie file and the stage is GSAP.",
+   "seconds": 7.5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "title",
+    "body"
+   ],
+   "cues": [
+    {
+     "at": 5.2,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 5.5,
+     "cue": "swish",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/lottie-character-walk",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "character",
+    "character-animation",
+    "mascot",
+    "walk-cycle",
+    "gesture",
+    "pointing",
+    "puppet",
+    "lottie",
+    "explainer"
    ]
   },
   {
@@ -5165,6 +7679,116 @@
    ]
   },
   {
+   "name": "macos-notification",
+   "file": "assets/video/examples/hf/macos-notification.html",
+   "class": "ui",
+   "about": "Animated macOS-style notification banner with app icon and message",
+   "seconds": 4.5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 4.2,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/macos-notification",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "social",
+    "overlay",
+    "notification"
+   ]
+  },
+  {
+   "name": "macos-tahoe-liquid-glass",
+   "file": "assets/video/examples/hf/macos-tahoe-liquid-glass.html",
+   "class": "ui",
+   "about": "3D MacBook with a macOS Tahoe-style desktop, glass menu bar, Finder window, dock, and cinematic device camera move.",
+   "seconds": 15,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/macos-tahoe-liquid-glass",
+   "placeholders": "17 pictures as slots (picture-1 ...) with a drawn stand-in, 1 CSS picture as a gradient",
+   "tags": [
+    "html-in-canvas",
+    "3d",
+    "macos",
+    "tahoe",
+    "gltf"
+   ]
+  },
+  {
+   "name": "magnetic-cursor",
+   "file": "assets/video/examples/hf/magnetic-cursor.html",
+   "class": "cursor",
+   "about": "A soft dot pointer glides across an editor toolbar, is pulled into each button and morphs into its rounded hover plate while the icon leans toward it, presses one, and leaves as a dot.",
+   "seconds": 3.6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "accent",
+    "tone",
+    "visits",
+    "press"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "click",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/magnetic-cursor",
+   "tags": [
+    "cursor",
+    "motion-primitive",
+    "pointer",
+    "hover",
+    "morph",
+    "toolbar"
+   ]
+  },
+  {
+   "name": "marble",
+   "file": "assets/video/examples/hf/marble.html",
+   "class": "background",
+   "about": "Ink-dark veins wind through white in a marbled pattern that slowly shifts. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/marble",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "marble",
+    "texture"
+   ]
+  },
+  {
    "name": "marker-checklist-card",
    "file": "assets/video/examples/hf/marker-checklist-card.html",
    "class": "ui",
@@ -5359,6 +7983,134 @@
    "source": "hyperframes:components/mesh-gradient-bg",
    "tags": [
     "effect"
+   ]
+  },
+  {
+   "name": "mesh-gradient",
+   "file": "assets/video/examples/hf/mesh-gradient.html",
+   "class": "background",
+   "about": "Soft coral, orange and violet fields blend and drift in a mesh gradient. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/mesh-gradient",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "gradient",
+    "color"
+   ]
+  },
+  {
+   "name": "message-thread-reveal",
+   "file": "assets/video/examples/hf/message-thread-reveal.html",
+   "class": "transition",
+   "about": "A full text conversation plays out on a phone - bubbles popping in, typing indicators, a shared link card, emoji, delivered receipts - with the whole thread scrolling up beat by beat until a closing card lands. The complete chat ad-template, measured message by message",
+   "seconds": 23.57,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "contactName",
+    "questionMessage",
+    "teaserMessage",
+    "cardTitle",
+    "cardDomain",
+    "reactionMessage",
+    "reactionEmoji",
+    "benefitMessage",
+    "discoveryMessage",
+    "sourceMessage",
+    "workflowMessage",
+    "ownershipMessage",
+    "installMessage",
+    "thanksMessage",
+    "ecProof",
+    "ecFeature1",
+    "ecFeature2",
+    "ecFeature3",
+    "ecCta"
+   ],
+   "cues": [
+    {
+     "at": 0.77,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 2.97,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.7,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 7.3,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 8.03,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 10.6,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 11.37,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 12.37,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 14.07,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 17.1,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 19.9,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 20.67,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 21.43,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/message-thread-reveal",
+   "placeholders": "2 picture variables as picture slots (cardImage, brandLogo) with a drawn stand-in; 2 pictures as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "showcase",
+    "mock-ui",
+    "chat",
+    "vertical",
+    "ad-template"
    ]
   },
   {
@@ -5703,6 +8455,37 @@
    ]
   },
   {
+   "name": "morph-text",
+   "file": "assets/video/examples/hf/morph-text.html",
+   "class": "shape",
+   "about": "Gooey text morph — cycles through an editable word list using SVG threshold + GSAP-driven blur for a fluid, satisfying transition effect",
+   "seconds": 15,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/morph-text",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "text",
+    "text-effect",
+    "typography",
+    "morph",
+    "gooey",
+    "kinetic",
+    "animation"
+   ]
+  },
+  {
    "name": "multi-device-splay",
    "file": "assets/video/examples/hf/multi-device-splay.html",
    "class": "ui",
@@ -5800,6 +8583,27 @@
    ]
   },
   {
+   "name": "nebula",
+   "file": "assets/video/examples/hf/nebula.html",
+   "class": "background",
+   "about": "A small world of pink and blue gas swirls inside a sphere on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/nebula",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "space",
+    "nebula",
+    "sphere"
+   ]
+  },
+  {
    "name": "news-ticker",
    "file": "assets/video/examples/hf/news-ticker.html",
    "class": "chart",
@@ -5837,6 +8641,40 @@
    ]
   },
   {
+   "name": "north-korea-locked-down",
+   "file": "assets/video/examples/hf/north-korea-locked-down.html",
+   "class": "chart",
+   "about": "Realistic map zoom into North Korea with a red scribble circle, locked-down pop-up label, and reddish editorial wash.",
+   "seconds": 6.74,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 3.24,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 3.46,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/north-korea-locked-down",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "showcase",
+    "map",
+    "annotation",
+    "youtube",
+    "kinetic"
+   ]
+  },
+  {
    "name": "notes-reveal",
    "file": "assets/video/examples/hf/notes-reveal.html",
    "class": "transition",
@@ -5865,7 +8703,6 @@
     "check2Value",
     "check3Label",
     "check3Value",
-    "brandLogo",
     "brandDomain"
    ],
    "cues": [
@@ -5925,11 +8762,6 @@
      "gain": 0.5
     },
     {
-     "at": 3.63,
-     "cue": "whoosh",
-     "gain": 0.5
-    },
-    {
      "at": 3.79,
      "cue": "whoosh",
      "gain": 0.5
@@ -5940,18 +8772,23 @@
      "gain": 0.5
     },
     {
-     "at": 4.96,
+     "at": 4.16,
      "cue": "whoosh",
      "gain": 0.5
     },
     {
-     "at": 5.56,
+     "at": 4.36,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.96,
      "cue": "whoosh",
      "gain": 0.5
     }
    ],
    "source": "hyperframes:blocks/notes-reveal",
-   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in, 3 CSS pictures as a gradient",
+   "placeholders": "1 picture variable as picture slots (brandLogo) with a drawn stand-in; 3 CSS pictures as a gradient",
    "tags": [
     "showcase",
     "mock-ui",
@@ -5990,6 +8827,44 @@
     "typing",
     "mock-ui",
     "vertical"
+   ]
+  },
+  {
+   "name": "notification-cascade",
+   "file": "assets/video/examples/hf/notification-cascade.html",
+   "class": "ui",
+   "about": "Phone notifications land one after another and stack up the screen, each banner pushing the pile down as it arrives, before the whole stack lifts away into a closing card",
+   "seconds": 14,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "notifTitle",
+    "message1",
+    "message2",
+    "message3",
+    "message4",
+    "appName",
+    "headlineTop",
+    "headlineAccent",
+    "footerText"
+   ],
+   "cues": [
+    {
+     "at": 9.2,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/notification-cascade",
+   "placeholders": "1 picture variable as picture slots (brandLogo) with a drawn stand-in; 2 pictures as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "showcase",
+    "mock-ui",
+    "notification",
+    "vertical",
+    "ad-template"
    ]
   },
   {
@@ -6138,6 +9013,163 @@
    ]
   },
   {
+   "name": "nyc-paris-flight",
+   "file": "assets/video/examples/hf/nyc-paris-flight.html",
+   "class": "chart",
+   "about": "Apple-style realistic map animation with a plane flying from New York to Paris, marker circle, landing pop, and sound effects.",
+   "seconds": 5.62,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0.24,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.58,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.73,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 0.89,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 1.11,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 1.16,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 1.37,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 1.81,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 2.25,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 2.69,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 3.13,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 3.57,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 4.09,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 4.18,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.36,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.99,
+     "cue": "pop",
+     "gain": 0.65
+    }
+   ],
+   "source": "hyperframes:blocks/nyc-paris-flight",
+   "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "showcase",
+    "travel",
+    "map",
+    "youtube",
+    "sfx"
+   ]
+  },
+  {
+   "name": "nyt-graph",
+   "file": "assets/video/examples/hf/nyt-graph.html",
+   "class": "chart",
+   "about": "Animated data chart in print editorial style",
+   "seconds": 9.5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    },
+    {
+     "at": 0.2,
+     "cue": "swish",
+     "gain": 0.45
+    },
+    {
+     "at": 4.5,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:examples/nyt-graph",
+   "placeholders": "web fonts are replaced by the fonts of the machine"
+  },
+  {
+   "name": "obsidian",
+   "file": "assets/video/examples/hf/obsidian.html",
+   "class": "background",
+   "about": "A dark glass orb catches pink and cyan iridescent light on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/obsidian",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "glass",
+    "iridescent",
+    "dark"
+   ]
+  },
+  {
    "name": "offset-path-traveler",
    "file": "assets/video/examples/hf/offset-path-traveler.html",
    "class": "shape",
@@ -6192,6 +9224,38 @@
     "ui-flow",
     "onboarding",
     "stepper"
+   ]
+  },
+  {
+   "name": "orbit-card",
+   "file": "assets/video/examples/hf/orbit-card.html",
+   "class": "3d",
+   "about": "A single feature card orbits a dot sphere on approved Blender camera motion.",
+   "seconds": 10,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/orbit-card",
+   "placeholders": "2 CSS pictures as a gradient",
+   "tags": [
+    "3d-motion",
+    "cards",
+    "feature-reveal",
+    "dots",
+    "orbit",
+    "blender-motion",
+    "sphere"
    ]
   },
   {
@@ -6688,6 +9752,33 @@
    ]
   },
   {
+   "name": "path-traced-3d",
+   "file": "assets/video/examples/hf/path-traced-3d.html",
+   "class": "3d",
+   "about": "Three.js scene with a fast raster preview and an opt-in path-traced export",
+   "seconds": 6,
+   "libraries": [
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:examples/path-traced-3d",
+   "tags": [
+    "3d",
+    "three-js",
+    "path-tracing",
+    "webgl"
+   ]
+  },
+  {
    "name": "pendulum-swing",
    "file": "assets/video/examples/hf/pendulum-swing.html",
    "class": "transition",
@@ -6843,6 +9934,80 @@
    ]
   },
   {
+   "name": "plasma",
+   "file": "assets/video/examples/hf/plasma.html",
+   "class": "background",
+   "about": "Deep violet plasma folds and churns across the whole frame. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/plasma",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "texture",
+    "plasma",
+    "purple"
+   ]
+  },
+  {
+   "name": "plastic",
+   "file": "assets/video/examples/hf/plastic.html",
+   "class": "background",
+   "about": "A glossy white plastic orb with soft studio reflections, on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/plastic",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "plastic",
+    "material",
+    "white"
+   ]
+  },
+  {
+   "name": "play-mode",
+   "file": "assets/video/examples/hf/play-mode.html",
+   "class": "motion",
+   "about": "Playful elastic animations",
+   "seconds": 18.2,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0.53,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 1.87,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 14.65,
+     "cue": "pop",
+     "gain": 0.65
+    }
+   ],
+   "source": "hyperframes:examples/play-mode",
+   "placeholders": "1 footage clip as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; web fonts are replaced by the fonts of the machine"
+  },
+  {
    "name": "press-ripple",
    "file": "assets/video/examples/hf/press-ripple.html",
    "class": "cursor",
@@ -6882,6 +10047,81 @@
     "press",
     "ripple",
     "payoff"
+   ]
+  },
+  {
+   "name": "prism",
+   "file": "assets/video/examples/hf/prism.html",
+   "class": "background",
+   "about": "A white beam of light splits into a slowly turning rainbow. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/prism",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "light",
+    "prism",
+    "rainbow"
+   ]
+  },
+  {
+   "name": "product-promo",
+   "file": "assets/video/examples/hf/product-promo.html",
+   "class": "motion",
+   "about": "Multi-scene product showcase with SVG assets",
+   "seconds": 17.2,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:examples/product-promo",
+   "placeholders": "web fonts are replaced by the fonts of the machine"
+  },
+  {
+   "name": "product-turntable",
+   "file": "assets/video/examples/hf/product-turntable.html",
+   "class": "3d",
+   "about": "A product turns a full revolution on a studio plinth in a seamless loop. Drop in a GLB or glTF model, or keep the built-in drink can with your own label.",
+   "seconds": 6,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/product-turntable",
+   "placeholders": "web fonts are replaced by the fonts of the machine; 1 CSS picture as a gradient",
+   "tags": [
+    "3d-object",
+    "three-js",
+    "webgl",
+    "product",
+    "turntable",
+    "glb",
+    "loop"
    ]
   },
   {
@@ -7054,6 +10294,61 @@
    ]
   },
   {
+   "name": "reddit-post",
+   "file": "assets/video/examples/hf/reddit-post.html",
+   "class": "ui",
+   "about": "Animated Reddit post card overlay with upvotes and comments",
+   "seconds": 4.5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 4.2,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/reddit-post",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "social",
+    "overlay",
+    "reddit"
+   ]
+  },
+  {
+   "name": "rgb-glitch-text",
+   "file": "assets/video/examples/hf/rgb-glitch-text.html",
+   "class": "text",
+   "about": "RGB-offset text copies jitter briefly for a controlled glitch window.",
+   "seconds": 5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "text",
+    "intensity",
+    "tone"
+   ],
+   "cues": [
+    {
+     "at": 0.5,
+     "cue": "glitch",
+     "gain": 0.6
+    }
+   ],
+   "source": "hyperframes:components/rgb-glitch-text",
+   "tags": [
+    "motion-primitive",
+    "typography"
+   ]
+  },
+  {
    "name": "ridged-burn",
    "file": "assets/video/examples/hf/ridged-burn.html",
    "class": "transition",
@@ -7103,6 +10398,28 @@
    "tags": [
     "transition",
     "shader"
+   ]
+  },
+  {
+   "name": "ripples",
+   "file": "assets/video/examples/hf/ripples.html",
+   "class": "background",
+   "about": "Concentric rings ripple outward from the centre, white on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/ripples",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "texture",
+    "rings",
+    "waves",
+    "monochrome"
    ]
   },
   {
@@ -7437,6 +10754,41 @@
    ]
   },
   {
+   "name": "share-sheet-carousel",
+   "file": "assets/video/examples/hf/share-sheet-carousel.html",
+   "class": "ui",
+   "about": "A share sheet springs up from the bottom of the phone and cycles previews inside its card on a fast cut rhythm while the blurred ground swaps behind it, ending on an accept tap",
+   "seconds": 7.23,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "shareTitle",
+    "senderName",
+    "itemLabel",
+    "stripText",
+    "acceptLabel",
+    "declineLabel"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/share-sheet-carousel",
+   "placeholders": "5 picture variables as picture slots (slideImage1, slideImage2, slideImage3 ...) with a drawn stand-in; 9 pictures as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "showcase",
+    "mock-ui",
+    "share-sheet",
+    "vertical",
+    "ad-template"
+   ]
+  },
+  {
    "name": "shared-axis-y",
    "file": "assets/video/examples/hf/shared-axis-y.html",
    "class": "transition",
@@ -7582,6 +10934,27 @@
    ]
   },
   {
+   "name": "sine-wave",
+   "file": "assets/video/examples/hf/sine-wave.html",
+   "class": "background",
+   "about": "A glowing white sine wave travels across a black frame. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/sine-wave",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "wave",
+    "line",
+    "glow"
+   ]
+  },
+  {
    "name": "skeleton-reveal",
    "file": "assets/video/examples/hf/skeleton-reveal.html",
    "class": "transition",
@@ -7610,6 +10983,90 @@
     "transitions-dev-port",
     "skeleton",
     "reveal"
+   ]
+  },
+  {
+   "name": "slack-notification-ad",
+   "file": "assets/video/examples/hf/slack-notification-ad.html",
+   "class": "ui",
+   "about": "A portrait lock screen fills with escalating Slack video requests before HeyGen delivers the payoff",
+   "seconds": 12,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 1.15,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.75,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.6,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 5.34,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 5.98,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 6.54,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 7.02,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 7.44,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 7.8,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 8.11,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 8.38,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 8.88,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/slack-notification-ad",
+   "placeholders": "2 pictures its script loads drawn as stand-ins; 3 CSS pictures as a gradient",
+   "tags": [
+    "showcase",
+    "mock-ui",
+    "notification",
+    "vertical",
+    "ad-template"
    ]
   },
   {
@@ -7677,6 +11134,40 @@
    ]
   },
   {
+   "name": "snow",
+   "file": "assets/video/examples/hf/snow.html",
+   "class": "particles",
+   "about": "Seek-safe falling-snow overlay: sparse or dense flakes drift down with size, speed and opacity correlated per flake for depth, radial-masked so the frame center stays clear",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "density",
+    "speed"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/snow",
+   "tags": [
+    "snow",
+    "snowfall",
+    "winter",
+    "weather",
+    "overlay",
+    "ambient",
+    "particles",
+    "media-treatment-overlay",
+    "loopable"
+   ]
+  },
+  {
    "name": "social-proof-card",
    "file": "assets/video/examples/hf/social-proof-card.html",
    "class": "ui",
@@ -7711,6 +11202,46 @@
    ]
   },
   {
+   "name": "soft-blob-touch",
+   "file": "assets/video/examples/hf/soft-blob-touch.html",
+   "class": "cursor",
+   "about": "A granular soft blob idles with slow internal drift; a scripted touch dot decel-arrives, the blob deforms toward it with an attraction bulge, then recovers with a velocity-preserving spring. No hard edges anywhere.",
+   "seconds": 4,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "touch_x",
+    "touch_y",
+    "touch_at",
+    "grain",
+    "accent",
+    "exit"
+   ],
+   "cues": [
+    {
+     "at": 0.55,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.81,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/soft-blob-touch",
+   "tags": [
+    "motion-primitive",
+    "product-demo",
+    "material",
+    "blob",
+    "touch",
+    "grain"
+   ]
+  },
+  {
    "name": "soft-blur-in",
    "file": "assets/video/examples/hf/soft-blur-in.html",
    "class": "text",
@@ -7738,6 +11269,36 @@
     "text",
     "reveal",
     "blur"
+   ]
+  },
+  {
+   "name": "spain-map",
+   "file": "assets/video/examples/hf/spain-map.html",
+   "class": "chart",
+   "about": "Animated Spain choropleth by autonomous community with staggered reveals and gradient legend — D3 conic conformal projection",
+   "seconds": 9.1,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/spain-map",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "data",
+    "map",
+    "geography",
+    "spain",
+    "europe",
+    "choropleth"
    ]
   },
   {
@@ -7777,6 +11338,62 @@
    ]
   },
   {
+   "name": "spiral",
+   "file": "assets/video/examples/hf/spiral.html",
+   "class": "background",
+   "about": "A bold black and white spiral turns in the frame. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/spiral",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "pattern",
+    "spiral",
+    "monochrome"
+   ]
+  },
+  {
+   "name": "split-flap-board",
+   "file": "assets/video/examples/hf/split-flap-board.html",
+   "class": "transition",
+   "about": "Solari-style departure board: every cell walks its drum forward through the intervening characters of a fixed alphabet until it lands on its target, so the text resolves as a mechanical cascade instead of a fade.",
+   "seconds": 3.5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "boardText",
+    "flapAlphabet",
+    "flipDuration",
+    "cellStagger",
+    "cellCount"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.35
+    }
+   ],
+   "source": "hyperframes:blocks/split-flap-board",
+   "tags": [
+    "text",
+    "kinetic",
+    "mechanical",
+    "split-flap",
+    "solari",
+    "departure-board",
+    "reveal"
+   ]
+  },
+  {
    "name": "split-tilt-cards",
    "file": "assets/video/examples/hf/split-tilt-cards.html",
    "class": "3d",
@@ -7810,6 +11427,33 @@
     "book-open",
     "tilt",
     "slots"
+   ]
+  },
+  {
+   "name": "spotify-card",
+   "file": "assets/video/examples/hf/spotify-card.html",
+   "class": "ui",
+   "about": "Animated Spotify now-playing card with album art and progress bar",
+   "seconds": 4.7,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0.1,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/spotify-card",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "social",
+    "overlay",
+    "spotify"
    ]
   },
   {
@@ -8237,6 +11881,27 @@
    ]
   },
   {
+   "name": "strands",
+   "file": "assets/video/examples/hf/strands.html",
+   "class": "background",
+   "about": "Thin ribbons of pink and blue light weave across a black field. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/strands",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "light",
+    "lines",
+    "ribbons"
+   ]
+  },
+  {
    "name": "streaming-text",
    "file": "assets/video/examples/hf/streaming-text.html",
    "class": "text",
@@ -8295,6 +11960,27 @@
    ]
   },
   {
+   "name": "stripes",
+   "file": "assets/video/examples/hf/stripes.html",
+   "class": "background",
+   "about": "Bold black and white diagonal stripes slide across the frame. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/stripes",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "pattern",
+    "stripes",
+    "monochrome"
+   ]
+  },
+  {
    "name": "success-check",
    "file": "assets/video/examples/hf/success-check.html",
    "class": "motion",
@@ -8324,6 +12010,33 @@
     "transitions-dev-port",
     "success",
     "check"
+   ]
+  },
+  {
+   "name": "sun-burst",
+   "file": "assets/video/examples/hf/sun-burst.html",
+   "class": "particles",
+   "about": "Cream and black rays fan out from the centre and slowly turn. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "pop",
+     "gain": 0.65
+    }
+   ],
+   "source": "hyperframes:blocks/sun-burst",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "light",
+    "rays",
+    "radial"
    ]
   },
   {
@@ -8475,6 +12188,79 @@
     "transition",
     "shader"
    ]
+  },
+  {
+   "name": "swirl",
+   "file": "assets/video/examples/hf/swirl.html",
+   "class": "background",
+   "about": "Orange and blue color fields swirl and flow into each other across the whole frame. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/swirl",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "gradient",
+    "flow",
+    "abstract"
+   ]
+  },
+  {
+   "name": "swiss-grid",
+   "file": "assets/video/examples/hf/swiss-grid.html",
+   "class": "motion",
+   "about": "Structured grid layout",
+   "seconds": 15.42,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.86,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.86,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 4.68,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.68,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 8.88,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 9.16,
+     "cue": "pop",
+     "gain": 0.65
+    }
+   ],
+   "source": "hyperframes:examples/swiss-grid",
+   "placeholders": "1 footage clip as picture slots (footage-1 ...) with a drawn stand-in that drifts with the time; 1 picture as slots (picture-1 ...) with a drawn stand-in"
   },
   {
    "name": "tabs-slide-indicator",
@@ -8804,6 +12590,126 @@
    ]
   },
   {
+   "name": "thin-film",
+   "file": "assets/video/examples/hf/thin-film.html",
+   "class": "background",
+   "about": "An orb's rim shimmers with soap-bubble iridescence on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/thin-film",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "object",
+    "iridescent",
+    "bubble",
+    "rainbow"
+   ]
+  },
+  {
+   "name": "thread-message-stack",
+   "file": "assets/video/examples/hf/thread-message-stack.html",
+   "class": "ui",
+   "about": "A source-owned editable conversation stack with arbitrary incoming and outgoing messages",
+   "seconds": 8,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0.25,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 1.11,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 1.97,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 1.97,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 2.83,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 2.83,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 3.69,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 3.69,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 4.55,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 4.55,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/thread-message-stack",
+   "tags": [
+    "social",
+    "conversation",
+    "messages"
+   ]
+  },
+  {
+   "name": "three-orbiting-cards",
+   "file": "assets/video/examples/hf/three-orbiting-cards.html",
+   "class": "3d",
+   "about": "A Three.js-powered orbit scene driven by a paused GSAP timeline for deterministic renders.",
+   "seconds": 5,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0.5,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:components/three-orbiting-cards",
+   "tags": [
+    "video-primitive",
+    "three-js",
+    "webgl",
+    "hyperframes-native"
+   ]
+  },
+  {
    "name": "ticker-takeover",
    "file": "assets/video/examples/hf/ticker-takeover.html",
    "class": "chart",
@@ -8833,6 +12739,33 @@
     "slot-machine",
     "headline",
     "reveal"
+   ]
+  },
+  {
+   "name": "tiktok-follow",
+   "file": "assets/video/examples/hf/tiktok-follow.html",
+   "class": "ui",
+   "about": "Animated TikTok follow overlay with profile card and follow button",
+   "seconds": 4.05,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 3.8,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/tiktok-follow",
+   "placeholders": "web fonts are replaced by the fonts of the machine; 1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "social",
+    "overlay",
+    "tiktok"
    ]
   },
   {
@@ -9947,6 +13880,169 @@
    ]
   },
   {
+   "name": "ui-focus-zoom",
+   "file": "assets/video/examples/hf/ui-focus-zoom.html",
+   "class": "camera",
+   "about": "A full app surface establishes with one settle, then the camera zooms and pans to an anchored region on its cue and holds the zoomed state, with an optional soft focus halo at the anchor. The surface is a slot with a token-styled skeleton default.",
+   "seconds": 4.15,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "anchor_x",
+    "anchor_y",
+    "zoom",
+    "zoom_at",
+    "halo",
+    "accent",
+    "exit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:components/ui-focus-zoom",
+   "tags": [
+    "camera",
+    "product-demo",
+    "zoom",
+    "focus",
+    "pan",
+    "slot",
+    "servo"
+   ]
+  },
+  {
+   "name": "us-map-bubble",
+   "file": "assets/video/examples/hf/us-map-bubble.html",
+   "class": "chart",
+   "about": "Animated US bubble map with proportional city markers, value callouts, and connection lines — composable with us-map",
+   "seconds": 12.5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    },
+    {
+     "at": 6,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/us-map-bubble",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "data",
+    "map",
+    "geography",
+    "usa",
+    "bubble",
+    "cities"
+   ]
+  },
+  {
+   "name": "us-map-flow",
+   "file": "assets/video/examples/hf/us-map-flow.html",
+   "class": "chart",
+   "about": "Animated connection arcs between US cities over a base map — composable origin-destination flow visualization",
+   "seconds": 9.6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    },
+    {
+     "at": 3.5,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 3.7,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 3.9,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.1,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.3,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.5,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.7,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.9,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 5.1,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 5.3,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 5.5,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 5.7,
+     "cue": "draw",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/us-map-flow",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "data",
+    "map",
+    "geography",
+    "usa",
+    "flow",
+    "connections",
+    "arcs"
+   ]
+  },
+  {
    "name": "us-map-hex",
    "file": "assets/video/examples/hf/us-map-hex.html",
    "class": "chart",
@@ -9979,6 +14075,35 @@
     "usa",
     "hexgrid",
     "tilegrid"
+   ]
+  },
+  {
+   "name": "us-map",
+   "file": "assets/video/examples/hf/us-map.html",
+   "class": "chart",
+   "about": "Animated US choropleth map with staggered state reveals, value labels, and gradient legend — pure inline SVG with GSAP",
+   "seconds": 10.7,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/us-map",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "data",
+    "map",
+    "geography",
+    "usa",
+    "choropleth"
    ]
   },
   {
@@ -10049,39 +14174,6 @@
    ]
   },
   {
-   "name": "velocity-throw-snap",
-   "file": "assets/video/examples/hf/velocity-throw-snap.html",
-   "class": "motion",
-   "about": "A five-shot rail whips past on a fast decaying curve, then overshoots and snaps the selected hero shot exactly to center.",
-   "seconds": 4,
-   "libraries": [
-    "gsap"
-   ],
-   "params": [
-    "fit",
-    "hero_index",
-    "accent",
-    "card_label_prefix"
-   ],
-   "cues": [
-    {
-     "at": 0.81,
-     "cue": "pop",
-     "gain": 0.65
-    }
-   ],
-   "source": "hyperframes:components/velocity-throw-snap",
-   "tags": [
-    "motion-primitive",
-    "feature-tour",
-    "rail",
-    "velocity",
-    "throw",
-    "snap",
-    "physics"
-   ]
-  },
-  {
    "name": "vfx-anamorphic-flare",
    "file": "assets/video/examples/hf/vfx-anamorphic-flare.html",
    "class": "background",
@@ -10112,6 +14204,166 @@
    ]
   },
   {
+   "name": "vfx-iphone-device",
+   "file": "assets/video/examples/hf/vfx-iphone-device.html",
+   "class": "ui",
+   "about": "Real GLTF iPhone 15 Pro Max and MacBook Pro models with live HTML-in-Canvas screen content, morphing glass lens, product review camera choreography, and 360° turntable.",
+   "seconds": 15,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/vfx-iphone-device",
+   "tags": [
+    "html-in-canvas",
+    "3d",
+    "device",
+    "iphone",
+    "macbook",
+    "gltf"
+   ]
+  },
+  {
+   "name": "vfx-liquid-background",
+   "file": "assets/video/examples/hf/vfx-liquid-background.html",
+   "class": "background",
+   "about": "Organic liquid simulation with vertex displacement on a subdivided plane. HTML content floats above rippling fluid surface with real-time wave dynamics.",
+   "seconds": 12,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/vfx-liquid-background",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "html-in-canvas",
+    "liquid",
+    "webgl",
+    "displacement",
+    "background"
+   ]
+  },
+  {
+   "name": "vfx-liquid-glass",
+   "file": "assets/video/examples/hf/vfx-liquid-glass.html",
+   "class": "3d",
+   "about": "VFX composition block",
+   "seconds": 20,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/vfx-liquid-glass",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "html-in-canvas",
+    "webgl"
+   ]
+  },
+  {
+   "name": "vfx-magnetic",
+   "file": "assets/video/examples/hf/vfx-magnetic.html",
+   "class": "3d",
+   "about": "VFX composition block",
+   "seconds": 15,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/vfx-magnetic",
+   "tags": [
+    "html-in-canvas",
+    "webgl"
+   ]
+  },
+  {
+   "name": "vfx-portal",
+   "file": "assets/video/examples/hf/vfx-portal.html",
+   "class": "3d",
+   "about": "VFX composition block",
+   "seconds": 10,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/vfx-portal",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "html-in-canvas",
+    "webgl"
+   ]
+  },
+  {
+   "name": "vfx-shatter",
+   "file": "assets/video/examples/hf/vfx-shatter.html",
+   "class": "particles",
+   "about": "VFX composition block",
+   "seconds": 12,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "impact",
+     "gain": 0.85
+    }
+   ],
+   "source": "hyperframes:blocks/vfx-shatter",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "html-in-canvas",
+    "webgl"
+   ]
+  },
+  {
    "name": "vignette",
    "file": "assets/video/examples/hf/vignette.html",
    "class": "background",
@@ -10130,6 +14382,27 @@
     "overlay",
     "cinematic",
     "effect"
+   ]
+  },
+  {
+   "name": "voronoi",
+   "file": "assets/video/examples/hf/voronoi.html",
+   "class": "background",
+   "about": "Magenta cells with glowing blue centres shift and reshape across the frame. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/voronoi",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "pattern",
+    "cells",
+    "voronoi"
    ]
   },
   {
@@ -10170,6 +14443,230 @@
     "annotation",
     "marker",
     "deterministic"
+   ]
+  },
+  {
+   "name": "vpn-youtube-spot",
+   "file": "assets/video/examples/hf/vpn-youtube-spot.html",
+   "class": "ui",
+   "about": "Snappy Apple-style YouTube insert showing a phone finding and installing a friendly VPN app with sound effects.",
+   "seconds": 7.75,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 0.05,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.16,
+     "cue": "swish",
+     "gain": 0.45
+    },
+    {
+     "at": 0.2,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.37,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 0.4,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 1.75,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 2.32,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
+     "at": 2.5,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 2.54,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 2.78,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 2.92,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 3.02,
+     "cue": "draw",
+     "gain": 0.45
+    },
+    {
+     "at": 4.31,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 4.73,
+     "cue": "pop",
+     "gain": 0.65
+    },
+    {
+     "at": 5.42,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/vpn-youtube-spot",
+   "tags": [
+    "app",
+    "showcase",
+    "youtube",
+    "sfx"
+   ]
+  },
+  {
+   "name": "water",
+   "file": "assets/video/examples/hf/water.html",
+   "class": "background",
+   "about": "A sphere of wind-rippled water reflecting a blue sky, on black. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/water",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "orb",
+    "water",
+    "material",
+    "blue"
+   ]
+  },
+  {
+   "name": "waveform",
+   "file": "assets/video/examples/hf/waveform.html",
+   "class": "audio",
+   "about": "Equalizer bars in a blue to pink gradient pulse across the middle of the frame, like an audio visualizer. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/waveform",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "audio",
+    "music",
+    "visualizer",
+    "bars"
+   ]
+  },
+  {
+   "name": "week-in-merges",
+   "file": "assets/video/examples/hf/week-in-merges.html",
+   "class": "chart",
+   "about": "Each author's avatar bounces across their row at a speed set by how many pull requests they merged",
+   "seconds": 16,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "eyebrow",
+    "title",
+    "period",
+    "total",
+    "footer",
+    "source",
+    "rows",
+    "rows_max",
+    "overflow"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:blocks/week-in-merges",
+   "tags": [
+    "data",
+    "chart",
+    "ranking",
+    "leaderboard"
+   ]
+  },
+  {
+   "name": "weight-wave",
+   "file": "assets/video/examples/hf/weight-wave.html",
+   "class": "text",
+   "about": "A crest of thickness travels along a headline: each character swells from light to black and leans forward as the wave passes, driven by the wght and slnt variable-font axes rather than by transforms.",
+   "seconds": 6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit",
+    "text",
+    "color",
+    "background",
+    "weightFrom",
+    "weightTo",
+    "crestWidth",
+    "sweepSpeed",
+    "slant",
+    "direction"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/weight-wave",
+   "placeholders": "1 CSS picture as a gradient",
+   "tags": [
+    "typography",
+    "kinetic-type",
+    "title",
+    "variable-font",
+    "text"
    ]
   },
   {
@@ -10268,6 +14765,44 @@
    ]
   },
   {
+   "name": "wireframe-portal-title",
+   "file": "assets/video/examples/hf/wireframe-portal-title.html",
+   "class": "text",
+   "about": "A wireframe portal bursts open, the title comes through, then its letters swap into a second phrase.",
+   "seconds": 8,
+   "libraries": [
+    "gsap",
+    "three"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "tick",
+     "gain": 0.3
+    },
+    {
+     "at": 0.22,
+     "cue": "tick",
+     "gain": 0.3
+    }
+   ],
+   "source": "hyperframes:blocks/wireframe-portal-title",
+   "placeholders": "3 CSS pictures as a gradient",
+   "tags": [
+    "3d-motion",
+    "title-card",
+    "wireframe",
+    "portal",
+    "burst",
+    "typography",
+    "post-processing",
+    "phrase-swap"
+   ]
+  },
+  {
    "name": "wordmark-tiles",
    "file": "assets/video/examples/hf/wordmark-tiles.html",
    "class": "logo",
@@ -10296,6 +14831,108 @@
     "tiles",
     "raster",
     "reveal"
+   ]
+  },
+  {
+   "name": "world-map",
+   "file": "assets/video/examples/hf/world-map.html",
+   "class": "chart",
+   "about": "Animated world choropleth with country-by-country reveal, tooltip labels, and rotating globe inset — D3 Natural Earth projection",
+   "seconds": 6.6,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0,
+     "cue": "swish",
+     "gain": 0.45
+    }
+   ],
+   "source": "hyperframes:blocks/world-map",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "data",
+    "map",
+    "geography",
+    "world",
+    "choropleth"
+   ]
+  },
+  {
+   "name": "worley-noise",
+   "file": "assets/video/examples/hf/worley-noise.html",
+   "class": "background",
+   "about": "A field of drifting cells, light at their centres and dark at their edges. A WebGPU shader from the Shaders library (shaders.com, MIT).",
+   "seconds": 2,
+   "libraries": [],
+   "params": [
+    "fit"
+   ],
+   "cues": [],
+   "source": "hyperframes:blocks/worley-noise",
+   "tags": [
+    "webgpu",
+    "webgpu-shader",
+    "background",
+    "texture",
+    "noise",
+    "cells",
+    "monochrome"
+   ]
+  },
+  {
+   "name": "x-follow-card",
+   "file": "assets/video/examples/hf/x-follow-card.html",
+   "class": "ui",
+   "about": "A social follow card with avatar, handle, and follower motion.",
+   "seconds": 5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 0.5,
+     "cue": "swish",
+     "gain": 0.4
+    }
+   ],
+   "source": "hyperframes:components/x-follow-card",
+   "tags": [
+    "social-overlay"
+   ]
+  },
+  {
+   "name": "x-post",
+   "file": "assets/video/examples/hf/x-post.html",
+   "class": "ui",
+   "about": "Animated X/Twitter post card overlay with engagement metrics",
+   "seconds": 4.5,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 4.2,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/x-post",
+   "placeholders": "web fonts are replaced by the fonts of the machine",
+   "tags": [
+    "social",
+    "overlay",
+    "twitter"
    ]
   },
   {
@@ -10450,6 +15087,33 @@
     "logo",
     "intro",
     "creator"
+   ]
+  },
+  {
+   "name": "yt-lower-third",
+   "file": "assets/video/examples/hf/yt-lower-third.html",
+   "class": "caption",
+   "about": "Animated YouTube subscribe lower third with avatar and channel info",
+   "seconds": 4.05,
+   "libraries": [
+    "gsap"
+   ],
+   "params": [
+    "fit"
+   ],
+   "cues": [
+    {
+     "at": 3.8,
+     "cue": "whoosh",
+     "gain": 0.5
+    }
+   ],
+   "source": "hyperframes:blocks/yt-lower-third",
+   "placeholders": "web fonts are replaced by the fonts of the machine; 1 picture as slots (picture-1 ...) with a drawn stand-in",
+   "tags": [
+    "social",
+    "overlay",
+    "youtube"
    ]
   },
   {
@@ -11212,58 +15876,10 @@
  ],
  "skipped": [
   {
-   "name": "arc-motion-path",
-   "source": "hyperframes:components/arc-motion-path",
-   "class": "shape",
-   "reason": "loads a script the Skill does not supply"
-  },
-  {
-   "name": "browser-device-stage",
-   "source": "hyperframes:components/browser-device-stage",
-   "class": "ui",
-   "reason": "its script uses a name the scene lint reserves (parent, top, location)"
-  },
-  {
-   "name": "caption-camera-follow",
-   "source": "hyperframes:components/caption-camera-follow",
-   "class": "caption",
-   "reason": "hands no timeline over (it is driven by the HyperFrames runtime alone)"
-  },
-  {
-   "name": "caption-gradient-fill",
-   "source": "hyperframes:components/caption-gradient-fill",
-   "class": "caption",
-   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
-  },
-  {
-   "name": "caption-texture",
-   "source": "hyperframes:components/caption-texture",
-   "class": "caption",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "caret-swap",
-   "source": "hyperframes:components/caret-swap",
-   "class": "transition",
-   "reason": "loads a script the Skill does not supply"
-  },
-  {
    "name": "chromatic-aberration-wipe",
    "source": "hyperframes:components/chromatic-aberration-wipe",
    "class": "transition",
    "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
-  },
-  {
-   "name": "cursor-marquee-select",
-   "source": "hyperframes:components/cursor-marquee-select",
-   "class": "cursor",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "cursor-zoom-follow",
-   "source": "hyperframes:components/cursor-zoom-follow",
-   "class": "cursor",
-   "reason": "its script fails as a scene: Unexpected token '-'"
   },
   {
    "name": "directional-wipe",
@@ -11272,70 +15888,28 @@
    "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
-   "name": "filmed-screen",
-   "source": "hyperframes:components/filmed-screen",
-   "class": "3d",
-   "reason": "uses timers, on the real clock"
-  },
-  {
    "name": "grade-split-reveal",
    "source": "hyperframes:components/grade-split-reveal",
    "class": "transition",
-   "reason": "hands no timeline over (it is driven by the HyperFrames runtime alone)"
-  },
-  {
-   "name": "kinetic-center-build",
-   "source": "hyperframes:components/kinetic-center-build",
-   "class": "text",
-   "reason": "loads a script the Skill does not supply"
-  },
-  {
-   "name": "magnetic-cursor",
-   "source": "hyperframes:components/magnetic-cursor",
-   "class": "cursor",
-   "reason": "its script fails when it is the scene of a later shot (Error: <rect> attribute x: Expected length, \"NaN\".)"
-  },
-  {
-   "name": "morph-text",
-   "source": "hyperframes:components/morph-text",
-   "class": "shape",
-   "reason": "draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out"
+   "reason": "draws another picture when it is the scene of a later shot than when it is the first: it depends on being shown while it loads"
   },
   {
    "name": "motion-blur",
    "source": "hyperframes:components/motion-blur",
    "class": "text",
-   "reason": "uses timers, on the real clock"
-  },
-  {
-   "name": "rgb-glitch-text",
-   "source": "hyperframes:components/rgb-glitch-text",
-   "class": "text",
-   "reason": "draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "shutter-slam",
    "source": "hyperframes:components/shutter-slam",
    "class": "text",
-   "reason": "uses timers, on the real clock"
-  },
-  {
-   "name": "soft-blob-touch",
-   "source": "hyperframes:components/soft-blob-touch",
-   "class": "cursor",
-   "reason": "its script uses a name the scene lint reserves (parent, top, location)"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "texture-mask-text",
    "source": "hyperframes:components/texture-mask-text",
    "class": "background",
-   "reason": "draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out"
-  },
-  {
-   "name": "three-orbiting-cards",
-   "source": "hyperframes:components/three-orbiting-cards",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
+   "reason": "draws one still picture: its timeline is an empty stand-in, and what it shows is a grid of 66 texture pictures masked into text, which are not shipped (with drawn stand-ins nothing of it is left)"
   },
   {
    "name": "type-match-cut",
@@ -11344,22 +15918,16 @@
    "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
-   "name": "ui-focus-zoom",
-   "source": "hyperframes:components/ui-focus-zoom",
-   "class": "camera",
-   "reason": "its script uses a name the scene lint reserves (parent, top, location)"
-  },
-  {
    "name": "variable-axis-type",
    "source": "hyperframes:components/variable-axis-type",
    "class": "transition",
-   "reason": "draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out"
+   "reason": "draws nothing that moves when it is the scene of a later shot"
   },
   {
-   "name": "x-follow-card",
-   "source": "hyperframes:components/x-follow-card",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
+   "name": "velocity-throw-snap",
+   "source": "hyperframes:components/velocity-throw-snap",
+   "class": "motion",
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "zoom-through-transition",
@@ -11368,664 +15936,46 @@
    "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
-   "name": "ai-chat-reveal",
-   "source": "hyperframes:blocks/ai-chat-reveal",
-   "class": "transition",
-   "reason": "its script fails as a scene: did not load: hyperframes-logo-white.svg"
-  },
-  {
-   "name": "apple-money-count",
-   "source": "hyperframes:blocks/apple-money-count",
-   "class": "chart",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "aurora",
-   "source": "hyperframes:blocks/aurora",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "blob",
-   "source": "hyperframes:blocks/blob",
-   "class": "shape",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "blue-sweater-intro-video",
-   "source": "hyperframes:blocks/blue-sweater-intro-video",
-   "class": "logo",
-   "reason": "plays sound in the page: sound belongs to the project (its cues say where)"
-  },
-  {
-   "name": "camcorder-hud",
-   "source": "hyperframes:blocks/camcorder-hud",
-   "class": "overlay",
-   "reason": "its script fails as a scene: Identifier 'tl' has already been declared"
-  },
-  {
-   "name": "canopy-part-title",
-   "source": "hyperframes:blocks/canopy-part-title",
-   "class": "text",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "carousel-circle-1",
-   "source": "hyperframes:blocks/carousel-circle-1",
-   "class": "motion",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-circle-2",
-   "source": "hyperframes:blocks/carousel-circle-2",
-   "class": "motion",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-circle-3",
-   "source": "hyperframes:blocks/carousel-circle-3",
-   "class": "motion",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-circle-4",
-   "source": "hyperframes:blocks/carousel-circle-4",
-   "class": "motion",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-circle-5",
-   "source": "hyperframes:blocks/carousel-circle-5",
-   "class": "motion",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-orbit-1",
-   "source": "hyperframes:blocks/carousel-orbit-1",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-orbit-2",
-   "source": "hyperframes:blocks/carousel-orbit-2",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-orbit-3",
-   "source": "hyperframes:blocks/carousel-orbit-3",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-orbit-4",
-   "source": "hyperframes:blocks/carousel-orbit-4",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-orbit-5",
-   "source": "hyperframes:blocks/carousel-orbit-5",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-path-1",
-   "source": "hyperframes:blocks/carousel-path-1",
-   "class": "shape",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-path-2",
-   "source": "hyperframes:blocks/carousel-path-2",
-   "class": "shape",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-path-3",
-   "source": "hyperframes:blocks/carousel-path-3",
-   "class": "shape",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-path-4",
-   "source": "hyperframes:blocks/carousel-path-4",
-   "class": "shape",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-path-5",
-   "source": "hyperframes:blocks/carousel-path-5",
-   "class": "shape",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
    "name": "carousel-text-circle-1",
    "source": "hyperframes:blocks/carousel-text-circle-1",
    "class": "text",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "carousel-text-circle-2",
    "source": "hyperframes:blocks/carousel-text-circle-2",
    "class": "text",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "carousel-text-circle-3",
    "source": "hyperframes:blocks/carousel-text-circle-3",
    "class": "text",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "carousel-text-circle-4",
    "source": "hyperframes:blocks/carousel-text-circle-4",
    "class": "text",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "carousel-text-circle-5",
    "source": "hyperframes:blocks/carousel-text-circle-5",
    "class": "text",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-vision-1",
-   "source": "hyperframes:blocks/carousel-vision-1",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-vision-2",
-   "source": "hyperframes:blocks/carousel-vision-2",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-vision-3",
-   "source": "hyperframes:blocks/carousel-vision-3",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-vision-4",
-   "source": "hyperframes:blocks/carousel-vision-4",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "carousel-vision-5",
-   "source": "hyperframes:blocks/carousel-vision-5",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "chatgpt-exchange",
-   "source": "hyperframes:blocks/chatgpt-exchange",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "chrome-orb",
-   "source": "hyperframes:blocks/chrome-orb",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "claude-exchange",
-   "source": "hyperframes:blocks/claude-exchange",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "code-slice-hero",
-   "source": "hyperframes:blocks/code-slice-hero",
-   "class": "ui",
-   "reason": "needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped"
-  },
-  {
-   "name": "code-snippet-apple-terminal-pro",
-   "source": "hyperframes:blocks/code-snippet-apple-terminal-pro",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "code-snippet-dark-2026",
-   "source": "hyperframes:blocks/code-snippet-dark-2026",
-   "class": "ui",
-   "reason": "hands no timeline over (it is driven by the HyperFrames runtime alone)"
-  },
-  {
-   "name": "code-snippet-dark-modern",
-   "source": "hyperframes:blocks/code-snippet-dark-modern",
-   "class": "ui",
-   "reason": "hands no timeline over (it is driven by the HyperFrames runtime alone)"
-  },
-  {
-   "name": "color-wheel",
-   "source": "hyperframes:blocks/color-wheel",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "cuboid-carousel",
-   "source": "hyperframes:blocks/cuboid-carousel",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "exploded-stack",
-   "source": "hyperframes:blocks/exploded-stack",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "extruded-logo",
-   "source": "hyperframes:blocks/extruded-logo",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "falling-lines",
-   "source": "hyperframes:blocks/falling-lines",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "flowing-gradient",
-   "source": "hyperframes:blocks/flowing-gradient",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "fractal-noise",
-   "source": "hyperframes:blocks/fractal-noise",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "frost",
-   "source": "hyperframes:blocks/frost",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "frost-sequence-camera-orbit",
    "source": "hyperframes:blocks/frost-sequence-camera-orbit",
    "class": "3d",
-   "reason": "needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped"
-  },
-  {
-   "name": "gabor-noise",
-   "source": "hyperframes:blocks/gabor-noise",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "gallery-tunnel",
-   "source": "hyperframes:blocks/gallery-tunnel",
-   "class": "3d",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "glass-hero",
-   "source": "hyperframes:blocks/glass-hero",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "glass-shard-title",
-   "source": "hyperframes:blocks/glass-shard-title",
-   "class": "text",
-   "reason": "needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped"
-  },
-  {
-   "name": "godrays",
-   "source": "hyperframes:blocks/godrays",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "goo",
-   "source": "hyperframes:blocks/goo",
-   "class": "shape",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "gooey-split",
-   "source": "hyperframes:blocks/gooey-split",
-   "class": "shape",
-   "reason": "uses timers, on the real clock"
-  },
-  {
-   "name": "heatmap",
-   "source": "hyperframes:blocks/heatmap",
-   "class": "chart",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "heygen-avatar-promo-card",
-   "source": "hyperframes:blocks/heygen-avatar-promo-card",
-   "class": "ui",
-   "reason": "shows footage in a <video>, which a scene cannot hold: place footage as a video item over a scene (references/video-scenes.md, \"Footage inside a scene\")"
-  },
-  {
-   "name": "hologram",
-   "source": "hyperframes:blocks/hologram",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "holographic",
-   "source": "hyperframes:blocks/holographic",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "hw-write-title",
-   "source": "hyperframes:blocks/hw-write-title",
-   "class": "overlay",
-   "reason": "needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped"
-  },
-  {
-   "name": "instagram-follow",
-   "source": "hyperframes:blocks/instagram-follow",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "ios26-liquid-glass",
-   "source": "hyperframes:blocks/ios26-liquid-glass",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "lens-flare",
-   "source": "hyperframes:blocks/lens-flare",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "light-edge",
-   "source": "hyperframes:blocks/light-edge",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "liquid-glass-notification",
-   "source": "hyperframes:blocks/liquid-glass-notification",
-   "class": "ui",
-   "reason": "needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped"
-  },
-  {
-   "name": "liquid-glass-widgets",
-   "source": "hyperframes:blocks/liquid-glass-widgets",
-   "class": "motion",
-   "reason": "needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped"
-  },
-  {
-   "name": "liquid-metal",
-   "source": "hyperframes:blocks/liquid-metal",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "lottie-character-walk",
-   "source": "hyperframes:blocks/lottie-character-walk",
-   "class": "cursor",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
+   "reason": "drawn by three.js r185's WebGPU renderer and node materials (TSL), which the Skill's three.js (r147) does not have, from a 1.6 MB bundle that carries its own three.js: four times the size limit of an example, and its scene code exists only in that bundle and its TypeScript sources"
   },
   {
    "name": "lower-third-bild",
    "source": "hyperframes:blocks/lower-third-bild",
    "class": "caption",
-   "reason": "draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out"
-  },
-  {
-   "name": "macos-notification",
-   "source": "hyperframes:blocks/macos-notification",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "macos-tahoe-liquid-glass",
-   "source": "hyperframes:blocks/macos-tahoe-liquid-glass",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "marble",
-   "source": "hyperframes:blocks/marble",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "mesh-gradient",
-   "source": "hyperframes:blocks/mesh-gradient",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "message-thread-reveal",
-   "source": "hyperframes:blocks/message-thread-reveal",
-   "class": "transition",
-   "reason": "loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)"
-  },
-  {
-   "name": "nebula",
-   "source": "hyperframes:blocks/nebula",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "north-korea-locked-down",
-   "source": "hyperframes:blocks/north-korea-locked-down",
-   "class": "chart",
-   "reason": "a news piece about a country, with its own reporting as sample content: not material the Skill ships"
-  },
-  {
-   "name": "notification-cascade",
-   "source": "hyperframes:blocks/notification-cascade",
-   "class": "ui",
-   "reason": "its script fails as a scene: did not load: hyperframes-logo-white.svg"
-  },
-  {
-   "name": "nyc-paris-flight",
-   "source": "hyperframes:blocks/nyc-paris-flight",
-   "class": "chart",
-   "reason": "plays sound in the page: sound belongs to the project (its cues say where)"
-  },
-  {
-   "name": "obsidian",
-   "source": "hyperframes:blocks/obsidian",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "orbit-card",
-   "source": "hyperframes:blocks/orbit-card",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "plasma",
-   "source": "hyperframes:blocks/plasma",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "plastic",
-   "source": "hyperframes:blocks/plastic",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "prism",
-   "source": "hyperframes:blocks/prism",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "product-turntable",
-   "source": "hyperframes:blocks/product-turntable",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "reddit-post",
-   "source": "hyperframes:blocks/reddit-post",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "ripples",
-   "source": "hyperframes:blocks/ripples",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "share-sheet-carousel",
-   "source": "hyperframes:blocks/share-sheet-carousel",
-   "class": "ui",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "sine-wave",
-   "source": "hyperframes:blocks/sine-wave",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "slack-notification-ad",
-   "source": "hyperframes:blocks/slack-notification-ad",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "snow",
-   "source": "hyperframes:blocks/snow",
-   "class": "particles",
-   "reason": "draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out"
-  },
-  {
-   "name": "spain-map",
-   "source": "hyperframes:blocks/spain-map",
-   "class": "chart",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "spiral",
-   "source": "hyperframes:blocks/spiral",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "split-flap-board",
-   "source": "hyperframes:blocks/split-flap-board",
-   "class": "transition",
-   "reason": "its script uses a name the scene lint reserves (parent, top, location)"
-  },
-  {
-   "name": "spotify-card",
-   "source": "hyperframes:blocks/spotify-card",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "strands",
-   "source": "hyperframes:blocks/strands",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "stripes",
-   "source": "hyperframes:blocks/stripes",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "sun-burst",
-   "source": "hyperframes:blocks/sun-burst",
-   "class": "particles",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "swirl",
-   "source": "hyperframes:blocks/swirl",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "thin-film",
-   "source": "hyperframes:blocks/thin-film",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "thread-message-stack",
-   "source": "hyperframes:blocks/thread-message-stack",
-   "class": "ui",
-   "reason": "hands no timeline over (it is driven by the HyperFrames runtime alone)"
-  },
-  {
-   "name": "tiktok-follow",
-   "source": "hyperframes:blocks/tiktok-follow",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "us-map",
-   "source": "hyperframes:blocks/us-map",
-   "class": "chart",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "us-map-bubble",
-   "source": "hyperframes:blocks/us-map-bubble",
-   "class": "chart",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "us-map-flow",
-   "source": "hyperframes:blocks/us-map-flow",
-   "class": "chart",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "vfx-iphone-device",
-   "source": "hyperframes:blocks/vfx-iphone-device",
-   "class": "ui",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "vfx-liquid-background",
-   "source": "hyperframes:blocks/vfx-liquid-background",
-   "class": "background",
-   "reason": "uses timers, on the real clock"
-  },
-  {
-   "name": "vfx-liquid-glass",
-   "source": "hyperframes:blocks/vfx-liquid-glass",
-   "class": "3d",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "vfx-magnetic",
-   "source": "hyperframes:blocks/vfx-magnetic",
-   "class": "3d",
-   "reason": "uses timers, on the real clock"
-  },
-  {
-   "name": "vfx-portal",
-   "source": "hyperframes:blocks/vfx-portal",
-   "class": "3d",
-   "reason": "uses timers, on the real clock"
-  },
-  {
-   "name": "vfx-shatter",
-   "source": "hyperframes:blocks/vfx-shatter",
-   "class": "particles",
-   "reason": "uses timers, on the real clock"
+   "reason": "draws one still picture for its whole length: its timeline only hides the lower third at its end, so nothing moves (a still lower third is made with the Skill's own text items)"
   },
   {
    "name": "vfx-text-cursor",
@@ -12034,118 +15984,16 @@
    "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
-   "name": "voronoi",
-   "source": "hyperframes:blocks/voronoi",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "vpn-youtube-spot",
-   "source": "hyperframes:blocks/vpn-youtube-spot",
-   "class": "ui",
-   "reason": "plays sound in the page: sound belongs to the project (its cues say where)"
-  },
-  {
-   "name": "water",
-   "source": "hyperframes:blocks/water",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "waveform",
-   "source": "hyperframes:blocks/waveform",
-   "class": "audio",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "week-in-merges",
-   "source": "hyperframes:blocks/week-in-merges",
-   "class": "chart",
-   "reason": "draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out"
-  },
-  {
-   "name": "weight-wave",
-   "source": "hyperframes:blocks/weight-wave",
-   "class": "text",
-   "reason": "loads data from the network at run time"
-  },
-  {
-   "name": "wireframe-portal-title",
-   "source": "hyperframes:blocks/wireframe-portal-title",
-   "class": "text",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "world-map",
-   "source": "hyperframes:blocks/world-map",
-   "class": "chart",
-   "reason": "needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)"
-  },
-  {
-   "name": "worley-noise",
-   "source": "hyperframes:blocks/worley-noise",
-   "class": "background",
-   "reason": "a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped"
-  },
-  {
-   "name": "x-post",
-   "source": "hyperframes:blocks/x-post",
-   "class": "ui",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "yt-lower-third",
-   "source": "hyperframes:blocks/yt-lower-third",
-   "class": "caption",
-   "reason": "imitates the interface or the mark of a named third-party product: a trademark question the Skill does not take on (re-make it from the reference with the user's own material)"
-  },
-  {
-   "name": "kinetic-type",
-   "source": "hyperframes:examples/kinetic-type",
-   "class": "text",
-   "reason": "shows footage in a <video>, which a scene cannot hold: place footage as a video item over a scene (references/video-scenes.md, \"Footage inside a scene\")"
-  },
-  {
-   "name": "nyt-graph",
-   "source": "hyperframes:examples/nyt-graph",
-   "class": "chart",
-   "reason": "uses timers, on the real clock"
-  },
-  {
-   "name": "path-traced-3d",
-   "source": "hyperframes:examples/path-traced-3d",
-   "class": "3d",
-   "reason": "is written as JavaScript modules loaded from the network"
-  },
-  {
-   "name": "play-mode",
-   "source": "hyperframes:examples/play-mode",
-   "class": "motion",
-   "reason": "shows footage in a <video>, which a scene cannot hold: place footage as a video item over a scene (references/video-scenes.md, \"Footage inside a scene\")"
-  },
-  {
-   "name": "product-promo",
-   "source": "hyperframes:examples/product-promo",
-   "class": "motion",
-   "reason": "its script fails as a scene: Unexpected token ']'"
-  },
-  {
-   "name": "swiss-grid",
-   "source": "hyperframes:examples/swiss-grid",
-   "class": "motion",
-   "reason": "shows footage in a <video>, which a scene cannot hold: place footage as a video item over a scene (references/video-scenes.md, \"Footage inside a scene\")"
-  },
-  {
    "name": "vignelli",
    "source": "hyperframes:examples/vignelli",
    "class": "motion",
-   "reason": "shows footage in a <video>, which a scene cannot hold: place footage as a video item over a scene (references/video-scenes.md, \"Footage inside a scene\")"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
    "name": "warm-grain",
    "source": "hyperframes:examples/warm-grain",
    "class": "background",
-   "reason": "shows footage in a <video>, which a scene cannot hold: place footage as a video item over a scene (references/video-scenes.md, \"Footage inside a scene\")"
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   }
  ]
 }
