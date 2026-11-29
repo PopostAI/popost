@@ -10,6 +10,7 @@ import { findSounds, nearIds, readSfxCatalogue, soundById, type SfxCatalogue, ty
 import { cachedSound, sfxCacheDir, SfxUnavailable } from '../sfx/cache';
 import { putEffect } from '../sfx/project';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
+import { place } from './sfx-place';
 
 /** What list shows of a sound: enough to choose one. */
 const brief = (s: SfxSound): Record<string, unknown> => ({ id: s.id, cues: s.cues, category: s.category, seconds: s.seconds, sync: s.sync, tier: s.loudness.tier, description: s.description });
@@ -81,4 +82,4 @@ const get = command(
   },
 );
 
-export const sfxCommands: Commands = { list, get };
+export const sfxCommands: Commands = { list, get, place };

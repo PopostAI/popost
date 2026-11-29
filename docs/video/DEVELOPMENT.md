@@ -203,7 +203,8 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   (`assets/video/sfx/catalogue.json`, `src/video/sfx/catalogue.ts`) is fetched through a cache every project shares,
   held to its sha256 (`sfx/cache.ts`, `popost video sfx list|get`); a material names a sound by `effect`, the build
   fills in its file and render, preview and draft export fetch it (`sfx/project.ts`, `BuildOptions.fetchEffects`);
-  `sfx/levels.ts` holds effects to the speech (covering words, louder than the voice, more than ten in ten seconds).
+  `sfx/levels.ts` holds effects to the speech (covering words, louder than the voice, more than ten in ten seconds);
+  `sfx/place.ts` (`popost video sfx place`) places them from the scenes' cues, unmarked transitions and caption reveals.
 - One voice per character: `voice/sample.ts` (`popost video voice sample`). Did a clip say its lines:
   `sound/speech-check.ts` (`popost video speech-check`); its measured spans go to the mix (`media/footage.ts`) and
   its lines' times to the captions (`heardShifts` in `template/speech-rules.ts`). Speaking clips join by hard cuts

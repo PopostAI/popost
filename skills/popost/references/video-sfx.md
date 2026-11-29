@@ -33,7 +33,7 @@ popost video check project                      # holds every effect to the spee
 ## Choosing and placing
 
 - Take the sound by the cue the scene declares (`popost video scene cues <project>` lists them with their frames):
-  `sfx list --cue <name>`. Prefer the sound whose `fitsSeconds` holds the length of the move it marks; a soft
+  `sfx list --cue <name>`. Prefer the sound whose `fitsSeconds` (where it has one) holds the length of the move; a soft
   `tier` for small moves, the larger ones for the moment that carries the shot.
 - `at` is the frame the file starts on. A sound meets its event `sync` seconds after its start (a whoosh at its
   middle, a pop at its hit): `at` = the event's frame minus `round(sync × fps)`. `sfx get` prints it as
@@ -41,6 +41,36 @@ popost video check project                      # holds every effect to the spee
 - `gain` is its level in dB. Under a voice-over the mix lowers it 6 dB by itself; `underVoiceDb` of the sound is the
   gain it suits there. `lead: true` keeps its level over speech: only for an impact that is the moment itself.
 - One sound for a row of small moves, not one each.
+
+## Placing them by rule: `sfx place`
+
+```bash
+popost video sfx place project --dry-run           # what it would place and skip, and why; writes nothing
+popost video sfx place project                     # writes the items (density normal)
+popost video sfx place project --density low       # thinner: each shot's main move and the transitions
+```
+
+- **When**: after the scenes and the timeline are final (scene cues, transitions, captions) and before the last
+  render. It reads the cues the scenes declare (`popost video scene cues`), the transitions no cue marks (a slide,
+  wipe, whip, zoom or spin takes a whoosh, a glitch a glitch, a flash or shake an impact; a fade, dissolve or blur
+  none) and, when the reading says the reference sounds them, captions that type (`type`) or pop in (`pop`);
+  `--captions` sounds them when the user asks.
+- **The reading decides** (R5): where it says the reference has no effects, or nobody listened, `place` writes
+  nothing unless the user asked: `--asked "<their words>"`. A project made without a reference has nothing to
+  follow and is placed by its events.
+- **What it keeps out**: a cue under the density's level (`low` keeps cues of 0.5 and up, `normal` 0.4, `high`
+  all), a weaker event within the density's gap of a stronger one (0.8, 0.4 or 0.2 s), more than 5, 8 or 10 effects
+  in ten seconds, and any effect but an impact on a spoken line. The summary counts each reason (`skippedBy`) and
+  lists the first skips with their times.
+- **What it writes**: audio tracks `sfx-placed-<n>` with the note "placed by popost video sfx place", and a material
+  for each sound it uses. Running it again replaces exactly those; an item without that note (yours, or one of its
+  items whose note you removed) is kept. The sound of a cue is the same for the project on every run; a repeated cue
+  rotates through a few takes.
+- **How to thin**: `--density low` first; then delete what does not belong to what is seen (a whoosh on a cut
+  the eye does not follow, a pop on a small badge). A row of small moves takes one sound, not one each.
+- **How to listen**: render, then play the video with the sound on. At every effect the picture should move or land
+  on the same frame (a sound early is worse than a frame late), and the words should stay clear over it. Where
+  `check` warns (level, clutter), lower or drop the effect it names.
 
 ## What check holds effects to
 

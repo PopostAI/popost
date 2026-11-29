@@ -29,8 +29,8 @@ export interface SfxSound {
   loudness: { lufs: number; truePeakDb: number; tier: string };
   /** The gain (dB) it suits under a voice, besides the mix's own duck. */
   underVoiceDb: number;
-  /** The lengths of the events it fits, in seconds. */
-  fitsSeconds: [number, number];
+  /** The lengths of the events it fits, in seconds: only a sound that spans a move (a whoosh, a riser, typing) has it. */
+  fitsSeconds?: [number, number];
   licence: string;
 }
 

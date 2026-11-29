@@ -41,16 +41,22 @@ export interface PutEffect {
   from: 'cache' | 'download';
 }
 
+/** Lays a sound of the catalogue at file (from the project directory dir, absolute) with its record, through the cache. */
+export const layEffect = async (rt: Runtime, dir: string, s: SfxSound, file = effectPath(s)): Promise<'cache' | 'download'> => {
+  const { bytes, from } = await cachedSound(rt, s);
+  await rt.fs.mkdir(rt.path.dirname(rt.path.join(dir, file)));
+  await lay(rt, rt.path.join(dir, file), s, bytes);
+  return from;
+};
+
 /** Brings a sound of the catalogue into the project in dir (absolute): its file, its record and its material. */
 export const putEffect = async (rt: Runtime, dir: string, s: SfxSound): Promise<PutEffect> => {
-  const { bytes, from } = await cachedSound(rt, s);
   const jsonFile = rt.path.join(dir, 'video.json');
   const json = await rt.fs.readText(jsonFile).then((t) => JSON.parse(t) as { materials?: Material[] }, () => undefined);
   const materials = Array.isArray(json?.materials) ? json.materials : [];
   const had = materials.find((m) => m.kind === 'audio' && m.effect === s.id);
   const file = had?.file ?? effectPath(s);
-  await rt.fs.mkdir(rt.path.dirname(rt.path.join(dir, file)));
-  await lay(rt, rt.path.join(dir, file), s, bytes);
+  const from = await layEffect(rt, dir, s, file);
   if (!json) return { file, added: false, from };
   if (had) return { file, material: had.id, added: false, from };
   const material: Material = { id: freeId(materials, effectMaterialId(s.id)), kind: 'audio', file, effect: s.id };
