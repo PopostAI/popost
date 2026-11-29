@@ -199,7 +199,11 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
 - R4, music made by a clip: exceptions with their basis and words in `music-plan.json`; the bed gives way under such
   a clip and an exhibit (`Duck.away`, `givingWay`: 60 dB, ramps of 0.5 s); `clipMusicRecords` holds clips to them.
 - Effects: an audio track of role `sfx`, placed by `at`, lowered 6 dB under speech unless `lead`
-  (`SFX_DUCK_DB`); its file has a record `<file>.sfx.json` (`writeEffectRecord`, `effectRecorded`).
+  (`SFX_DUCK_DB`); its file has a record `<file>.sfx.json` (`writeEffectRecord`, `effectRecorded`). The catalogue
+  (`assets/video/sfx/catalogue.json`, `src/video/sfx/catalogue.ts`) is fetched through a cache every project shares,
+  held to its sha256 (`sfx/cache.ts`, `popost video sfx list|get`); a material names a sound by `effect`, the build
+  fills in its file and render, preview and draft export fetch it (`sfx/project.ts`, `BuildOptions.fetchEffects`);
+  `sfx/levels.ts` holds effects to the speech (covering words, louder than the voice, more than ten in ten seconds).
 - One voice per character: `voice/sample.ts` (`popost video voice sample`). Did a clip say its lines:
   `sound/speech-check.ts` (`popost video speech-check`); its measured spans go to the mix (`media/footage.ts`) and
   its lines' times to the captions (`heardShifts` in `template/speech-rules.ts`). Speaking clips join by hard cuts

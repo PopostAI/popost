@@ -163,7 +163,7 @@ export interface SessionOptions {
 /** projectDir: as the user typed it, against rt.cwd. The caller closes the session. */
 export const openSession = async (rt: Runtime, projectDir: string, opts: SessionOptions = {}): Promise<Session> => {
   const scale = opts.scale ?? 1;
-  const built = await buildPage(rt, projectDir, { scale, source: opts.source });
+  const built = await buildPage(rt, projectDir, { scale, source: opts.source, fetchEffects: true });
   if (!built.html || !built.resolved || !built.project)
     throw new ProjectError('The project in ' + projectDir + ' has errors, so it cannot be rendered:\n' + formatProblems(built.problems.filter((p) => p.level === 'error')), built.problems);
   const r = built.resolved;

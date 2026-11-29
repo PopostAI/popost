@@ -136,7 +136,10 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 - R4，片段自带音乐：例外连同依据和原话记在 `music-plan.json`；在这种片段和 exhibit 片段下背景音乐完全让开
   （`Duck.away`、`givingWay`：60 dB，0.5 s 过渡）；`clipMusicRecords` 按记录检查片段。
 - 音效：角色为 `sfx` 的音轨，用 `at` 定位，有人说话时降 6 dB，`lead` 时不降（`SFX_DUCK_DB`）；文件旁有来源记录
-  `<file>.sfx.json`（`writeEffectRecord`、`effectRecorded`）。
+  `<file>.sfx.json`（`writeEffectRecord`、`effectRecorded`）。音效目录（`assets/video/sfx/catalogue.json`、
+  `src/video/sfx/catalogue.ts`）经由各工程共用的缓存获取，并按目录里的 sha256 校验（`sfx/cache.ts`、
+  `popost video sfx list|get`）；素材用 `effect` 按 id 指定音效，构建时补上文件路径，渲染、预览和草稿导出时缺失就去获取
+  （`sfx/project.ts`、`BuildOptions.fetchEffects`）；`sfx/levels.ts` 按人声检查音效（盖住说话、比人声响、十秒内超过十个）。
 - 每个角色一个声音：`voice/sample.ts`（`popost video voice sample`）。片段有没有说出台词：`sound/speech-check.ts`
   （`popost video speech-check`）；测得的语音区间用于混音（`media/footage.ts`），台词时间用于字幕
   （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`）。

@@ -105,6 +105,8 @@ const checkMaterialFiles = (project: Project, files: ProjectFiles | undefined): 
     const what = key === 'file' ? 'The file' : 'The words file';
     if (!name) return [];
     if (isOutside(name)) return [error(at, what + ' "' + name + '" of material "' + m.id + '" lies outside the project directory.', 'Copy it into the project, for example under assets/, and write its path relative to the project directory.')];
+    // A sound of the effects catalogue is fetched where the project is played (render, preview, draft export).
+    if (files !== undefined && !files.present.has(name) && key === 'file' && m.effect) return [warning(at, 'The effect "' + m.effect + '" of material "' + m.id + '" is not in the project yet (' + name + '): render, preview and draft export fetch it from the effects catalogue.', 'Nothing to do with a network; to have it now (or to play it offline later): popost video sfx get ' + m.effect + ' ' + files.dir + '.')];
     if (files !== undefined && !files.present.has(name)) return [error(at, what + ' "' + name + '" of material "' + m.id + '" does not exist in ' + files.dir + '.', 'Put the file there, or correct the path (it is relative to the project directory).')];
     return [];
   }));
