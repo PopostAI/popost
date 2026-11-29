@@ -61,8 +61,12 @@ export interface CaptionLook {
   plate?: { color: string; opacity: number; padding: number; radius: number; confidence?: number };
   /** Without a colour: there is an outline (or a shadow), but its colour could not be told. */
   outline?: { color?: string; confidence?: number };
-  /** With kind 'outline' too: a shadow under outlined letters (darker below or to the right of the outline on every line). */
-  shadow?: { color?: string; confidence?: number };
+  /**
+   * With kind 'outline' too: a shadow under outlined letters, seen where the picture behind a line is light
+   * (text/shadow.ts). x, y: its offset, and blur: how soft it is, as shares of the font size; absent in files written
+   * before they were measured, and where only its presence was told.
+   */
+  shadow?: { color?: string; confidence?: number; x?: number; y?: number; blur?: number };
   /**
    * How thick the strokes are: heavy (bold or heavier) or regular, and the stroke's width as a share of the line's
    * box height (text/core.ts). Absent when it could not be measured (a plate, too few strokes).

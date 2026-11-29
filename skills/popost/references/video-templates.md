@@ -129,8 +129,10 @@ What is measured of the source's caption letters, and what follows from it:
 
 - **Colour, outline, shadow, weight.** The fill colour is the core of the strokes, also on small or soft letters
   (30 to 45 pixels tall, where most of a stroke is edge and the commonest colour is a grey); an outline is found also
-  when it has the colour of a dark picture; a shadow under an outline is kept; strokes are `heavy` or `regular`, and
-  the captions of a fill are drawn in that weight.
+  when it has the colour of a dark picture; a shadow under an outline is read where a line sits over a light picture
+  (`captionLook.shadow`: its offset `x`, `y` and softness `blur`, shares of the font size) and the captions of a fill
+  cast the same shadow, else the outline's soft default; strokes are `heavy` or `regular`, and the captions of a fill
+  are drawn in that weight.
 - **How a line comes on.** `captionLook.reveal` is `whole`, `words` or `chars`, from the frames around the start of
   several lines. A fill follows it: whole lines stay whole; a source that built its lines up gets `captionReveal:
   "words"` by default when there is a voice. Do not add `"captionReveal": "words"` to a source measured `whole`
