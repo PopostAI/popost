@@ -98,8 +98,9 @@ popost video scene cues project                     # every scene's sound cues i
 - The helper adds itself to `window.__popostScene.render`; set your own `__popostScene` first, or draw your own parts
   with `M.on(function (seconds, fps) { ... })`. A GSAP timeline and the helper can share a scene.
 - Every effect declares its sound cues (`window.__popostScene.cues`); `video-motion.md`, "Sound cues", is the contract.
-- The scene of a later shot loads in a layer that is not displayed, where every size is 0 until its first frame: take
-  the canvas size from the size the file declares, and read sizes of elements inside `M.whenShown(function () { ... })`.
+- The scene of a later shot is laid out unseen while it loads, then waits in a layer that is not displayed, where every
+  size is 0 until its first frame: take the canvas size from the size the file declares, and read sizes of elements
+  inside `M.whenShown(function () { ... })`.
 - A catalogue entry is used like the four examples below (`--set`, `--sheet`, `--out`); an entry ported from another
   project keeps its motion and has stand-ins where the original loaded pictures or fonts.
 

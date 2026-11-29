@@ -405,7 +405,9 @@ const main = async () => {
   const cueFile = path.join(here, 'hyperframes-cues.json');
   const measuredCues = existsSync(cueFile) ? JSON.parse(await readFile(cueFile, 'utf8')) : {};
   const REASONS = [
-    [/^the same picture/, 'draws nothing that moves when it is the scene of a later shot: it measures its layout while it loads, before the page is laid out'],
+    [/^the same picture only when it loads shown/, 'draws another picture when it is the scene of a later shot than when it is the first: it depends on being shown while it loads'],
+    [/^the same picture/, 'draws nothing that moves when it is the scene of a later shot'],
+    [/^not the same picture when its page loads again/, 'a frame is not the same picture each time its page loads: it draws from a random number it does not seed, or from the clock'],
     [/^not the same picture/, 'a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone'],
     [/^error: /, 'its script fails when it is the scene of a later shot'], [/^lint: /, 'the scene lint refuses it after the rewrite'], [/^batch: /, 'its page fails in the renderer'],
   ];

@@ -128,8 +128,8 @@ A frame depends on its time only (`video-scenes.md`): the renderer draws frames 
 - Particles are closed forms too: a particle thrown at speed `v` with drag `k` is at `v * (1 - exp(-k u)) / k` after
   `u` seconds, plus `g u² / 2` down.
 - No `requestAnimationFrame`, no timers, no clock. three.js is drawn from `render(seconds)` (section 7).
-- **Measure only when the page is laid out.** The scene of a later shot loads in a layer that is not displayed, where
-  every size is 0 until its first frame. Take the canvas size from the size the file declares, and read an element's
+- **Measure only when the page is laid out.** The scene of a later shot is laid out unseen while it loads (its scripts
+  and fonts), then waits in a layer that is not displayed, where every size is 0 until its first frame. Take the canvas size from the size the file declares, and read an element's
   size or a path's length inside `M.whenShown(function () { ... })` (the helper's own effects do).
 
 ## 6. Recipes

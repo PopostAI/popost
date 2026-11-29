@@ -3,6 +3,9 @@
 // of a real video do), and writes which entries fail and why:
 //   - a lint error, a script that throws, a file that does not load;
 //   - the same picture at five moments of its length (nothing moves, or nothing is drawn);
+//   - a different picture when it loads hidden (as the scene of a later shot) than when it loads shown (as the first
+//     shot of a project of its own), at the same moment: it depends on being shown while it loads; or a different
+//     picture each time its page loads (a random number the scene does not seed, or the clock);
 //   - a frame that is not the same picture when it is drawn again after later frames (it does not follow from its
 //     time alone); a difference in the smoothing of an edge, under 0.4% of the pixels, does not count.
 //
@@ -35,6 +38,10 @@ const cat = await readCatalogue(rt);
 const only = process.argv[2] ? process.argv[2].split(',') : undefined;
 const entries = cat.entries.filter((e) => !only || only.includes(e.name));
 const BATCH = 8, FPS = 30;
+/** A scene drawn after loading hidden that differs from itself loaded shown in more than this share of its pixels. */
+const HIDDEN_SHARE = 0.02;
+/** The local frames both drawings are compared at, and the later-shot pictures of them, by entry. */
+const probes = new Map<string, { frames: number[]; pictures: Buffer[]; html: string; libs: string[] }>();
 const out: Record<string, { ok: boolean; why?: string }> = {};
 for (let b = 0; b < entries.length; b += BATCH) {
   const batch = entries.slice(b, b + BATCH);
@@ -71,6 +78,8 @@ for (let b = 0; b < entries.length; b += BATCH) {
         let same = true;
         for (const [i, x] of first.entries()) if (!x.equals(again[i] as Buffer) && (await differing(x, again[i] as Buffer)) > 0.004) same = false;
         const still = first.every((x) => x.equals(first[0] as Buffer));
+        const source = await rt.fs.readText(rt.path.join(dir, 'scenes', s.id + '.html'));
+        probes.set(s.id, { frames: frames.map((f) => f - start), pictures: first, html: source, libs: librariesOf(source) });
         out[s.id] = errs.length ? { ok: false, why: 'error: ' + errs[0]?.slice(0, 140) } : !same ? { ok: false, why: 'not the same picture when drawn again' } : still ? { ok: false, why: 'the same picture at three times' } : { ok: true };
         start += s.frames;
       }
@@ -80,6 +89,55 @@ for (let b = 0; b < entries.length; b += BATCH) {
   }
   process.stderr.write(b + ' ');
 }
+/** The pictures of a project of its own at these frames, or undefined when it does not open. */
+const drawnAt = async (dir: string, frames: readonly number[]): Promise<Buffer[] | undefined> => {
+  try {
+    const session = await openSession(rt, dir, { reuse: false, scale: 0.5 });
+    try {
+      const pictures: Buffer[] = [];
+      for (const f of frames) pictures.push(await session.frame(f));
+      return pictures;
+    } finally { await session.close(); }
+  } catch { return undefined; }
+};
+/** The largest share of differing pixels between pictures of the same moments. */
+const mostDiffering = async (a: readonly Buffer[], b: readonly Buffer[]): Promise<number> => {
+  let share = 0;
+  for (const [i, x] of a.entries()) if (b[i] && !x.equals(b[i] as Buffer)) share = Math.max(share, await differing(x, b[i] as Buffer));
+  return share;
+};
+/** A project of the entry alone (after a shot of colour, when later is given: then it loads hidden). */
+const projectOf = async (name: string, p: { frames: number[]; html: string; libs: string[] }, later: boolean): Promise<string> => {
+  const dir = rt.path.join(rt.dir, (later ? 'later-' : 'alone-') + name);
+  await rt.fs.mkdir(rt.path.join(dir, 'scenes'));
+  await rt.fs.writeFile(rt.path.join(dir, 'scenes', name + '.html'), p.html);
+  for (const l of p.libs) await addLibrary(rt, dir, l);
+  const scene = { id: name, frames: Math.max(...p.frames) + 1, base: { scene: 'scenes/' + name + '.html' } };
+  await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({ version: 1, canvas: { width: 1280, height: 720, fps: FPS }, materials: [], segments: later ? [{ id: 'first', frames: LEAD, base: { color: '#222222' } }, scene] : [scene], tracks: [] }));
+  return dir;
+};
+/** The shot of colour before the entry in the project that loads it hidden. */
+const LEAD = 30;
+/**
+ * Each entry that passed, drawn as the first shot of a project of its own, against its later-shot picture of the batch.
+ * Where they differ, the batch is not the only cause it can have (eight scenes share one page there): the entry is drawn
+ * again after one shot of colour, and only a difference that stays fails it.
+ */
+for (const [name, p] of probes) {
+  if (!out[name]?.ok) continue;
+  const shown = await drawnAt(await projectOf(name, p, false), p.frames);
+  if (!shown || (await mostDiffering(shown, p.pictures)) <= HIDDEN_SHARE) continue;
+  const hidden = await drawnAt(await projectOf(name, p, true), p.frames.map((f) => f + LEAD));
+  const share = hidden ? await mostDiffering(shown, hidden) : 0;
+  if (share <= HIDDEN_SHARE) continue;
+  // The same project in a page of its own again: a picture that changes from page to page has another cause.
+  const again = await drawnAt(await projectOf(name, p, false), p.frames);
+  const drift = again ? await mostDiffering(shown, again) : 0;
+  out[name] = drift > HIDDEN_SHARE
+    ? { ok: false, why: 'not the same picture when its page loads again: ' + (drift * 100).toFixed(1) + '% of the pixels differ (a random number or a clock that is not its time)' }
+    : { ok: false, why: 'the same picture only when it loads shown: ' + (share * 100).toFixed(1) + '% of the pixels differ when it loads hidden' };
+}
+
 const bad = Object.entries(out).filter(([, v]) => !v.ok);
 if (process.argv[3]) await writeFile(process.argv[3], JSON.stringify(Object.fromEntries(bad.map(([k, v]) => [k, v.why ?? 'failed'])), null, 1) + '\n');
 console.log(JSON.stringify({ total: Object.keys(out).length, ok: Object.keys(out).length - bad.length, bad: bad.length }));
