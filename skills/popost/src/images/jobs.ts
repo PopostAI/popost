@@ -1,7 +1,8 @@
 /**
  * Image jobs (port of image_jobs.py): one composition job per project, distinct material jobs, real provider delegation.
  * A job is `production/jobs/<id>.json`; its state goes `prepared` -> `quoted` -> `generated`, or `completed` when an image
- * (made by a host tool, or generated and then imported) is registered with the project. `prepare` is in prepare.ts.
+ * (made by a host tool, or generated and then imported) is registered with the project. A run sent without waiting is
+ * `submitted` (with `pending`) while popost.ai makes the picture (pending.ts). `prepare` is in prepare.ts.
  */
 import { writeAtomic } from '../core/util';
 import type { Project } from '../core/project';
@@ -35,6 +36,8 @@ export interface Job {
   runAttempted?: boolean;
   /** The quote id of the newest run that was charged or whose outcome is unknown: its ledger record says whether a retry is allowed (see retry.ts). */
   attemptedQuoteId?: string;
+  /** The generation that is being made (`image run --no-wait`): its quote and task; status is `submitted` meanwhile (pending.ts). */
+  pending?: { quoteId: string; taskId?: string; task?: string; wasAttempted?: boolean };
   result?: unknown;
   asset?: unknown;
   inspection?: string;

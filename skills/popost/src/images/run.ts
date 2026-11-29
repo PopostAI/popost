@@ -1,14 +1,18 @@
 /**
  * `image quote`, `image run` and `image complete` (the delegating half of image_jobs.py). Quote and run call the provider
- * CLI in this process; the job file binds one quote id, one confirmed run and the reference hashes together.
+ * CLI in this process; the job file binds one quote id, one confirmed run and the reference hashes together. A run with
+ * `noWait` returns while the picture is being made (exit code 4), and every later run or status of the job picks that
+ * generation up instead of sending anything (pending.ts).
  */
 import { notPictureText, sniffImage } from '../core/image';
 import type { Project } from '../core/project';
 import { sha256File } from '../core/util';
 import { executeCli, type CliCommand, type CliInvocation, type CliOutcome } from '../providers/cli';
+import { PENDING_EXIT } from '../providers/cli-pending';
 import { OFFICIAL_PROVIDER } from '../providers';
 import * as ledger from '../providers/ledger';
 import { JobError, saveJob, type Job, type JobProvider } from './jobs';
+import { beingMade, followLedger, markPending, pendingNext, pendingQuote } from './pending';
 import { adoptLegacyAttempt, ledgerPathOf, recordRun, refusedUncharged, submissionKey } from './retry';
 import { msg } from '../i18n';
 import { errorText } from '../core/error-text';
@@ -22,6 +26,8 @@ export interface JobCall {
   readonly idempotencyKey?: string;
   readonly confirm: boolean;
   readonly acceptUnknownCost: boolean;
+  /** Return while the picture is being made (exit code 4); without it a run waits for the picture. */
+  readonly noWait?: boolean;
 }
 
 const ASPECT = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/;
@@ -65,8 +71,33 @@ const quoteCommand = (job: Job): CliCommand => {
 const generateCommand = (project: Project, job: Job, call: JobCall, idempotencyKey: string | undefined): CliCommand => {
   if (job.status !== 'quoted' || !call.quoteId || call.quoteId !== job.quoteId) throw new JobError(msg('quote this job first; run must use its bound quote id', '请先给这个任务报价；run 必须使用它绑定的报价 id'));
   if (!call.confirm) throw new JobError(msg('explicit fee authorization required', '需要明确的付费授权（--confirm）'));
-  const outDir = project.rt.path.join(project.root, 'production', 'results', job.id);
-  return { name: 'generate', args: { quoteId: call.quoteId, confirm: true, ref: [], refUrl: [], outDir, ...(idempotencyKey ? { idempotencyKey } : {}) } };
+  return { name: 'generate', args: { quoteId: call.quoteId, confirm: true, ref: [], refUrl: [], outDir: resultsDir(project, job), ...(idempotencyKey ? { idempotencyKey } : {}), ...(call.noWait ? { noWait: true } : {}) } };
+};
+
+const resultsDir = (project: Project, job: Job): string => project.rt.path.join(project.root, 'production', 'results', job.id);
+
+/** The answer of a run whose picture is still being made, with the next step said in image commands. */
+const withNext = (project: Project, job: Job, outcome: CliOutcome): CliOutcome =>
+  outcome.code === PENDING_EXIT ? { ...outcome, result: { ...outcome.result, next: pendingNext(project.root, job.id) } } : outcome;
+
+/**
+ * Picks up the generation of `quoteId` that is being made: the provider CLI only reads it (`pickUp` never submits, so
+ * the `confirm` it carries can charge nothing), and the job then follows the ledger.
+ */
+const pickUpJob = async (project: Project, job: Job, path: string, quoteId: string, call: Pick<JobCall, 'config' | 'acceptUnknownCost' | 'noWait'>): Promise<CliOutcome> => {
+  const command: CliCommand = { name: 'generate', args: { quoteId, confirm: true, pickUp: true, ref: [], refUrl: [], outDir: resultsDir(project, job), ...(call.noWait ? { noWait: true } : {}) } };
+  const outcome = await delegate(project, invocation(project, job.provider, call, command));
+  await followLedger(project, job, path, quoteId, outcome);
+  return withNext(project, job, outcome);
+};
+
+/**
+ * `image status` of a job whose picture is being made: one look at it, and the picture saved when it is done. `null`
+ * for any other job (status then only prints the job).
+ */
+export const statusPickUp = async (project: Project, job: Job, path: string, call: Pick<JobCall, 'config' | 'acceptUnknownCost'>): Promise<CliOutcome | null> => {
+  const quoteId = await pendingQuote(project, job, path);
+  return quoteId ? pickUpJob(project, job, path, quoteId, { ...call, noWait: true }) : null;
 };
 
 /** Marks that a submission is about to go out, before it does, so that a crash in between still counts as attempted. */
@@ -130,8 +161,9 @@ const runJob = async (project: Project, job: Job, path: string, call: JobCall): 
   if (outcome.code === 0) {
     Object.assign(job, { status: 'generated', result: outcome.result.materials });
     await saveJob(project.rt, path, job);
-  } else await recordRun(project, job, path, call.quoteId, wasAttempted);
-  return outcome;
+  } else if (outcome.code === PENDING_EXIT && call.quoteId) await markPending(project, job, path, call.quoteId, outcome, wasAttempted);
+  else await recordRun(project, job, path, call.quoteId, wasAttempted);
+  return withNext(project, job, outcome);
 };
 
 /**
@@ -140,9 +172,14 @@ const runJob = async (project: Project, job: Job, path: string, call: JobCall): 
  * if it was charged or its outcome is unknown (retry.ts): one refused before it reached the provider, or refused by the
  * platform without a charge, leaves the job as it was, to be quoted and run again. A second run after a charge or an
  * unknown outcome is refused until the ledger has been read; the one exception is the retry of an ambiguous attempt, which
- * takes that attempt's idempotency key.
+ * takes that attempt's idempotency key. A job whose picture is being made (pending.ts) is picked up by a run and refused
+ * a quote; nothing new is sent for it.
  */
 export const quoteOrRun = async (project: Project, job: Job, path: string, action: 'quote' | 'run', call: JobCall): Promise<CliOutcome> => {
+  // A generation that is being made is picked up first, whatever else was asked: it is never sent again.
+  const making = await pendingQuote(project, job, path);
+  if (making && action === 'quote') throw new JobError(beingMade(project.root, job.id, making, 'quote'));
+  if (making) return pickUpJob(project, job, path, making, call);
   await checkRefsUnchanged(project.rt, job);
   if (job.status === 'completed') throw new JobError(msg('job is complete; reuse its asset', '任务已完成；请复用它的素材'));
   if (job.provider.channel === 'host') throw new JobError(

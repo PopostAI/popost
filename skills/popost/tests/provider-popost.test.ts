@@ -230,3 +230,92 @@ describe('capabilities and generation', () => {
     await expect(p.status('pt-missing')).rejects.toThrow('there is no local task record');
   });
 });
+
+describe('image tasks: a generation sent without waiting', () => {
+  const options = { idempotencyKey: 'skill-task-key-0001', maxCredits: '12', noWait: true };
+
+  it('posts the same body to /images/tasks, keeps a running record, and serves the pictures once a status read finds it done', async () => {
+    const { p, stub, rt } = await provider();
+    const sent = await p.submit('a cat', { aspect: '3:4', model: 'stub-model-a', options });
+    expect(sent).toMatchObject({ status: 'running', model: 'stub-model-a', costCredits: 12, idempotencyKey: 'skill-task-key-0001', serverTaskId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(stub.calls('POST', '/images/tasks')[0]!.json).toEqual({ prompt: 'a cat', n: 1, aspectRatio: '3:4', idempotencyKey: 'skill-task-key-0001', model: 'stub-model-a', maxCredits: 12 });
+    expect(stub.calls('POST', '/images/generations')).toEqual([]);
+    const taskId = sent.taskId as string;
+    const record = JSON.parse(await rt.fs.readText(`/work/tasks/${taskId}.json`));
+    expect(record).toMatchObject({ status: 'running', serverTaskId: sent.serverTaskId, idempotencyKey: 'skill-task-key-0001', credits: 12, images: [] });
+    await expect(p.result(taskId)).rejects.toThrow('is not completed');
+    await expect(p.materialize(taskId, '/work/out')).rejects.toThrow('is not completed');
+    expect(await p.status(taskId)).toMatchObject({ taskId, status: 'completed', images: 1, serverTaskId: sent.serverTaskId });
+    expect(stub.calls('GET', `/images/tasks/${sent.serverTaskId}`)).toHaveLength(1);
+    const [made] = await p.materialize(taskId, '/work/out', 'cat.png');
+    expect(await rt.fs.readFile(String(made!.localPath))).toEqual(stub.files.get('gen-1.png'));
+    // A completed record is answered from the record alone.
+    await p.status(taskId);
+    expect(stub.calls('GET', `/images/tasks/${sent.serverTaskId}`)).toHaveLength(1);
+  });
+
+  it('stores a task that is already done (a replay, a fast one) as completed', async () => {
+    const { p, stub } = await provider();
+    stub.taskReadyAfter = 0;
+    const sent = await p.submit('a cat', { model: 'stub-model-a', options });
+    expect(sent).toMatchObject({ status: 'completed', images: 1 });
+    expect(await p.status(sent.taskId as string)).toMatchObject({ status: 'completed' });
+    expect(stub.calls('GET', `/images/tasks/${sent.serverTaskId}`)).toEqual([]);
+  });
+
+  it('records a failed task with its reason and what it still charged', async () => {
+    const { p, stub } = await provider();
+    stub.taskFailWith = { code: 'CONTENT_REJECTED', message: 'flagged' };
+    const sent = await p.submit('a cat', { model: 'stub-model-a', options });
+    expect(await p.status(sent.taskId as string)).toMatchObject({ status: 'failed', credits: 0, failure: { code: 'CONTENT_REJECTED', message: 'flagged' } });
+    await expect(p.materialize(sent.taskId as string, '/work/out')).rejects.toThrow('is not completed');
+  });
+
+  it('fetches fresh links when the saved ones no longer download', async () => {
+    const { p, stub } = await provider();
+    stub.taskLink = 'gone.png';
+    const sent = await p.submit('a cat', { model: 'stub-model-a', options });
+    await p.status(sent.taskId as string);
+    stub.taskLink = 'gen-2.png';
+    const [made] = await p.materialize(sent.taskId as string, '/work/out');
+    expect(String(made!.url)).toMatch(/\/files\/gen-2\.png$/);
+    expect(stub.calls('GET', `/images/tasks/${sent.serverTaskId}`)).toHaveLength(2);
+  });
+
+  it('falls back to the synchronous call on a server without the endpoint, with the same body and key, and says so', async () => {
+    const { p, stub, rt } = await provider();
+    stub.imageTasksOn = false;
+    const sent = await p.submit('a cat', { model: 'stub-model-a', options });
+    expect(sent).toMatchObject({ status: 'completed', costCredits: 12 });
+    expect(stub.calls('POST', '/images/generations')[0]!.json).toEqual(stub.calls('POST', '/images/tasks')[0]!.json);
+    expect(rt.err.join('')).toContain('no image task endpoint');
+    expect(await rt.fs.readdir('/work/tasks')).toHaveLength(2); // the record and the folder of the synchronous answer
+  });
+
+  it('is ambiguous when the answer is lost and never falls back then; a refusal is a refusal', async () => {
+    const { p, stub } = await provider();
+    for (const reply of [[200, '{oops'], [502, '<html>bad gateway</html>'], err(504, 'TIMEOUT'), [200, { success: true, data: { nothing: true }, error: null }]] as const) {
+      stub.set('POST', '/images/tasks', reply);
+      const error = await failure(() => p.submit('a cat', { model: 'stub-model-a', options }));
+      expect(error, String(reply[0])).toBeInstanceOf(AmbiguousSubmitError);
+      expect(error.message).toContain('skill-task-key-0001');
+    }
+    stub.set('POST', '/images/tasks', err(402, 'INSUFFICIENT_CREDITS', 'no', { required: 12, balance: 3 }));
+    const refusal = (await failure(() => p.submit('a cat', { model: 'stub-model-a', options }))) as PopostApiError;
+    expect([refusal.code, refusal instanceof AmbiguousSubmitError]).toEqual(['INSUFFICIENT_CREDITS', false]);
+    expect(stub.calls('POST', '/images/generations')).toEqual([]);
+  });
+
+  it('shows the task endpoint in a dry run, and the mock makes a task that is done once it is looked at', async () => {
+    const { rt } = await provider();
+    const dry = new PopostProvider(rt, { config: { baseUrl: BASE_URL }, dryRun: true });
+    const plan = await dry.submit('a cat', { model: 'stub-model-a', options });
+    expect((plan.request as { url: string }).url).toBe(`${BASE_URL}/images/tasks`);
+    const mock = new PopostProvider(rt, { mock: true, mockDir: '/work/mock' });
+    await rt.fs.mkdir('/work/mock');
+    const sent = await mock.submit('a cat', { options });
+    expect(sent).toMatchObject({ status: 'running', mock: true });
+    expect(await mock.status(sent.taskId as string)).toMatchObject({ status: 'completed' });
+    expect(await mock.materialize(sent.taskId as string, '/work/mock-out')).toHaveLength(1);
+  });
+});

@@ -18,6 +18,7 @@ const skipReason = (job: Job): string | null => {
   const state = jobState(job);
   if (state === 'completed') return msg('complete', '已完成');
   if (job.status === 'generated') return msg('already generated', '已生成');
+  if (job.pending) return msg('being made on popost.ai; image run --all-quoted or image status picks it up', '正在 popost.ai 生成；用 image run --all-quoted 或 image status 取图');
   if (state === 'submitted')
     return msg('already submitted (outcome unknown or charged); retry only by naming it with --id', '已提交（结果不明或已扣费）；只能用 --id 点名重试');
   return null;

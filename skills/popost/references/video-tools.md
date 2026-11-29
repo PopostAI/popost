@@ -256,17 +256,18 @@ by id is fetched at render. Nothing is paid. How to choose, place and level them
 ## Generated clips
 
 `popost video materials requests.json --out project --template template --confirm --max-credits <left>` makes the clips and
-pictures of a list through the generator (`POPOST_GEN_CMD`); `--check` only reads the list. The clips are sent all at
-once and made on popost.ai at the same time (a clip that starts from another, or takes a frame of the anchor clip, is
-sent once that one is there); without `--no-wait` the command waits until they are all there.
+pictures of a list through the generator (`POPOST_GEN_CMD`); `--check` only reads the list. The clips and pictures are
+sent all at once and made on popost.ai at the same time (a clip that starts from another, or takes a frame of the anchor
+clip, is sent once that one is there); without `--no-wait` the command waits until they are all there.
 
-**Do not wait for generation.** A clip takes minutes, the music about one. Right after the user agreed to the plan
-and its price, send the clips with `--no-wait` and the music with `music make ... --no-wait`, then do the steps that
+**Do not wait for generation.** A clip takes minutes, a picture or the music about one. Right after the user agreed to
+the plan and its price, send the clips and pictures with `--no-wait` and the music with `music make ... --no-wait`, then do the steps that
 do not need them (scenes, captions, the voice-over, the timeline with the clips' places). `--no-wait` returns at once
 with `pending` (the files being made, paid for when sent) and `queued` (the files sent once what they start from is
 there). Run the same command again (with the same options) before the clips are placed or rendered: it picks up what is
-ready, sends what was queued, and says what is still being made; nothing is paid twice. Pictures are made while the
-command runs (about a minute each).
+ready, sends what was queued, and says what is still being made; nothing is paid twice. `pending` lists the pictures
+with the clips. Leave out `--no-wait` only when the list is one picture the next step needs and there is nothing else to
+do meanwhile.
 `--template` gives the lines people say their times (below) and holds the list to the template's on-camera beats. A file
 that exists is never made again, so running it twice costs once, and what each file shows goes to
 `project/materials.json`. Paid generation follows the money rule ("Paying for popost.ai") and the agreed clips ("The
@@ -395,6 +396,7 @@ are read-only access/preparation; paid submissions still follow the shared autho
 | `POPOST_IMAGE_MODEL` | the model of a picture (`popost provider cli models` lists them) | the platform's default |
 | `POPOST_GEN_MAX_CREDITS` | older form of a ceiling for one call; `--confirm --max-credits N` is the one to use | every call asks first |
 | `POPOST_GEN_WAIT_MIN` | the minutes a clip is waited for | 30 |
+| `POPOST_GEN_NO_WAIT` | `1`: a clip or picture that is not done once it is sent is answered `{"pending": {...}}` with exit code 4 (as `--no-wait`; `materials` sets it); the same call later downloads it, not paid twice | the call waits for the file |
 
 The request never chooses the model, the resolution or the budget. Its `"aspect"` goes to the model as it is (some
 models take `"adaptive"`; `--models` lists each model's ratios), and a clip without `"seconds"` is 5 seconds long.

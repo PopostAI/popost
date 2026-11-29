@@ -88,6 +88,19 @@ export interface StubDeck {
 
 const b64urlSha = (text: string): string => createHash('sha256').update(text, 'utf8').digest('base64url');
 
+/** An image task of the stub (POST /images/tasks): charged when it starts, refunded when it fails unless `held`. */
+export interface StubImageTask {
+  readonly id: string;
+  readonly key: string;
+  readonly model: string;
+  readonly n: number;
+  readonly credits: number;
+  state: 'running' | 'succeeded' | 'failed';
+  reads: number;
+  chargedCredits: number;
+  failure: { code: string; message: string } | null;
+}
+
 export class PopostStub {
   readonly requests: Recorded[] = [];
   /** Cloud save: decks by project id, the pictures whose bytes arrived, and the upload credentials a login issued. */
@@ -107,6 +120,15 @@ export class PopostStub {
     { id: 'stub-model-b', name: 'Stub model B', kind: 'image', creditsPerImage: 20, maxReferenceImages: 0 },
   ];
   inlinePng = tinyPng([0, 160, 90]);
+  /** POST /images/tasks and GET /images/tasks/{id}; false: a server from before them (a 404 page). */
+  imageTasksOn = true;
+  readonly imageTasks = new Map<string, StubImageTask>();
+  /** The GET that finishes a running task (1: the first read); 0: a task is done when it is created. */
+  taskReadyAfter = 1;
+  /** Tasks that finish from now on fail with this; refunded unless `held`. */
+  taskFailWith: { code: string; message: string; held?: boolean } | null = null;
+  /** The file a finished task's picture link points at (under /files/). */
+  taskLink = 'gen-1.png';
 
   /** `path` is inside the API (`/images/quote`); the override applies to that method + path. */
   set(method: string, path: string, handler: Handler): void {
@@ -161,6 +183,11 @@ export class PopostStub {
     if (m === 'GET' && p === `${API}/models`) return ok({ models: this.models });
     if (m === 'POST' && p === `${API}/images/quote`) return this.quote(req.json ?? {});
     if (m === 'POST' && p === `${API}/images/generations`) return this.generate(req.json ?? {});
+    if (p === `${API}/images/tasks` || p.startsWith(`${API}/images/tasks/`)) {
+      if (!this.imageTasksOn) return [404, '<!DOCTYPE html><title>404: This page could not be found</title>', {}];
+      if (m === 'POST' && p === `${API}/images/tasks`) return this.startImageTask(req.json ?? {});
+      if (m === 'GET') return this.readImageTask(decodeURIComponent(p.slice(`${API}/images/tasks/`.length)));
+    }
     if (m === 'POST' && p === `${API}/uploads`) return this.uploadTicket(req.json ?? {});
     if (m === 'POST' && p === `${API}/projects/sync`) return this.syncProject(req);
     if (m === 'PUT' && p.startsWith('/storage/')) {
@@ -252,6 +279,53 @@ export class PopostStub {
     );
     this.balance -= total;
     return ok({ provider: 'SomeUpstreamVendor', model: model.id, images, usage: { credits: total }, balance: this.balance });
+  }
+
+  private taskView(task: StubImageTask): Record<string, Json> {
+    const images = task.state === 'succeeded' ? Array.from({ length: task.n }, () => ({ url: `${ORIGIN}/files/${this.taskLink}`, mimeType: 'image/png', width: 2, height: 2 })) : [];
+    return { id: task.id, state: task.state, model: task.model, images, chargedCredits: task.chargedCredits, failure: task.failure, balance: this.balance };
+  }
+
+  /** As the platform: one key is one task (a retry answers it, a refunded failure that may be retried starts again). */
+  private startImageTask(body: Record<string, Json>): Reply {
+    if (typeof body.idempotencyKey !== 'string' || !body.idempotencyKey) return err(400, 'INVALID_REQUEST', 'idempotencyKey is required', { issues: [{ path: ['idempotencyKey'], message: 'required' }] });
+    const known = [...this.imageTasks.values()].find((t) => t.key === body.idempotencyKey);
+    if (known && known.state === 'failed' && (known.chargedCredits > 0 || known.failure?.code === 'CONTENT_REJECTED')) return err(422, known.failure?.code ?? 'GENERATION_FAILED', known.failure?.message);
+    if (known && known.state !== 'failed') return ok(this.taskView(known));
+    if (known) this.imageTasks.delete(known.id);
+    const model = this.modelFor(body.model)!;
+    const n = Number(body.n || 1);
+    const total = model.creditsPerImage * n;
+    if (body.maxCredits !== undefined && body.maxCredits !== null && total > body.maxCredits)
+      return err(409, 'CREDIT_LIMIT_EXCEEDED', 'over limit', { required: total, balance: this.balance, maxCredits: body.maxCredits });
+    if (this.balance < total) return err(402, 'INSUFFICIENT_CREDITS', 'not enough', { required: total, balance: this.balance });
+    this.balance -= total;
+    const id = `00000000-0000-4000-8000-${String(this.calls('POST', '/images/tasks').length).padStart(12, '0')}`;
+    const task: StubImageTask = { id, key: body.idempotencyKey, model: model.id, n, credits: total, state: 'running', reads: 0, chargedCredits: total, failure: null };
+    this.imageTasks.set(id, task);
+    if (this.taskReadyAfter === 0) this.finishTask(task);
+    return ok(this.taskView(task));
+  }
+
+  private finishTask(task: StubImageTask): void {
+    const fail = this.taskFailWith;
+    if (!fail) {
+      task.state = 'succeeded';
+      return;
+    }
+    Object.assign(task, { state: 'failed', failure: { code: fail.code, message: fail.message } });
+    if (!fail.held) {
+      this.balance += task.credits;
+      task.chargedCredits = 0;
+    }
+  }
+
+  private readImageTask(id: string): Reply {
+    const task = this.imageTasks.get(id);
+    if (!task) return err(404, 'NOT_FOUND', 'no such task');
+    task.reads += 1;
+    if (task.state === 'running' && task.reads >= this.taskReadyAfter) this.finishTask(task);
+    return ok(this.taskView(task));
   }
 
   private uploadTicket(body: Record<string, Json>): Reply {

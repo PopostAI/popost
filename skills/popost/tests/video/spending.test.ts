@@ -263,3 +263,29 @@ describe('the budget kept by what popost.ai counts', () => {
     expect(api.balance).toBe(500 - 52);
   });
 });
+
+describe('popost video materials with a picture in the list', () => {
+  it('sends the picture with the clips and returns (--no-wait: pending), then picks both up, the picture paid once', async () => {
+    const { rt, stub, api } = await setup();
+    stub.taskReadyAfter = 2;
+    await list(rt, [TWO[0]!, { file: 'assets/logo.png', prompt: 'a red logo on white' }]);
+    const sent = await materials(rt, '--confirm', '--max-credits', '100', '--no-wait');
+    expect(sent.code, JSON.stringify(sent.data)).toBe(0);
+    expect(sent.data).toMatchObject({
+      made: 0, chargedCredits: 25 + 12,
+      pending: [{ file: 'assets/a.mp4', task: 'vt_1' }, { file: 'assets/logo.png', task: expect.stringMatching(/^[0-9a-f-]{36}$/) }],
+      next: expect.stringContaining('a picture takes about a minute'),
+    });
+    expect(sent.data.materials.map((m: Json) => [m.file, m.kind, m.pending === true, m.chargedCredits])).toEqual([['assets/a.mp4', 'video', true, 25], ['assets/logo.png', 'image', true, 12]]);
+    expect(await rt.fs.stat(PROJECT + '/assets/logo.png')).toBeNull();
+    // Without --no-wait the same command waits for both: nothing is sent or charged again.
+    const picked = await materials(rt, '--confirm', '--max-credits', String(100 - 37));
+    expect(picked.code, JSON.stringify(picked.data)).toBe(0);
+    expect(picked.data).toMatchObject({ made: 2, chargedCredits: 0 });
+    expect(picked.data.pending).toBeUndefined();
+    expect(await rt.fs.readFile(PROJECT + '/assets/logo.png')).toEqual(stub.files.get('gen-1.png'));
+    expect([stub.calls('POST', '/images/tasks').length, stub.calls('POST', '/images/generations').length, stub.calls('POST', '/videos/generations').length]).toEqual([1, 0, 1]);
+    expect([stub.balance, api.balance]).toEqual([500 - 12, 500 - 25]);
+    expect(JSON.parse(await rt.fs.readText(PROJECT + '/materials.json'))).toMatchObject({ 'assets/logo.png': 'a red logo on white' });
+  });
+});

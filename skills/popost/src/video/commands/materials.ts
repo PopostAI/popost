@@ -78,18 +78,27 @@ const payingPending = (generator: Generator, wallet: Wallet | undefined): Genera
     }),
 });
 
-/** How often the clips being made are looked at again while materials waits for them. */
+/** How often the files being made are looked at again while materials waits for them. */
 const LOOK_AGAIN_MS = 15_000;
 /** How long materials waits for clips without --no-wait (POPOST_GEN_WAIT_MIN, as the generator). */
 const waitLimitMs = (rt: Runtime): number => (Number(rt.env.POPOST_GEN_WAIT_MIN) > 0 ? Number(rt.env.POPOST_GEN_WAIT_MIN) : 30) * 60_000;
 
 const PENDING_NEXT =
-  'The clips are being made on popost.ai, all at once (a few minutes each) and paid for. Go on with the steps that do not need them (scenes, captions, the voice-over, the music, the timeline with the clips\' places), then run this same command again to pick them up before they are placed or rendered: nothing is paid twice. Clips queued after another are sent once that one is there.';
+  'The files in "pending" are being made on popost.ai, all at once (a picture takes about a minute, a clip a few minutes) and are paid for. Go on with the steps that do not need them (scenes, captions, the voice-over, the music, the timeline with the clips\' places), then run this same command again to pick them up before they are placed or rendered: nothing is paid twice. Clips queued after another are sent once that one is there.';
+
+/** "2 clips and 1 picture": what is being made, by kind. */
+const beingMade = (pending: readonly MadeMaterial[]): string => {
+  const count = (kind: string, word: string): string[] => {
+    const n = pending.filter((m) => m.kind === kind).length;
+    return n ? [n + ' ' + word + (n === 1 ? '' : 's')] : [];
+  };
+  return [...count('video', 'clip'), ...count('image', 'picture')].join(' and ');
+};
 
 /**
- * Runs the list once (submitOnly: every clip that can be sent is sent, none is waited for) or, without noWait, again
- * every LOOK_AGAIN_MS until no clip is being made, so that the clips are made at the same time, not one after another.
- * What the runs made and charged is added up.
+ * Runs the list once (submitOnly: every clip and picture that can be sent is sent, none is waited for) or, without
+ * noWait, again every LOOK_AGAIN_MS until nothing is being made, so that the files are made at the same time, not one
+ * after another. What the runs made and charged is added up.
  */
 const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait: boolean): Promise<MaterialsReport> => {
   let r = await once();
@@ -97,8 +106,8 @@ const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait
   let charged = r.chargedCredits;
   const deadline = rt.now().getTime() + waitLimitMs(rt);
   while (!noWait && r.materials.some((m) => m.pending || m.queued) && rt.now().getTime() < deadline) {
-    const [making, queued] = [r.materials.filter((m) => m.pending).length, r.materials.filter((m) => m.queued).length];
-    rt.stderr(making + ' clip' + (making === 1 ? '' : 's') + ' being made on popost.ai' + (queued ? ', ' + queued + ' queued after them' : '') + '\n');
+    const queued = r.materials.filter((m) => m.queued).length;
+    rt.stderr(beingMade(r.materials.filter((m) => m.pending)) + ' being made on popost.ai' + (queued ? ', ' + queued + ' queued after them' : '') + '\n');
     await sleep(rt, LOOK_AGAIN_MS);
     r = await once();
     for (const m of r.materials) if (m.made) made.add(m.file);
@@ -139,7 +148,7 @@ export const materials = command(
       { flag: '--character', metavar: 'ID', help: 'a character of your popost.ai character library as the anchor: its picture is downloaded into the project and every clip keeps that person' },
       ...CREDIT_OPTIONS,
       { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'apply user authorization to this exact clip outside the recorded plan (key from confirm.clip); reuse existing scope/account/budget and repair coverage when valid, otherwise obtain authorization first; repeat only for covered keys' },
-      { flag: '--no-wait', kind: 'flag', help: 'send every clip that can be sent and return at once: they are made on popost.ai at the same time while you do the other steps; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
+      { flag: '--no-wait', kind: 'flag', help: 'send every clip and picture that can be sent and return at once: they are made on popost.ai at the same time while you do the other steps; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
     ],
   },
   async (args, rt) => {

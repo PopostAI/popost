@@ -12,6 +12,10 @@
  * Independent jobs go together: `quote --id a,b,c` (or `--all`) prices several, `run --quote-id q1,q2,q3` (or
  * `--all-quoted`) runs several side by side, at most four at a time. Each is the single command it would have been, and
  * the answer is one document with a result per job (images/batch-quote.ts, batch-run.ts).
+ *
+ * `run --no-wait` returns while popost.ai makes the picture: exit code 4 and `pending`. The same run later, or `status`
+ * of the job, picks it up (never sends it again): a run without --no-wait waits for it, status looks once
+ * (images/pending.ts).
  */
 import type { CommandSpec, ParsedArgs } from '../args';
 import { withProviderArgs } from '../providers/cli-args';
@@ -25,7 +29,7 @@ import { editFile } from '../images/edit';
 import { describeFile } from '../images/info';
 import { isOsError, JobError } from '../images/jobs';
 import { prepareJob } from '../images/prepare';
-import { completeJob, quoteOrRun } from '../images/run';
+import { completeJob, quoteOrRun, statusPickUp } from '../images/run';
 import { resolveJob } from '../images/single-job';
 import { failureText, isExpectedFailure } from '../workflow/errors';
 import { msg } from '../i18n';
@@ -74,7 +78,15 @@ const spec = (): CommandSpec => ({
     { flag: '--aspect' },
     { flag: '--accept-unknown-cost', kind: 'flag' },
     { flag: '--all', kind: 'flag', help: msg('quote: every prepared job that has no result and was not submitted', 'quote：所有已准备、没有结果且未提交过的任务') },
-    { flag: '--all-quoted', kind: 'flag', help: msg('run: every quote that has not been run yet', 'run：所有还没运行的报价') },
+    { flag: '--all-quoted', kind: 'flag', help: msg('run: every quote that has not been run yet, and the jobs being made', 'run：所有还没运行的报价，以及正在生成的任务') },
+    {
+      flag: '--no-wait',
+      kind: 'flag',
+      help: msg(
+        'run: send it and return while popost.ai makes the picture (exit code 4, "pending"); image run again (waits) or image status (one look) picks it up, never charged twice',
+        'run：发送后立即返回，图片在 popost.ai 生成（退出码 4，"pending"）；之后 image run（等出图）或 image status（看一眼）取图，不会重复扣费',
+      ),
+    },
     {
       flag: '--concurrency',
       kind: 'int',
@@ -157,7 +169,7 @@ const callOf = (a: ParsedArgs): BatchCall => {
         `--concurrency 必须是 1 到 ${MAX_CONCURRENCY}：平台允许每个用户同时进行 ${MAX_CONCURRENCY} 个生成`,
       ),
     );
-  return { config: a.string('config'), acceptUnknownCost: a.flag('accept-unknown-cost'), concurrency };
+  return { config: a.string('config'), acceptUnknownCost: a.flag('accept-unknown-cost'), concurrency, ...(a.flag('no-wait') ? { noWait: true } : {}) };
 };
 
 const actOnBatch = async (rt: Runtime, project: Project, a: ParsedArgs, batch: Batch): Promise<number> => {
@@ -254,17 +266,25 @@ const editMain: CommandMain = (argv, rt) =>
 
 const act = async (rt: Runtime, project: Project, a: ParsedArgs): Promise<number> => {
   const action = a.req('action');
+  if (a.flag('no-wait') && action !== 'run') throw new JobError(msg('--no-wait applies to run only', '--no-wait 只用于 run'));
   const batch = batchOf(a);
   if (batch) return actOnBatch(rt, project, a, batch);
   if (action === 'prepare') return prepare(rt, project, a);
   const { path, job } = await resolveJob(project, { action, id: a.string('id'), quoteId: a.string('quote-id') });
   if (action === 'quote' || action === 'run') {
-    const outcome = await quoteOrRun(project, job, path, action, { config: a.string('config'), quoteId: a.string('quote-id'), idempotencyKey: a.string('idempotency-key'), confirm: a.flag('confirm'), acceptUnknownCost: a.flag('accept-unknown-cost') });
+    const outcome = await quoteOrRun(project, job, path, action, { config: a.string('config'), quoteId: a.string('quote-id'), idempotencyKey: a.string('idempotency-key'), confirm: a.flag('confirm'), acceptUnknownCost: a.flag('accept-unknown-cost'), ...(a.flag('no-wait') ? { noWait: true } : {}) });
     printJson(rt, outcome.result, true);
     return outcome.code;
   }
   if (action === 'complete') await completeJob(project, job, path, { file: a.string('file'), tool: a.string('tool'), note: a.string('note') });
-  printJson(rt, { ok: true, jobFile: path, job, executor: job.provider.channel === 'host' ? 'agent-host-tool' : 'provider-cli' }, true);
+  const executor = job.provider.channel === 'host' ? 'agent-host-tool' : 'provider-cli';
+  // status of a job whose picture is being made looks at it once, and saves the picture when it is done.
+  const picked = action === 'status' ? await statusPickUp(project, job, path, { config: a.string('config'), acceptUnknownCost: a.flag('accept-unknown-cost') }) : null;
+  if (picked) {
+    printJson(rt, { ...picked.result, jobFile: path, job, executor }, true);
+    return picked.code;
+  }
+  printJson(rt, { ok: true, jobFile: path, job, executor }, true);
   return 0;
 };
 

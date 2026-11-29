@@ -267,7 +267,7 @@ describe('popost video generate image', () => {
     const r = await generate(rt, 'image', await request(rt, { prompt: 'a red logo', aspect: '1:1', model: 'stub-model-a' }), '/work/logo.png');
     expect(r.stderr).toBe('');
     expect(r.code).toBe(0);
-    expect(r.data).toEqual({ credits: 20, chargedCredits: 20 });
+    expect(r.data).toEqual({ credits: 20, chargedCredits: 20, key: expect.stringMatching(/^image-[0-9a-f]{64}$/) });
     expect(stub.calls('POST', '/images/quote')[0]?.json).toMatchObject({ model: 'stub-model-b', n: 1, aspectRatio: '1:1' });
     expect(stub.calls('POST', '/images/generations')[0]?.json).toMatchObject({ model: 'stub-model-b', prompt: 'a red logo', maxCredits: 20, idempotencyKey: expect.stringMatching(/^image-[0-9a-f]{64}$/) });
     expect(await rt.fs.readFile('/work/logo.png')).toEqual(stub.inlinePng);
@@ -280,6 +280,63 @@ describe('popost video generate image', () => {
     expect(r.code).toBe(3);
     expect(r.data).toEqual({ confirm: { credits: 12, model: 'stub-model-a', aspectRatio: '1:1', balance: 500 } });
     expect(stub.calls('POST', '/images/generations')).toHaveLength(0);
+  });
+
+  it('with --no-wait sends the picture and returns (exit code 4, pending); the same command later waits for it and downloads it, paid once', async () => {
+    const { rt, stub, waited } = await scene({ POPOST_GEN_MAX_CREDITS: '30' });
+    stub.taskReadyAfter = 3;
+    const req = await request(rt, { prompt: 'a red logo', aspect: '1:1' });
+    const first = await generate(rt, 'image', req, '/work/logo.png', '--no-wait');
+    expect(first.code).toBe(4);
+    const task = stub.calls('POST', '/images/tasks')[0]?.json;
+    expect(task).toMatchObject({ prompt: 'a red logo', maxCredits: 12, idempotencyKey: expect.stringMatching(/^image-[0-9a-f]{64}$/) });
+    expect(first.data).toEqual({ pending: { task: expect.stringMatching(/^[0-9a-f-]{36}$/), state: 'running', chargedCredits: 12 } });
+    expect(oneLine(first.stderr)).toContain('Run the same command again later');
+    expect(await rt.fs.stat('/work/logo.png')).toBeNull();
+    // POPOST_GEN_NO_WAIT=1 is the same as --no-wait: one look, still being made, nothing new is sent or charged.
+    const again = await generate({ ...rt, env: { ...rt.env, POPOST_GEN_NO_WAIT: '1' } }, 'image', req, '/work/logo.png');
+    expect([again.code, again.data]).toEqual([4, { pending: { task: first.data.pending.task, state: 'running', chargedCredits: 0 } }]);
+    // Without it the command waits for the picture.
+    const done = await generate(rt, 'image', req, '/work/logo.png');
+    expect(done.code).toBe(0);
+    expect(done.data).toEqual({ credits: 12, chargedCredits: 0, key: task?.idempotencyKey });
+    expect(waited).toEqual([5000]);
+    expect(await rt.fs.readFile('/work/logo.png')).toEqual(stub.files.get('gen-1.png'));
+    expect([stub.calls('POST', '/images/tasks').length, stub.calls('POST', '/images/quote').length, stub.calls('POST', '/images/generations').length]).toEqual([1, 1, 0]);
+    expect(stub.balance).toBe(500 - 12);
+    // Asked again (the file was removed): the same picture again, not paid again.
+    await rt.fs.rm('/work/logo.png');
+    expect((await generate(rt, 'image', req, '/work/logo.png', '--no-wait')).data).toMatchObject({ chargedCredits: 0 });
+    expect(stub.calls('POST', '/images/tasks')).toHaveLength(1);
+  });
+
+  it('reports a picture task that failed once; the next call sends the request again under the same key', async () => {
+    const { rt, stub } = await scene({ POPOST_GEN_MAX_CREDITS: '30' });
+    stub.taskFailWith = { code: 'UPSTREAM_ERROR', message: 'upstream down' };
+    const req = await request(rt, { prompt: 'a red logo' });
+    expect((await generate(rt, 'image', req, '/work/logo.png', '--no-wait')).code).toBe(4);
+    const told = await generate(rt, 'image', req, '/work/logo.png', '--no-wait');
+    expect(told.code).toBe(1);
+    expect(oneLine(told.stderr)).toMatch(/The picture could not be made: .*\[UPSTREAM_ERROR\]; its credits were refunded, nothing was charged\. Running the command again/);
+    expect(stub.balance).toBe(500);
+    stub.taskFailWith = null;
+    const retried = await generate(rt, 'image', req, '/work/logo.png', '--no-wait');
+    expect(retried.code).toBe(4);
+    expect(retried.data.pending.chargedCredits).toBe(12);
+    const keys = stub.calls('POST', '/images/tasks').map((c) => c.json?.idempotencyKey);
+    expect(keys).toEqual([keys[0], keys[0]]);
+    expect((await generate(rt, 'image', req, '/work/logo.png')).code).toBe(0);
+    expect(stub.balance).toBe(500 - 12);
+  });
+
+  it('makes the picture with the synchronous call where the platform has no task endpoint yet, and says so', async () => {
+    const { rt, stub } = await scene({ POPOST_GEN_MAX_CREDITS: '30' });
+    stub.imageTasksOn = false;
+    const r = await generate(rt, 'image', await request(rt, { prompt: 'a red logo' }), '/work/logo.png', '--no-wait');
+    expect(r.code).toBe(0);
+    expect(r.data).toMatchObject({ credits: 12, chargedCredits: 12 });
+    expect(oneLine(r.stderr)).toContain('no image task endpoint');
+    expect(stub.calls('POST', '/images/generations')[0]?.json?.idempotencyKey).toBe(stub.calls('POST', '/images/tasks')[0]?.json?.idempotencyKey);
   });
 
   it('keeps the picture as it was made where nothing can convert it', async () => {

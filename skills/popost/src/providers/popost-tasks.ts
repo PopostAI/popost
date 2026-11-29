@@ -1,9 +1,12 @@
 /**
  * Local task records of the popost channel and its offline mock (the storage half of providers/popost.py).
  *
- * The platform's generation endpoint is synchronous, so a "task" is the saved answer: `<tasks>/<taskId>.json` plus the
- * inline images in `<tasks>/<taskId>/`. `status`, `result` and `download` only read these; nothing is regenerated.
- * Nothing is ever written into the package: the mock keeps its mutable state in the caller's directory.
+ * A "task" is the saved answer: `<tasks>/<taskId>.json` plus the inline images in `<tasks>/<taskId>/`. A synchronous
+ * generation is saved `completed` at once. One sent without waiting (the image task endpoint, popost-async.ts) is saved
+ * `running` with the platform's task id (`serverTaskId`) until a status read finds it done: then it holds the pictures
+ * (`completed`) or the failure (`failed`, with what it still charged). `result` and `download` only read these records;
+ * nothing is regenerated. Nothing is ever written into the package: the mock keeps its mutable state in the caller's
+ * directory.
  */
 import { createHash } from 'node:crypto';
 import type { Runtime } from '../runtime';
@@ -13,6 +16,7 @@ import { msg } from '../i18n';
 import { downloadResult, EXTENSIONS, sniffImageMime } from './api';
 import { isInt, isNumber, isRecord, type JsonRecord } from './base';
 import { AmbiguousSubmitError, ImageProviderError } from './errors';
+import type { ImageTask } from './popost-async';
 import { stampWithOffset } from './time';
 
 const TASK_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -41,7 +45,7 @@ export class TaskStore {
   ) {}
 
   recordPath = (taskId: string): string => this.rt.path.join(this.dir(), `${taskId}.json`);
-  private taskRoot = (taskId: string): string => this.rt.path.join(this.dir(), taskId);
+  taskRoot = (taskId: string): string => this.rt.path.join(this.dir(), taskId);
 
   /** Creates the task folder before the paid request goes out, so a result that cannot be saved is known in advance. */
   async prepare(taskId: string): Promise<string> {
@@ -59,8 +63,11 @@ export class TaskStore {
     return root;
   }
 
-  /** Saves the platform's answer. A usable image list is required; without one the outcome is unknown, not "free". */
-  async store(taskId: string, root: string, data: unknown, model: string | null, aspect: string, count: number, idem: string): Promise<TaskRecord> {
+  /**
+   * Saves the platform's answer. A usable image list is required; without one the outcome is unknown, not "free".
+   * `extra` keeps what an earlier record of the same task said (the platform's task id, when it was sent).
+   */
+  async store(taskId: string, root: string, data: unknown, model: string | null, aspect: string, count: number, idem: string, extra: JsonRecord = {}): Promise<TaskRecord> {
     const hint = msg(
       `It may have been charged; idempotency key ${idem}. Check the generation history on popost.ai before any retry`,
       `可能已扣费；幂等键 ${idem}，重试前先核对 popost.ai 生成记录`,
@@ -89,10 +96,39 @@ export class TaskStore {
       credits: isNumber(usage.credits) ? usage.credits : null,
       balance: isNumber(data.balance) ? data.balance : null,
       revisedPrompt: typeof data.revisedPrompt === 'string' ? data.revisedPrompt : null,
+      ...extra,
       images,
     };
     await writeAtomic(this.rt, this.recordPath(taskId), JSON.stringify(record, null, 1));
     return record;
+  }
+
+  /** A generation sent without waiting that is still being made: what is needed to read it again, and what it charged. */
+  async storePending(taskId: string, task: ImageTask, model: string | null, aspect: string, count: number, idem: string): Promise<TaskRecord> {
+    const record: TaskRecord = {
+      schema: 'popost-task.v1',
+      taskId,
+      provider: 'popost',
+      status: 'running',
+      serverTaskId: task.id,
+      model: (task.model || model) ?? undefined,
+      aspect,
+      count,
+      idempotencyKey: idem,
+      createdAt: stampWithOffset(this.rt.now()),
+      credits: task.chargedCredits,
+      balance: task.balance,
+      images: [],
+    };
+    await writeAtomic(this.rt, this.recordPath(taskId), JSON.stringify(record, null, 1));
+    return record;
+  }
+
+  /** A task the platform says failed: its reason and what it still charged (0 once refunded). */
+  async storeFailed(record: TaskRecord, task: ImageTask): Promise<TaskRecord> {
+    const failed: TaskRecord = { ...record, status: 'failed', serverTaskId: task.id, credits: task.chargedCredits ?? 0, failure: task.failure ?? { code: 'GENERATION_FAILED', message: '' }, images: [] };
+    await writeAtomic(this.rt, this.recordPath(record.taskId), JSON.stringify(failed, null, 1));
+    return failed;
   }
 
   private async storeImage(root: string, index: number, img: JsonRecord): Promise<StoredImage | null> {
@@ -116,8 +152,8 @@ export class TaskStore {
     if (!(await this.rt.fs.stat(path))?.isFile)
       throw new ImageProviderError(
         msg(
-          `there is no local task record ${taskId} (popost generates synchronously and keeps its records in ${this.dir()}; point --task-dir/--quote-dir at the folders used when generating)`,
-          `本地没有任务记录 ${taskId}（popost 生图为同步接口，记录在 ${this.dir()}；用 --task-dir/--quote-dir 指向生成时的目录）`,
+          `there is no local task record ${taskId} (popost keeps its records in ${this.dir()}; point --task-dir/--quote-dir at the folders used when generating)`,
+          `本地没有任务记录 ${taskId}（popost 的任务记录在 ${this.dir()}；用 --task-dir/--quote-dir 指向生成时的目录）`,
         ),
       );
     return JSON.parse(await this.rt.fs.readText(path)) as TaskRecord;
@@ -125,11 +161,14 @@ export class TaskStore {
 
   async status(taskId: string): Promise<JsonRecord> {
     const rec = await this.load(taskId);
-    return { taskId, status: rec.status, model: rec.model, images: (rec.images ?? []).length, createdAt: rec.createdAt, credits: rec.credits, idempotencyKey: rec.idempotencyKey };
+    const more = { ...(rec.serverTaskId ? { serverTaskId: rec.serverTaskId } : {}), ...(rec.failure ? { failure: rec.failure } : {}) };
+    return { taskId, status: rec.status, model: rec.model, images: (rec.images ?? []).length, createdAt: rec.createdAt, credits: rec.credits, idempotencyKey: rec.idempotencyKey, ...more };
   }
 
   async result(taskId: string): Promise<string[]> {
     const rec = await this.load(taskId);
+    if (rec.status !== 'completed')
+      throw new ImageProviderError(msg(`task ${taskId} is not completed (status: ${String(rec.status)})`, `任务 ${taskId} 未 completed（当前 ${String(rec.status)}）`));
     const root = this.taskRoot(taskId);
     return (rec.images ?? []).map((i) => (i.file ? this.rt.path.join(root, i.file) : (i.url as string)));
   }
@@ -175,7 +214,10 @@ export class TaskStore {
   }
 }
 
-/** The offline mock of the popost channel: a model list from the fixtures, synchronous fake tasks, no network or charge. */
+/**
+ * The offline mock of the popost channel: a model list from the fixtures, fake tasks, no network or charge. A task sent
+ * without waiting is `running` until its status is first read, and done from then on.
+ */
 export class PopostMock {
   constructor(
     private readonly rt: Runtime,
@@ -198,18 +240,24 @@ export class PopostMock {
     return (await this.rt.fs.stat(this.tasksFile()))?.isFile ? (JSON.parse(await this.rt.fs.readText(this.tasksFile())) as JsonRecord[]) : [];
   }
 
-  async submit(prompt: string, aspect: string, model: string | null, count: number, idem: string, credits: number | null | undefined): Promise<JsonRecord> {
+  async submit(prompt: string, aspect: string, model: string | null, count: number, idem: string, credits: number | null | undefined, noWait = false): Promise<JsonRecord> {
     const tasks = await this.tasks();
     const taskId = `mock-task-${tasks.length + 1}`;
-    tasks.push({ taskId, type: 'image', status: 'completed', model, aspect, count, prompt, idempotencyKey: idem, outputs: [{ url: 'mock://mock_result.png' }] });
+    const status = noWait ? 'running' : 'completed';
+    tasks.push({ taskId, type: 'image', status, model, aspect, count, prompt, idempotencyKey: idem, outputs: noWait ? [] : [{ url: 'mock://mock_result.png' }] });
     await this.rt.fs.writeFile(this.tasksFile(), JSON.stringify(tasks, null, 1));
     const costCredits = credits !== null && credits !== undefined ? credits * count : null;
-    return { taskId, model, aspect, count, status: 'completed', costCredits, idempotencyKey: idem, mock: true };
+    return { taskId, model, aspect, count, status, costCredits, idempotencyKey: idem, mock: true };
   }
 
   async status(taskId: string): Promise<JsonRecord> {
-    const task = (await this.tasks()).find((t) => t.taskId === taskId);
+    const tasks = await this.tasks();
+    const task = tasks.find((t) => t.taskId === taskId);
     if (!task) throw new ImageProviderError(msg(`the mock task ${taskId} does not exist`, `mock 任务 ${taskId} 不存在`));
+    if (task.status === 'running') {
+      Object.assign(task, { status: 'completed', outputs: [{ url: 'mock://mock_result.png' }] });
+      await this.rt.fs.writeFile(this.tasksFile(), JSON.stringify(tasks, null, 1));
+    }
     return { ...task, mock: true };
   }
 

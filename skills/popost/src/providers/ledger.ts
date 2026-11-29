@@ -1,7 +1,10 @@
 /**
  * The consumption ledger that prevents double charging (port of providers/ledger.py): an append-only JSONL file.
- * States: `reserved` (before the POST) then `consumed` (done) or `ambiguous` (unknown). A quote id that has any record
- * is refused by every later generate; the newest record of a quote id wins.
+ * States: `reserved` (before the POST) then `consumed` (done) or `ambiguous` (unknown). A generation sent without
+ * waiting goes `reserved` -> `submitted` (the platform is making it and has charged it) and then `consumed`, or, when the
+ * platform says it failed, `refunded` (its credits came back) or `failed` (the platform still holds them). A quote id that
+ * has any record is refused by every later generate, except that a `submitted` one is picked up (read, never sent again);
+ * the newest record of a quote id wins.
  *
  * The Python version held a POSIX file lock. The runtime has no file locks, so calls are serialized per file inside
  * this process. Two separate processes racing on the same quote are not excluded here; the official channel is still
@@ -54,9 +57,9 @@ export const get = (rt: Runtime, ledgerPath: string, quoteId: string): Promise<L
 
 /** What the ledger knows about one submission of a quote id. */
 export interface Attempt {
-  /** The newest state: `reserved`, `consumed` or `ambiguous`. */
+  /** The newest state: `reserved`, `submitted`, `consumed`, `refunded`, `failed` or `ambiguous`. */
   readonly state: string;
-  /** `false`: the platform refused it explicitly (recorded `ambiguous` all the same). `undefined`: nobody knows. */
+  /** `false`: the platform refused it explicitly (recorded `ambiguous` all the same) or refunded it. `undefined`: nobody knows. */
   readonly charged: boolean | undefined;
   /** The idempotency key the request went out with. Only the `reserved` record holds it; a settle record carries its own meta. */
   readonly idempotencyKey: string | null;
@@ -87,13 +90,16 @@ export const reserve = (rt: Runtime, ledgerPath: string, quoteId: string, reques
     return record;
   });
 
-/** reserved -> consumed | ambiguous (appends the final record). */
-export const settle = (rt: Runtime, ledgerPath: string, quoteId: string, state: 'consumed' | 'ambiguous', extra: JsonRecord = {}): Promise<LedgerRow> =>
+export type SettledState = 'submitted' | 'consumed' | 'ambiguous' | 'refunded' | 'failed';
+
+/** reserved -> submitted | consumed | ambiguous | refunded | failed, and submitted -> any of those but submitted (appends the record). */
+export const settle = (rt: Runtime, ledgerPath: string, quoteId: string, state: SettledState, extra: JsonRecord = {}): Promise<LedgerRow> =>
   exclusive(ledgerPath, async () => {
     const { rows, text } = await load(rt, ledgerPath);
     const existing = latest(rows, quoteId);
-    if (!existing || existing.state !== 'reserved')
-      throw new LedgerError(msg(`quote ${quoteId} has no reserved record, so it cannot be settled`, `quote ${quoteId} 无 reserved 记录，无法 settle`));
+    const open = existing?.state === 'reserved' || (existing?.state === 'submitted' && state !== 'submitted');
+    if (!existing || !open)
+      throw new LedgerError(msg(`quote ${quoteId} has no reserved or submitted record, so it cannot be settled`, `quote ${quoteId} 无 reserved 或 submitted 记录，无法 settle`));
     const record: LedgerRow = { quoteId, state, requestHash: existing.requestHash, provider: existing.provider, settledAt: stampWithOffset(rt.now()), meta: extra };
     await append(rt, ledgerPath, text, record);
     return record;

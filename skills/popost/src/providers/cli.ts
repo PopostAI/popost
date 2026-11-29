@@ -3,7 +3,8 @@
  * confirmation), plus `status`, `download`, `models`, `check` and `inventory`. Reached as `popost provider cli …`, and in
  * process by the image jobs (`executeCli`), which never need an argv.
  *
- * Exit codes: 0 done, 1 business refusal, 2 usage / environment error, 3 not confirmed. Output is one JSON document.
+ * Exit codes: 0 done, 1 business refusal, 2 usage / environment error, 3 not confirmed, 4 still being made (`generate
+ * --no-wait`, and a later generate of the same quote while its picture is not done). Output is one JSON document.
  */
 import { formatHelp, parseArgs, UsageError, type CommandSpec, type OptionSpec, type ParsedArgs } from '../args';
 import { printJson } from '../core/util';
@@ -14,6 +15,7 @@ import { cmdCheck, cmdDownload, cmdInventory, cmdModels, cmdStatus } from './cli
 import { loadConfig, type Ctx, type Globals } from './cli-config';
 import { withProviderArgs } from './cli-args';
 import { cmdGenerate, type GenerateArgs } from './cli-generate';
+import { PENDING_EXIT } from './cli-pending';
 import { cmdQuote, type QuoteArgs } from './cli-quote';
 import { CliReject, exitCodeOf, ImageProviderError } from './errors';
 import { allProviderKinds, OFFICIAL_PROVIDER } from './index';
@@ -72,7 +74,8 @@ export const executeCli = async (rt: Runtime, invocation: CliInvocation): Promis
     const name = invocation.provider || (cfg.defaultProvider as string | undefined) || OFFICIAL_PROVIDER;
     if (!allProviderKinds().includes(name)) throw new CliReject(2, msg(`unknown provider ${name}`, `未知 provider ${name}`));
     const result = await dispatch({ rt, cfg, g: invocation.globals }, name, invocation.command);
-    return { code: 0, result: scrub(result, secretValues(rt, cfg)) };
+    // A generation that is still being made answers with its pending task: done for now, not a refusal.
+    return { code: result.pending ? PENDING_EXIT : 0, result: scrub(result, secretValues(rt, cfg)) };
   } catch (error) {
     const refusal = refusalOf(error);
     if (!refusal) throw error;
@@ -95,7 +98,7 @@ const common = (): readonly OptionSpec[] => [
   { flag: '--ledger' },
   {
     flag: '--task-dir',
-    help: msg('folder of the local task records of the synchronous channel (popost); default tasks/ next to the quote folder', '同步通道（popost）本地任务记录目录；默认报价目录同级 tasks/'),
+    help: msg('folder of the local task records of the popost channel; default tasks/ next to the quote folder', 'popost 通道本地任务记录目录；默认报价目录同级 tasks/'),
   },
   { flag: '--accept-unknown-cost', kind: 'flag', help: msg('BYOK only: explicitly acknowledge unknown provider billing', '仅限自带 Key：明确接受供应商未知的计费') },
   { flag: '--json', kind: 'flag' },
@@ -130,6 +133,14 @@ const specs = (): Record<CliCommand['name'], Omit<CommandSpec, 'prog'>> => ({
       { flag: '--out-dir' },
       { flag: '--poll-interval', kind: 'number' },
       { flag: '--poll-timeout', kind: 'number' },
+      {
+        flag: '--no-wait',
+        kind: 'flag',
+        help: msg(
+          'popost: send it and return while it is being made (exit code 4, "pending"); the same generate later picks it up and is never charged again',
+          'popost：发送后立即返回（生成中为退出码 4 和 "pending"）；之后再运行同一条 generate 取图，不会再次扣费',
+        ),
+      },
       {
         flag: '--idempotency-key',
         help: msg(
@@ -181,6 +192,7 @@ const commandOf = (name: CliCommand['name'], a: ParsedArgs): CliCommand => {
           pollInterval: a.number('poll-interval'),
           pollTimeout: a.number('poll-timeout'),
           idempotencyKey: a.string('idempotency-key'),
+          noWait: a.flag('no-wait'),
         },
       };
     case 'status':
