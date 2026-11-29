@@ -30,8 +30,11 @@ export const ledgerPathOf = (project: Project): string => resolvePath(project.rt
 const refused = (): string =>
   msg('submission already attempted; query its quote/ledger before any retry', '已经提交过；重试前请先查询它的报价/账本记录');
 
-/** The platform said no and nothing was charged: the ledger records it `ambiguous` all the same, with `charged: false`. */
-export const refusedUncharged = (attempt: ledger.Attempt): boolean => attempt.state === 'ambiguous' && attempt.charged === false;
+/**
+ * The platform said no and nothing was charged: the ledger records it `ambiguous` all the same, with `charged: false`. A
+ * task that failed after it was sent without waiting and whose credits came back (`refunded`) counts the same.
+ */
+export const refusedUncharged = (attempt: ledger.Attempt): boolean => (attempt.state === 'ambiguous' || attempt.state === 'refunded') && attempt.charged === false;
 
 /**
  * The idempotency key a run of `job` must carry, or `undefined` for a run that takes none: a first run, or the run of a

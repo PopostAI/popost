@@ -40,6 +40,8 @@ export interface ModelRow {
 export interface SubmitOptions {
   idempotencyKey?: string;
   maxCredits?: string | null;
+  /** popost: start the generation and return without waiting for it (`status` reads it later). */
+  noWait?: boolean;
 }
 
 /** What `submit` takes besides the prompt; `aspect` defaults to `1:1` and `count` to 1. */

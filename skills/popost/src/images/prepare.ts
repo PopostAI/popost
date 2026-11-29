@@ -17,6 +17,7 @@ import { MAX_REFERENCE_IMAGES } from '../providers/popost-validate';
 import * as ledger from '../providers/ledger';
 import { modelLimits, type ModelLimits } from './capabilities';
 import { JOB_ID, jobFile, jobState, JobError, loadJob, saveJob, type Job, type JobProvider } from './jobs';
+import { beingMade } from './pending';
 import { resolveRefs, usesRegistered } from './references';
 import { ledgerPathOf, refusedUncharged } from './retry';
 import { msg } from '../i18n';
@@ -59,6 +60,7 @@ const refusal = (project: Project, id: string, job: Job, spent: boolean): JobErr
       ),
     );
   }
+  if (job.status === 'submitted' && job.pending) return new JobError(beingMade(dir, id, job.pending.quoteId, 'prepare'));
   if (state === 'submitted') return new JobError(submittedText(dir, id, job.status === 'generated'));
   return new JobError(spent ? spentText(dir, id, String(job.quoteId)) : quotedText(dir, id, String(job.quoteId)));
 };

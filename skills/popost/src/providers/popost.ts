@@ -3,14 +3,19 @@
  *
  * - `GET /models?kind=image` is the live model list with unit prices (`creditsPerImage`) and capabilities;
  * - `POST /images/quote` is a free quote `{model, n, creditsPerImage, totalCredits, balance, sufficient}`;
- * - `POST /images/generations` generates synchronously and answers with the images (base64 or https URL).
+ * - `POST /images/generations` generates synchronously and answers with the images (base64 or https URL);
+ * - `POST /images/tasks` starts the same generation and answers at once with its task, read again with
+ *   `GET /images/tasks/{id}` (popost-async.ts). The caller chooses per call: `options.noWait` takes this path.
  *
  * The default model is never hard-coded: private config `defaultModel` > the platform's `isDefault` model > no `model`
  * (the platform decides and the quote binds its choice). Once a default is known, another model needs an explicit
  * `providerOverrides` entry; quote and submit apply the same rule.
  *
- * The synchronous endpoint is adapted to the async protocol: `submit` sends the POST (with the idempotency key and the
- * confirmed total `maxCredits`), saves the images into a local task record and returns `completed`.
+ * Both fit the async protocol. `submit` sends the POST (with the idempotency key and the confirmed total `maxCredits`)
+ * and saves the answer into a local task record: the images (`completed`) or, for a task still being made, a `running`
+ * record that holds the platform's task id. `status` reads such a task from the platform and saves the pictures or the
+ * failure once it is done, so that `result` and `materialize` then work as for a synchronous answer. A server without
+ * the task endpoint (404) gets the synchronous call instead, with the same body and key.
  */
 import { createHash } from 'node:crypto';
 import { errorText } from '../core/error-text';
@@ -21,7 +26,8 @@ import { DEFAULT_KEY_ENV, PopostClient, sniffImageMime } from './api';
 import { BaseImageProvider, isInt, isNumber, isRecord, normalizeRefs, type CheckResult, type JsonRecord, type ModelRow, type ProviderInit, type Ref, type SubmitRequest } from './base';
 import { AmbiguousSubmitError, CapabilityError, ImageProviderError, PopostApiError } from './errors';
 import { defaultTaskDir, staticMockDir } from './paths';
-import { PopostMock, TaskStore } from './popost-tasks';
+import { fallbackNote, generationAnswer, imageTaskOf, routeMissing, type ImageTask } from './popost-async';
+import { PopostMock, TaskStore, type TaskRecord } from './popost-tasks';
 import { validateRequest } from './popost-validate';
 
 export const PROVIDER_NAME = 'popost';
@@ -54,6 +60,13 @@ export interface PopostQuote {
 const jsonNumber = (value: string | number): number => Number(String(value));
 
 const hex = (rt: Runtime, length: number) => rt.randomUUID().replace(/-/g, '').slice(0, length);
+
+/** What to do after a generation whose outcome is unknown: never retry by itself, and only ever with the same key. */
+const retryHint = (idem: string): string =>
+  msg(
+    `Do not retry automatically; first check the generation history in the popost.ai account. To retry: quote again, then image run (it keeps the same key) or provider cli generate with --idempotency-key ${idem}; the platform never charges twice for the same generation`,
+    `禁止自动重试；请先在 popost.ai 账户核对生成记录。如需重试：重新 quote 后 image run（沿用原键）或 provider cli generate 加 --idempotency-key ${idem}，平台不会对同一生成重复扣费`,
+  );
 
 export class PopostProvider extends BaseImageProvider {
   readonly name = PROVIDER_NAME;
@@ -216,26 +229,29 @@ export class PopostProvider extends BaseImageProvider {
     const body: JsonRecord = { prompt, n: count, aspectRatio: aspect, idempotencyKey: idem };
     if (model) body.model = model;
     if (options.maxCredits !== null && options.maxCredits !== undefined) body.maxCredits = jsonNumber(options.maxCredits);
-    if (this.dryRun) return this.dryRunPlan(body, model, aspect, count, refs, idem);
-    if (this.mock) return this.mockSubmit(prompt, aspect, model, count, refs, idem);
-    return this.send(body, model, aspect, count, refs, idem);
+    if (this.dryRun) return this.dryRunPlan(body, model, aspect, count, refs, idem, options.noWait === true);
+    if (this.mock) return this.mockSubmit(prompt, aspect, model, count, refs, idem, options.noWait === true);
+    await this.ready(body, model, aspect, count, refs);
+    return options.noWait ? this.startTask(body, model, aspect, count, idem) : this.generate(body, model, aspect, count, idem);
   }
 
-  private async dryRunPlan(body: JsonRecord, model: string | null, aspect: string, count: number, refs: Ref[], idem: string): Promise<JsonRecord> {
+  private async dryRunPlan(body: JsonRecord, model: string | null, aspect: string, count: number, refs: Ref[], idem: string, noWait: boolean): Promise<JsonRecord> {
     await validateRequest(this.rt, null, aspect, count, refs);
     if (refs.length) body.referenceImages = await Promise.all(refs.map((r) => this.refPreview(r)));
-    return { taskId: null, status: 'dry-run', dryRun: true, model, aspect, count, idempotencyKey: idem, request: this.client.describeRequest('POST', '/images/generations', body) };
+    const path = noWait ? '/images/tasks' : '/images/generations';
+    return { taskId: null, status: 'dry-run', dryRun: true, model, aspect, count, idempotencyKey: idem, request: this.client.describeRequest('POST', path, body) };
   }
 
-  private async mockSubmit(prompt: string, aspect: string, model: string | null, count: number, refs: Ref[], idem: string): Promise<JsonRecord> {
+  private async mockSubmit(prompt: string, aspect: string, model: string | null, count: number, refs: Ref[], idem: string, noWait: boolean): Promise<JsonRecord> {
     const row = model ? await this.rowFor(model) : null;
     await validateRequest(this.rt, row, aspect, count, refs);
     const chosen = model || (await this.platformDefault());
     const credits = (chosen ? await this.rowFor(chosen) : null)?.credits;
-    return this.mockState.submit(prompt, aspect, chosen, count, idem, typeof credits === 'number' ? credits : null);
+    return this.mockState.submit(prompt, aspect, chosen, count, idem, typeof credits === 'number' ? credits : null, noWait);
   }
 
-  private async send(body: JsonRecord, model: string | null, aspect: string, count: number, refs: Ref[], idem: string): Promise<JsonRecord> {
+  /** What every paid request goes through before it is sent: the live model, its limits, the reference pictures inline. */
+  private async ready(body: JsonRecord, model: string | null, aspect: string, count: number, refs: Ref[]): Promise<void> {
     let row: ModelRow | null = null;
     if (model) {
       row = await this.rowFor(model);
@@ -243,15 +259,22 @@ export class PopostProvider extends BaseImageProvider {
     }
     await validateRequest(this.rt, row, aspect, count, refs);
     if (refs.length) body.referenceImages = await this.encodeRefs(refs);
+  }
+
+  private newTask = async (): Promise<{ taskId: string; root: string }> => {
     const taskId = `pt-${stamp(this.rt.now())}-${hex(this.rt, 10)}`;
-    const root = await this.store.prepare(taskId); // a result that cannot be saved is found out before paying
-    const hint = msg(
-      `Do not retry automatically; first check the generation history in the popost.ai account. To retry: quote again, then image run (it keeps the same key) or provider cli generate with --idempotency-key ${idem}; the platform never charges twice for the same generation`,
-      `禁止自动重试；请先在 popost.ai 账户核对生成记录。如需重试：重新 quote 后 image run（沿用原键）或 provider cli generate 加 --idempotency-key ${idem}，平台不会对同一生成重复扣费`,
-    );
+    return { taskId, root: await this.store.prepare(taskId) }; // a result that cannot be saved is found out before paying
+  };
+
+  private timeoutSec = (): number => Number(this.config.generationTimeoutSec || GENERATION_TIMEOUT_SEC);
+
+  /** POST /images/generations: waits for the pictures. */
+  private async generate(body: JsonRecord, model: string | null, aspect: string, count: number, idem: string): Promise<JsonRecord> {
+    const { taskId, root } = await this.newTask();
+    const hint = retryHint(idem);
     let data: unknown;
     try {
-      data = await this.client.request('POST', '/images/generations', { body, timeoutSec: Number(this.config.generationTimeoutSec || GENERATION_TIMEOUT_SEC), ambiguous: true, hint });
+      data = await this.client.request('POST', '/images/generations', { body, timeoutSec: this.timeoutSec(), ambiguous: true, hint });
     } catch (error) {
       if (!(error instanceof AmbiguousSubmitError)) await this.rt.fs.rm(root); // explicit refusal: nothing was made or charged
       throw error; // an ambiguous one keeps the empty task folder as evidence that the request went out
@@ -273,9 +296,53 @@ export class PopostProvider extends BaseImageProvider {
     };
   }
 
-  private async saveResult(taskId: string, root: string, data: unknown, model: string | null, aspect: string, count: number, idem: string, hint: string) {
+  /**
+   * POST /images/tasks: answers once the generation has started. The answer may already be done (a replay, or a fast
+   * one); a task still being made is saved as `running` with its platform id. A server without the endpoint gets the
+   * synchronous call, under the same key.
+   */
+  private async startTask(body: JsonRecord, model: string | null, aspect: string, count: number, idem: string): Promise<JsonRecord> {
+    const { taskId, root } = await this.newTask();
+    const hint = retryHint(idem);
+    let data: unknown;
     try {
-      return await this.store.store(taskId, root, data, model, aspect, count, idem);
+      // The platform may hold the request until a generation slot is free, so it is waited for as long as a generation.
+      data = await this.client.request('POST', '/images/tasks', { body, timeoutSec: this.timeoutSec(), ambiguous: true, hint });
+    } catch (error) {
+      if (!(error instanceof AmbiguousSubmitError)) await this.rt.fs.rm(root);
+      if (!routeMissing(error)) throw error;
+      fallbackNote(this.rt);
+      return this.generate(body, model, aspect, count, idem);
+    }
+    const task = imageTaskOf(data);
+    if (!task)
+      throw new AmbiguousSubmitError(msg(`popost.ai answered without an image task, so whether it started the generation is unknown. ${hint}`, `popost.ai 的响应里没有生图任务，无法确定是否已开始生成。${hint}`));
+    const answer: JsonRecord = { taskId, aspect, count, idempotencyKey: idem, serverTaskId: task.id, costCredits: task.chargedCredits, balance: task.balance, taskRecord: this.store.recordPath(taskId) };
+    if (task.state === 'succeeded') {
+      const record = await this.saveResult(taskId, root, generationAnswer(task), model, aspect, count, idem, hint, { serverTaskId: task.id });
+      return { ...answer, model: record.model, status: 'completed', images: record.images.length };
+    }
+    const pending = await this.store.storePending(taskId, task, model, aspect, count, idem);
+    if (task.state === 'failed') return { ...answer, model: pending.model, status: 'failed', failure: (await this.store.storeFailed(pending, task)).failure };
+    return { ...answer, model: pending.model, status: 'running' };
+  }
+
+  /** Reads a task sent without waiting from the platform, and saves its pictures or its failure once it is done. */
+  private async refresh(record: TaskRecord): Promise<ImageTask | null> {
+    const id = String(record.serverTaskId);
+    const task = imageTaskOf(await this.client.request('GET', `/images/tasks/${encodeURIComponent(id)}`));
+    if (!task || task.id !== id) throw new PopostApiError(msg(`popost.ai answered without the image task ${id}`, `popost.ai 的响应里没有生图任务 ${id}`), { code: 'BAD_RESPONSE' });
+    if (task.state === 'failed') await this.store.storeFailed(record, task);
+    if (task.state === 'succeeded') {
+      const idem = String(record.idempotencyKey);
+      await this.saveResult(record.taskId, this.store.taskRoot(record.taskId), generationAnswer(task), record.model ?? null, String(record.aspect), Number(record.count), idem, retryHint(idem), { serverTaskId: id, createdAt: record.createdAt });
+    }
+    return task;
+  }
+
+  private async saveResult(taskId: string, root: string, data: unknown, model: string | null, aspect: string, count: number, idem: string, hint: string, extra: JsonRecord = {}) {
+    try {
+      return await this.store.store(taskId, root, data, model, aspect, count, idem, extra);
     } catch (error) {
       if (error instanceof AmbiguousSubmitError) throw error;
       const reason = errorText(error);
@@ -311,7 +378,13 @@ export class PopostProvider extends BaseImageProvider {
   }
 
   // ---------- status / result / materialize ----------
-  override status = (taskId: string): Promise<JsonRecord> => (this.mock ? this.mockState.status(taskId) : this.store.status(taskId));
+  /** A task still being made is read from the platform first; any other is answered from its record alone. */
+  override status = async (taskId: string): Promise<JsonRecord> => {
+    if (this.mock) return this.mockState.status(taskId);
+    const record = await this.store.load(taskId);
+    if (record.status === 'running' && typeof record.serverTaskId === 'string') await this.refresh(record);
+    return this.store.status(taskId);
+  };
 
   override async result(taskId: string): Promise<string[]> {
     if (!this.mock) return this.store.result(taskId);
@@ -319,8 +392,18 @@ export class PopostProvider extends BaseImageProvider {
     return outputs.filter((o) => o.url).map((o) => String(o.url));
   }
 
-  override materialize = (taskId: string, outDir: string, filename?: string): Promise<JsonRecord[]> =>
-    this.mock ? this.mockState.materialize(taskId, outDir, filename) : this.store.materialize(taskId, outDir, filename);
+  /** The links of a task's pictures last an hour: a download that fails is tried once more with fresh links from the platform. */
+  override materialize = async (taskId: string, outDir: string, filename?: string): Promise<JsonRecord[]> => {
+    if (this.mock) return this.mockState.materialize(taskId, outDir, filename);
+    try {
+      return await this.store.materialize(taskId, outDir, filename);
+    } catch (error) {
+      if (!(error instanceof PopostApiError) || error.code !== 'DOWNLOAD_FAILED') throw error;
+      const record = await this.store.load(taskId);
+      if (typeof record.serverTaskId !== 'string' || (await this.refresh(record))?.state !== 'succeeded') throw error;
+      return this.store.materialize(taskId, outDir, filename);
+    }
+  };
 
   // ---------- preflight ----------
   async check(): Promise<CheckResult> {

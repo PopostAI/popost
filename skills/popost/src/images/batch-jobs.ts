@@ -22,6 +22,8 @@ export interface BatchCall {
   readonly config?: string;
   readonly acceptUnknownCost: boolean;
   readonly concurrency: number;
+  /** run: return while the pictures are being made (pending); the same batch later picks them up. */
+  readonly noWait?: boolean;
 }
 
 /** The one JSON document a batch prints, and its exit code. */
