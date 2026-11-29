@@ -24,6 +24,7 @@ import { coreOf, farEnd, weightOf } from './core';
 import { highlightOf } from './highlight';
 import { candidatesOf, lettersOf, pictureAround, SURE, type Letters } from './letters';
 import { measureReveal } from './reveal';
+import { shadowOf } from './shadow';
 import type { CaptionHighlight, CaptionLook, TextCue, TextTrack } from './types';
 
 export type { Frame, Rect } from './frame';
@@ -183,14 +184,18 @@ const plateLook = (n: number, plates: PlateReading[]): CaptionLook => {
  * blend at their edges; the outline's colour is its far end from the fill; the weight is the stroke's width; and a
  * shadow under an outline is kept beside it.
  */
-const refined = (frames: Frame[], boxes: Rect[], { look, fill, part }: Letters): CaptionLook => {
+const refined = (frames: Frame[], boxes: Rect[], { look, fill, part }: Letters, around: Lab[][]): CaptionLook => {
   if (!fill || look.kind === 'plate') return look;
   const core = look.color ? coreOf(frames, boxes, fill.group.at, fill.around) : undefined;
   const coreLab = core && core.share >= SURE ? core.lab : fill.group.lab;
   const edge = part?.edge ?? [...fill.edges.up, ...fill.edges.down, ...fill.edges.left, ...fill.edges.right];
   const far = look.kind === 'outline' && look.outline?.color ? farEnd(edge, coreLab) : undefined;
   const weight = weightOf(frames, boxes, coreLab, far?.lab ?? fill.around, part?.lines);
-  const under = look.kind === 'outline' && fill.shadowBeyond ? { shadow: { confidence: r2(fill.group.lines / frames.length) } } : {};
+  // Read over light pictures first (shadow.ts); the darker side past the outline on every line is the fallback.
+  const cast = look.kind === 'outline' ? shadowOf(frames, boxes, around) : undefined;
+  const under = cast
+    ? { shadow: { confidence: cast.confidence, x: cast.x, y: cast.y, blur: cast.blur } }
+    : look.kind === 'outline' && fill.shadowBeyond ? { shadow: { confidence: r2(fill.group.lines / frames.length) } } : {};
   return {
     ...look,
     ...(core && core.share >= SURE && look.color ? { color: toHex(core.rgb) } : {}),
@@ -222,7 +227,7 @@ export const lookOf = (frames: Frame[], boxes: Rect[], texts: string[] = []): Ca
   }
   const letters = lettersOf(frames, boxes, candidates, around);
   const { fill } = letters;
-  const look = refined(frames, boxes, letters);
+  const look = refined(frames, boxes, letters, around);
   const ctx = fill ? { fill: fill.group.at, px: fill.px, ...(look.kind === 'outline' || look.kind === 'plate' ? { around: fill.around } : {}) } : undefined;
   const highlight = shared(ctx ? highlightOf(frames, boxes, texts, ctx, candidates, around) : undefined, frames.length);
   return highlight ? { ...look, highlight } : look;
