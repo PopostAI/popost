@@ -140,7 +140,9 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   `src/video/sfx/catalogue.ts`）经由各工程共用的缓存获取，并按目录里的 sha256 校验（`sfx/cache.ts`、
   `popost video sfx list|get`）；素材用 `effect` 按 id 指定音效，构建时补上文件路径，渲染、预览和草稿导出时缺失就去获取
   （`sfx/project.ts`、`BuildOptions.fetchEffects`）；`sfx/levels.ts` 按人声检查音效（盖住说话、比人声响、十秒内超过十个）；
-  `sfx/place.ts`（`popost video sfx place`）按场景的声音提示、没有提示的转场和字幕出现方式放置音效。
+  `sfx/place.ts`（`popost video sfx place`）按场景的声音提示、没有提示的转场和字幕出现方式放置音效；
+  `sfx/extract.ts` 从参考视频里切出候选音效，只供用户自己的同款使用（带回执，从不上传：云端保存会拒绝），
+  `sfx/library.ts` 把用户想再用的音效保存在本机。
 - 每个角色一个声音：`voice/sample.ts`（`popost video voice sample`）。片段有没有说出台词：`sound/speech-check.ts`
   （`popost video speech-check`）；测得的语音区间用于混音（`media/footage.ts`），台词时间用于字幕
   （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`）。

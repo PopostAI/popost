@@ -12,7 +12,8 @@ import { readingFor, type Reading } from '../music/plan';
 import { formatProblems } from '../project/check';
 import { readCues } from '../scene/cues';
 import type { Material, Track } from '../types';
-import { readSfxCatalogue, soundById, effectPath } from '../sfx/catalogue';
+import { readSfxCatalogue, soundById, effectPath, type SfxSound } from '../sfx/catalogue';
+import { readCandidates, type ReferenceSound } from '../sfx/extract';
 import { SfxUnavailable } from '../sfx/cache';
 import { candidatesOf, DENSITIES, planEffects, type Density, type Placed, type Skipped } from '../sfx/place';
 import { effectMaterialId, layEffect } from '../sfx/project';
@@ -42,18 +43,25 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
 const shown = (p: Placed, fps: number): Record<string, unknown> => ({ at: p.at, seconds: r2(p.at / fps), cue: p.cue, sound: p.sound, gain: p.db, from: p.from, what: p.what });
 const count = (skipped: readonly Skipped[]): Record<string, number> => skipped.reduce<Record<string, number>>((n, s) => ({ ...n, [s.why]: (n[s.why] ?? 0) + 1 }), {});
 
-/** The tracks and materials of video.json with the placed effects instead of the ones placed before. */
-const withPlaced = (json: { materials?: Material[]; tracks?: Track[] }, placed: readonly Placed[], files: ReadonlyMap<string, string>): { materials: Material[]; tracks: Track[]; removed: number } => {
+/** A sound cut from the reference, as the planner takes a sound: its kind as its cue, its onset as the moment it meets the event. */
+const asSound = (c: ReferenceSound & { cue: string }): SfxSound => ({
+  id: c.id, cues: [c.cue], category: c.cue, name: c.id, description: c.what ?? '', url: 'https://localhost/' + c.file, sha256: c.audioSha256, bytes: 0,
+  seconds: c.end - c.start, channels: 2, sync: c.at - c.start, meets: 'onset', peak: c.at - c.start, loudness: { lufs: c.levelDb, truePeakDb: 0, tier: 'reference' }, underVoiceDb: -3, licence: 'reference',
+});
+
+/** The tracks and materials of video.json with the placed effects instead of the ones placed before. files: the file of each sound; catalogue: whether it is the catalogue's. */
+const withPlaced = (json: { materials?: Material[]; tracks?: Track[] }, placed: readonly Placed[], files: ReadonlyMap<string, { file: string; catalogue: boolean }>): { materials: Material[]; tracks: Track[]; removed: number } => {
   const tracks = (json.tracks ?? []).filter((t) => !(t.type === 'audio' && t.role === 'sfx' && t.note === PLACED_NOTE));
   const removed = (json.tracks ?? []).length - tracks.length;
   const materials = [...(json.materials ?? [])];
   const ids = new Set(tracks.map((t) => t.id));
   const materialOf = (sound: string): string => {
-    const had = materials.find((m) => m.kind === 'audio' && m.effect === sound);
+    const f = files.get(sound) as { file: string; catalogue: boolean };
+    const had = materials.find((m) => m.kind === 'audio' && (m.effect === sound || (!m.effect && m.file === f.file)));
     if (had) return had.id;
     let id = effectMaterialId(sound);
     for (let n = 2; materials.some((m) => m.id === id); n++) id = effectMaterialId(sound) + '-' + n;
-    materials.push({ id, kind: 'audio', file: files.get(sound) as string, effect: sound, note: PLACED_NOTE });
+    materials.push({ id, kind: 'audio', file: f.file, ...(f.catalogue ? { effect: sound } : {}), note: PLACED_NOTE });
     return id;
   };
   let n = 0;
@@ -78,6 +86,7 @@ export const place = command(
       { flag: '--reading', metavar: 'DIR', help: 'what describe wrote (its sound.json) or the template; default the template the project was filled from' },
       { flag: '--asked', metavar: 'WORDS', help: 'the user\'s own words, when the reading says the reference has no effects (or nobody listened) and the user wants them' },
       { flag: '--captions', kind: 'flag', help: 'sound caption reveals (typing, pops) also when the reading does not name such effects (the user asked)' },
+      { flag: '--prefer', choices: ['catalogue', 'reference'], default: 'catalogue', help: 'reference: a sound popost video sfx extract cut from the reference, of the same kind, before the catalogue\'s' },
     ],
   },
   async (args, rt) => {
@@ -101,10 +110,13 @@ export const place = command(
     const found = candidatesOf(r, cues.cues, sounded);
     const speech = [...(r.speech?.voice ?? []), ...(r.speech?.dialogue ?? []).flatMap((d) => d.spans)];
     const seed = JSON.stringify([r.canvas, r.segments.map((s) => s.id)]);
-    const plan = planEffects({ fps: r.canvas.fps, total: r.frames, candidates: found.candidates, speech, catalogue: cat, seed, density });
+    const fromRef = args.string('prefer') === 'reference' ? (await readCandidates(rt, dir)).filter((c): c is ReferenceSound & { cue: string } => typeof c.cue === 'string') : [];
+    if (args.string('prefer') === 'reference' && !fromRef.length) throw new VideoCommandError('The project has no sound taken from the reference with a kind: run popost video sfx extract ' + args.req('project-dir') + ' --reference <video> --reading <what describe wrote> first (a kind comes from the sound analysis), or place from the catalogue.');
+    const preferred = fromRef.map(asSound);
+    const plan = planEffects({ fps: r.canvas.fps, total: r.frames, candidates: found.candidates, speech, catalogue: cat, seed, density, preferred });
     const skipped = [...found.skipped, ...plan.skipped].sort((a, b) => a.frame - b.frame);
     const summary = {
-      density, cuesRead: cues.from, sceneCues: cues.cues.length, transitions: found.candidates.filter((c) => c.from === 'transition').length + found.skipped.length, captions: found.candidates.filter((c) => c.from === 'caption').length,
+      density, ...(preferred.length ? { preferred: preferred.length, fromReference: plan.placed.filter((p) => fromRef.some((c) => c.id === p.sound)).length } : {}), cuesRead: cues.from, sceneCues: cues.cues.length, transitions: found.candidates.filter((c) => c.from === 'transition').length + found.skipped.length, captions: found.candidates.filter((c) => c.from === 'caption').length,
       placed: plan.placed.length, skipped: skipped.length, skippedBy: count(skipped), ...(asked ? { asked } : {}), ...(reading ? { reading: reading.from } : {}),
       effects: plan.placed.map((p) => shown(p, r.canvas.fps)),
       skips: skipped.slice(0, 40).map((s) => ({ seconds: r2(s.frame / r.canvas.fps), cue: s.cue, from: s.from, why: s.why, ...(s.note ? { note: s.note } : {}) })),
@@ -112,12 +124,14 @@ export const place = command(
     if (args.flag('dry-run')) { printJson(rt, { ok: true, dryRun: true, ...summary, next: 'Run it without --dry-run to write the items; --density low or high thins or fills them.' }); return; }
     const jsonFile = rt.path.join(dir, 'video.json');
     const json = JSON.parse(await rt.fs.readText(jsonFile)) as { materials?: Material[]; tracks?: Track[] };
-    const files = new Map<string, string>(), offline: string[] = [];
+    const files = new Map<string, { file: string; catalogue: boolean }>(), offline: string[] = [];
     for (const id of new Set(plan.placed.map((p) => p.sound))) {
+      const ref = fromRef.find((c) => c.id === id);
+      if (ref) { files.set(id, { file: ref.file, catalogue: false }); continue; }
       const s = soundById(cat, id);
       if (!s) continue;
       const file = (json.materials ?? []).find((m) => m.kind === 'audio' && m.effect === id)?.file ?? effectPath(s);
-      files.set(id, file);
+      files.set(id, { file, catalogue: true });
       // Fetched now when the network is there; else the render fetches it.
       await layEffect(rt, dir, s, file).catch((e: unknown) => { if (e instanceof SfxUnavailable) offline.push(id); else throw e; });
     }

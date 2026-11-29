@@ -72,6 +72,30 @@ popost video sfx place project --density low       # thinner: each shot's main m
   on the same frame (a sound early is worse than a frame late), and the words should stay clear over it. Where
   `check` warns (level, clutter), lower or drop the effect it names.
 
+## Sounds from the reference: `sfx extract` and `sfx keep`
+
+Where the user wants the re-make to sound like the reference, its own effect sounds can be used instead of the
+catalogue's: for the user's own re-make only. They stay on this machine and are never uploaded anywhere (cloud save
+refuses a project that plays one). Only one-shot effects are cut: never words and never music.
+
+```bash
+popost video sfx extract project --reference reference.mp4 --reading ref    # ref: what popost video describe wrote
+popost video sfx place project --prefer reference                          # a candidate of the cue's kind before the catalogue
+popost video sfx keep ref-03 --project project --name "air swoosh"          # into the user's library, for later re-makes
+popost video sfx get mine-air-swoosh other-project
+```
+
+- `extract` cuts up to `--max` candidates (12) into `project/assets/sfx/reference/`, each with a receipt (the
+  reference's sha256, start and end, method, score) and the list in `candidates.json`. A candidate is an onset that
+  stands at least 9 dB above the bed around it, in the whole band or above 1.5 kHz, cut from just before it to where
+  the level stays back at the bed. Give `--reading`: the transcript's words are never cut (without one, listen to
+  every candidate: one may hold a word), the beat is left out where a listener heard music, and a candidate near an
+  effect the sound analysis named gets its kind (`cue`).
+- `place --prefer reference` uses only candidates with a kind; `keep --cue <name>` names one by ear.
+- `keep` copies a candidate and its receipt into `~/.local/share/popost/sfx` (`POPOST_SFX_LIBRARY` moves it);
+  `sfx list` shows the kept sounds under `mine`, and `sfx get mine-<name> <project>` brings one into a project.
+- Listen to every candidate before using it: a cut is a guess from levels, not a judgement of what the sound is.
+
 ## What check holds effects to
 
 - Over a spoken line an effect, after its 6 dB duck, is heard at least 10 dB under the voice-over: closer is a warning

@@ -83,7 +83,10 @@ const poolKey = (cue: string, gain: number): string => cue + (gain >= STRONG ? '
  * is known and two or more do), else the softer half for a light cue and the louder half for a strong one (when that
  * leaves two or more to rotate); up to TAKES of them from a place the project's seed picks.
  */
-export const takesOf = (cat: SfxCatalogue, cue: string, gain: number, seed: string, seconds?: number): SfxSound[] => {
+export const takesOf = (cat: SfxCatalogue, cue: string, gain: number, seed: string, seconds?: number, preferred: readonly SfxSound[] = []): SfxSound[] => {
+  // Sounds of the same kind preferred to the catalogue's (taken from the reference) go first, rotated in time order.
+  const mine = preferred.filter((s) => s.cues.includes(cue));
+  if (mine.length) return mine.slice(0, TAKES);
   const all = findSounds(cat, { cue }).sort((a, b) => a.loudness.lufs - b.loudness.lufs || a.id.localeCompare(b.id));
   if (all.length <= 1) return all;
   const fitting = seconds === undefined ? [] : all.filter((s) => s.fitsSeconds !== undefined && seconds >= s.fitsSeconds[0] && seconds <= s.fitsSeconds[1]);
@@ -113,6 +116,8 @@ export interface PlanInput {
   /** Keeps the choice of sounds the same for a project from one run to the next. */
   seed: string;
   density: Density;
+  /** Sounds used before the catalogue's for their cue (--prefer reference). */
+  preferred?: readonly SfxSound[];
 }
 
 /** The effects to place and the candidates left silent, each with why. */
@@ -122,7 +127,7 @@ export const planEffects = (o: PlanInput): { placed: Placed[]; skipped: Skipped[
   // The strongest first: a weaker event near a stronger one gives way to it.
   for (const c of [...o.candidates].sort((a, b) => b.gain - a.gain || a.frame - b.frame)) {
     if (c.gain < d.least) { skipped.push({ ...c, why: 'quiet' }); continue; }
-    const takes = takesOf(o.catalogue, c.cue, c.gain, o.seed, c.seconds), first = takes[0];
+    const takes = takesOf(o.catalogue, c.cue, c.gain, o.seed, c.seconds, o.preferred), first = takes[0];
     if (!first) { skipped.push({ ...c, why: 'no-sound', note: 'no sound of the catalogue serves "' + c.cue + '"' }); continue; }
     const near = kept.find((k) => Math.abs(k.frame - c.frame) < gap);
     if (near) { skipped.push({ ...c, why: 'gap', note: 'within ' + (Math.abs(near.frame - c.frame) / o.fps).toFixed(2) + ' s of the ' + near.cue + ' at ' + (near.frame / o.fps).toFixed(2) + ' s' }); continue; }
@@ -138,9 +143,10 @@ export const planEffects = (o: PlanInput): { placed: Placed[]; skipped: Skipped[
   // In time order, each repeat of a cue takes the next take; the gain from the cue's weight and the density.
   const uses = new Map<string, number>();
   const placed = kept.sort((a, b) => a.frame - b.frame).map((p): Placed => {
-    const key = poolKey(p.cue, p.gain), n = uses.get(key) ?? 0;
+    // Sounds preferred for a cue rotate by the cue alone; the catalogue's by the cue and the weight (its pools differ).
+    const key = o.preferred?.some((s) => s.cues.includes(p.cue)) ? p.cue : poolKey(p.cue, p.gain), n = uses.get(key) ?? 0;
     uses.set(key, n + 1);
-    const takes = takesOf(o.catalogue, p.cue, p.gain, o.seed, p.seconds), s = takes[n % takes.length] as SfxSound;
+    const takes = takesOf(o.catalogue, p.cue, p.gain, o.seed, p.seconds, o.preferred), s = takes[n % takes.length] as SfxSound;
     const at = startOf(p.frame, s, o.fps), onSpeech = overlaps(at, spanOf(at, s, o.fps), o.speech);
     const db = Math.round((20 * Math.log10(Math.max(0.05, p.gain * d.scale)) + (onSpeech ? s.underVoiceDb : 0)) * 10) / 10;
     return { ...p, at, sound: s.id, db, seconds: s.seconds };

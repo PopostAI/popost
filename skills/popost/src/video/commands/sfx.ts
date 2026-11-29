@@ -9,8 +9,10 @@ import type { Runtime } from '../../runtime';
 import { findSounds, nearIds, readSfxCatalogue, soundById, type SfxCatalogue, type SfxSound } from '../sfx/catalogue';
 import { cachedSound, sfxCacheDir, SfxUnavailable } from '../sfx/cache';
 import { putEffect } from '../sfx/project';
+import { getKept, keptSounds, MINE } from '../sfx/library';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
 import { place } from './sfx-place';
+import { extract, keep } from './sfx-extract';
 
 /** What list shows of a sound: enough to choose one. */
 const brief = (s: SfxSound): Record<string, unknown> => ({ id: s.id, cues: s.cues, category: s.category, seconds: s.seconds, sync: s.sync, tier: s.loudness.tier, description: s.description });
@@ -30,11 +32,13 @@ const list = command(
     const cat = await catalogue(rt);
     const cue = args.string('cue'), category = args.string('category');
     const found = findSounds(cat, { ...(cue ? { cue } : {}), ...(category ? { category } : {}) });
+    // The user's own sounds (kept from references) beside the pack, by the same cue.
+    const mine = (await keptSounds(rt)).filter((k) => !category && (!cue || k.cue === cue)).map((k) => ({ id: k.id, ...(k.cue ? { cue: k.cue } : {}), seconds: Math.round((k.end - k.start) * 1000) / 1000, kept: k.kept.at, from: 'a reference (for your own re-makes)' }));
     const cues = [...new Set(cat.sounds.flatMap((s) => s.cues))].sort();
     const categories = [...new Set(cat.sounds.map((s) => s.category))].sort();
     printJson(rt, {
       ok: true, total: found.length, of: cat.sounds.length, licence: cat.source.licence, source: cat.source.name + ' ' + cat.source.version,
-      sounds: args.flag('full') ? found : found.map(brief),
+      sounds: args.flag('full') ? found : found.map(brief), ...(mine.length ? { mine } : {}),
       ...(found.length ? { next: 'popost video sfx get <id> <project> brings one into the project (file, record, material); "at" of its track is the frame of the event minus its "sync" in frames' } : { cues, categories, next: 'no sound has that ' + (cue ? 'cue name' : 'category') + ': choose one of these' }),
     });
   },
@@ -47,16 +51,23 @@ const fpsOf = async (rt: Runtime, dir: string): Promise<number> => {
 };
 
 const get = command(
-  'bring a sound effect of the catalogue into a video project: downloaded once into a cache every project shares (then served from it, also offline), checked against the catalogue\'s sha256, written to <project>/assets/sfx/ with the record of where it came from, and added to video.json as a material. Without a project it only fills the cache',
+  'bring a sound effect of the catalogue into a video project: downloaded once into a cache every project shares (then served from it, also offline), checked against the catalogue\'s sha256, written to <project>/assets/sfx/ with the record of where it came from, and added to video.json as a material. Without a project it only fills the cache. A sound of your own library (mine-<name>, kept by sfx keep) is copied from there',
   {
     positionals: [
-      { name: 'id', help: 'the id of the sound (popost video sfx list)' },
+      { name: 'id', help: 'the id of the sound (popost video sfx list), or mine-<name> for one you kept' },
       { name: 'project-dir', required: false, help: 'the directory that holds video.json; left out: the sound only goes into the cache' },
     ],
   },
   async (args, rt) => {
-    const cat = await catalogue(rt);
     const id = args.req('id');
+    if (id.startsWith(MINE)) {
+      const project = args.string('project-dir');
+      if (!project) throw new VideoCommandError('A kept sound goes into a project: popost video sfx get ' + id + ' <project>.');
+      const got = await getKept(rt, userPath(rt, project), id).catch((e: unknown) => { throw new VideoCommandError(e instanceof Error ? e.message : String(e)); });
+      printJson(rt, { ok: true, id, ...got, next: 'Add the track to "tracks" with "at" on the frame of the event; it is a sound taken from a reference, for the user\'s own re-make only.' });
+      return;
+    }
+    const cat = await catalogue(rt);
     const s = soundById(cat, id);
     if (!s) { const near = nearIds(cat, id); throw new VideoCommandError('The effects catalogue has no sound "' + id + '".' + (near.length ? ' Sounds of that kind: ' + near.join(', ') + '.' : '') + ' popost video sfx list shows them all.'); }
     const project = args.string('project-dir');
@@ -82,4 +93,4 @@ const get = command(
   },
 );
 
-export const sfxCommands: Commands = { list, get, place };
+export const sfxCommands: Commands = { list, get, place, extract, keep };
