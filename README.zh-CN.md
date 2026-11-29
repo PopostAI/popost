@@ -31,9 +31,9 @@
 **原帖 1,394.4 万次视频播放** · 10.04s
 
 <!-- video-case:08 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">参考：时髦奶奶</th><th width="50%">Popost：大胆穿搭的爷爷</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="1000" alt="参考：时髦奶奶"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="1000" alt="Popost：大胆穿搭的爷爷"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="320" alt="参考：时髦奶奶"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="320" alt="Popost：大胆穿搭的爷爷"></a></td></tr>
 </table>
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把时髦奶奶换成穿搭大胆的外国白人爷爷，他淡定地整理衣服和手袋，身后两个人都看呆了。
@@ -157,9 +157,9 @@ XXX
 **原帖 16.6 万次 X 帖文浏览** · 43.60s
 
 <!-- video-case:14 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">参考：竖屏 Kinetic Type</th><th width="50%">Popost：“我只看五分钟”</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" width="1000" alt="参考：竖屏 Kinetic Type"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" width="1000" alt="Popost：“我只看五分钟”"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" width="320" alt="参考：竖屏 Kinetic Type"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" width="320" alt="Popost：“我只看五分钟”"></a></td></tr>
 </table>
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把文案换成“我只看五分钟”：五分钟变成五小时，时钟转成黑眼圈，最后只剩一句“明天一定早睡”。文案是英文。
@@ -173,9 +173,9 @@ XXX
 **原帖 3.2 万次 X 帖文浏览** · 17.80s
 
 <!-- video-case:17 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">参考：AI 分身自述</th><th width="50%">Popost：美国男生健身教练</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" width="1000" alt="参考：AI 分身自述"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" width="1000" alt="Popost：美国男生健身教练"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" width="320" alt="参考：AI 分身自述"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" width="320" alt="Popost：美国男生健身教练"></a></td></tr>
 </table>
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把女生换成美国男生健身教练，让他说“脸是我的，声音也是我的，但今天催你起床的我，还没起床”。
