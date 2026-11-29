@@ -3,6 +3,7 @@ export interface FamilyRole { readonly role: string; readonly standIn?: boolean 
 export const FAMILY_ROLES: Readonly<Record<string, FamilyRole>>;
 export interface WebFont { kind: 'link' | 'import' | 'face' | 'preconnect'; text: string; families: { family: string; name: string }[] }
 export const familiesOfUrl: (url: string) => string[];
+export const familyOfFile: (file: string) => string;
 export const familyOfFaceUrl: (url: string) => string | undefined;
 export const webFontsOf: (html: string) => WebFont[];
 export const fileFor: (roleCss: string, role: string, weight?: number, style?: string) => string | undefined;

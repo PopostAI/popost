@@ -18,7 +18,12 @@ export const FAMILY_ROLES = Object.freeze({
   'Playfair Display': { role: 'latin-playfair-display' },
   Poppins: { role: 'latin-poppins' },
   'Space Grotesk': { role: 'geometric-sans' },
+  Caveat: { role: 'latin-caveat' },
   'Big Shoulders Display': { role: 'latin-oswald', standIn: true },
+  Archivo: { role: 'latin-roboto', standIn: true },
+  'Barlow Condensed': { role: 'condensed-sans', standIn: true },
+  'Courier Prime': { role: 'latin-ibm-plex-mono', standIn: true },
+  'EB Garamond': { role: 'latin-cormorant-garamond', standIn: true },
   Figtree: { role: 'latin-inter', standIn: true },
   Gabarito: { role: 'latin-manrope', standIn: true },
   Geist: { role: 'latin-inter', standIn: true },
@@ -28,9 +33,23 @@ export const FAMILY_ROLES = Object.freeze({
   'Libre Franklin': { role: 'latin-roboto', standIn: true },
   Nunito: { role: 'latin-lexend', standIn: true },
   Outfit: { role: 'latin-manrope', standIn: true },
+  'Permanent Marker': { role: 'latin-caveat', standIn: true },
+  Recursive: { role: 'latin-inter', standIn: true },
   'Roboto Flex': { role: 'latin-roboto', standIn: true },
   'Space Mono': { role: 'latin-jetbrains-mono', standIn: true },
 });
+
+const KNOWN = new Map(Object.keys(FAMILY_ROLES).map((f) => [f.toLowerCase(), f]));
+/** The table's spelling of a family, whatever its case ("EB Garamond" for "Eb Garamond"). */
+const known = (family) => KNOWN.get(String(family).toLowerCase());
+
+const STYLE_WORD = /^(latin|ext|\d{3}|wght|slnt|ital|italic|normal|regular|thin|light|medium|semibold|bold|extrabold|black|variable)$/i;
+/** The family a font file of the page names: Caveat-700-latin.woff2, inter-latin-400-normal.woff2, BarlowCondensed-Bold.ttf. */
+export const familyOfFile = (file) => {
+  const words = file.replace(/^.*\//, '').replace(/\.(woff2?|ttf|otf)$/i, '').split(/[-_]/);
+  const cut = words.findIndex((w) => STYLE_WORD.test(w));
+  return titleOf((cut < 0 ? words : words.slice(0, Math.max(1, cut))).join('-').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase());
+};
 
 const GOOGLE = /^https?:\/\/fonts\.googleapis\.com\//i;
 const REMOTE_FONT = /^https?:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net\/(fontsource|npm\/@fontsource))/i;
@@ -60,18 +79,21 @@ export const webFontsOf = (html) => [
   ...[...html.matchAll(/<link\b[^>]*>/gi)].flatMap(([tag]) => {
     const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1] ?? '';
     if (!REMOTE_FONT.test(href)) return [];
-    return [/\brel\s*=\s*["']?stylesheet/i.test(tag) && GOOGLE.test(href) ? { kind: 'link', text: tag, families: familiesOfUrl(href).map((f) => ({ family: f, name: f })) } : { kind: 'preconnect', text: tag, families: [] }];
+    return [/\brel\s*=\s*["']?stylesheet/i.test(tag) && GOOGLE.test(href) ? { kind: 'link', text: tag, families: familiesOfUrl(href).map((f) => ({ family: known(f) ?? f, name: f })) } : { kind: 'preconnect', text: tag, families: [] }];
   }),
   // The address is quoted or in url(...): a css2 address holds semicolons (wght@400;700).
   ...[...html.matchAll(/@import\s+(?:url\(\s*)?(?:(["'])(.*?)\1|([^"'\s)]+))\s*\)?[^;]*;/gi)].flatMap(([text, , quoted, bare]) => {
     const url = quoted ?? bare ?? '';
-    return GOOGLE.test(url) ? [{ kind: 'import', text, families: familiesOfUrl(url).map((f) => ({ family: f, name: f })) }] : [];
+    return GOOGLE.test(url) ? [{ kind: 'import', text, families: familiesOfUrl(url).map((f) => ({ family: known(f) ?? f, name: f })) }] : [];
   }),
+  // A face of a remote file, or of a file shipped beside the page (which the scene does not have).
   ...[...html.matchAll(/@font-face\s*\{[^}]*\}/gi)].flatMap(([text]) => {
     const url = /url\(\s*["']?([^"')\s]+)/i.exec(text)?.[1] ?? '';
     const name = unquote(/font-family\s*:\s*([^;]+);/i.exec(text)?.[1] ?? '');
-    if (!REMOTE_FONT.test(url) || !name) return [];
-    const family = familyOfFaceUrl(url) ?? name;
+    const remote = REMOTE_FONT.test(url), local = !/^[a-z][a-z0-9+.-]*:/i.test(url) && /\.(woff2?|ttf|otf)$/i.test(url);
+    if (!(remote || local) || !name) return [];
+    const guess = remote ? familyOfFaceUrl(url) : familyOfFile(url);
+    const family = known(name) ?? known(guess ?? '') ?? guess ?? name;
     return [{ kind: 'face', text, families: [{ family, name }] }];
   }),
 ];
@@ -106,7 +128,8 @@ const FILE_URL = /https?:\/\/cdn\.jsdelivr\.net\/(?:fontsource\/fonts\/[a-z0-9-]
 /** Font files a page's script loads itself (new FontFace(name, "url(...)")): each becomes the role's own file. */
 const filesToRoles = (html, roleCss) =>
   [...new Set([...html.matchAll(FILE_URL)].map((m) => m[0]))].reduce((acc, url) => {
-    const family = familyOfFaceUrl(url) ?? '';
+    const guess = familyOfFaceUrl(url) ?? '';
+    const family = known(guess) ?? guess;
     const role = FAMILY_ROLES[family]?.role;
     const [, w, s] = /-(\d{3})-(normal|italic)\.woff2$/.exec(url) ?? [];
     const local = role && fileFor(roleCss(role).css, role, Number(w ?? 400), s ?? 'normal');

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { aliasRules, FAMILY_ROLES, familiesOfUrl, familyOfFaceUrl, fileFor, fontsToRoles, webFontsOf } from '../../tools/video/port-fonts.mjs';
+import { aliasRules, FAMILY_ROLES, familiesOfUrl, familyOfFaceUrl, familyOfFile, fileFor, fontsToRoles, webFontsOf } from '../../tools/video/port-fonts.mjs';
 
 const skill = path.resolve(__dirname, '../..');
 const palette = JSON.parse(readFileSync(path.join(skill, 'assets/fonts/palette.json'), 'utf8')) as { roles: { id: string; family: string; cssPath: string }[] };
@@ -74,6 +74,25 @@ describe('the web fonts of a ported page', () => {
     const rules = aliasRules(roleCss('latin-inter').css, 'latin-inter', 'Inter');
     expect(rules.match(/@font-face/g)?.length).toBe(4);
     expect(rules).not.toContain('Inter Variable');
+  });
+
+  it('reads the family of a font file shipped beside a page from its name', () => {
+    expect(familyOfFile('assets/fonts/Caveat-700-latin.woff2')).toBe('Caveat');
+    expect(familyOfFile('fonts/inter-latin-400-normal.woff2')).toBe('Inter');
+    expect(familyOfFile('BarlowCondensed-ExtraBold.woff2')).toBe('Barlow Condensed');
+    expect(familyOfFile('Recursive-wght-slnt-latin.woff2')).toBe('Recursive');
+    expect(familyOfFile('permanent-marker-400.woff2')).toBe('Permanent Marker');
+  });
+
+  it('puts a role in for a font file of the page, under the face\'s own name', () => {
+    const page = '<html><head><style>@font-face { font-family: "Caveat"; src: url("assets/fonts/Caveat-700-latin.woff2") format("woff2"); }' +
+      '@font-face { font-family: "ChatUI"; font-weight: 500; src: url("./fonts/inter-latin-500-normal.woff2"); }' +
+      '@font-face { font-family: "AvatarDisplay"; src: url(fonts/eb-garamond-latin-400-normal.woff2); }</style></head><body></body></html>';
+    const r = fontsToRoles(page, roleCss);
+    expect(r.roles).toEqual(['latin-caveat', 'latin-inter', 'latin-cormorant-garamond']);
+    expect(r.standIns).toEqual([{ family: 'EB Garamond', drawnIn: 'Cormorant Garamond Variable' }]);
+    expect(r.html).not.toContain('Caveat-700-latin.woff2');
+    for (const name of ['Caveat', 'ChatUI', 'AvatarDisplay']) expect(r.html).toContain('font-family: "' + name + '";');
   });
 
   it('leaves a page without web fonts as it is', () => {
