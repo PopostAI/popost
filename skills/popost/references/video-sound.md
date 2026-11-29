@@ -85,7 +85,10 @@ A reference's music often stops for a moment on purpose: a drop before the last 
 
 Not a break: the first and last 0.5 s (intro, outro), anything outside the music sections the analysis heard, a quiet
 stretch longer than 1.5 s, and a kind of break that comes more often than once every 3 s (the gaps between the notes
-of a sparse music, the pauses of a voice over a quiet bed). REFERENCE.md and the default plan list them.
+of a sparse music, the pauses of a voice over a quiet bed). In a reference with speech (the sound analysis heard
+some, or `speech-kind confirm` gave any kind other than none) only silences count: a pause of the voice over a quiet
+bed is a dip too, so dips are left out (`facts.dipsUnderSpeech` counts them) and the plan says so. REFERENCE.md and
+the default plan list them.
 
 By default the bed follows them. `music plan --music generated|own` records the reading's breaks with the plan
 (`breaks`) and `show` lists them; `template fill` then writes them on the music track as `"gaps"`, seconds of the

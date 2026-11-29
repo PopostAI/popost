@@ -14,8 +14,9 @@ import { PopostApiError } from '../../providers/errors';
 import type { Runtime } from '../../runtime';
 import { connected, quoteMusicTrack, type MusicQuote } from '../hosted-api';
 import { BASIS_MEANS, CLIP_MUSIC_BASES, isClipMusicBasis, type ClipMusicBasis } from '../sound/modes';
-import { breaksSaid } from '../sound/breaks';
-import { factsWithBreaks, isSoundFile, SOUND_FILE, type SoundFacts } from '../sound/reading';
+import { breaksSaid, speechNote } from '../sound/breaks';
+import { isSpeechFile, SPEECH_FILE } from '../describe/speech-kind';
+import { factsUnderSpeech, factsWithBreaks, isSoundFile, SOUND_FILE, type SoundFacts } from '../sound/reading';
 import { FACTS_FILE } from '../template/facts';
 import { loadTemplate } from '../template/save';
 import type { ClipMusicException, MusicPlan } from './provenance';
@@ -67,16 +68,24 @@ export const exceptionLines = (list: readonly ClipMusicException[] | undefined):
 /** The reading of the reference's sound: its facts and where they were read, or undefined when none is at hand. */
 export interface Reading { facts: SoundFacts; from: string; seconds?: number }
 
+/** The confirmed kinds of the speech describe recorded beside a sound.json (speech.json), when they are confirmed. */
+const confirmedKinds = async (rt: Runtime, dir: string): Promise<string[] | undefined> => {
+  const data = await rt.fs.readText(rt.path.join(dir, SPEECH_FILE)).then((t) => JSON.parse(t) as unknown, () => undefined);
+  return isSpeechFile(data) && data.confirmed ? data.kinds : undefined;
+};
+
 const fromDescribe = async (rt: Runtime, dir: string): Promise<Reading | undefined> => {
   const file = dir.endsWith('.json') ? dir : rt.path.join(dir, SOUND_FILE);
   const data = await rt.fs.readText(file).then((t) => JSON.parse(t) as unknown, () => undefined);
-  return isSoundFile(data) ? { facts: factsWithBreaks(data), from: file, ...(data.measured ? { seconds: data.measured.seconds } : {}) } : undefined;
+  if (!isSoundFile(data)) return undefined;
+  const facts = factsUnderSpeech(factsWithBreaks(data), await confirmedKinds(rt, rt.path.dirname(file)));
+  return { facts, from: file, ...(data.measured ? { seconds: data.measured.seconds } : {}) };
 };
 
 const fromTemplate = async (rt: Runtime, dir: string): Promise<Reading | undefined> => {
   const pkg = await loadTemplate(rt, dir).catch(() => undefined);
   const t = pkg?.template;
-  return t?.sound ? { facts: t.sound, from: rt.path.join(dir, 'template.json'), seconds: t.frames / t.canvas.fps } : undefined;
+  return t?.sound ? { facts: factsUnderSpeech(t.sound, t.speech?.kinds), from: rt.path.join(dir, 'template.json'), seconds: t.frames / t.canvas.fps } : undefined;
 };
 
 /**
@@ -161,10 +170,14 @@ export const withBreaks = (plan: MusicPlan, o: { reading?: Reading; choice?: Bre
   return breaks.length ? { ...rest, breaks } : rest;
 };
 
-/** The lines for the user about the breaks of a plan with a bed. */
-export const breakLines = (plan: MusicPlan): string[] => {
+/**
+ * The lines for the user about the breaks of a plan with a bed. dipsUnderSpeech: the dips the reading left out because
+ * the reference has speech, said with them.
+ */
+export const breakLines = (plan: MusicPlan, dipsUnderSpeech = 0): string[] => {
   if (plan.music === 'none') return [];
   if (plan.breaksOff) return ['Music breaks: off, the bed plays straight through the moments the reference\'s music stops (--breaks follow brings them back).'];
-  if (!plan.breaks?.length) return [];
-  return ['Music breaks: the bed stops where the reference\'s music does, at ' + breaksSaid(plan.breaks) + ' (seconds of the reference: template fill writes them as "gaps" of the music track, moved with the shots when it re-times the video to spoken lines, else at these times). --breaks none plays it straight through.'];
+  const note = dipsUnderSpeech > 0 ? ['Music breaks: ' + speechNote(dipsUnderSpeech) + '.'] : [];
+  if (!plan.breaks?.length) return note;
+  return ['Music breaks: the bed stops where the reference\'s music does, at ' + breaksSaid(plan.breaks) + ' (seconds of the reference: template fill writes them as "gaps" of the music track, moved with the shots when it re-times the video to spoken lines, else at these times). --breaks none plays it straight through.', ...note];
 };

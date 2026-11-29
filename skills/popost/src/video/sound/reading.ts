@@ -6,7 +6,7 @@
  * means none; a reading that could not tell says so and plans none until someone listens. Pure.
  */
 import type { SoundAnalysisResult } from '../hosted-api';
-import { breaksSaid, breaksSentence, musicBreaksOf, type MusicBreak } from './breaks';
+import { breaksSaid, breaksSays, readMusicBreaks, speaks, speechNote, type MusicBreak } from './breaks';
 import type { SoundMeasure } from './measure';
 
 export const SOUND_FILE = 'sound.json';
@@ -35,6 +35,8 @@ export interface SoundFacts {
   sections?: { from: number; to: number; what: string }[];
   /** Where the music stops on purpose for a moment (sound/breaks.ts), in seconds; absent when it never does or nobody heard music. */
   musicBreaks?: MusicBreak[];
+  /** Dips of the level not taken for music breaks because the reference has speech (sound/breaks.ts); absent when none. */
+  dipsUnderSpeech?: number;
   ambience: Known;
   ambienceWhat?: string;
   /** One-shot effects a listener named, with their times in seconds. */
@@ -81,7 +83,8 @@ export const planOf = (f: Omit<SoundFacts, 'plan'>, status: AnalysisStatus): Sou
   const music = f.music === 'yes' ? 'bed' : f.music === 'no' ? 'none' : 'ask';
   const says: string[] = [];
   if (music === 'bed') says.push('Music: one bed under the whole video. The user\'s own file first (popost video music own); else one generated track in the reference\'s style (popost video music make), priced and shown to the user with the clips. Every clip is asked for without music.');
-  if (music === 'bed' && f.musicBreaks?.length) says.push(breaksSentence(f.musicBreaks));
+  const breaks = music === 'bed' ? breaksSays(f.musicBreaks ?? [], f.dipsUnderSpeech) : undefined;
+  if (breaks) says.push(breaks);
   else if (music === 'none') says.push('Music: none, the reference has none. A music track is added only on the user\'s own words (popost video music plan --music generated|own records them).');
   else says.push('Music: not known (' + (status === 'done' ? 'the listener could not tell' : WHY[status as keyof typeof WHY] ?? 'nobody listened') + (f.music === 'likely' ? '; the measurement finds a steady pulse, which is most often music' : '') + '). Ask the user, or run describe with the sound analysis; until then no music is planned.');
   says.push(f.sfx === 'yes' ? 'Effects: the reference has sound effects on its actions (' + f.effects.length + ' named): place effects on the re-make\'s own events (popost video sfx place).'
@@ -93,7 +96,13 @@ export const planOf = (f: Omit<SoundFacts, 'plan'>, status: AnalysisStatus): Sou
   return { music, sfx: f.sfx, ambience: f.ambience, says };
 };
 
-/** The facts of a reading. hasAudio false: a silent video, where everything is a plain no. */
+/** Whether the listener heard speech in the reference. */
+const heardSpeech = (r: SoundAnalysisResult | undefined): boolean => r !== undefined && (r.speech.present || r.speech.kind !== 'none');
+
+/**
+ * The facts of a reading. hasAudio false: a silent video, where everything is a plain no. Speech the listener heard
+ * leaves the dips out of the music breaks; confirmed speech kinds do the same later (factsUnderSpeech).
+ */
 export const factsOf = (o: { hasAudio: boolean; measured?: SoundMeasure; analysis: SoundAnalysisRecord }): SoundFacts => {
   const heard = o.analysis.status === 'done' ? o.analysis.result : undefined;
   const t = o.measured?.tempo;
@@ -104,7 +113,7 @@ export const factsOf = (o: { hasAudio: boolean; measured?: SoundMeasure; analysi
   const bpm = heard?.music.present && heard.music.bpm ? heard.music.bpm : music !== 'no' ? sure?.bpm : undefined;
   const cuts = o.measured?.cuts;
   const sections = heard?.music.present && heard.music.sections.length ? heard.music.sections : undefined;
-  const breaks = musicBreaksOf(o.measured, { music, ...(sections ? { sections } : {}) });
+  const read = readMusicBreaks(o.measured, { music, ...(sections ? { sections } : {}), speech: heardSpeech(heard) });
   const facts: Omit<SoundFacts, 'plan'> = {
     music,
     ...(heard?.music.present && styleOf(heard.music) ? { style: styleOf(heard.music) } : {}),
@@ -112,7 +121,8 @@ export const factsOf = (o: { hasAudio: boolean; measured?: SoundMeasure; analysi
     ...(bpm ? { bpm } : {}),
     ...(heard?.music.present ? { vocals: heard.music.vocals } : {}),
     ...(sections ? { sections } : {}),
-    ...(breaks.length ? { musicBreaks: breaks } : {}),
+    ...(read.breaks.length ? { musicBreaks: read.breaks } : {}),
+    ...(read.dipsUnderSpeech ? { dipsUnderSpeech: read.dipsUnderSpeech } : {}),
     ambience: silent ? 'no' : heard ? (heard.ambience.present ? 'yes' : 'no') : 'unknown',
     ...(heard?.ambience.present && heard.ambience.description ? { ambienceWhat: heard.ambience.description } : {}),
     effects: heard?.effects ?? [],
@@ -132,9 +142,24 @@ export const soundFileOf = (o: { hasAudio: boolean; audioSha256?: string; measur
  */
 export const factsWithBreaks = (file: SoundFile): SoundFacts => {
   const f = file.facts;
-  if (f.musicBreaks !== undefined || !file.measured) return f;
-  const breaks = musicBreaksOf(file.measured, f);
-  return breaks.length ? { ...f, musicBreaks: breaks } : f;
+  if (f.musicBreaks !== undefined || f.dipsUnderSpeech !== undefined || !file.measured) return f;
+  const read = readMusicBreaks(file.measured, { ...f, speech: heardSpeech(file.analysis.status === 'done' ? file.analysis.result : undefined) });
+  return { ...f, ...(read.breaks.length ? { musicBreaks: read.breaks } : {}), ...(read.dipsUnderSpeech ? { dipsUnderSpeech: read.dipsUnderSpeech } : {}) };
+};
+
+/**
+ * The facts once the kinds of the reference's speech are confirmed (describe, template save, the music plan, a fill):
+ * with speech, the dips are taken out of the music breaks and counted, the silences stay, and the plan says so. Facts
+ * without dips are returned as they are.
+ */
+export const factsUnderSpeech = (f: SoundFacts, kinds: readonly string[] | undefined): SoundFacts => {
+  const dips = (f.musicBreaks ?? []).filter((b) => b.kind === 'dip').length;
+  if (!speaks(kinds) || !dips) return f;
+  const kept = (f.musicBreaks ?? []).filter((b) => b.kind !== 'dip');
+  const { musicBreaks: _b, plan: _p, ...rest } = f;
+  const facts = { ...rest, ...(kept.length ? { musicBreaks: kept } : {}), dipsUnderSpeech: (f.dipsUnderSpeech ?? 0) + dips };
+  // There are breaks only where a listener heard music: the plan is a bed, which the status of the analysis does not change.
+  return { ...facts, plan: planOf(facts, 'done') };
 };
 
 export const isSoundFile = (v: unknown): v is SoundFile =>
@@ -160,6 +185,7 @@ export const soundLines = (file: SoundFile): string[] => {
   const out: string[] = [musicLine(f, status)];
   if (f.sections?.length) out.push('Music sections: ' + f.sections.map((s) => s1(s.from) + '-' + s1(s.to) + ' s ' + s.what).join('; '));
   if (f.musicBreaks?.length) out.push('Music breaks (the music stops for a moment): ' + breaksSaid(f.musicBreaks));
+  if (f.dipsUnderSpeech) out.push('Music breaks: ' + speechNote(f.dipsUnderSpeech));
   out.push(f.ambience === 'yes' ? 'Ambience: yes' + (f.ambienceWhat ? ': ' + f.ambienceWhat : '') : f.ambience === 'no' ? 'Ambience: none' : 'Ambience: not known');
   out.push(f.sfx === 'yes' ? 'Sound effects: ' + f.effects.slice(0, 12).map((e) => s1(e.at) + ' s ' + (e.kind ? e.kind + ' (' + e.what + ')' : e.what)).join('; ') + (f.effects.length > 12 ? '; +' + (f.effects.length - 12) + ' more in ' + SOUND_FILE : '')
     : f.sfx === 'no' ? 'Sound effects: none heard' : 'Sound effects: not known');

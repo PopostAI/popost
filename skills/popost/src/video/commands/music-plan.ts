@@ -16,7 +16,7 @@ import {
   basisOf, breakLines, departure, exceptionLines, exceptionProblem, musicOffer, noBedByException, proposal, readingFor, withBreaks, withException, withoutException, WHOLE_VIDEO,
   type BreaksChoice, type MusicOffer, type Reading,
 } from '../music/plan';
-import { breaksSentence } from '../sound/breaks';
+import { breaksSays } from '../sound/breaks';
 import { MUSIC_PLAN_FILE, readMusicPlan, writeMusicPlan, type MusicPlan } from '../music/provenance';
 import { parseProject } from '../project/schema';
 import { timelineOf } from '../timeline/spans';
@@ -37,13 +37,13 @@ const ownFile = async (rt: Runtime, project: string): Promise<boolean> => {
 };
 
 /** The lines for the user: the bed, the exceptions, and why there is no generated bed when there is none. */
-const showOf = (plan: MusicPlan, offer?: MusicOffer): string[] => [
+const showOf = (plan: MusicPlan, offer?: MusicOffer, reading?: Reading): string[] => [
   plan.music === 'generated' ? 'Music: one generated bed under the whole video' + (plan.style ? ' (' + plan.style + ')' : '') + (offer?.available ? ', about ' + offer.quote.credits + ' credits' : '') + '; every clip is asked for without music.'
     : plan.music === 'own' ? 'Music: the user\'s own file, as the one bed of the video.' : 'Music: none.',
   ...(plan.unavailable ? [plan.unavailable] : []),
   ...exceptionLines(plan.clipMusic).map((l) => 'Music made by a clip: ' + l + '.'),
   ...(plan.silentEnd ? ['The video ends without music, on purpose: "' + plan.silentEnd + '".'] : []),
-  ...breakLines(plan),
+  ...breakLines(plan, reading?.facts.dipsUnderSpeech),
 ];
 
 const choiceOf = (args: ParsedArgs): BreaksChoice | undefined => args.string('breaks') as BreaksChoice | undefined;
@@ -63,11 +63,11 @@ const amend = async (rt: Runtime, args: ParsedArgs, project: string, kept: Music
   if (choice && kept.music === 'none') throw new VideoCommandError('The music plan has no music track, so there is no bed to stop or to play through: --breaks goes with --music generated or own.');
   const plan = choice ? withBreaks(withSilentEnd(kept, args, kept), { ...(reading ? { reading } : {}), choice, kept }) : withSilentEnd(kept, args, kept);
   await writeMusicPlan(rt, project, plan);
-  answer(rt, project, plan);
+  answer(rt, project, plan, {}, undefined, reading);
 };
 
-const answer = (rt: Runtime, project: string, plan: MusicPlan, extra: Record<string, unknown> = {}, offer?: MusicOffer): void =>
-  printJson(rt, { ok: true, project, file: rt.path.join(project, MUSIC_PLAN_FILE), plan, show: showOf(plan, offer), ...extra });
+const answer = (rt: Runtime, project: string, plan: MusicPlan, extra: Record<string, unknown> = {}, offer?: MusicOffer, reading?: Reading): void =>
+  printJson(rt, { ok: true, project, file: rt.path.join(project, MUSIC_PLAN_FILE), plan, show: showOf(plan, offer, reading), ...extra });
 
 /** --clip-music and --drop-clip-music: the exceptions of R4, recorded with their words. */
 const exceptions = async (rt: Runtime, args: ParsedArgs, project: string, kept: MusicPlan | undefined): Promise<void> => {
@@ -114,7 +114,7 @@ const record = async (rt: Runtime, args: ParsedArgs, project: string, kept: Musi
     ...(reading ? { basis: 'reading: ' + reading.from + ', music ' + reading.facts.music } : {}), ...(kept?.clipMusic ? { clipMusic: kept.clipMusic } : {}), ...(unavailable ? { unavailable } : {}),
   }, args, kept), { ...(reading ? { reading } : {}), choice: choiceOf(args), ...(kept ? { kept } : {}) });
   await writeMusicPlan(rt, project, plan);
-  answer(rt, project, plan, { note: plan.music === 'none' ? 'The video has no music track: every clip is asked for without music (except under a recorded exception).' : 'The video has one music track over its whole length: popost video materials asks for every clip without music.' }, offer);
+  answer(rt, project, plan, { note: plan.music === 'none' ? 'The video has no music track: every clip is asked for without music (except under a recorded exception).' : 'The video has one music track over its whole length: popost video materials asks for every clip without music.' }, offer, reading);
 };
 
 export const musicPlan = command(
@@ -143,11 +143,12 @@ export const musicPlan = command(
     if (args.string('clip-music') !== undefined || args.string('drop-clip-music') !== undefined) return exceptions(rt, args, project, kept);
     if (args.string('music') !== undefined) return record(rt, args, project, kept, reading);
     if (args.string('silent-end') !== undefined || args.string('breaks') !== undefined) return amend(rt, args, project, kept, reading);
-    if (kept) return answer(rt, project, kept);
+    if (kept) return answer(rt, project, kept, {}, undefined, reading);
     const own = await ownFile(rt, project);
     const offer = !own && reading?.facts.music === 'yes' ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;
     const proposed = proposal({ ...(reading ? { reading } : {}), ownFile: own, ...(offer ? { offer } : {}) });
-    const breaks = (proposed.music === 'generated' || proposed.music === 'own') && reading?.facts.musicBreaks?.length ? [breaksSentence(reading.facts.musicBreaks)] : [];
+    const said = (proposed.music === 'generated' || proposed.music === 'own') && reading ? breaksSays(reading.facts.musicBreaks ?? [], reading.facts.dipsUnderSpeech) : undefined;
+    const breaks = said ? [said] : [];
     printJson(rt, {
       ok: true, project, plan: null, proposed, show: [proposed.says, ...breaks], ...(reading ? { reading: reading.from } : { note: 'No reading of the reference\'s sound was found: give --reading <what describe wrote, or the template>.' }),
       next: proposed.music === 'ask' ? 'Ask the user whether the video has music, then record it with --music.' : 'Show the user this plan with the other items and the price; once they agree, record it: popost video music plan --project <dir> --music ' + proposed.music + (proposed.music === 'generated' && 'style' in proposed && proposed.style ? ' --style "' + proposed.style + '"' : '') + '.',

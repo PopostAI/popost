@@ -16,7 +16,7 @@ import { knownOf } from '../describe/known';
 import { UNRECOVERED_FILE, unrecoveredFile } from '../describe/unrecovered';
 import { isSpeechFile, keepConfirmed, middleOf, PHRASES_A_SHEET, phraseSheetFile, SPEECH_FILE, speechOf, withHeardKinds, withPictures, type SpeechFile, type SpeechStatus } from '../describe/speech-kind';
 import { heardSound, measureFile, planAnalysis, runAnalysis, type AnalysisPlan, type HeardSound } from '../sound/analysis';
-import { musicLine, SOUND_FILE, soundFileOf, type SoundAnalysisRecord, type SoundFile } from '../sound/reading';
+import { factsUnderSpeech, musicLine, SOUND_FILE, soundFileOf, type SoundAnalysisRecord, type SoundFile } from '../sound/reading';
 import { ToolError } from '../tool';
 import { writeSheets } from '../look/sheets';
 import { probe } from '../media/ffmpeg';
@@ -283,12 +283,14 @@ const describe = command(
     const status: SpeechStatus = !m.source.hasAudio ? 'silent' : spoken ? 'transcribed' : got.speechFailed !== undefined ? 'failed' : skipped ? 'skipped' : 'no-tool';
     const boundaries = m.boundaries.map((b) => b.frame);
     const before = await rt.fs.readText(rt.path.join(dir, SPEECH_FILE)).then((t) => JSON.parse(t) as unknown, () => undefined);
-    const sound = await readSound(rt, video, m, heard, soundPlan, wallet);
-    const listened = sound.analysis.status === 'done' ? sound.analysis.result : undefined;
+    const measuredSound = await readSound(rt, video, m, heard, soundPlan, wallet);
+    const listened = measuredSound.analysis.status === 'done' ? measuredSound.analysis.result : undefined;
     // Words inside the music (sung, a sampled voice) get their kind from the listener; a reader of the frames can still correct it.
     const speech = await phrasePictures(rt, video, dir, withHeardKinds(keepConfirmed(speechOf({
       status, ...(got.speechFailed !== undefined ? { why: got.speechFailed } : {}), ...(spoken ? { transcript: spoken, phrases: phrasesOf(spoken, { boundaries }) } : {}), fps: m.source.fps, duration: m.source.duration,
     }), isSpeechFile(before) ? before : undefined), listened ? { music: listened.music.present, vocals: listened.music.vocals, speech: listened.speech.kind } : undefined));
+    // Confirmed speech: dips of the level are not music breaks (sound/breaks.ts), only silences are.
+    const sound: SoundFile = speech.confirmed ? { ...measuredSound, facts: factsUnderSpeech(measuredSound.facts, speech.kinds) } : measuredSound;
     const d = describeReference(m, cues, args.string('name') ?? 'reference', spoken, inset, { pictures: true, speech, sound });
     for (const [name, content] of Object.entries(d.files)) await rt.fs.writeFile(rt.path.join(dir, name), content);
     // measure.json says of each value how it is known (describe/known.ts), as the files a model reads do.

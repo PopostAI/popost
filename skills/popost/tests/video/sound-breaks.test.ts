@@ -1,8 +1,9 @@
 /**
  * Music breaks (sound/breaks.ts): where the reference's music stops for a moment, read from its measured level and
- * silences while a listener heard music; said in the default plan, recorded by the music plan (--breaks none turns
- * them off, follow brings them back), and held against the gaps of the music track by the build step. The platform is
- * the in-memory fake; nothing is decoded or paid.
+ * silences while a listener heard music, only the silences when the reference has speech (the listener's, or a
+ * confirmed speech kind); said in the default plan, recorded by the music plan (--breaks none turns them off, follow
+ * brings them back), and held against the gaps of the music track by the build step. The platform is the in-memory
+ * fake; nothing is decoded or paid.
  */
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '../../src/core/util';
@@ -10,9 +11,10 @@ import { createMemoryFileSystem, createTestRuntime, runCli } from '../../src/tes
 import { buildPage } from '../../src/video/compile/index';
 import { readMusicPlan, writeMusicPlan } from '../../src/video/music/provenance';
 import { musicBreakGaps } from '../../src/video/project/check-sound';
-import { BREAK_DEPTH_DB, gapsOf, musicBreaksOf, type MusicBreak } from '../../src/video/sound/breaks';
+import { SPEECH_FORMAT, type SpeechFile } from '../../src/video/describe/speech-kind';
+import { BREAK_DEPTH_DB, gapsOf, musicBreaksOf, readMusicBreaks, speaks, type MusicBreak } from '../../src/video/sound/breaks';
 import type { SoundMeasure } from '../../src/video/sound/measure';
-import { soundFileOf, soundLines, soundSection, type SoundAnalysisRecord } from '../../src/video/sound/reading';
+import { factsUnderSpeech, soundFileOf, soundLines, soundSection, type SoundAnalysisRecord } from '../../src/video/sound/reading';
 import { resolve } from '../../src/video/timeline/resolve';
 import type { AudioTrack, Project } from '../../src/video/types';
 import { ENV, fakeAudioPrograms, fakePlatform, timedMp3 } from './hosted-fake';
@@ -31,9 +33,14 @@ const SILENCE: MusicBreak = { from: 39.32, to: 40.02, kind: 'silence', depthDb: 
 const DIP: MusicBreak = { from: 12, to: 12.5, kind: 'dip', depthDb: 14.5 };
 const RESULT = {
   music: { present: true, description: '', genre: 'house', mood: 'driving', tempo: 'fast' as const, bpm: 124, instruments: ['drums'], vocals: 'none' as const, energy: 'high', sections: [] as { from: number; to: number; what: string }[] },
-  ambience: { present: false, description: '' }, effects: [], speech: { present: true, kind: 'narration' as const, languages: ['en'] }, summary: '',
+  ambience: { present: false, description: '' }, effects: [], speech: { present: false, kind: 'none' as 'none' | 'narration' | 'on-camera-or-dialogue', languages: [] as string[] }, summary: '',
 };
-const heard = (sections: { from: number; to: number; what: string }[] = []): SoundAnalysisRecord => ({ status: 'done', result: { ...RESULT, music: { ...RESULT.music, sections } } });
+type Speech = typeof RESULT.speech;
+const heard = (sections: { from: number; to: number; what: string }[] = [], speech: Speech = RESULT.speech): SoundAnalysisRecord => ({ status: 'done', result: { ...RESULT, music: { ...RESULT.music, sections }, speech } });
+const NARRATED: Speech = { present: true, kind: 'narration', languages: ['en'] };
+/** A speech.json describe wrote, confirmed with these kinds. */
+const speechFile = (kinds: SpeechFile['kinds']): SpeechFile => ({ format: SPEECH_FORMAT, version: 1, status: 'transcribed', fps: 30, seconds: { spoken: 20, video: 45 }, confirmed: true, kinds, phrases: [] });
+const SPEECH_NOTE = '1 dip of its level is not taken for music breaks, because the reference has speech and a pause of the voice over a quiet bed looks the same; only full silences count';
 
 describe('music breaks in the reading of a reference', () => {
   it('are a measured silence and a short deep dip while a listener heard music; the first and last half second are left alone', () => {
@@ -71,6 +78,35 @@ describe('music breaks in the reading of a reference', () => {
     expect(unheard.facts.plan.says.join(' ')).not.toContain('stops at');
   });
 
+  it('are only the silences when the reference has speech: a pause of a voice over a quiet bed is a dip too', () => {
+    expect(readMusicBreaks(measured(REFERENCE), { music: 'yes', speech: true })).toEqual({ breaks: [SILENCE], dipsUnderSpeech: 1 });
+    expect(readMusicBreaks(measured(REFERENCE), { music: 'yes' })).toEqual({ breaks: [DIP, SILENCE], dipsUnderSpeech: 0 });
+    // The listener heard speech (present, or only its kind): the facts keep the silence, count the dip, and the plan says why.
+    for (const speech of [NARRATED, { present: false, kind: 'on-camera-or-dialogue' as const, languages: [] }]) {
+      const f = soundFileOf({ hasAudio: true, measured: measured(REFERENCE), analysis: heard([], speech) }).facts;
+      expect(f).toMatchObject({ musicBreaks: [SILENCE], dipsUnderSpeech: 1 });
+      expect(f.plan.says[1]).toBe('Music: the reference\'s music stops at 39.3-40.0 s (silence); the bed stops there too (its "gaps"), unless the user wants it to play straight through (popost video music plan --breaks none). ' + SPEECH_NOTE.charAt(0).toUpperCase() + SPEECH_NOTE.slice(1) + '.');
+    }
+    const narrated = soundFileOf({ hasAudio: true, measured: measured(REFERENCE), analysis: heard([], NARRATED) });
+    expect(soundLines(narrated)).toContain('Music breaks: ' + SPEECH_NOTE);
+    // Only a dip, under speech: no break, and the plan says the bed plays through.
+    const dipOnly = soundFileOf({ hasAudio: true, measured: measured({ low: { 24: -25 } }), analysis: heard([], NARRATED) }).facts;
+    expect(dipOnly.musicBreaks).toBeUndefined();
+    expect(dipOnly.plan.says[1]).toBe('Music: ' + SPEECH_NOTE + ', and the reference has none: the bed plays straight through.');
+  });
+
+  it('lose their dips once the speech kinds are confirmed with speech; none, unknown or no kinds change nothing', () => {
+    expect([speaks(['narration']), speaks(['on-camera', 'sung']), speaks(['fragments']), speaks(['none']), speaks(['unknown']), speaks(undefined)]).toEqual([true, true, true, false, false, false]);
+    const f = soundFileOf({ hasAudio: true, measured: measured(REFERENCE), analysis: heard() }).facts;
+    const under = factsUnderSpeech(f, ['on-camera']);
+    expect(under).toMatchObject({ musicBreaks: [SILENCE], dipsUnderSpeech: 1 });
+    expect(under.plan.says.join(' ')).toContain(SPEECH_NOTE);
+    expect(under.plan.says.join(' ')).not.toContain('12.0-12.5');
+    for (const kinds of [['none'], ['unknown'], undefined]) expect(factsUnderSpeech(f, kinds)).toBe(f);
+    // Applied twice, nothing more is taken out.
+    expect(factsUnderSpeech(under, ['on-camera'])).toBe(under);
+  });
+
   it('become gaps of the video: at the reference\'s times, or moved with a re-flow, ending where the music comes back', () => {
     expect(gapsOf([SILENCE, DIP], { fps: 30 })).toEqual([[39.32, 40.02], [12, 12.5]]);
     // A re-flow that moves everything one second later (on whole frames): the gap keeps its length.
@@ -81,10 +117,11 @@ describe('music breaks in the reading of a reference', () => {
   });
 });
 
-const setup = async (o: { breaks?: boolean; measuredOnly?: boolean } = {}) => {
+const setup = async (o: { breaks?: boolean; measuredOnly?: boolean; speech?: SpeechFile } = {}) => {
   const platform = fakePlatform({ balance: 500 });
   const rt = createTestRuntime({ env: ENV, fetchHandler: platform.handler });
   const file = soundFileOf({ hasAudio: true, measured: measured(o.breaks === false ? {} : REFERENCE), analysis: heard() });
+  if (o.speech) await rt.fs.writeFile('/work/ref/speech.json', JSON.stringify(o.speech));
   // A reading written before breaks were read: the plan reads them from what it measured.
   const { musicBreaks: _m, ...older } = file.facts;
   await rt.fs.writeFile('/work/ref/sound.json', JSON.stringify({ ...file, facts: o.measuredOnly ? older : file.facts }));
@@ -123,6 +160,21 @@ describe('popost video music plan and the music breaks', () => {
     expect((await plain.plan('--music', 'generated')).code).toBe(0);
     expect(plain.rt.json().show).toEqual([expect.stringContaining('one generated bed')]);
     expect(await readMusicPlan(plain.rt, '/work/p')).not.toHaveProperty('breaks');
+  });
+
+  it('records only the silences when describe\'s speech record is confirmed with speech, and says why the dips were left out', async () => {
+    const { rt, plan } = await setup({ speech: speechFile(['narration']) });
+    expect((await plan()).code).toBe(0);
+    expect(rt.json().show).toEqual([expect.any(String), expect.stringContaining('39.3-40.0 s (silence); the bed stops there too')]);
+    expect(String((rt.json().show as string[])[1])).toContain(SPEECH_NOTE.charAt(0).toUpperCase() + SPEECH_NOTE.slice(1));
+    expect((await plan('--music', 'generated')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ plan: { breaks: [SILENCE] }, show: expect.arrayContaining(['Music breaks: ' + SPEECH_NOTE + '.']) });
+    // A record that is not confirmed, or confirmed without speech, leaves the dips.
+    for (const speech of [{ ...speechFile(['narration']), confirmed: false }, speechFile(['none'])]) {
+      const other = await setup({ speech });
+      expect((await other.plan('--music', 'generated')).code).toBe(0);
+      expect((await readMusicPlan(other.rt, '/work/p'))?.breaks).toEqual([DIP, SILENCE]);
+    }
   });
 });
 

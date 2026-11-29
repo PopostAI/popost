@@ -1,6 +1,6 @@
 /**
  * The gaps of a music bed (AudioTrack.gaps, seconds of the video): written by retarget and template fill from the
- * music breaks the bed follows (moved with a re-flow), checked with the tracks, resolved into the envelope of the
+ * music breaks the bed follows (moved with a re-flow; only silences when the reference's speech is confirmed), checked with the tracks, resolved into the envelope of the
  * sound (Duck.gaps) and applied by the mix as silence with a quick fade before each gap and a quicker one after it.
  * The last part renders a tone with ffmpeg and measures its levels (skipped without it).
  */
@@ -12,7 +12,8 @@ import { checkProject } from '../../src/video/project/check';
 import { parseProject } from '../../src/video/project/schema';
 import { duckFilter, encodeArgs } from '../../src/video/render/encode';
 import { retarget, type RetargetPlan } from '../../src/video/retarget/index';
-import { fillTemplate, saveTemplate } from '../../src/video/template/index';
+import { fillTemplate, loadTemplate, saveTemplate } from '../../src/video/template/index';
+import { SPEECH_FORMAT, type SpeechFile } from '../../src/video/describe/speech-kind';
 import { duckAt, duckOf, GAP_DB, gapDepthAt, withGaps } from '../../src/video/timeline/mix';
 import { resolve } from '../../src/video/timeline/resolve';
 import type { MusicBreak } from '../../src/video/sound/breaks';
@@ -111,6 +112,20 @@ describe('a fill whose bed follows the music breaks', () => {
     expect((await fill('from-template'))[0]?.gaps).toEqual([[6.3, 7]]);
     expect((await fill('from-plan', (p) => writeMusicPlan(rt, p, { version: 1, music: 'own', breaks: [{ ...STOP, from: 2, to: 2.5 }] })))[0]?.gaps).toEqual([[2, 2.5]]);
     expect((await fill('off', (p) => writeMusicPlan(rt, p, { version: 1, music: 'own', breaksOff: true })))[0]).not.toHaveProperty('gaps');
+  });
+
+  it('keeps only the silences of a reference whose speech is confirmed: its dips are left out of the template', async () => {
+    const dir = rt.path.join(rt.dir, 'narrated-template');
+    const sound = soundFileOf({ hasAudio: true, analysis: { status: 'skipped' } });
+    const dip: MusicBreak = { from: 2, to: 2.5, kind: 'dip', depthDb: 15 };
+    const speech: SpeechFile = { format: SPEECH_FORMAT, version: 1, status: 'transcribed', fps: 30, seconds: { spoken: 6, video: 10 }, confirmed: true, kinds: ['narration'], phrases: [] };
+    await saveTemplate(rt, { measure, name: 'narrated', outDir: dir, speech, sound: { ...sound, facts: { ...sound.facts, music: 'yes', musicBreaks: [dip, STOP] } } });
+    const t = (await loadTemplate(rt, dir)).template;
+    expect(t.sound).toMatchObject({ musicBreaks: [STOP], dipsUnderSpeech: 1 });
+    const project = rt.path.join(rt.dir, 'narrated');
+    await rt.fs.writeFile(rt.path.join(project, 'assets/music.mp3'), 'music');
+    const r = await fillTemplate(rt, { templateDir: dir, fill: { ...plan, shots: [{ color: '#101010' }, { color: '#f2f2f2' }] }, outDir: project });
+    expect(audioOf(r.project)[0]?.gaps).toEqual([[6.3, 7]]);
   });
 });
 
