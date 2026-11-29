@@ -686,7 +686,8 @@ the project have been compared, this one included (rendering again without a cha
 says what the round asks. At least two rounds means: deliver only a render whose compare printed `"round": 2` or
 more; after a fix, render and compare again; at most four. `stillWorst` names the shots that stayed among the worst
 with a similar score since an earlier round: fix them or write down why they stay. When `render` prints a `warning`,
-the render before it was never compared: compare before changing more. To see the effects as the reference shows
+the render before it was never compared: compare before changing more. When it prints `problems`, the music ends
+before the video does: fix it as their `fix` says (video-tools.md, "Generated music") before delivering. To see the effects as the reference shows
 them, `popost video look final.mp4 --shots-like ref --out review/frames` draws the pictures of `ref/` again from your
 render, at the same share of its length and under the same names: open `review/frames/transitions/NN.jpg` beside
 `ref/transitions/NN.jpg` for every effect, and `review/frames/shots/NN-frames.jpg` beside `ref/shots/NN-frames.jpg`.

@@ -3,8 +3,9 @@
  * connected account, paid in credits by its length, or a sound file the user gave. `quote` prices a length (free) and
  * names the tier and its longest track. `make` prices the track first: without --confirm, or above --max-credits, it
  * prints the price with exit code 3 and charges nothing; with them it makes the track under the project's task, waits
- * for it, cuts it to the video's length and writes the MP3, which the fill then names as its "sound". The plan of the
- * music is `music plan` (music-plan.ts).
+ * for it, cuts it to the video's length and writes the MP3, which the fill then names as its "sound". Its `seconds` is
+ * the length of the file as measured; a file shorter than the video says so (`short`, and a line on stderr). The plan
+ * of the music is `music plan` (music-plan.ts).
  */
 import type { ParsedArgs } from '../../args';
 import { isFile, printJson } from '../../core/util';
@@ -12,7 +13,7 @@ import { PopostApiError } from '../../providers/errors';
 import { aroundPath } from '../../providers/task';
 import type { Runtime } from '../../runtime';
 import { probe } from '../media/ffmpeg';
-import { KNOWN_MAX_SECONDS, MIN_SECONDS, MusicRejected, MusicTooLong, MusicUnavailable, PROMPT_MAX, makeMusic, musicEnabled, musicPrice, musicSeconds, quoteOrder } from '../music/hosted';
+import { KNOWN_MAX_SECONDS, MARGIN_SECONDS, MIN_SECONDS, MusicRejected, MusicTooLong, MusicUnavailable, PROMPT_MAX, makeMusic, musicEnabled, musicPrice, musicSeconds, quoteOrder, type MadeMusic } from '../music/hosted';
 import { NO_ACCOUNT, UNAVAILABLE_NOW } from '../music/plan';
 import { parseProject } from '../project/schema';
 import { timelineOf } from '../timeline/spans';
@@ -88,6 +89,19 @@ const refused = (rt: Runtime, e: MusicRejected): number => {
   return 2;
 };
 
+/**
+ * What to say on stderr of the file written: that its end falls short of the video, with the two ways out (a longer
+ * track is a new order; or a video that ends with its music), or that its length could not be read here.
+ */
+const lengthLine = (made: MadeMusic, file: string, of: number): string | undefined => {
+  if (made.seconds === null) return 'The length of ' + file + ' could not be read here (ffmpeg): check it against the video\'s ' + of.toFixed(2) + ' s before the music is placed.\n';
+  if (!made.short) return undefined;
+  const { seconds, missing } = made.short;
+  return 'The music is ' + seconds.toFixed(2) + ' s long, ' + missing.toFixed(2) + ' s shorter than the ' + of.toFixed(2) + ' s it is for: the last ' + missing.toFixed(2) + ' s of the video would have no music. '
+    + 'Order a longer track (this command with --seconds ' + musicSeconds(of + missing + MARGIN_SECONDS) + ' is a new order, priced and agreed anew; the music is faded out at the end of the video), '
+    + 'or end the video with the music (shorten its last scene by ' + missing.toFixed(2) + ' s).\n';
+};
+
 /** A price the platform found above maxCredits after the quote fitted: the same answer as a quote above --max-credits. */
 const overLimit = (e: unknown, items: readonly PriceItem[], max: number): never => {
   if (!(e instanceof PopostApiError && e.code === 'CREDIT_LIMIT_EXCEEDED')) throw e;
@@ -135,9 +149,11 @@ const make = command(
         });
         return 0;
       }
+      const line = lengthLine(made, args.req('out'), of);
+      if (line) rt.stderr(line);
       printJson(rt, {
         ok: true, file: args.req('out'), seconds: made.seconds, chargedCredits: made.chargedCredits, instrumental: !order.vocals,
-        ...(made.kept ? { kept: true } : {}), ...(made.track ? { track: made.track } : {}), ...lengthNote(of),
+        ...(made.kept ? { kept: true } : {}), ...(made.track ? { track: made.track } : {}), ...(made.short ? { short: made.short } : {}), ...lengthNote(of),
         next: 'Write "sound": "' + sound + '" into the fill and run template fill again with the options it had.',
       });
     } catch (e) {

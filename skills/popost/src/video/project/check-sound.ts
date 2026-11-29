@@ -3,14 +3,16 @@
  * ask): the voice-over never speaks while the person of a clip speaks, and in a project made from a reference every
  * audio track has a record of where its sound came from: the voice template fill --speak mixed, generated music, or a
  * file the user gave (music/provenance.ts). An audio track written into video.json by hand with a file of another
- * origin (a narration put together with other tools, the reference's own sound) is refused.
+ * origin (a narration put together with other tools, the reference's own sound) is refused. A video with music has it
+ * to its end, unless its music plan says it ends without on purpose (musicEnding, a warning).
  */
 import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
-import { clipMusicExceptions, effectRecorded, SOUND_FIX, soundSource } from '../music/provenance';
+import { clipMusicExceptions, effectRecorded, readMusicPlan, recordedMusicSeconds, SOUND_FIX, soundSource } from '../music/provenance';
 import { overlapOf } from '../timeline/mix';
 import type { Problem, Project, Resolved } from '../types';
-import { error } from './check-common';
+import { audioSeconds } from '../voice/index';
+import { error, warning } from './check-common';
 import { replicationSoundSource } from '../replication/audio-provenance';
 
 /** The record beside the voice a spoken fill mixed (retarget/speak.ts): <voice file>.mix.json with the file's hash. */
@@ -130,4 +132,62 @@ export const soundRecords = async (rt: Runtime, dir: string, project: Project): 
       : error('tracks.' + t.id, 'The audio track "' + t.id + '" plays "' + file + '", which has no record of where it came from: it is neither the voice template fill --speak mixed, nor generated music, nor a sound file the user gave.', SOUND_FIX));
   }
   return out;
+};
+
+/** Seconds of the end of a video that its music may leave without: the fade of a track cut to the video, frame rounding. */
+export const MUSIC_TAIL_SECONDS = 1;
+
+/** A music track's file and its length in seconds (undefined when it could not be read). */
+export interface MusicFile { file: string; seconds?: number }
+
+/** The frame on which a music track stops being heard: the end of its span, or where its file runs out before that. */
+const heardUntil = (r: Resolved, track: { id: string; span: [number, number] }, f: MusicFile | undefined): { end: number; ranOut: boolean } => {
+  const a = r.audio.find((x) => x.id === track.id);
+  if (!a || f?.seconds === undefined) return { end: track.span[1], ranOut: false };
+  const skipped = a.from ? a.from.frame / a.from.fps : 0;
+  const runsOut = a.start + Math.round(((f.seconds - skipped) / (a.speed ?? 1)) * r.canvas.fps);
+  return runsOut < track.span[1] ? { end: runsOut, ranOut: true } : { end: track.span[1], ranOut: false };
+};
+
+/**
+ * A video with music has it to its end: a warning when the last music (a music track, or a clip that brings its own)
+ * is heard more than MUSIC_TAIL_SECONDS before the video ends, because a file ran out (a generated track came back
+ * shorter, the video became longer) or a track's span ends early. files: each music track's file, by track id.
+ */
+export const musicEnding = (r: Resolved, files: ReadonlyMap<string, MusicFile>): Problem[] => {
+  const tracks = r.music?.tracks ?? [];
+  if (!tracks.length) return [];
+  const fps = r.canvas.fps;
+  const heard = tracks.map((t) => ({ id: t.id, ...heardUntil(r, t, files.get(t.id)) }));
+  const last = heard.reduce((a, b) => (b.end > a.end ? b : a));
+  const end = Math.max(last.end, ...(r.music?.clips ?? []).map((c) => c.span[1]));
+  const gap = (r.frames - end) / fps;
+  if (!(gap > MUSIC_TAIL_SECONDS)) return [];
+  const f = files.get(last.id);
+  const why = last.end < end ? '' : last.ranOut && f ? ' (the file "' + f.file + '" of track "' + last.id + '" is ' + (f.seconds ?? 0).toFixed(2) + ' s long)' : ' (track "' + last.id + '" ends there)';
+  return [warning('tracks.' + last.id, 'The music ends at ' + (end / fps).toFixed(2) + ' s, ' + gap.toFixed(2) + ' s before the video ends (' + (r.frames / fps).toFixed(2) + ' s): its last ' + gap.toFixed(2) + ' s have no music' + why + '.',
+    'Give the video music to its end: a longer track (popost video music make with a larger --seconds is a new order, priced and agreed anew; or a longer file of the user\'s), or end the video with the music (shorten its last segment by ' + gap.toFixed(2) + ' s). When the video ends without music on purpose (the reference does, or the user asked), record it: popost video music plan --project <dir> --silent-end "<the words of the reading or of the user>".')];
+};
+
+/** The file of an audio track of the project, as video.json names it. */
+const trackFile = (project: Project, id: string): string | undefined => {
+  const t = project.tracks.find((x) => x.id === id);
+  return t?.type === 'audio' ? project.materials.find((m) => m.id === t.material)?.file : undefined;
+};
+
+/**
+ * musicEnding for a project directory: the length of a generated track from its receipt (music make measured the file
+ * it wrote), else measured here; nothing when the music plan records a silent end.
+ */
+export const musicEndingProblems = async (rt: Runtime, dir: string, project: Project, r: Resolved): Promise<Problem[]> => {
+  const tracks = r.music?.tracks ?? [];
+  if (!tracks.length || (await readMusicPlan(rt, dir))?.silentEnd) return [];
+  const files = await Promise.all(tracks.map(async (t): Promise<[string, MusicFile] | undefined> => {
+    const file = trackFile(project, t.id);
+    if (!file) return undefined;
+    const full = rt.path.resolve(dir, file);
+    const seconds = (await recordedMusicSeconds(rt, full)) ?? (await audioSeconds(rt, full).catch(() => undefined));
+    return [t.id, { file, ...(seconds !== undefined ? { seconds } : {}) }];
+  }));
+  return musicEnding(r, new Map(files.filter((x): x is [string, MusicFile] => x !== undefined)));
 };

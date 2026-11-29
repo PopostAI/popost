@@ -194,7 +194,11 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   template (`src/video/music/plan.ts`, `commands/music-plan.ts`); `musicOverlap` refuses two at once. Generated music
   needs an account; a 503 of the music quote means the generator is off: no generated bed, said once
   (`musicOffer`, `MusicUnavailable`). `music make` takes the tier and the longest track from the quote, refuses
-  more with the platform's `maxSeconds`, and cuts a longer track to the video with a fade-out (`fitTrack`).
+  more with the platform's `maxSeconds`, and cuts a longer track to the video with a fade-out (`fitTrack`). When 4 s
+  more cost the same credits (a tier priced by the track) it orders them (`orderLength`, the key stays the asked
+  length's); its answer gives the measured length of the file and `short` when it falls short of the video. The build
+  step and the render warn when the music ends more than a second before the video (`musicEnding` in
+  `project/check-sound.ts`, lengths from the receipt), unless the plan records `silentEnd`.
 - R3, the mode of a clip's sound: `sound/modes.ts` (`SOUND_MODES` in `types.ts`; the request's `"sound"`, the
   timeline's `"soundMode"`, the receipt `<clip>.mode.json` read by `media/footage.ts`), applied per materials run by
   `generate/clip-sound.ts`. A silent clip asks for `generateAudio: false` only where the model's `audioOptional` is

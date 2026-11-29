@@ -5,7 +5,8 @@
 import type { Runtime } from '../../runtime';
 import { cpuBudgetOf } from '../host';
 import { FfmpegError, runFfmpeg } from '../media/ffmpeg';
-import type { ResolvedAudio } from '../types';
+import { musicEndingProblems } from '../project/check-sound';
+import type { Problem, ResolvedAudio } from '../types';
 import { audioSeconds } from '../voice/index';
 import { encodeArgs, heardSeconds } from './encode';
 import { verifyVideo } from './verify';
@@ -48,6 +49,8 @@ export interface RenderVideoResult {
   /** Pages that drew, and how many frames were a screenshot returned again because the picture had not changed. */
   pages: number;
   reused: number;
+  /** What the finished sound lacks, for the answer (warnings): the music ending before the video. Whole renders with sound only. */
+  problems: Problem[];
 }
 
 const JPEG_QUALITY = 92;
@@ -154,7 +157,9 @@ export const renderVideo = async (rt: Runtime, opts: RenderVideoOptions): Promis
     const want = { frames: Math.max(1, Math.round((to - from) / r.canvas.fps * outputFps)), width: session.width, height: session.height, fps: outputFps };
     await verifyVideo(rt, partial, want);
     await rt.fs.rename(partial, out);
-    return { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0) };
+    const whole = from === 0 && to === r.frames && opts.audioEnabled !== false;
+    const problems = whole ? await musicEndingProblems(rt, root, session.project, r) : [];
+    return { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems };
   } catch (e) {
     await rt.fs.rm(partial);
     throw e;

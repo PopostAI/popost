@@ -4,8 +4,11 @@
  * used as the fill's "sound". It costs credits by its length and is paid as speech is: priced first (free), made only
  * with --confirm --max-credits N, within what is left of N (wallet.ts). The quote names the tier that makes it and the
  * longest track that tier makes; a length over the platform's maximum is refused with that maximum. The generator
- * returns a whole track, asked for instrumental music and a length in words, so it can be longer than asked: the
- * track is cut to the video's length here, with a fade-out (fitTrack).
+ * returns a whole track, asked for instrumental music and a length in words, so it can be longer or shorter than asked:
+ * when a few seconds more cost the same credits (a tier priced by the track), the order asks for them (MARGIN_SECONDS),
+ * and a track longer than the video is cut to the video's length here, with a fade-out (fitTrack). Every answer gives
+ * the length of the file as measured, and a file still shorter than the video says so (`short`): its end would be
+ * silent.
  *
  * One order (the project, the prompt, the seconds, with or without vocals) is one operation key, so the same command
  * again never pays twice: the platform answers the job it already has. A receipt beside the track (<out>.music.json)
@@ -50,6 +53,15 @@ const PROGRESS_MS = 30_000;
 
 /** The length to ask for: the video's, rounded up to a whole second, at least MIN_SECONDS (the platform says the most). */
 export const musicSeconds = (seconds: number): number => Math.max(MIN_SECONDS, Math.ceil(seconds - 1e-6));
+/**
+ * Seconds more than the video that an order asks for when they cost no more: a generator priced by the track takes the
+ * length from the prompt in words and can deliver a few seconds less than asked, while a generator priced by the
+ * second delivers the length asked and is asked for exactly that.
+ */
+export const MARGIN_SECONDS = 4;
+/** A file shorter than the video by more than this (seconds) is short: MP3 frames and rounding stay well below it. */
+export const SHORT_TOLERANCE = 0.25;
+const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 export interface MusicOrder {
   prompt: string;
@@ -81,6 +93,10 @@ interface Receipt {
   failed: string[];
   /** The track as popost.ai returned it, when it was cut here: its length and hash; the file is then `seconds` long. */
   track?: { seconds: number; sha256: string; fadeOut: number };
+  /** The length the order asked popost.ai for, when it was more than `seconds` (the margin, MARGIN_SECONDS). */
+  ordered?: number;
+  /** The length of the file written (audioSha256), as measured here. */
+  fileSeconds?: number;
 }
 
 /** The prompt was refused: it has to be written again, without names. */
@@ -142,7 +158,8 @@ const receiptOf = async (rt: Runtime, o: MusicOrder): Promise<Receipt> => {
   try {
     const kept = JSON.parse(await rt.fs.readText(receiptFile(o.out))) as Partial<Receipt> | null;
     if (!kept || kept.operationKey !== operationKey) return fresh;
-    return { ...fresh, ...(typeof kept.id === 'string' ? { id: kept.id } : {}), ...(typeof kept.chargedCredits === 'number' ? { chargedCredits: kept.chargedCredits } : {}), ...(typeof kept.audioSha256 === 'string' ? { audioSha256: kept.audioSha256 } : {}), failed: Array.isArray(kept.failed) ? kept.failed.filter((f): f is string => typeof f === 'string') : [] };
+    const number = (k: 'chargedCredits' | 'ordered' | 'fileSeconds') => (typeof kept[k] === 'number' ? { [k]: kept[k] } : {});
+    return { ...fresh, ...(typeof kept.id === 'string' ? { id: kept.id } : {}), ...number('chargedCredits'), ...(typeof kept.audioSha256 === 'string' ? { audioSha256: kept.audioSha256 } : {}), ...number('ordered'), ...number('fileSeconds'), failed: Array.isArray(kept.failed) ? kept.failed.filter((f): f is string => typeof f === 'string') : [] };
   } catch {
     return fresh;
   }
@@ -163,10 +180,26 @@ const nextKey = (r: Receipt): string => {
 const inPlace = async (rt: Runtime, out: string, r: Receipt): Promise<boolean> =>
   r.audioSha256 !== undefined && (await rt.fs.readFile(out).then((bytes) => sha256(bytes) === r.audioSha256, () => false));
 
-/** What this order costs (a free quote), as a line of the command's price; nothing when its track was paid for already. */
+/**
+ * The length an order of `seconds` asks for, with its quote: `seconds` plus MARGIN_SECONDS (at most the tier's longest
+ * track) when the two quotes cost the same credits, else `seconds`. A platform that refuses the longer length asks for
+ * `seconds`. The order's key stays that of `seconds` (orderKey), so a changed quote never makes a second order.
+ */
+export const orderLength = async (rt: Runtime, seconds: number): Promise<{ seconds: number; quote: MusicQuote }> => {
+  const quote = await quoteOrder(rt, seconds);
+  const longer = Math.min(seconds + MARGIN_SECONDS, quote.maxTrackSeconds === null ? Infinity : Math.floor(quote.maxTrackSeconds));
+  if (!(longer > seconds)) return { seconds, quote };
+  const more = await quoteOrder(rt, longer).catch((e: unknown) => {
+    if (e instanceof MusicTooLong) return undefined;
+    throw e;
+  });
+  return more && more.credits === quote.credits ? { seconds: longer, quote: more } : { seconds, quote };
+};
+
+/** What this order costs (free quotes), as a line of the command's price; nothing when its track was paid for already. */
 export const musicPrice = async (rt: Runtime, o: MusicOrder): Promise<PriceItem[]> => {
   if ((await receiptOf(rt, o)).id) return [];
-  const quote = await quoteOrder(rt, o.seconds);
+  const { quote } = await orderLength(rt, o.seconds);
   return [{ kind: 'music', what: (o.vocals ? 'music with vocals: ' : 'instrumental music: ') + clip(o.prompt) + (quote.model ? ' (' + quote.model + ')' : ''), credits: quote.credits, seconds: o.seconds }];
 };
 
@@ -215,10 +248,11 @@ const failed = async (rt: Runtime, out: string, r: Receipt, what: { id: string; 
   throw new ToolError(UNAVAILABLE);
 };
 
-const asked = async (rt: Runtime, o: MusicOrder, r: Receipt, maxCredits: number): Promise<Music> => {
+/** seconds: the length the order asks for (orderLength); the key is the order's, whatever that length. */
+const asked = async (rt: Runtime, o: MusicOrder, r: Receipt, seconds: number, maxCredits: number): Promise<Music> => {
   const operationKey = nextKey(r);
   try {
-    return await startMusic(rt, { operationKey, prompt: o.prompt, seconds: o.seconds, instrumental: !o.vocals, maxCredits }, HINT);
+    return await startMusic(rt, { operationKey, prompt: o.prompt, seconds, instrumental: !o.vocals, maxCredits }, HINT);
   } catch (e) {
     if (e instanceof AmbiguousSubmitError) throw new ToolError(e.message);
     const suggestion = e instanceof PopostApiError && typeof e.details.suggestion === 'string' && e.details.suggestion ? e.details.suggestion : null;
@@ -243,17 +277,52 @@ export const fitTrack = async (rt: Runtime, file: string, seconds: number): Prom
   return { seconds: Math.round(had * 100) / 100, fadeOut: Math.round(fade * 100) / 100 };
 };
 
-/** seconds: of the file written. track: the track as it came, when it was longer and was cut here (its length and the fade). */
+/**
+ * seconds: the length of the file written, as measured (null while it is pending, or when it cannot be read here).
+ * track: the track as it came, when it was longer and was cut here (its length and the fade). short: the file is
+ * shorter than the video (MusicOrder.fit, else seconds) by `missing` seconds, the end of the video would be silent.
+ */
 export interface MadeMusic {
-  seconds: number;
+  seconds: number | null;
   chargedCredits: number;
   /** The track was paid for by an earlier run. */
   kept?: true;
   track?: { seconds: number; fadeOut: number };
+  short?: { seconds: number; missing: number };
   /** noWait: the order was sent (and paid for) and the track is still being made; job is its id on the platform. */
   pending?: true;
   job?: string;
 }
+
+/** The length of the file of the order (known: as its receipt measured it), and how much it falls short of the video. */
+const lengthOf = async (rt: Runtime, o: MusicOrder, known?: number): Promise<Pick<MadeMusic, 'seconds' | 'short'>> => {
+  const had = known ?? (await audioSeconds(rt, o.out).catch(() => undefined));
+  if (had === undefined) return { seconds: null };
+  const seconds = round2(had), missing = round2((o.fit ?? o.seconds) - had);
+  return { seconds, ...(missing > SHORT_TOLERANCE ? { short: { seconds, missing } } : {}) };
+};
+
+/** The paid track downloaded into o.out, cut to the video when it is longer, measured, with its receipt. */
+const written = async (rt: Runtime, o: MusicOrder, receipt: Receipt, job: Music): Promise<Pick<MadeMusic, 'seconds' | 'short' | 'track'>> => {
+  if (job.state !== 'ready' || !job.audioUrl) throw new ToolError('The popost.ai music is ' + (job.state || 'not ready') + '; run the same command again.');
+  const downloaded = await download(rt, job.audioUrl, o.out);
+  const track = await fitTrack(rt, o.out, o.fit ?? o.seconds);
+  const audioSha256 = track ? sha256(await rt.fs.readFile(o.out)) : downloaded;
+  const length = await lengthOf(rt, o);
+  await keep(rt, o.out, { ...receipt, id: job.id, chargedCredits: job.chargedCredits, audioSha256, ...(length.seconds !== null ? { fileSeconds: length.seconds } : {}), ...(track ? { track: { ...track, sha256: downloaded } } : {}) });
+  return { ...length, ...(track ? { track } : {}) };
+};
+
+/** A new order: its length (with the margin when it is free) quoted and held against what is left, then sent. */
+const ordered = async (rt: Runtime, o: MusicOrder, receipt: Receipt, wallet: Wallet): Promise<{ job: Music; receipt: Receipt }> => {
+  const order = await orderLength(rt, o.seconds);
+  wallet.check(order.quote.credits, 'Making ' + o.seconds + ' s of music with popost.ai');
+  const job = await asked(rt, o, receipt, order.seconds, wallet.left);
+  if (job.state === 'failed') return { job, receipt };
+  const sent: Receipt = { ...receipt, id: job.id, ...(order.seconds !== o.seconds ? { ordered: order.seconds } : {}) };
+  await keep(rt, o.out, sent);
+  return { job, receipt: sent };
+};
 
 /**
  * The track of this order in o.out. Paid for before: the file that is there, or the same track downloaded again, for
@@ -261,34 +330,20 @@ export interface MadeMusic {
  * o.noWait a track still being made once the order is sent comes back pending, and the same order later picks it up.
  */
 export const makeMusic = async (rt: Runtime, o: MusicOrder, wallet: Wallet): Promise<MadeMusic> => {
-  let receipt = await receiptOf(rt, o);
-  const paidBefore = receipt.id !== undefined;
-  if (paidBefore && (await inPlace(rt, o.out, receipt))) return { seconds: o.seconds, chargedCredits: 0, kept: true };
-  let job: Music;
-  if (receipt.id !== undefined) job = await readMusic(rt, receipt.id);
-  else {
-    wallet.check((await quoteOrder(rt, o.seconds)).credits, 'Making ' + o.seconds + ' s of music with popost.ai');
-    job = await asked(rt, o, receipt, wallet.left);
-    if (job.state !== 'failed') {
-      receipt = { ...receipt, id: job.id };
-      await keep(rt, o.out, receipt);
-    }
+  const kept = await receiptOf(rt, o);
+  const paidBefore = kept.id !== undefined;
+  if (paidBefore && (await inPlace(rt, o.out, kept))) return { ...(await lengthOf(rt, o, kept.fileSeconds)), chargedCredits: 0, kept: true };
+  const sent = kept.id !== undefined ? { job: await readMusic(rt, kept.id), receipt: kept } : await ordered(rt, o, kept, wallet);
+  const { receipt } = sent;
+  if (o.noWait && sent.job.state === 'running') {
+    if (paidBefore) return { seconds: null, chargedCredits: 0, pending: true, job: sent.job.id };
+    wallet.pay(sent.job.chargedCredits);
+    return { seconds: null, chargedCredits: sent.job.chargedCredits, pending: true, job: sent.job.id };
   }
-  if (o.noWait && job.state === 'running') {
-    if (paidBefore) return { seconds: o.seconds, chargedCredits: 0, pending: true, job: job.id };
-    wallet.pay(job.chargedCredits);
-    return { seconds: o.seconds, chargedCredits: job.chargedCredits, pending: true, job: job.id };
-  }
-  job = await untilDone(rt, job);
+  const job = await untilDone(rt, sent.job);
   if (job.state === 'failed') return failed(rt, o.out, receipt, job);
-  if (job.state !== 'ready' || !job.audioUrl) throw new ToolError('The popost.ai music is ' + (job.state || 'not ready') + '; run the same command again.');
-  const downloaded = await download(rt, job.audioUrl, o.out);
-  const track = await fitTrack(rt, o.out, o.fit ?? o.seconds);
-  const audioSha256 = track ? sha256(await rt.fs.readFile(o.out)) : downloaded;
-  await keep(rt, o.out, { ...receipt, id: job.id, chargedCredits: job.chargedCredits, audioSha256, ...(track ? { track: { ...track, sha256: downloaded } } : {}) });
-  const seconds = track ? Math.round((o.fit ?? o.seconds) * 100) / 100 : job.seconds || o.seconds;
-  const cut = track ? { track } : {};
-  if (paidBefore) return { seconds, chargedCredits: 0, kept: true, ...cut };
+  const made = await written(rt, o, receipt, job);
+  if (paidBefore) return { ...made, chargedCredits: 0, kept: true };
   wallet.pay(job.chargedCredits);
-  return { seconds, chargedCredits: job.chargedCredits, ...cut };
+  return { ...made, chargedCredits: job.chargedCredits };
 };

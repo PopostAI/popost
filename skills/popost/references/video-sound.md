@@ -101,8 +101,10 @@ in credits as every other paid command (`--confirm --max-credits <left>`). The q
 it (`model`) and the longest track it makes (`maxTrackSeconds`); a video longer than the longest track popost.ai
 makes is refused with that maximum (`maxSeconds`): give the length of the part that has music, or leave the music to
 the user. popost.ai returns a whole track and is asked for instrumental music and a length in words, so the track
-can be longer than asked: `make` cuts it to the video's length with a fade-out of 1 s and records both lengths in
-its receipt. Details of the commands: `video-tools.md`, "Generated music".
+can be longer or shorter than asked: `make` asks for 4 s more when they cost the same credits, cuts a longer track to
+the video's length with a fade-out of 1 s and records both lengths in its receipt. Its `seconds` is the measured
+length of the file; `short` says the file is still shorter than the video, whose end would then have no music.
+Details of the commands: `video-tools.md`, "Generated music".
 
 ## One voice per character: the voice sample
 

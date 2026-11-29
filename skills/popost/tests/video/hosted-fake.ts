@@ -4,6 +4,7 @@
  * balance (GET /me), which every charge takes from. It records every request. Nothing leaves the process.
  */
 import { expect } from 'vitest';
+import type { FileSystem, LocalPrograms } from '../../src/runtime';
 
 export const BASE = 'https://platform.example.test/api/open/v1';
 export const UPLOADS = 'https://uploads.example.test';
@@ -31,6 +32,38 @@ export const mp3 = (size = 512): Uint8Array => {
   const bytes = new Uint8Array(size).fill(7);
   bytes.set([0x49, 0x44, 0x33, 4, 0]);
   return bytes;
+};
+
+/** An MP3 as mp3() makes it that carries its length, for fakeAudioPrograms: what a decoder would measure of it, in seconds. */
+export const timedMp3 = (seconds: number): Uint8Array => {
+  const bytes = mp3();
+  bytes.set(new TextEncoder().encode('len=' + seconds.toFixed(3) + ';'), 16);
+  return bytes;
+};
+
+const lengthIn = (bytes: Uint8Array): number | undefined => {
+  const m = /len=([\d.]+);/.exec(new TextDecoder('latin1').decode(bytes.slice(0, 64)));
+  return m ? Number(m[1]) : undefined;
+};
+
+/**
+ * Programs whose ffmpeg reads the length of a timedMp3 (a run to the null muxer answers `time=` on stderr, as ffmpeg
+ * does) and cuts one (`-t N`: the output is a timedMp3 of N s); any other file cannot be read. ran: every argv.
+ */
+export const fakeAudioPrograms = (fs: FileSystem): { programs: LocalPrograms; ran: string[][] } => {
+  const ran: string[][] = [];
+  const done = (stderr: string, code = 0) => ({ code, stdout: new Uint8Array(), stderr });
+  const run = async (argv: readonly string[]) => {
+    ran.push([...argv]);
+    const input = argv[argv.indexOf('-i') + 1] ?? '';
+    const seconds = await fs.readFile(input).then(lengthIn, () => undefined);
+    if (seconds === undefined) return done(input + ': Invalid data found when processing input', 1);
+    const t = argv.indexOf('-t');
+    if (t < 0) return done('size=N/A time=00:00:' + seconds.toFixed(2) + ' bitrate=N/A speed=500x\n');
+    await fs.writeFile(argv[argv.length - 1] ?? '', timedMp3(Number(argv[t + 1])));
+    return done('');
+  };
+  return { programs: { parallelism: 1, tempDir: async () => '/scratch', run }, ran };
 };
 export interface Put { url: string; bytes: Uint8Array; contentType: string | null; authorization: string | null }
 
@@ -80,6 +113,8 @@ export interface FakeOptions {
   musicRefusal?: string;
   /** Bytes served for a music address. */
   music?: Uint8Array;
+  /** Bytes served for the address of a music job, by the seconds it was asked for (before `music`). */
+  musicFile?: (seconds: number) => Uint8Array;
   /** The tier a music job and its quote name (the generator returns a whole track of trackSeconds); unset: neither is named. */
   musicModel?: (seconds: number) => { model: string; maxTrackSeconds: number };
   /** The longest track the platform makes: a quote or a job asking for more is INVALID_REQUEST with details.maxSeconds. Default 180. */
@@ -156,7 +191,9 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     }
     if (url.origin === AUDIO) {
       expect(request.headers.get('authorization')).toBeNull();
-      if (url.pathname.endsWith('.mp3')) return new Response((o.music ?? mp3()) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'audio/mpeg' } });
+      const asked = tracks.get(/\/music\/([^/]+)\.mp3$/.exec(url.pathname)?.[1] ?? '')?.seconds;
+      const file = o.musicFile && asked !== undefined ? o.musicFile(asked) : o.music;
+      if (url.pathname.endsWith('.mp3')) return new Response((file ?? mp3()) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'audio/mpeg' } });
       return new Response((o.audio ?? wav({ rate: 24000 })) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'audio/wav' } });
     }
     const path = url.pathname.replace(new URL(BASE).pathname, '');

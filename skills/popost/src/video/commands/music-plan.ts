@@ -3,7 +3,8 @@
  * R2, R4, R5). Without --music it prints the plan on record, or what the reading of the reference proposes. With
  * --music it records the plan, held to the reading: a plan that departs from it needs the user's words (--asked).
  * --clip-music records an exception under which a clip carries music of its own, with its basis and what it rests on.
- * Every answer has `show`: the lines to put in front of the user with the price.
+ * --silent-end records that the video ends without music on purpose. Every answer has `show`: the lines to put in front
+ * of the user with the price.
  */
 import type { ParsedArgs } from '../../args';
 import { printJson } from '../../core/util';
@@ -37,7 +38,24 @@ const showOf = (plan: MusicPlan, offer?: MusicOffer): string[] => [
     : plan.music === 'own' ? 'Music: the user\'s own file, as the one bed of the video.' : 'Music: none.',
   ...(plan.unavailable ? [plan.unavailable] : []),
   ...exceptionLines(plan.clipMusic).map((l) => 'Music made by a clip: ' + l + '.'),
+  ...(plan.silentEnd ? ['The video ends without music, on purpose: "' + plan.silentEnd + '".'] : []),
 ];
+
+/** The plan with what --silent-end says (an empty value drops it), else the kept plan's. */
+const withSilentEnd = (plan: MusicPlan, args: ParsedArgs, kept: MusicPlan | undefined): MusicPlan => {
+  const given = args.string('silent-end');
+  const why = given === undefined ? kept?.silentEnd : given.trim();
+  const { silentEnd: _old, ...rest } = plan;
+  return why ? { ...rest, silentEnd: why } : rest;
+};
+
+/** --silent-end alone: recorded on the plan on record. */
+const silentEnd = async (rt: Runtime, args: ParsedArgs, project: string, kept: MusicPlan | undefined): Promise<void> => {
+  if (!kept) throw new VideoCommandError('No music plan is recorded in ' + project + ': record it first (popost video music plan --project ' + args.req('project') + ' --music generated|own|none), then --silent-end.');
+  const plan = withSilentEnd(kept, args, kept);
+  await writeMusicPlan(rt, project, plan);
+  answer(rt, project, plan);
+};
 
 const answer = (rt: Runtime, project: string, plan: MusicPlan, extra: Record<string, unknown> = {}, offer?: MusicOffer): void =>
   printJson(rt, { ok: true, project, file: rt.path.join(project, MUSIC_PLAN_FILE), plan, show: showOf(plan, offer), ...extra });
@@ -82,10 +100,10 @@ const record = async (rt: Runtime, args: ParsedArgs, project: string, kept: Musi
   if (off) throw new VideoCommandError(off);
   const style = music === 'generated' && !unavailable ? args.string('style')?.trim() : undefined;
   // Generated music that cannot be made now: no generated bed, said in one line; nothing waits for the generator.
-  const plan: MusicPlan = {
+  const plan = withSilentEnd({
     version: 1, music: unavailable ? 'none' : music, ...(style ? { style } : {}), ...(asked ? { asked } : {}),
     ...(reading ? { basis: 'reading: ' + reading.from + ', music ' + reading.facts.music } : {}), ...(kept?.clipMusic ? { clipMusic: kept.clipMusic } : {}), ...(unavailable ? { unavailable } : {}),
-  };
+  }, args, kept);
   await writeMusicPlan(rt, project, plan);
   answer(rt, project, plan, { note: plan.music === 'none' ? 'The video has no music track: every clip is asked for without music (except under a recorded exception).' : 'The video has one music track over its whole length: popost video materials asks for every clip without music.' }, offer);
 };
@@ -103,6 +121,7 @@ export const musicPlan = command(
       { flag: '--basis', metavar: 'A..G', help: 'with --clip-music: a single-clip, b per-segment, c in-scene, d sung, e brand-sting, f own-footage, g user-wish' },
       { flag: '--why', metavar: 'WORDS', help: 'with --clip-music: what it rests on, in the words of the reading or of the user' },
       { flag: '--drop-clip-music', metavar: 'CLIP', help: 'remove the exception recorded for this clip (or "all")' },
+      { flag: '--silent-end', metavar: 'WORDS', help: 'the video ends without music on purpose, in the words of the reading or of the user (the checks then do not ask for music to the end); an empty value removes it' },
     ],
   },
   async (args, rt) => {
@@ -113,6 +132,7 @@ export const musicPlan = command(
     if (given !== undefined && !reading) throw new VideoCommandError('No reading of the sound is in ' + given + ': give what describe wrote (with its sound.json) or a template saved after describe read the sound.');
     if (args.string('clip-music') !== undefined || args.string('drop-clip-music') !== undefined) return exceptions(rt, args, project, kept);
     if (args.string('music') !== undefined) return record(rt, args, project, kept, reading);
+    if (args.string('silent-end') !== undefined) return silentEnd(rt, args, project, kept);
     if (kept) return answer(rt, project, kept);
     const own = await ownFile(rt, project);
     const offer = !own && reading?.facts.music === 'yes' ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;

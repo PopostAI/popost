@@ -24,9 +24,10 @@ export interface ClipMusicException { basis: ClipMusicBasis; clip: string; why: 
  * generated: one track made for the whole video; own: the user's file; none: no music. style: the agreed style of a
  * generated track. asked: the user's words when the plan departs from the reading (R5). clipMusic: the recorded
  * exceptions under which clips carry music. unavailable: why a planned bed could not be generated (no account, the
- * generator off): said with the plan and in the notes of materials.
+ * generator off): said with the plan and in the notes of materials. silentEnd: the video ends without music on purpose
+ * (the words of the reading or of the user): the check that the music lasts to the end is then not made.
  */
-export interface MusicPlan { version: 1; music: 'generated' | 'own' | 'none'; style?: string; basis?: string; asked?: string; clipMusic?: ClipMusicException[]; unavailable?: string }
+export interface MusicPlan { version: 1; music: 'generated' | 'own' | 'none'; style?: string; basis?: string; asked?: string; clipMusic?: ClipMusicException[]; unavailable?: string; silentEnd?: string }
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
@@ -40,8 +41,8 @@ export const readMusicPlan = async (rt: Runtime, project: string): Promise<Music
   const raw = await rt.fs.readText(rt.path.join(project, MUSIC_PLAN_FILE)).then((t) => JSON.parse(t) as Partial<MusicPlan>, () => undefined);
   if (!raw || !(raw.music === 'generated' || raw.music === 'own' || raw.music === 'none')) return undefined;
   const clipMusic = (Array.isArray(raw.clipMusic) ? raw.clipMusic : []).flatMap(exceptionOf);
-  const [style, basis, asked, unavailable] = [text(raw.style), text(raw.basis), text(raw.asked), text(raw.unavailable)];
-  return { version: 1, music: raw.music, ...(style ? { style } : {}), ...(basis ? { basis } : {}), ...(asked ? { asked } : {}), ...(clipMusic.length ? { clipMusic } : {}), ...(unavailable ? { unavailable } : {}) };
+  const [style, basis, asked, unavailable, silentEnd] = [text(raw.style), text(raw.basis), text(raw.asked), text(raw.unavailable), text(raw.silentEnd)];
+  return { version: 1, music: raw.music, ...(style ? { style } : {}), ...(basis ? { basis } : {}), ...(asked ? { asked } : {}), ...(clipMusic.length ? { clipMusic } : {}), ...(unavailable ? { unavailable } : {}), ...(silentEnd ? { silentEnd } : {}) };
 };
 
 /** The exceptions a project records for music inside its clips. */
@@ -81,6 +82,14 @@ export const soundSource = async (rt: Runtime, file: string, project?: string): 
   if ((await read(USER_RECEIPT))?.audioSha256 === hash) return 'user';
   if (project && await replicationSoundSource(rt, project, rt.path.relative(project, file)) === 'reference') return 'reference';
   return undefined;
+};
+
+/** The length of generated music as `music make` measured the file it wrote (its receipt's fileSeconds), when the receipt is that file's. */
+export const recordedMusicSeconds = async (rt: Runtime, file: string): Promise<number | undefined> => {
+  const receipt = await rt.fs.readText(file + MUSIC_RECEIPT).then((t) => JSON.parse(t) as { fileSeconds?: unknown; audioSha256?: unknown } | null, () => undefined);
+  const seconds = receipt?.fileSeconds;
+  if (typeof seconds !== 'number' || !(seconds > 0) || typeof receipt?.audioSha256 !== 'string') return undefined;
+  return (await rt.fs.readFile(file).then(sha256, () => undefined)) === receipt.audioSha256 ? seconds : undefined;
 };
 
 /**

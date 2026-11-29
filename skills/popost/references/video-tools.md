@@ -228,11 +228,18 @@ popost video music make --project project --prompt "<genre, mood, tempo, instrum
   `confirm` (`items[0]`: `"kind": "music"`, `what` with the tier, `credits`, `seconds`) and charges nothing. Otherwise
   it asks for the track under the project's task, waits (a line on stderr every 30 s, at most 15 min; stopped before
   it is done, the same command waits for the same job), writes the MP3 to `--out` and prints `{ "ok": true, "file",
-  "seconds", "chargedCredits", "instrumental", "track"?, "next" }`. Instrumental unless `--vocals`; under a voice-over
-  always instrumental.
-- popost.ai returns a whole track, asked for instrumental music and a length in words, so it can be longer than the
-  video: `make` cuts it to the video's length with a 1 s fade-out, and `track` (also in the receipt) gives the length
-  it came with.
+  "seconds", "chargedCredits", "instrumental", "track"?, "short"?, "next" }`. Instrumental unless `--vocals`; under a
+  voice-over always instrumental.
+- popost.ai returns a whole track, asked for instrumental music and a length in words, so it can be longer or shorter
+  than asked. When 4 s more cost the same credits, `make` asks for them; a track longer than the video is cut to the
+  video's length with a 1 s fade-out, and `track` (also in the receipt) gives the length it came with. `seconds` is
+  always the length of the file as measured, never the length asked for.
+- `short: { "seconds", "missing" }` (and a line on stderr): the file is still `missing` seconds shorter than the
+  video, so that much of its end would have no music. Tell the user, then order a longer track (`--seconds` with the
+  number the line gives: a new order, priced and agreed anew) or end the video with the music (shorten its last scene
+  by `missing`). `check` and `render` warn too while the music ends more than 1 s before the video; when the video
+  ends without music on purpose, record it: `music plan --project project --silent-end "<the reading's or the user's
+  words>"`.
 - The prompt says what the music is like, in at most 2000 characters: genre, mood, tempo, instruments. A prompt that
   names an artist, a band, a song, an album or a label, quotes lyrics or asks for something harmful is refused
   (`problems` at `--prompt`, with `fix` and, when popost.ai has one, `suggestion`) and not charged: run `make` again
