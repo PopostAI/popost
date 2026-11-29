@@ -3,8 +3,8 @@
  * up with POPOST_GEN_CMD="popost video generate". Unlike the other video commands it speaks the generator contract
  * (video/generate/index.ts): one JSON line on success, `{"credits": n, "chargedCredits": n, "key"?: ...}`; for a price
  * the user has not agreed to, `{"confirm": {...}}` and exit code 3, nothing charged (with reason "unplanned" and the
- * clip for a clip that is not among the agreed clips of its project); with --no-wait, for a clip sent and still being
- * made, `{"pending": {...}}` and exit code 4; any failure, one line on stderr and exit code 1
+ * clip for a clip that is not among the agreed clips of its project); with --no-wait, for a clip or a picture sent and
+ * still being made, `{"pending": {...}}` and exit code 4; any failure, one line on stderr and exit code 1
  * (2: the request or the setup needs fixing). `--models` lists the platform's video models.
  */
 import type { ParsedArgs } from '../../args';
@@ -97,10 +97,7 @@ const run = async (args: ParsedArgs, rt: Runtime): Promise<number> => {
     // call charges joins the project's line on the account page.
     const inside = s.gate.project ? inProject(rt, s.gate.project, 'video') : await aroundPath(rt, target);
     if (kind === 'video') printJson(rt, await makeClip(inside, (await platform(inside)).client, s, asked, target));
-    else {
-      const made = await makePicture(inside, s, found.config, asked, target);
-      printJson(rt, { ...made, chargedCredits: made.credits ?? 0 });
-    }
+    else printJson(rt, await makePicture(inside, s, found.config, asked, target));
     return 0;
   } catch (error) {
     if (error instanceof ConfirmNeeded) {
@@ -121,7 +118,7 @@ const run = async (args: ParsedArgs, rt: Runtime): Promise<number> => {
 const generate: Subcommand = {
   spec: {
     description:
-      'the built-in generator for POPOST_GEN_CMD="popost video generate": makes a clip or a picture on popost.ai with your account, paid in credits, only at a price the user agreed to (--confirm --max-credits N; POPOST_GEN_MAX_CREDITS or --yes still work); prints {"credits", "chargedCredits", "key"}, or {"confirm": {...}} with exit code 3, or with --no-wait {"pending": {...}} with exit code 4 while a clip is being made. In a project with agreed clips (production/approved-clips.json) a clip that is not one of them is asked about (reason "unplanned") until --approve-unplanned <key>',
+      'the built-in generator for POPOST_GEN_CMD="popost video generate": makes a clip or a picture on popost.ai with your account, paid in credits, only at a price the user agreed to (--confirm --max-credits N; POPOST_GEN_MAX_CREDITS or --yes still work); prints {"credits", "chargedCredits", "key"}, or {"confirm": {...}} with exit code 3, or with --no-wait {"pending": {...}} with exit code 4 while a clip or a picture is being made. In a project with agreed clips (production/approved-clips.json) a clip that is not one of them is asked about (reason "unplanned") until --approve-unplanned <key>',
     positionals: [
       { name: 'kind', choices: ['video', 'image'], required: false, help: 'a clip or a picture' },
       { name: 'request', required: false, help: 'request.json: { "prompt", "seconds"?, "aspect"?, "images"?, "videos"?, "audios"?, "firstFrame"?, "lastFrame"?, "audio"?: false (no sound track, where the model can), "priceOnly"? }; frames never together with references' },
@@ -130,7 +127,7 @@ const generate: Subcommand = {
     options: [
       { flag: '--models', kind: 'flag', help: 'list the video models (id, resolutions, seconds, aspect ratios, reference limits, credits) and make nothing' },
       { flag: '--yes', kind: 'flag', help: 'the user agreed to the price this call was shown; a budget set in POPOST_GEN_MAX_CREDITS still holds' },
-      { flag: '--no-wait', kind: 'flag', help: 'a clip: send it and return; while it is being made, prints {"pending": {...}} with exit code 4, and the same command later downloads it without paying again (POPOST_GEN_NO_WAIT=1 does the same; a picture is always waited for)' },
+      { flag: '--no-wait', kind: 'flag', help: 'send the clip or picture and return; while it is being made, prints {"pending": {...}} with exit code 4, and the same command later downloads it without paying again (POPOST_GEN_NO_WAIT=1 does the same). Without it the command waits for the file' },
       ...CREDIT_OPTIONS,
       { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'the user said yes to this clip, which is not among the agreed clips of its project (its key is in confirm.clip of exit code 3)' },
       { flag: '--project', metavar: 'DIR', help: 'the project the file is for: its agreed clips hold (production/approved-clips.json) and its charges join its line on the account page; by default the project around the output file' },

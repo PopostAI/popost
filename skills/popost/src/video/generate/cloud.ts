@@ -54,7 +54,7 @@ export interface CloudSettings {
   readonly maxCredits?: number;
   /** POPOST_GEN_WAIT_MIN: how long a clip is waited for. */
   readonly waitMinutes: number;
-  /** --no-wait or POPOST_GEN_NO_WAIT=1: a clip that is not done once it is sent is reported as pending (StillMaking). */
+  /** --no-wait or POPOST_GEN_NO_WAIT=1: a clip or picture that is not done once it is sent is reported as pending (StillMaking). */
   readonly noWait?: boolean;
   /** --yes: the user has agreed to the price. */
   readonly yes: boolean;
