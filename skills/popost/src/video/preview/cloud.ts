@@ -4,6 +4,7 @@ import { sha256 } from '../../core/util';
 import { PopostClient } from '../../providers/api';
 import type { Runtime } from '../../runtime';
 import { resolveInside } from './files';
+import { fromReference } from '../sfx/extract';
 import type { PreviewState } from './protocol';
 
 interface Saved { scope?: string; projectId: string; record?: CloudRecord; uploads?: Record<string,string> }
@@ -20,7 +21,9 @@ export const projectFiles = async (rt: Runtime, dir: string, source: unknown): P
   const path=pending.shift()!;const absolute=await resolveInside(rt,dir,path);
   if(!absolute)throw new Error('Cloud save: project dependency is outside the project: '+path);
   const relative=rt.path.relative(dir,absolute).replace(/\\/g,'/');if(seen.has(relative))continue;seen.add(relative);
-  const stat=await rt.fs.stat(absolute);if(!stat?.isFile)throw new Error('Missing cloud dependency: '+relative);if(stat.size>MAX_FILE)throw new Error('Cloud save accepts files up to 250 MB: '+relative);
+  const stat=await rt.fs.stat(absolute);if(!stat?.isFile)throw new Error('Missing cloud dependency: '+relative);
+  // A sound cut from a reference is for the user's own re-make on this machine and is never uploaded (sfx/extract.ts).
+  if(await fromReference(rt,absolute))throw new Error('Cloud save: '+relative+' is a sound taken from the reference for your own re-make; it never leaves this machine. Replace it with a sound of the catalogue (popost video sfx place without --prefer reference) or remove it, then save again.');if(stat.size>MAX_FILE)throw new Error('Cloud save accepts files up to 250 MB: '+relative);
   const signature=stat.size+':'+stat.mtimeMs;let hash=hashes.get(absolute)?.signature===signature?hashes.get(absolute)!.hash:undefined;
   if(!hash){hash=sha256(await rt.fs.readFile(absolute));hashes.set(absolute,{signature,hash});}
   files.push({path:relative,hash,bytes:stat.size,absolute});

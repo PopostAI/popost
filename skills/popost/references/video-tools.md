@@ -236,6 +236,12 @@ popost video music make --project project --prompt "<genre, mood, tempo, instrum
   after the track was made keeps it.
 - `popost usage` lists the track under the video's task as an item of kind `music`, with its `seconds`.
 
+## Sound effects
+
+Free sound effects (CC0) come from the Skill's catalogue, not from the reference: `popost video sfx list` finds them by
+cue name, `popost video sfx get <id> <project>` brings one in with its record, and a material that names an effect
+by id is fetched at render. Nothing is paid. How to choose, place and level them: `video-sfx.md`.
+
 ## Generated clips
 
 `popost video materials requests.json --out project --template template --confirm --max-credits <left>` makes the clips and

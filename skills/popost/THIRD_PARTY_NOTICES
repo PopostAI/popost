@@ -37,6 +37,11 @@ THIRD_PARTY NOTICES
 - references/video-motion.md : rules and numbers adapted from HyperFrames' skills/hyperframes/references/motion.md
   and sound.md (same commit, Apache License 2.0, rewritten) and from LottieFiles motion-design-skill
   (https://github.com/LottieFiles/motion-design-skill, MIT License, Copyright (c) 2025 LottieFiles; text below).
+- references/video-sfx.md and src/video/sfx/place.ts : the rules for placing sound effects (every effect has a cause
+  on screen, a sound meets its picture a frame after it and never before, a repeated sound rotates through a few
+  takes, effects stay few) are adapted from HyperFrames' skills/hyperframes/references/sound.md and
+  skills/media-use/audio/references/sfx.md (same commit, Apache License 2.0), rewritten in our own words; no text or
+  files are copied.
 - three : an optional npm dependency (three.js r147), installed with the package and not bundled into dist/.
   `popost video scene library --name three` copies its unchanged build/three.min.js into a video project.
   Copyright 2010-2022 Three.js Authors, MIT License (the file carries its notice).

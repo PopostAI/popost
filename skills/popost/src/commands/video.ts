@@ -16,6 +16,7 @@ import { loopCommands, loopGroups } from '../video/commands/loop';
 import { makeCommands, makeGroups } from '../video/commands/make';
 import { mediaCommands } from '../video/commands/media';
 import { musicCommands } from '../video/commands/music';
+import { sfxCommands } from '../video/commands/sfx';
 import { speechKindCommands } from '../video/commands/speech-kind';
 import { measureGroup, readCommands, readGroups } from '../video/commands/read';
 import { sourceCommands } from '../video/commands/source';
@@ -26,7 +27,7 @@ import { runSubcommand, type Subcommand } from '../workflow/subcommands';
 
 const PROG = 'popost video';
 const COMMANDS: Commands = { ...mediaCommands, ...makeCommands, ...readCommands, ...loopCommands, ...generateCommands, ...sourceCommands, ...clipCommands, ...speechCommands, 'speech-check': speechCheck };
-const GROUPS: Readonly<Record<string, Commands>> = { ...makeGroups, ...readGroups, ...loopGroups, elements: elementsCommands, cast: castCommands, voice: voiceProfileCommands, music: musicCommands, 'speech-kind': speechKindCommands, replication: replicationCommands };
+const GROUPS: Readonly<Record<string, Commands>> = { ...makeGroups, ...readGroups, ...loopGroups, elements: elementsCommands, cast: castCommands, voice: voiceProfileCommands, music: musicCommands, sfx: sfxCommands, 'speech-kind': speechKindCommands, replication: replicationCommands };
 
 /** The groups appear in the command list (help, usage errors) as commands that take a command of their own. */
 const groupEntry = (commands: Commands): Subcommand => ({
