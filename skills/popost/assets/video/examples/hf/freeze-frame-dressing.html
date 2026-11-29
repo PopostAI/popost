@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/blocks/freeze-frame-dressing, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (freeze-frame-dressing.html) put into the page, sized and scoped as HyperFrames mounts it (its box given the size its composition declares and its variables as CSS custom properties, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; the 960x540 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its root-level clips laid out as HyperFrames lays them out; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (freeze-frame-dressing.html) put into the page, sized and scoped as HyperFrames mounts it (its box given the size its composition declares and its variables as CSS custom properties, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; lengths in viewport units given in pixels of its 960x540 viewport; the 960x540 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its root-level clips laid out as HyperFrames lays them out; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html lang="en">
   <head>
@@ -256,12 +256,12 @@
 
       .hf-freeze-tape {
         position: absolute;
-        width: 12.5vmin;
-        height: 2.9vmin;
+        width: 67.5px;
+        height: 15.66px;
         opacity: 0;
         background: rgb(255 236 168 / 76%);
         border: 1px solid rgb(110 91 55 / 18%);
-        box-shadow: 0 0.3vmin 0.8vmin rgb(20 16 10 / 18%);
+        box-shadow: 0 1.62px 4.32px rgb(20 16 10 / 18%);
         pointer-events: none;
       }
 
