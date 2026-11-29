@@ -105,6 +105,7 @@ const make = command(
       { flag: '--vocals', kind: 'flag', help: 'music with a singing voice; default instrumental, which is what goes under a voice-over' },
       { ...PROJECT_OPTION, help: 'the video project this is for: the charge joins its line on the account page, and without --seconds the music is as long as its video.json (default: the project around --out)' },
       ...CREDIT_OPTIONS,
+      { flag: '--no-wait', kind: 'flag', help: 'send the order and return at once while popost.ai makes the track (about a minute): "pending" says so; run the same command again later to pick it up, without a new charge' },
     ],
   },
   async (args, given) => {
@@ -117,7 +118,7 @@ const make = command(
     // Without a length of its own the music is as long as the project it is for (--project, else the one around --out).
     const length = lengthArgs(args);
     const { seconds, of } = await secondsOf(rt, length.seconds === undefined && length.video === undefined && rt.project ? { project: rt.project.dir } : length);
-    const order = { prompt, seconds, vocals: args.flag('vocals'), out, fit: of };
+    const order = { prompt, seconds, vocals: args.flag('vocals'), out, fit: of, noWait: args.flag('no-wait') };
     const priced = await musicPrice(rt, order).catch((e: unknown) => e);
     if (priced instanceof MusicTooLong) return tooLong(rt, priced);
     if (priced instanceof MusicUnavailable) throw new VideoCommandError(UNAVAILABLE_NOW);
@@ -127,6 +128,13 @@ const make = command(
     try {
       const made = await makeMusic(rt, order, wallet).catch((e: unknown) => overLimit(e, items, wallet.max));
       const sound = rt.project ? rt.path.relative(rt.project.dir, out).split(rt.path.sep).join('/') : args.req('out');
+      if (made.pending) {
+        printJson(rt, {
+          ok: true, file: args.req('out'), pending: { job: made.job }, chargedCredits: made.chargedCredits, instrumental: !order.vocals,
+          next: 'popost.ai is making the track (about a minute). Go on with the other steps and run this same command again before the music is placed: it picks the track up without a new charge.',
+        });
+        return 0;
+      }
       printJson(rt, {
         ok: true, file: args.req('out'), seconds: made.seconds, chargedCredits: made.chargedCredits, instrumental: !order.vocals,
         ...(made.kept ? { kept: true } : {}), ...(made.track ? { track: made.track } : {}), ...lengthNote(of),

@@ -236,13 +236,14 @@ describe('the budget kept by what popost.ai counts', () => {
     expect(await say('Hello there', '--confirm', '--max-credits', String((await usage()).budget.left))).toMatchObject({ code: 0, data: { chargedCredits: 2 } });
     const id = JSON.parse(await rt.fs.readText(PROJECT + '/production/task.json')).id as string;
     expect(await usage()).toMatchObject({ task: id, title: 'p', credits: 2, items: [{ kind: 'voice', credits: 2, count: 1 }], budget: { left: 78 } });
-    // The clips are paid for, but the generator stops waiting before they are made: it prints no chargedCredits.
+    // The clips are sent at once and paid for when they are sent; materials stops waiting before they are made, and
+    // says which are still being made and what they charged.
     await list(rt, TWO);
     api.readyAfter = 3;
     const impatient = withPrograms({ ...rt, env: { ...rt.env, POPOST_GEN_WAIT_MIN: '0.1' } });
     const stopped = await materials(impatient, '--confirm', '--max-credits', String((await usage()).budget.left));
-    expect(stopped).toMatchObject({ code: 2, data: { made: 0, chargedCredits: 0 } });
-    // Adding up chargedCredits says 2; the platform says 52, and that is what is left of the budget from.
+    expect(stopped).toMatchObject({ code: 0, data: { made: 0, chargedCredits: 50, pending: [{ file: 'assets/a.mp4' }, { file: 'assets/b.mp4' }], next: expect.stringContaining('run this same command again') } });
+    // The platform says 52 as well, and that is what is left of the budget from.
     expect(await usage()).toMatchObject({ credits: 52, items: [{ kind: 'voice', credits: 2 }, { kind: 'video', credits: 50, count: 2 }], budget: { left: 28 } });
     const picked = await materials(rt, '--confirm', '--max-credits', String((await usage()).budget.left));
     expect(picked).toMatchObject({ code: 0, data: { made: 2, chargedCredits: 0 } });
