@@ -162,6 +162,24 @@ const header = (kind, name, commit, changes) => `<!--
   Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): ${changes.join('; ')}.
 -->`;
 
+/**
+ * A mounted composition's ids that the page (or a mount before it) already uses, renamed with suffix: the attribute, its
+ * #id selectors and references, and getElementById("id"). A colour-like id (#abc) is left alone. used grows by the result.
+ */
+const ID_ATTR = /(?<![\w-])id=["']([^"']+)["']/g;
+const scopeIds = (html, used, suffix) => {
+  const own = [...new Set([...html.matchAll(ID_ATTR)].map((m) => m[1]))];
+  let out = html;
+  for (const id of own.filter((x) => used.has(x) && !/^[0-9a-f]{3,8}$/i.test(x))) {
+    const e = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp('((?<![\\w-])id=["\'])' + e + '(["\'])', 'g'), '$1' + id + suffix + '$2')
+      .replace(new RegExp('#' + e + '(?![\\w-])', 'g'), '#' + id + suffix)
+      .replace(new RegExp('(getElementById\\(\\s*["\'])' + e + '(["\']\\s*\\))', 'g'), '$1' + id + suffix + '$2');
+  }
+  for (const m of out.matchAll(ID_ATTR)) used.add(m[1]);
+  return out;
+};
+
 /** A registry item as a scene, or why not. */
 const convert = (item, kind, html, commit, sibling) => {
   let s = stripFlaggedComments(stripComments(html));
@@ -170,22 +188,32 @@ const convert = (item, kind, html, commit, sibling) => {
   // A host that mounts another composition file (data-composition-src) gets that file's <template> put inside it,
   // with the values the host gives its variables.
   const mounts = [], mounted = [];
+  // HyperFrames scopes each mounted composition's CSS and script to its own box; put into one page, an id it shares with
+  // the page or another mount (a root called "root" in both) would take the other's rules and lookups: it gets a suffix.
+  const used = new Set([...s.matchAll(ID_ATTR)].map((m) => m[1]));
   let missing;
   s = s.replace(/<([a-z0-9]+)\b([^>]*\bdata-composition-src=["']([^"']+)["'][^>]*)>\s*<\/\1>/gi, (tag, el, attrs, src) => {
     const sub = sibling(src);
     if (!sub) { missing = src; return tag; }
     const cleaned = stripFlaggedComments(stripComments(sub));
-    const inner = /<template[^>]*>([\s\S]*)<\/template>/i.exec(cleaned)?.[1] ?? /<body[^>]*>([\s\S]*)<\/body>/i.exec(cleaned)?.[1];
+    // A whole page (no <template>) keeps the styles of its head, which HyperFrames carries over with its body.
+    const headStyles = (/<head[^>]*>([\s\S]*?)<\/head>/i.exec(cleaned)?.[1] ?? '').match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? [];
+    const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(cleaned)?.[1];
+    const inner = /<template[^>]*>([\s\S]*)<\/template>/i.exec(cleaned)?.[1] ?? (body === undefined ? undefined : headStyles.join('\n') + body);
     if (!inner) { missing = src; return tag; }
     let declared = [], given = {};
     try { declared = JSON.parse(/data-composition-variables='([^']*)'/.exec(cleaned)?.[1] ?? '[]'); } catch { declared = []; }
     try { given = JSON.parse(/data-variable-values='([^']*)'/.exec(attrs)?.[1] ?? '{}'); } catch { given = {}; }
     mounts.push({ id: /data-composition-id=["']([^"']+)["']/.exec(attrs)?.[1] ?? '', start: Number(/data-start=["']([\d.]+)["']/.exec(attrs)?.[1] ?? 0), declared, given, raw: /data-composition-variables='([^']*)'/.exec(cleaned)?.[1] });
     mounted.push(src.replace(/^\.\//, ''));
-    return '<' + el + attrs.replace(/\sdata-composition-src=["'][^"']*["']/, '') + '>' + inner + '</' + el + '>';
+    // Its scripts run in a scope of their own, as HyperFrames wraps each composition's script: a `const tl` of the page
+    // and one of the mount no longer collide.
+    const scoped = scopeIds(inner, used, '--m' + mounts.length).replace(/<script\b(?![^>]*\b(?:src|type)=)([^>]*)>([\s\S]*?)<\/script>/gi, (_m, a, code) => '<script' + a + '>(function () {' + code + '})();</script>');
+    // The host is placed as HyperFrames places a composition's box (absolute, where the page's own rules say nothing).
+    return '<' + el + attrs.replace(/\sdata-composition-src=["'][^"']*["']/, '') + ' data-popost-mount>' + scoped + '</' + el + '>';
   });
   if (missing) return { skip: 'mounts ' + missing + ', which has no template to put in' };
-  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page');
+  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own)');
   // One mounted composition reads its declared variables from the page's root element.
   if (mounts.length === 1 && mounts[0].raw && !/<html[^>]*data-composition-variables/i.test(s)) s = s.replace(/<html\b/i, "<html data-composition-variables='" + mounts[0].raw + "'");
   for (const [re, reason] of SKIP) if (re.test(s)) return { skip: reason };
@@ -229,7 +257,7 @@ const convert = (item, kind, html, commit, sibling) => {
   const block = (extra) => '<script type="application/json" id="popost-params">\n' + JSON.stringify({ about, class: classOf(item), ...(item.tags?.length ? { tags: item.tags } : {}), ...(placeholders.length ? { placeholders: placeholders.join('; ') } : {}), ...extra, params }, null, 1) .replace(/\n}$/, ',\n "values": {}\n}') + '\n</script>';
   const body = /<body([^>]*)>([\s\S]*)<\/body>/i.exec(s);
   if (!body) return { skip: 'has no body' };
-  const fitCss = '<style id="popost-fit">\n  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }\n  #popost-stage { position: absolute; left: 0; top: 0; width: ' + w + 'px; height: ' + h + 'px; transform-origin: 0 0; overflow: hidden; }\n</style>';
+  const fitCss = '<style id="popost-fit">\n  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }\n  #popost-stage { position: absolute; left: 0; top: 0; width: ' + w + 'px; height: ' + h + 'px; transform-origin: 0 0; overflow: hidden; }\n' + (mounts.length ? '  :where([data-popost-mount]) { position: absolute; }\n' : '') + '</style>';
   const page = (extra) => s.replace(/<\/head>/i, fitCss + '\n' + block(extra) + '\n' + SHIM([w, h], given, starts) + '\n</head>')
     .replace(body[0], '<body' + body[1] + '>\n<div id="popost-stage">' + body[2] + '</div>\n<script>window.__popostFit();</script>\n</body>')
     .replace(/^\s*<!doctype html>/i, '<!doctype html>\n' + header(kind, item.name, commit, [...changes, 'the ' + w + 'x' + h + ' composition scaled into the scene\'s canvas (parameter "fit")', 'HyperFrames variables declared as parameters', 'its clips shown and hidden from the scene\'s time', 'sound cues derived from its tweens']));
