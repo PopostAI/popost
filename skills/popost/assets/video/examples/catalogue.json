@@ -4462,7 +4462,6 @@
     }
    ],
    "source": "hyperframes:components/cursor-marquee-select",
-   "placeholders": "12 pictures its script loads drawn as stand-ins",
    "tags": [
     "cursor",
     "motion-primitive",

@@ -10,7 +10,8 @@
 //   2. rewrites the page into a scene: GSAP and three.js from ../lib/, its fonts as roles of the Skill's font library
 //      (tools/video/port-fonts.mjs, linked from ../css/), pictures as slots with a drawn stand-in, seeded random
 //      numbers, no CSS transitions, the composition scaled into any canvas, the HyperFrames variables as declared
-//      parameters (with their declared defaults), clips shown and hidden from the scene's time;
+//      parameters (with their declared defaults, and as CSS custom properties where HyperFrames gives them), root-level
+//      clips laid out and clips shown and hidden from the scene's time as its runtime does;
 //   3. opens it in Chrome, reads the length of its timelines and derives its sound cues from its tweens (CUE RULES),
 //      unless tools/video/check-cues.ts measured that they miss the frame where the picture changes: then the cues it
 //      proposed (hyperframes-cues.json) are written instead, also by --catalogue-only;
@@ -117,6 +118,23 @@ const stripFlaggedComments = (html) =>
 const defaultsOf = (variables = []) =>
   Object.fromEntries(variables.filter((v) => v && v.id && v.id !== 'fit' && v.default !== undefined).map((v) => [v.id, v.default]));
 
+/** The CSS custom property HyperFrames gives a variable (core/src/tokenSlug.ts, cssVariableName). */
+const cssVarName = (id) => '--' + (String(id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'node');
+
+/**
+ * A mounted composition's variables as HyperFrames gives them to its host (runtime/compositionLoader.ts,
+ * stashInstanceVariables): its declared defaults with the host's values over them, each a CSS custom property of the
+ * host: those no rule gives the host yet before the composition's scripts run, the rest after them (a script that reads
+ * a colour when it starts sees the page's own). The port lists them on the host (data-popost-variables) and the shim
+ * sets them at those two moments. A value that would not survive in an attribute is left out.
+ */
+const hostVariables = (attrs, declared, given) => {
+  const css = Object.entries({ ...defaultsOf(declared), ...given })
+    .filter(([, v]) => (typeof v === 'string' && v !== '' && !/[;:"'<>{}\\]/.test(v)) || typeof v === 'number' || typeof v === 'boolean')
+    .map(([id, v]) => cssVarName(id) + ': ' + String(v) + ';').join(' ');
+  return css ? attrs + ' data-popost-variables="' + css + '"' : attrs;
+};
+
 const paramOf = (v) => {
   const what = (v.description || v.label || v.id).replace(/\s+/g, ' ').trim();
   if (v.type === 'enum') return { name: v.id, type: 'choice', default: v.default, options: (v.options ?? []).map((o) => (typeof o === 'object' ? o.value : o)), what };
@@ -144,7 +162,7 @@ const settles = (s) => {
   return false;
 };
 
-const SHIM = (native, given = {}, starts = [], slots = false, seekEvents = false, settle = false) => `<script>
+const SHIM = (native, given = {}, starts = [], slots = false, seekEvents = false, settle = false, rootVars = false) => `<script>
   /* popost: the scene's parameters stand in for HyperFrames variables; random numbers are seeded; the composition is
      scaled into the canvas; clips are shown and hidden from the scene's time. */
   (function () {
@@ -155,12 +173,75 @@ const SHIM = (native, given = {}, starts = [], slots = false, seekEvents = false
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;
     window.__popostRandom = function () { seed = (seed + 0x6d2b79f5) >>> 0; var t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // HyperFrames variables as CSS custom properties (runtime/getVariables.ts, compositionLoader.ts). A mounted
+    // composition's host lists its variables (data-popost-variables, written by the port): before the composition's
+    // scripts run it gets those no rule gives it yet (an inherited value counts), and after them the rest; a value given
+    // by a parameter always wins.
+    var cssName = function (id) { return '--' + (String(id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'node'); };
+    var givenId = function (n) { return Object.keys(values).filter(function (id) { return id !== 'fit' && cssName(id) === n; })[0]; };
+    var hostVars = function (h, early) {
+      (h.getAttribute('data-popost-variables') || '').split(';').forEach(function (d) {
+        var i = d.indexOf(':'), n = d.slice(0, i).trim(), k = givenId(n);
+        if (i < 0 || !n) return;
+        if (k !== undefined) h.style.setProperty(n, String(vars[k]));
+        else if (!(h.style.getPropertyValue(n) || (early ? getComputedStyle(h).getPropertyValue(n) : '')).trim()) h.style.setProperty(n, d.slice(i + 1).trim());
+      });
+    };
+    // Root-level clips laid out as HyperFrames lays them out (runtime/init.ts, applyCompositionSizing and applyClipLayout):
+    // its root composition (one marked data-root="true", else the first element with a data-composition-id, which is the
+    // page's <html> when that has one) gets its declared size, a position and overflow hidden; each child of it with a
+    // data-start is placed absolute unless it is absolute or fixed already, and given its declared size, or 100% where it
+    // measures 0. A composition box deeper in the page keeps the position its page gives it.
+    var layout = function () {
+      var hroot = document.querySelector('[data-composition-id][data-root="true"]') || document.querySelector('[data-composition-id]');
+      if (!hroot) return;
+      var px = function (v) { var n = parseFloat(v); return isFinite(n) && n > 0 ? n + 'px' : null; };
+      var rw = px(hroot.getAttribute('data-width')), rh = px(hroot.getAttribute('data-height'));
+      if (rw) { hroot.style.width = rw; hroot.style.setProperty('--comp-width', rw); }
+      if (rh) { hroot.style.height = rh; hroot.style.setProperty('--comp-height', rh); }
+      if (!hroot.style.position) hroot.style.position = 'relative';
+      hroot.style.overflow = 'hidden';
+      Array.prototype.forEach.call(hroot.children, function (el) {
+        if (/^(SCRIPT|STYLE|LINK|META)$/.test(el.tagName) || !el.hasAttribute('data-start')) return;
+        var none = el.style.getPropertyValue('display') === 'none', priority = el.style.getPropertyPriority('display');
+        if (none) el.style.removeProperty('display');
+        var cs = getComputedStyle(el);
+        if (cs.position !== 'absolute' && cs.position !== 'fixed') el.style.position = 'absolute';
+        if (el.tagName !== 'AUDIO') {
+          var byFile = /^(IMG|VIDEO)$/.test(el.tagName), fw = px(el.getAttribute('data-width')), fh = px(el.getAttribute('data-height'));
+          if (fw) { if (!el.style.width && (cs.width === '0px' || cs.width === 'auto')) el.style.width = fw; } else if (!byFile && !el.style.width && cs.width === '0px') el.style.width = '100%';
+          if (fh) { if (!el.style.height && (cs.height === '0px' || cs.height === 'auto')) el.style.height = fh; } else if (!byFile && !el.style.height && cs.height === '0px') el.style.height = '100%';
+        }
+        if (none) el.style.setProperty('display', 'none', priority);
+      });
+    };
+    // HyperFrames loads a mounted composition after it has laid out the page, so its scripts see the host placed: each
+    // script of a mounted composition calls this first (the port puts the call there).
+    window.__popostMount = function (script) {
+      var h = script && script.closest ? script.closest('[data-popost-host]') : null;
+      if (!h || h.__popostMounted) return;
+      h.__popostMounted = true;
+      layout();
+      hostVars(h, true);
+    };
     window.__popostFit = function () {
       // The canvas, from the size this file declares: a scene of a later shot loads in a layer that is not displayed, where the page measures 0.
       var size = /width: (\\d+)px; height: (\\d+)px;/.exec(document.getElementById('popost-fit').textContent);
       var W = ${native[0]}, H = ${native[1]}, s = document.getElementById('popost-stage'), cw = Number(size[1]), ch = Number(size[2]);
       var k = (values.fit === 'cover' ? Math.max : Math.min)(cw / W, ch / H);
       s.style.transform = 'translate(' + (cw - W * k) / 2 + 'px,' + (ch - H * k) / 2 + 'px) scale(' + k + ')';
+      // The page's own declared variables on its root element (runtime/getVariables.ts, injectCompositionCssVariables):
+      // each default where no rule defines its property, a value given by a parameter always.${rootVars ? `
+      var de = document.documentElement, declared = [];
+      try { declared = JSON.parse(de.getAttribute('data-composition-variables') || '[]'); } catch (e) {}
+      declared.forEach(function (d) {
+        var n = cssName(d.id), given = Object.prototype.hasOwnProperty.call(values, d.id), v = given ? vars[d.id] : d.default;
+        if (!((typeof v === 'string' && v !== '') || typeof v === 'number')) return;
+        if (!given && (de.style.getPropertyValue(n) || getComputedStyle(de).getPropertyValue(n)).trim()) return;
+        de.style.setProperty(n, String(v));
+      });` : ''}
+      Array.prototype.forEach.call(document.querySelectorAll('[data-popost-host]'), function (h) { hostVars(h, false); });
+      layout();
       // Timed elements as HyperFrames has them (runtime/clipTree.ts, clipWindow.ts): every element with a data-start but the
       // root composition, from its start plus the starts of the compositions it sits in, for its data-duration (a
       // composition without one: its timeline's length); one that runs to the end of the root keeps its last frame.
@@ -271,16 +352,27 @@ const convert = (item, kind, html, commit, sibling) => {
     // Its scripts run in a scope of their own, as HyperFrames wraps each composition's script: a `const tl` of the page
     // and one of the mount no longer collide.
     const box = sizeMount(inner, attrs.replace(/\sdata-composition-src=["'][^"']*["']/, ''));
-    const scoped = scopeIds(box.inner, used, '--m' + mounts.length).replace(/<script\b(?![^>]*\b(?:src|type)=)([^>]*)>([\s\S]*?)<\/script>/gi, (_m, a, code) => '<script' + a + '>(function () {' + code + '})();</script>');
-    // The host is placed as HyperFrames places a composition's box (absolute, where the page's own rules say nothing).
-    return '<' + el + box.hostAttrs + ' data-popost-mount>' + scoped + '</' + el + '>';
+    const scoped = scopeIds(box.inner, used, '--m' + mounts.length).replace(/<script\b(?![^>]*\b(?:src|type)=)([^>]*)>([\s\S]*?)<\/script>/gi, (_m, a, code) => '<script' + a + '>window.__popostMount(document.currentScript);(function () {' + code + '})();</script>');
+    // The host is placed as HyperFrames places a composition's box: by the page's own rules, and absolute when it is a
+    // timed child of the root composition (the scene's clip layout, SHIM).
+    return '<' + el + hostVariables(box.hostAttrs, declared, given) + ' data-popost-host>' + scoped + '</' + el + '>';
   });
   if (missing) return { skip: 'mounts ' + missing + ', which has no template to put in' };
-  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page, placed, sized and scoped as HyperFrames mounts it (its box placed and given the size its composition declares, the ids it shares with the page renamed, its scripts in a scope of their own)');
+  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page, sized and scoped as HyperFrames mounts it (its box given the size its composition declares and its variables as CSS custom properties, the ids it shares with the page renamed, its scripts in a scope of their own)');
   // A page that keeps its composition inside a <template> (the mount contract of a component) shows and runs it.
   let unwrapped = 0;
-  s = s.replace(/<template\b[^>]*>([\s\S]*?)<\/template>/gi, (t, inner) => (/\bdata-composition-id=/.test(inner) ? (unwrapped++, inner) : t));
-  if (unwrapped) changes.push('its composition taken out of the <template> that holds it for a host');
+  // HyperFrames draws such a page inside a page that mounts it (core/src/compiler/htmlBundler.ts, readMountedSceneShell),
+  // so it goes into a root composition of the scene's size and is sized as a mount is (sizeMount).
+  s = s.replace(/<template\b[^>]*>([\s\S]*?)<\/template>/gi, (t, inner) => {
+    if (!/\bdata-composition-id=/.test(inner)) return t;
+    unwrapped++;
+    const own = (k) => /<[a-z0-9]+\b[^>]*\bdata-composition-id=[^>]*>/i.exec(inner)?.[0].match(new RegExp('\\bdata-' + k + '=["\']([\\d.]+)["\']'))?.[1];
+    const W = own('width') ?? item.dimensions?.width ?? 1920, H = own('height') ?? item.dimensions?.height ?? 1080, d = own('duration');
+    return '<div data-composition-id="popost-host" data-start="0"' + (d ? ' data-duration="' + d + '"' : '') + ' data-width="' + W + '" data-height="' + H + '">' + sizeMount(inner, '').inner + '</div>';
+  });
+  if (unwrapped) changes.push('its composition taken out of the <template> that holds it for a host and put into a root composition of its size, as HyperFrames mounts it');
+  // Variables the page itself declares on its root element (not the ones a mounted composition brings there, next).
+  const rootVars = /<html[^>]*data-composition-variables/i.test(s);
   // One mounted composition reads its declared variables from the page's root element.
   if (mounts.length === 1 && mounts[0].raw && !/<html[^>]*data-composition-variables/i.test(s)) s = s.replace(/<html\b/i, () => "<html data-composition-variables='" + mounts[0].raw + "'");
   // Web fonts and font files: roles of the Skill's font library, linked from the project. Before the general rewrites
@@ -358,10 +450,10 @@ const convert = (item, kind, html, commit, sibling) => {
   const styles = [...s.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
   const rootBackgrounds = [...styles.matchAll(/(?:^|[},;\s])(?:html|body)\b[^{}]*\{([^}]*)\}/gi)].flatMap((m) => [...m[1].matchAll(/\bbackground(?:-color)?\s*:\s*([^;]+)/gi)].map((b) => b[1].trim().toLowerCase()));
   const ownBackground = rootBackgrounds.some((b) => !/^(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))(?:\s*!important)?$/.test(b));
-  const fitCss = '<style id="popost-fit">\n  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important;' + (ownBackground ? ' }\n  :where(html, body) { background: #000000; }' : ' background: #000000; }') + '\n  #popost-stage { position: absolute; left: 0; top: 0; width: ' + w + 'px; height: ' + h + 'px; transform-origin: 0 0; overflow: hidden; }\n' + (mounts.length ? '  :where([data-popost-mount]) { position: absolute; }\n' : '') + '</style>';
-  const page = (extra) => s.replace(/<\/head>/i, () => fitCss + '\n' + block(extra) + '\n' + SHIM([w, h], given, starts, pics.names.length > 0, /addEventListener\(\s*["']hf-seek["']/.test(s), REPLAY.has(item.name) ? 'replay' : settles(s)) + '\n</head>')
+  const fitCss = '<style id="popost-fit">\n  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important;' + (ownBackground ? ' }\n  :where(html, body) { background: #000000; }' : ' background: #000000; }') + '\n  #popost-stage { position: absolute; left: 0; top: 0; width: ' + w + 'px; height: ' + h + 'px; transform-origin: 0 0; overflow: hidden; }\n' + '</style>';
+  const page = (extra) => s.replace(/<\/head>/i, () => fitCss + '\n' + block(extra) + '\n' + SHIM([w, h], given, starts, pics.names.length > 0, /addEventListener\(\s*["']hf-seek["']/.test(s), REPLAY.has(item.name) ? 'replay' : settles(s), rootVars) + '\n</head>')
     .replace(body[0], () => '<body' + body[1] + '>\n' + pics.slots + '<div id="popost-stage">' + body[2] + '</div>\n<script>window.__popostFit();</script>\n</body>')
-    .replace(/^\s*<!doctype html>/i, () => '<!doctype html>\n' + header(kind, item.name, commit, [...changes, 'the ' + w + 'x' + h + ' composition scaled into the scene\'s canvas (parameter "fit")', 'HyperFrames variables declared as parameters', 'its clips shown and hidden from the scene\'s time', 'sound cues derived from its tweens']));
+    .replace(/^\s*<!doctype html>/i, () => '<!doctype html>\n' + header(kind, item.name, commit, [...changes, 'the ' + w + 'x' + h + ' composition scaled into the scene\'s canvas (parameter "fit")', 'HyperFrames variables declared as parameters', 'its root-level clips laid out as HyperFrames lays them out', 'its clips shown and hidden from the scene\'s time', 'sound cues derived from its tweens']));
   if (!/<\/head>/i.test(s) || !/^\s*<!doctype html>/i.test(s)) return { skip: 'is not a whole page with a head' };
   return { page, about, class: classOf(item), params: params.map((p) => p.name), placeholders: [...new Set(placeholders)].join('; '), tags: item.tags ?? [] };
 };
