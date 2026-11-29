@@ -32,6 +32,7 @@ import { defaultTaskDir } from '../../providers/paths';
 import { sleep, timeoutSignal } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { readWav } from '../media/wav';
+import { sendIdempotent } from '../submit-retry';
 import { clipStanding, projectOf, recordClip, shortWhat, unplannedNext, type ClipGate, type UnplannedClip } from './approved';
 import { ConfirmNeeded, StillMaking, type GenerateKind, type GenerateRequest, type PriceToConfirm } from './index';
 
@@ -346,19 +347,13 @@ interface Task {
 
 const taskOf = (data: unknown): Task | undefined => (isRecord(data) && typeof data.id === 'string' && typeof data.status === 'string' ? (data as unknown as Task) : undefined);
 
-const createTask = async (rt: Runtime, client: PopostClient, body: JsonRecord): Promise<Task> => {
-  for (let tries = 1; ; tries++) {
-    try {
-      const task = taskOf(await client.request('POST', '/videos/generations', { body, ambiguous: true, hint: RETRY_HINT, timeoutSec: CREATE_TIMEOUT_SEC }));
-      if (task) return task;
-      throw new AmbiguousSubmitError('popost.ai answered without a task, so whether it took the request is unknown. ' + RETRY_HINT);
-    } catch (error) {
-      // One key and one body make one task at most: asking again is safe, and finds out what happened.
-      if (!(error instanceof AmbiguousSubmitError) || tries >= CREATE_TRIES) throw error;
-      await sleep(rt, POLL_MS);
-    }
-  }
-};
+/** One key and one body make one task at most: an unknown outcome is asked again (sendIdempotent), which finds out what happened. */
+const createTask = (rt: Runtime, client: PopostClient, body: JsonRecord): Promise<Task> =>
+  sendIdempotent(rt, async () => {
+    const task = taskOf(await client.request('POST', '/videos/generations', { body, ambiguous: true, hint: RETRY_HINT, timeoutSec: CREATE_TIMEOUT_SEC }));
+    if (task) return task;
+    throw new AmbiguousSubmitError('popost.ai answered without a task, so whether it took the request is unknown. ' + RETRY_HINT);
+  }, { tries: CREATE_TRIES, pauseMs: POLL_MS });
 
 interface Job {
   readonly request: GenerateRequest;

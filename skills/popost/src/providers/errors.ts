@@ -7,7 +7,8 @@ export class ImageProviderError extends Error {
 
 /**
  * The POST went out but its outcome is unknown (timeout, no response, an unparsable body, no task id). The caller must
- * write `ledger = ambiguous` and stop: the same POST is never retried automatically.
+ * write `ledger = ambiguous` and stop: the same POST is never retried automatically, except by the video engine on an
+ * endpoint that is idempotent on the key the request carries (video/submit-retry.ts).
  */
 export class AmbiguousSubmitError extends ImageProviderError {
   override name = 'AmbiguousSubmitError';

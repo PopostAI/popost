@@ -2,7 +2,9 @@ import type { Runtime } from '../../runtime';
 import { sha256 } from '../../core/util';
 import { PopostClient, checkUrl, readCapped } from '../../providers/api';
 import { isRecord } from '../../providers/base';
-import { operationKeyOf, speechAnswerOf } from '../hosted-api';
+import { AmbiguousSubmitError, PopostApiError } from '../../providers/errors';
+import { operationKeyOf, speechAnswerOf, type SpeechAnswer } from '../hosted-api';
+import { sendIdempotent } from '../submit-retry';
 import type { PriceItem, Wallet } from '../wallet';
 import type { Speaker } from './index';
 
@@ -44,6 +46,22 @@ export const downloadVoiceAudio = async (rt: Runtime, url: string, out: string):
   await rt.fs.writeFile(out, bytes);
 };
 export const hostedOperationKey = (voiceId: string, text: string, speed: number, out: string): string => operationKeyOf({ voiceId, text, speed, out });
+const SPEECH_HINT = 'Run the same command again: the same line in the same voice sends the same operation key, which is never charged twice.';
+/** The platform answers a key whose line it is still speaking as busy (RATE_LIMITED): a later try waits for it. */
+const busy = (error: unknown): boolean => error instanceof PopostApiError && error.code === 'RATE_LIMITED';
+/**
+ * POST /voices/speech, charged once per operation key: an unknown outcome, or an answer without the recording, is asked
+ * again with the same body (sendIdempotent) before it throws AmbiguousSubmitError.
+ */
+const speak = (rt: Runtime, body: Record<string, unknown>): Promise<SpeechAnswer> =>
+  sendIdempotent(rt, async () => {
+    const data = await client(rt).request('POST', '/voices/speech', { body, ambiguous: true, hint: SPEECH_HINT });
+    try {
+      return speechAnswerOf(data);
+    } catch {
+      throw new AmbiguousSubmitError('popost.ai answered without the recording, so whether it spoke the line is unknown. ' + SPEECH_HINT);
+    }
+  }, { stillWorking: busy });
 /**
  * Speaks text into the WAV at out and returns the credits charged. The platform's word times go beside it, as
  * <out>.words.json { "words": [{ "text", "start", "end" }] } in seconds from the start of the WAV (speakLines reads
@@ -53,9 +71,7 @@ export const hostedSpeech = async (rt: Runtime, voice: HostedVoice, text: string
   const credits = await quoteHostedVoice(rt, voice.id, text);
   wallet.check(credits, 'Speaking "' + clip(text) + '" with popost.ai');
   const operationKey = hostedOperationKey(voice.id, text, speed, operationPath);
-  const result = speechAnswerOf(await client(rt).request('POST', '/voices/speech', {
-    body: { voiceId: voice.id, text, operationKey, maxCredits: credits, speed }, ambiguous: true,
-  }));
+  const result = await speak(rt, { voiceId: voice.id, text, operationKey, maxCredits: credits, speed });
   await downloadVoiceAudio(rt, result.audioUrl, out);
   const words = result.words.map(({ text: t, start, end }) => ({ text: t, start, end }));
   if (words.length) await rt.fs.writeFile(out + '.words.json', JSON.stringify({ words }, null, 1) + '\n');
