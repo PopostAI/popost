@@ -51,7 +51,8 @@
       }
     </style>
   <style id="popost-fit">
-  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }
+  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; }
+  :where(html, body) { background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
 </style>
 <script type="application/json" id="popost-params">
@@ -109,6 +110,8 @@
       var scene = (window.__popostScene = window.__popostScene || {}), before = scene.render;
       scene.render = function (seconds, fps) {
         if (before) before(seconds, fps);
+        // Its drawing tween comes before later tweens of the same state: seek next to the time, then to it.
+        Object.keys(window.__timelines || {}).forEach(function (k) { var t = window.__timelines[k]; if (t && t.seek) { t.seek(seconds + (seconds > 0.001 ? -0.0001 : 0.0001), false); t.seek(seconds, false); } });
         for (var i = 0; i < clips.length; i++) {
           var a = parseFloat(clips[i].getAttribute('data-start')), d = parseFloat(clips[i].getAttribute('data-duration'));
           clips[i].style.visibility = seconds >= a && (!isFinite(d) || seconds < a + d) ? 'visible' : 'hidden';

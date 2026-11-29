@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/blocks/notes-reveal, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; the 1080x1920 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; picture variables (1) replaced by picture slots with a drawn stand-in; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; the 1080x1920 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html
   lang="en"
@@ -25,7 +25,7 @@
     { "id": "check2Value", "type": "string", "role": "content", "label": "Checklist 2 value", "description": "Marker value of the second checklist row.", "default": "IN 4K" },
     { "id": "check3Label", "type": "string", "role": "content", "label": "Checklist 3 label", "description": "Typewriter label of the third checklist row.", "default": "SHIP" },
     { "id": "check3Value", "type": "string", "role": "content", "label": "Checklist 3 value", "description": "Marker value of the third checklist row.", "default": "TODAY" },
-    { "id": "brandLogo", "type": "image", "role": "content", "label": "Brand logo", "description": "Transparent mark of the brand this video promotes, in the sign-off strip under the card.", "portrays": ["subject_logo"], "default": "assets/hyperframes-logo-black.svg" },
+    { "id": "brandLogo", "type": "image", "role": "content", "label": "Brand logo", "description": "Transparent mark of the brand this video promotes, in the sign-off strip under the card.", "portrays": ["subject_logo"], "default": "" },
     { "id": "brandDomain", "type": "string", "role": "content", "label": "Sign-off domain", "description": "Domain of the brand this video promotes, closing the sign-off strip. Use the real domain, or a call to action when no domain fits.", "portrays": ["subject_domain"], "default": "hyperframes.heygen.com" }
   ]'
 >
@@ -368,7 +368,7 @@
   "vertical",
   "ad-template"
  ],
- "placeholders": "1 picture as slots (picture-1 ...) with a drawn stand-in, 3 CSS pictures as a gradient",
+ "placeholders": "1 picture variable as picture slots (brandLogo) with a drawn stand-in; 3 CSS pictures as a gradient",
  "seconds": 21.66,
  "params": [
   {
@@ -405,7 +405,7 @@
   {
    "name": "noteLine2",
    "type": "text",
-   "default": "my tools cost $$",
+   "default": "my tools cost $$$",
    "maxLength": 200,
    "what": "Second typed line of the note."
   },
@@ -508,13 +508,6 @@
    "what": "Marker value of the third checklist row."
   },
   {
-   "name": "brandLogo",
-   "type": "text",
-   "default": "assets/hyperframes-logo-black.svg",
-   "maxLength": 200,
-   "what": "Transparent mark of the brand this video promotes, in the sign-off strip under the card."
-  },
-  {
    "name": "brandDomain",
    "type": "text",
    "default": "hyperframes.heygen.com",
@@ -531,7 +524,7 @@
   (function () {
     var block = document.getElementById('popost-params');
     var values = block ? (JSON.parse(block.textContent).values || {}) : {};
-    var vars = {};
+    var vars = {"brandLogo":"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233d5a80%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2398c1d9%22%2F%3E%3C%2FlinearGradient%3E%3Cpattern%20id%3D%22s%22%20width%3D%2296%22%20height%3D%2296%22%20patternUnits%3D%22userSpaceOnUse%22%20patternTransform%3D%22rotate%2845%29%22%3E%3Crect%20width%3D%2248%22%20height%3D%2296%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.14%22%2F%3E%3C%2Fpattern%3E%3C%2Fdefs%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23s%29%22%2F%3E%3Ccircle%20cx%3D%22640%22%20cy%3D%22360%22%20r%3D%22210%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%2228%22%2F%3E%3Ctext%20x%3D%22640%22%20y%3D%22440%22%20font-family%3D%22Arial%2C%20Helvetica%2C%20sans-serif%22%20font-size%3D%22240%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.9%22%3EA%3C%2Ftext%3E%3C%2Fsvg%3E"};
     Object.keys(values).forEach(function (k) { if (k !== 'fit') vars[k] = values[k] === 'true' ? true : values[k] === 'false' ? false : values[k]; });
     window.__hyperframes = { getVariables: function () { return vars; } };
     var seed = 20240229;
@@ -550,6 +543,13 @@
       });
       var scene = (window.__popostScene = window.__popostScene || {}), before = scene.render;
       scene.render = function (seconds, fps) {
+        var held = document.querySelectorAll('#popost-slots img[data-slot]');
+        for (var j = 0; j < held.length; j++) {
+          var first = vars[held[j].getAttribute('data-slot')], now = held[j].getAttribute('src');
+          if (!first || now === first) continue;
+          var shown = document.querySelectorAll('img');
+          for (var q = 0; q < shown.length; q++) if (shown[q] !== held[j] && shown[q].getAttribute('src') === first) shown[q].setAttribute('src', now);
+        }
         if (before) before(seconds, fps);
         for (var i = 0; i < clips.length; i++) {
           var a = parseFloat(clips[i].getAttribute('data-start')), d = parseFloat(clips[i].getAttribute('data-duration'));
@@ -559,9 +559,10 @@
     };
   })();
 </script>
-<script type="application/json" id="popost-cues">[{"at":0,"cue":"whoosh","gain":0.5},{"at":1.33,"cue":"whoosh","gain":0.5},{"at":1.53,"cue":"whoosh","gain":0.5},{"at":1.76,"cue":"whoosh","gain":0.5},{"at":1.86,"cue":"whoosh","gain":0.5},{"at":2.19,"cue":"whoosh","gain":0.5},{"at":2.39,"cue":"whoosh","gain":0.5},{"at":2.56,"cue":"whoosh","gain":0.5},{"at":2.66,"cue":"whoosh","gain":0.5},{"at":2.86,"cue":"whoosh","gain":0.5},{"at":3.53,"cue":"whoosh","gain":0.5},{"at":3.63,"cue":"whoosh","gain":0.5},{"at":3.79,"cue":"whoosh","gain":0.5},{"at":3.96,"cue":"whoosh","gain":0.5},{"at":4.96,"cue":"whoosh","gain":0.5},{"at":5.56,"cue":"whoosh","gain":0.5}]</script>
+<script type="application/json" id="popost-cues">[{"at":0,"cue":"whoosh","gain":0.5},{"at":1.33,"cue":"whoosh","gain":0.5},{"at":1.53,"cue":"whoosh","gain":0.5},{"at":1.76,"cue":"whoosh","gain":0.5},{"at":1.86,"cue":"whoosh","gain":0.5},{"at":2.19,"cue":"whoosh","gain":0.5},{"at":2.39,"cue":"whoosh","gain":0.5},{"at":2.56,"cue":"whoosh","gain":0.5},{"at":2.66,"cue":"whoosh","gain":0.5},{"at":2.86,"cue":"whoosh","gain":0.5},{"at":3.53,"cue":"whoosh","gain":0.5},{"at":3.79,"cue":"whoosh","gain":0.5},{"at":3.96,"cue":"whoosh","gain":0.5},{"at":4.16,"cue":"whoosh","gain":0.5},{"at":4.36,"cue":"whoosh","gain":0.5},{"at":4.96,"cue":"whoosh","gain":0.5}]</script>
 </head>
   <body>
+<div id="popost-slots" hidden><img data-slot="brandLogo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233d5a80%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2398c1d9%22%2F%3E%3C%2FlinearGradient%3E%3Cpattern%20id%3D%22s%22%20width%3D%2296%22%20height%3D%2296%22%20patternUnits%3D%22userSpaceOnUse%22%20patternTransform%3D%22rotate%2845%29%22%3E%3Crect%20width%3D%2248%22%20height%3D%2296%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.14%22%2F%3E%3C%2Fpattern%3E%3C%2Fdefs%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23s%29%22%2F%3E%3Ccircle%20cx%3D%22640%22%20cy%3D%22360%22%20r%3D%22210%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%2228%22%2F%3E%3Ctext%20x%3D%22640%22%20y%3D%22440%22%20font-family%3D%22Arial%2C%20Helvetica%2C%20sans-serif%22%20font-size%3D%22240%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.9%22%3EA%3C%2Ftext%3E%3C%2Fsvg%3E" alt=""></div>
 <div id="popost-stage">
     <div
       id="root"
@@ -696,7 +697,7 @@
             <div class="cl-rule" style="left: 58px; top: 1412px"></div>
           </div>
           <div id="brand-strip">
-            <img id="brand-mark"  alt="" / style="background: repeating-linear-gradient(45deg, #3d5a80 0 40px, #98c1d9 40px 80px);" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233d5a80%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2398c1d9%22%2F%3E%3C%2FlinearGradient%3E%3Cpattern%20id%3D%22s%22%20width%3D%2296%22%20height%3D%2296%22%20patternUnits%3D%22userSpaceOnUse%22%20patternTransform%3D%22rotate%2845%29%22%3E%3Crect%20width%3D%2248%22%20height%3D%2296%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.14%22%2F%3E%3C%2Fpattern%3E%3C%2Fdefs%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23s%29%22%2F%3E%3Ccircle%20cx%3D%22640%22%20cy%3D%22360%22%20r%3D%22210%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%2228%22%2F%3E%3Ctext%20x%3D%22640%22%20y%3D%22440%22%20font-family%3D%22Arial%2C%20Helvetica%2C%20sans-serif%22%20font-size%3D%22240%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.9%22%3EA%3C%2Ftext%3E%3C%2Fsvg%3E" data-slot="picture-1">
+            <img id="brand-mark" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221280%22%20height%3D%22720%22%20viewBox%3D%220%200%201280%20720%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233d5a80%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2398c1d9%22%2F%3E%3C%2FlinearGradient%3E%3Cpattern%20id%3D%22s%22%20width%3D%2296%22%20height%3D%2296%22%20patternUnits%3D%22userSpaceOnUse%22%20patternTransform%3D%22rotate%2845%29%22%3E%3Crect%20width%3D%2248%22%20height%3D%2296%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.14%22%2F%3E%3C%2Fpattern%3E%3C%2Fdefs%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Crect%20width%3D%221280%22%20height%3D%22720%22%20fill%3D%22url%28%23s%29%22%2F%3E%3Ccircle%20cx%3D%22640%22%20cy%3D%22360%22%20r%3D%22210%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%2228%22%2F%3E%3Ctext%20x%3D%22640%22%20y%3D%22440%22%20font-family%3D%22Arial%2C%20Helvetica%2C%20sans-serif%22%20font-size%3D%22240%22%20font-weight%3D%22700%22%20text-anchor%3D%22middle%22%20fill%3D%22%23fff%22%20fill-opacity%3D%22.9%22%3EA%3C%2Ftext%3E%3C%2Fsvg%3E" alt="" />
             <div id="brand-domain">hyperframes.heygen.com</div>
           </div>
           <div id="nrv-video">
@@ -1239,7 +1240,7 @@
         // so every remix of this template kept HyperFrames' own copy about making videos.
         var BODY_DEFAULTS = [
           "my videos sucked",
-          "my tools cost $$",
+          "my tools cost $$$",
           "and re-edits never end.",
           "then i tried writing html only",
           "started HyperFrames three weeks ago",

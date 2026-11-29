@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/blocks/freeze-frame-dressing, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (freeze-frame-dressing.html) put into the page; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; the 960x540 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (freeze-frame-dressing.html) put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; pictures replaced by slots and drawn stand-ins; the 960x540 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html lang="en">
   <head>
@@ -52,8 +52,10 @@
       }
     </style>
   <style id="popost-fit">
-  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }
+  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; }
+  :where(html, body) { background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; overflow: hidden; }
+  :where([data-popost-mount]) { position: absolute; }
 </style>
 <script type="application/json" id="popost-params">
 {
@@ -158,7 +160,66 @@
         data-track-index="2"
         data-width="960"
         data-height="540"
-      >
+       data-popost-mount><style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+
+      #hf-freeze-paper {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        background:
+          linear-gradient(115deg, rgb(248 84 73 / 86%) 0 16%, transparent 16%),
+          linear-gradient(345deg, rgb(255 221 82 / 92%) 0 17%, transparent 17%),
+          linear-gradient(rgb(244 240 224 / 78%), rgb(244 240 224 / 78%));
+        clip-path: polygon(2% 8%, 97% 2%, 94% 94%, 6% 98%);
+        mix-blend-mode: screen;
+        pointer-events: none;
+      }
+
+      .hf-freeze-tape {
+        position: absolute;
+        width: 12.5vmin;
+        height: 2.9vmin;
+        opacity: 0;
+        background: rgb(255 236 168 / 76%);
+        border: 1px solid rgb(110 91 55 / 18%);
+        box-shadow: 0 0.3vmin 0.8vmin rgb(20 16 10 / 18%);
+        pointer-events: none;
+      }
+
+      #hf-freeze-tape-a {
+        top: 8%;
+        left: 12.5%;
+        transform: rotate(-8deg);
+      }
+
+      #hf-freeze-tape-b {
+        right: 12.5%;
+        bottom: 7%;
+        transform: rotate(7deg);
+      }
+
+      #hf-freeze-flash {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        background: #fff;
+        pointer-events: none;
+      }
+    </style>
     <div
       id="freeze-frame-dressing"
       data-composition-id="freeze-frame-dressing"
@@ -173,7 +234,7 @@
       <div id="hf-freeze-flash" aria-hidden="true"></div>
     </div>
 
-    <script>
+    <script>(function () {
       window.__timelines = window.__timelines || {};
 
       var paper = document.getElementById("hf-freeze-paper");
@@ -209,7 +270,7 @@
       );
 
       window.__timelines[compositionId] = tl;
-    </script>
+    })();</script>
   </div>
     </div>
 

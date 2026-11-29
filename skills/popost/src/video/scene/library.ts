@@ -31,6 +31,20 @@ export const LIBRARIES: Readonly<Record<string, SceneLibrary>> = {
     use: 'var tl = gsap.timeline({ paused: true }); /* tl.from(...), tl.to(...) */ window.__timelines = { main: tl };',
     licence: 'GSAP is a product of Webflow, used under the GSAP Standard License (https://gsap.com/standard-license). It is free to use, it is not open source, and its notices must stay in the file.',
   },
+  'gsap-custom-ease': {
+    from: { package: 'gsap', source: 'dist/CustomEase.min.js' },
+    file: 'lib/CustomEase.min.js',
+    tag: '<script src="../lib/CustomEase.min.js"></script>',
+    use: 'after gsap: gsap.registerPlugin(CustomEase); var ease = CustomEase.create("hop", "M0,0 C0.3,0 0.2,1 1,1"); /* tl.to(el, { x: 100, ease: "hop" }) */',
+    licence: 'CustomEase is a plugin of GSAP in the same npm package, a product of Webflow under the GSAP Standard License (https://gsap.com/standard-license): free to use, not open source, its notices stay in the file.',
+  },
+  'gsap-motion-path': {
+    from: { package: 'gsap', source: 'dist/MotionPathPlugin.min.js' },
+    file: 'lib/MotionPathPlugin.min.js',
+    tag: '<script src="../lib/MotionPathPlugin.min.js"></script>',
+    use: 'after gsap: gsap.registerPlugin(MotionPathPlugin); tl.to(el, { motionPath: { path: "#route", align: "#route", autoRotate: true }, duration: 2 });',
+    licence: 'MotionPathPlugin is a plugin of GSAP in the same npm package, a product of Webflow under the GSAP Standard License (https://gsap.com/standard-license): free to use, not open source, its notices stay in the file.',
+  },
   screen: {
     from: { skillFile: 'assets/video/screen.js' },
     file: 'lib/popost-screen.js',

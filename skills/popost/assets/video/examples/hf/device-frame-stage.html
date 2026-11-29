@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/components/device-frame-stage, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (device-frame-stage.html) put into the page; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (device-frame-stage.html) put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html data-composition-variables='[
     { "id": "device", "type": "enum", "role": "layout", "label": "Device kind", "default": "phone", "options": [{ "value": "phone", "label": "Phone" }, { "value": "tablet", "label": "Tablet" }] },
@@ -80,6 +80,7 @@
   <style id="popost-fit">
   html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  :where([data-popost-mount]) { position: absolute; }
 </style>
 <script type="application/json" id="popost-params">
 {
@@ -199,7 +200,7 @@
         data-track-index="0"
         data-width="960"
         data-height="540"
-      >
+       data-popost-mount>
       <style>
         *,
         *::before,
@@ -207,7 +208,7 @@
           box-sizing: border-box;
         }
 
-        /* INVARIANT: root is styled by #root, never a class -- the compiler
+        /* INVARIANT: root is styled by #root--m1, never a class -- the compiler
            scopes CSS to [data-composition-id="device-frame-stage"] as a
            descendant selector, so a rule keyed on the root's own class would
            never match the root itself (see sub-compositions.md, Pitfall 3).
@@ -223,7 +224,7 @@
            stylesheet rule, so without !important the root would render at a
            fixed 1920x1080 instead of filling the host box -- exactly the
            2x-oversized-and-bleeding bug this primitive was fixed for. */
-        #root {
+        #root--m1 {
           position: absolute;
           inset: 0;
           width: 100% !important;
@@ -394,7 +395,7 @@
 
       
       <div
-        id="root"
+        id="root--m1"
         data-composition-id="device-frame-stage"
         data-width="1920"
         data-height="1080"
@@ -416,12 +417,12 @@
         </div>
       </div>
 
-      <script>
+      <script>(function () {
         (function () {
           "use strict";
 
           var html = document.documentElement;
-          var root = document.getElementById("root");
+          var root = document.getElementById("root--m1");
           var frame = root.querySelector(".device-frame");
           var screen = root.querySelector(".device-screen");
           var viewport = root.querySelector(".screen-viewport");
@@ -580,7 +581,7 @@
           window.__timelines = window.__timelines || {};
           window.__timelines[compositionId] = tl;
         })();
-      </script>
+      })();</script>
     </div>
     </div>
 

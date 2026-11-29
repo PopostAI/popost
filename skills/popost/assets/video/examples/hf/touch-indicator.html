@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/components/touch-indicator, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (touch-indicator.html) put into the page; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (touch-indicator.html) put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 <html data-composition-variables='[
     {"id":"gesture","type":"enum","label":"Gesture","default":"tap","options":[{"value":"tap","label":"Tap"},{"value":"swipe","label":"Swipe"}]},
@@ -238,6 +238,7 @@
   <style id="popost-fit">
   html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  :where([data-popost-mount]) { position: absolute; }
 </style>
 <script type="application/json" id="popost-params">
 {
@@ -520,7 +521,7 @@
             data-track-index="1"
             data-width="380"
             data-height="760"
-          >
+           data-popost-mount>
       <style>
         /* INVARIANT: root fills the host's box, position-blind, elastic to
            whatever size a host slot gives it. No data-width/data-height on
@@ -585,7 +586,7 @@
         </div>
       </div>
 
-      <script>
+      <script>(function () {
         (function () {
           const FPS = 60;
           const q = (s) => Math.max(1, Math.round(s * FPS)) / FPS;
@@ -681,7 +682,7 @@
           window.__timelines["touch-indicator"] = tl;
           buildTouchIndicator(tl, root, { at: 0 });
         })();
-      </script>
+      })();</script>
     </div>
         </div>
       </div>

@@ -286,8 +286,8 @@ const sceneWrite = command(
 export const makeCommands: Commands = { check, frame, render, capture, preview };
 
 const sceneLibrary = command(
-  'put a script file into the project for its scenes to load, under lib/ (' + Object.keys(LIBRARIES).join(', ') + '): gsap, the unchanged file of the installed package; screen, the Skill\'s helper that shows a still of a page under a camera, with highlight, pointer, click and typing; motion, the Skill\'s motion helper (easings, springs, seeded randomness and effects that are functions of the time, each with its sound cues); three, the unchanged three.js r147 for lit 3D drawn by render(seconds)',
-  { positionals: [PROJECT], options: [{ flag: '--name', default: 'gsap', choices: Object.keys(LIBRARIES), help: 'which library: gsap (timelines), screen (a still of a page driven by steps), motion (effects as functions of the time, with sound cues) or three (three.js)' }] },
+  'put a script file into the project for its scenes to load, under lib/ (' + Object.keys(LIBRARIES).join(', ') + '): gsap, the unchanged file of the installed package (gsap-custom-ease and gsap-motion-path: its CustomEase and MotionPathPlugin, loaded after it); screen, the Skill\'s helper that shows a still of a page under a camera, with highlight, pointer, click and typing; motion, the Skill\'s motion helper (easings, springs, seeded randomness and effects that are functions of the time, each with its sound cues); three, the unchanged three.js r147 for lit 3D drawn by render(seconds)',
+  { positionals: [PROJECT], options: [{ flag: '--name', default: 'gsap', choices: Object.keys(LIBRARIES), help: 'which library: gsap (timelines), gsap-custom-ease and gsap-motion-path (its plugins), screen (a still of a page driven by steps), motion (effects as functions of the time, with sound cues) or three (three.js)' }] },
   async (args, rt) => {
     const typed = args.req('project-dir');
     try {

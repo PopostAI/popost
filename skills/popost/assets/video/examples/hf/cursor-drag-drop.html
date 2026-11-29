@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/components/cursor-drag-drop, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (cursor-drag-drop.html) put into the page; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (cursor-drag-drop.html) put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 
 <html data-composition-variables='[
@@ -39,6 +39,7 @@
   <style id="popost-fit">
   html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  :where([data-popost-mount]) { position: absolute; }
 </style>
 <script type="application/json" id="popost-params">
 {
@@ -149,9 +150,9 @@
         data-width="1920"
         data-height="1080"
         style="position: absolute; inset: 0; width: 1920px; height: 1080px"
-      >
+       data-popost-mount>
       <style>
-        #root {
+        #root--m1 {
           position: absolute;
           inset: 0;
           overflow: hidden;
@@ -166,7 +167,7 @@
           --dd-badge: #e4e4e7;
           --dd-badge-text: #3f3f46;
         }
-        #root[data-tone="dark"] {
+        #root--m1[data-tone="dark"] {
           --dd-col: #1b1e29;
           --dd-card: #262a38;
           --dd-text: #f2f3f7;
@@ -303,7 +304,7 @@
         }
       </style>
 
-      <div id="root" data-composition-id="cursor-drag-drop" data-duration="3.6" data-tone="light">
+      <div id="root--m1" data-composition-id="cursor-drag-drop" data-duration="3.6" data-tone="light">
         <div class="dd-stage" id="dd-stage">
           <div class="dd-col" style="left: 380px">
             <div class="dd-col-head">To do <span class="dd-count" id="dd-count-a">4</span></div>
@@ -353,12 +354,12 @@
         </div>
       </div>
 
-      <script>
+      <script>(function () {
         (function () {
           "use strict";
 
           var html = document.documentElement;
-          var root = document.getElementById("root");
+          var root = document.getElementById("root--m1");
           var $ = function (id) {
             return document.getElementById(id);
           };
@@ -575,7 +576,7 @@
           window.__timelines = window.__timelines || {};
           window.__timelines[compositionId] = tl;
         })();
-      </script>
+      })();</script>
     </div>
     </div>
 

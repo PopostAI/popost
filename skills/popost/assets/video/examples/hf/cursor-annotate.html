@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/components/cursor-annotate, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (cursor-annotate.html) put into the page; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (cursor-annotate.html) put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 
 <html data-composition-variables='[
@@ -121,6 +121,7 @@
   <style id="popost-fit">
   html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  :where([data-popost-mount]) { position: absolute; }
 </style>
 <script type="application/json" id="popost-params">
 {
@@ -134,7 +135,7 @@
   "draw-on",
   "highlight"
  ],
- "seconds": 3.65,
+ "seconds": 3.3,
  "params": [
   {
    "name": "fit",
@@ -287,9 +288,9 @@
         data-width="1920"
         data-height="1080"
         style="position: absolute; inset: 0; width: 1920px; height: 1080px"
-      >
+       data-popost-mount>
       <style>
-        #root {
+        #root--m1 {
           position: absolute;
           inset: 0;
           overflow: hidden;
@@ -325,7 +326,7 @@
         }
       </style>
 
-      <div id="root" data-composition-id="cursor-annotate" data-duration="2.95">
+      <div id="root--m1" data-composition-id="cursor-annotate" data-duration="2.95">
         <svg class="ca-ink" id="ca-ink" aria-hidden="true"></svg>
         <div class="ca-pen" id="ca-pen" aria-hidden="true">
           <svg viewBox="-40 -200 240 240" aria-hidden="true">
@@ -352,12 +353,12 @@
         </div>
       </div>
 
-      <script>
+      <script>(function () {
         (function () {
           "use strict";
 
           var html = document.documentElement;
-          var root = document.getElementById("root");
+          var root = document.getElementById("root--m1");
           var ink = document.getElementById("ca-ink");
           var pen = document.getElementById("ca-pen");
           var penBody = document.getElementById("ca-pen-body");
@@ -739,7 +740,7 @@
           window.__timelines = window.__timelines || {};
           window.__timelines[compositionId] = tl;
         })();
-      </script>
+      })();</script>
     </div>
     </div>
 
