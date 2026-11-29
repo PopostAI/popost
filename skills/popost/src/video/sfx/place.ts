@@ -37,6 +37,8 @@ const TRANSITION_GAIN = 0.6;
 const CAPTION_GAIN = 0.45;
 /** A cue at least this strong takes its sound from the louder half of its takes. */
 const STRONG = 0.7;
+/** A scene cue marks the transition it falls in (the scene sounds the move) only from this weight on: a tick or typing does not stand for a move across the frame. */
+const MARKS = 0.4;
 
 /** What a transition sounds like by its kind; a soft change (fade, dissolve, blur) has no cause for a sound. */
 const TRANSITION_CUE: Readonly<Record<string, string | undefined>> = { slide: 'whoosh', wipe: 'whoosh', whip: 'whoosh', zoom: 'whoosh', spin: 'whoosh', glitch: 'glitch', flash: 'impact', shake: 'impact' };
@@ -51,9 +53,11 @@ export interface SceneCueIn { frame: number; cue: string; gain: number; segment:
 
 /**
  * The candidates of a resolved project: the scenes' cues; each transition no scene cue already marks (within its
- * frames); the captions whose entrance types or pops, when sounded names that cue ('type', 'pop').
+ * frames, with a cue of a move that sounds at the density: least is its weakest gain); the captions whose entrance types
+ * or pops, when sounded names that cue ('type', 'pop').
  */
-export const candidatesOf = (r: Resolved, cues: readonly SceneCueIn[], sounded: ReadonlySet<string>): { candidates: Candidate[]; skipped: Skipped[] } => {
+export const candidatesOf = (r: Resolved, cues: readonly SceneCueIn[], sounded: ReadonlySet<string>, least = 0): { candidates: Candidate[]; skipped: Skipped[] } => {
+  const marks = Math.max(MARKS, least);
   const candidates: Candidate[] = cues.map((c) => ({ frame: c.frame, cue: c.cue, gain: c.gain, from: 'scene', what: c.segment + (c.effect ? ' ' + c.effect : '') }));
   const skipped: Skipped[] = [];
   for (const s of r.segments) {
@@ -62,7 +66,7 @@ export const candidatesOf = (r: Resolved, cues: readonly SceneCueIn[], sounded: 
     const mid = t.a + Math.floor(t.frames / 2), cue = TRANSITION_CUE[t.kind];
     const c: Candidate = { frame: mid, cue: cue ?? t.kind, gain: TRANSITION_GAIN, from: 'transition', what: t.kind + ' into ' + s.id, seconds: t.frames / r.canvas.fps };
     if (!cue) skipped.push({ ...c, why: 'soft' });
-    else if (cues.some((x) => x.frame >= t.a - 2 && x.frame <= t.a + t.frames + 2)) skipped.push({ ...c, why: 'marked', note: 'a scene cue already marks it' });
+    else if (cues.some((x) => x.gain >= marks && x.frame >= t.a - 2 && x.frame <= t.a + t.frames + 2)) skipped.push({ ...c, why: 'marked', note: 'a scene cue already marks it' });
     else candidates.push(c);
   }
   for (const it of r.items) {

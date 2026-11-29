@@ -84,6 +84,11 @@ describe('the planner', () => {
     const marked = candidatesOf(r, [{ frame: 98, cue: 'swish', gain: 0.5, segment: 'b' }], new Set(['type']));
     expect(marked.skipped.map((s) => s.why)).toEqual(['marked', 'soft']);
     expect(marked.candidates.map((c) => [c.frame, c.cue, c.from])).toEqual([[98, 'swish', 'scene'], [210, 'type', 'caption']]);
+    // A tick inside the slide does not stand for the move, nor a cue too quiet to sound at the density: the slide keeps its whoosh.
+    const ticked = candidatesOf(r, [{ frame: 102, cue: 'tick', gain: 0.3, segment: 'b' }], new Set());
+    expect(ticked.candidates.map((c) => [c.frame, c.cue])).toEqual([[100, 'whoosh'], [102, 'tick']]);
+    const low = candidatesOf(r, [{ frame: 98, cue: 'swish', gain: 0.45, segment: 'b' }], new Set(), 0.5);
+    expect(low.candidates.map((c) => [c.frame, c.cue])).toEqual([[98, 'swish'], [100, 'whoosh']]);
   });
 });
 

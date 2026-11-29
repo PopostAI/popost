@@ -269,7 +269,8 @@ const fill = command(
       ...(r.spoken ? { spoken: r.spoken } : {}), problems: r.problems,
       notes: [...r.notes, ...(askedFor ? ['The reference has no narration; the voice-over is there because the user asked for it ("' + askedFor + '"). Say so in the delivery notes.'] : [])],
       chargedCredits: wallet?.spent ?? 0,
-      next: 'popost video check ' + outDir + ' --layout',
+      // A fill writes video.json anew: the effects sfx place laid are gone, and the reference's effects ask for them.
+      next: (pkg.template.sound?.sfx === 'yes' ? 'popost video sfx place ' + outDir + ' (the reference has sound effects; a fill drops placed ones), then ' : '') + 'popost video check ' + outDir + ' --layout',
     });
   }),
   (args) => args.string('out'),

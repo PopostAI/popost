@@ -51,7 +51,7 @@ popost video sfx place project --density low       # thinner: each shot's main m
 ```
 
 - **When**: after the scenes and the timeline are final (scene cues, transitions, captions) and before the last
-  render. It reads the cues the scenes declare (`popost video scene cues`), the transitions no cue marks (a slide,
+  render; again after every `template fill`, which writes `video.json` anew and drops them (video.md, step 6). It reads the cues the scenes declare (`popost video scene cues`), the transitions no cue marks (a slide,
   wipe, whip, zoom or spin takes a whoosh, a glitch a glitch, a flash or shake an impact; a fade, dissolve or blur
   none) and, when the reading says the reference sounds them, captions that type (`type`) or pop in (`pop`);
   `--captions` sounds them when the user asks.
@@ -68,8 +68,9 @@ popost video sfx place project --density low       # thinner: each shot's main m
   rotates through a few takes.
 - **How to thin**: `--density low` first; then delete what does not belong to what is seen (a whoosh on a cut
   the eye does not follow, a pop on a small badge). A row of small moves takes one sound, not one each.
-- **How to listen**: render, then play the video with the sound on. At every effect the picture should move or land
-  on the same frame (a sound early is worse than a frame late), and the words should stay clear over it. Where
+- **How to listen**: render, then run the `look` command it printed on the render: the frames where each effect meets
+  its picture (`meets`). At each the picture should move or land (a sound early is worse than a frame late); with sound
+  on, the words should stay clear over it. Where
   `check` warns (level, clutter), lower or drop the effect it names.
 
 ## Sounds from the reference: `sfx extract` and `sfx keep`
