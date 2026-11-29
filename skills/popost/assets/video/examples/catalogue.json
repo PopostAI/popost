@@ -7,8 +7,8 @@
   "licence": "Apache-2.0",
   "copyright": "Copyright 2026 HeyGen, Inc.",
   "found": 457,
-  "ported": 437,
-  "skipped": 20
+  "ported": 436,
+  "skipped": 21
  },
  "entries": [
   {
@@ -358,7 +358,7 @@
    ],
    "cues": [
     {
-     "at": 2.16,
+     "at": 2.067,
      "cue": "tick",
      "gain": 0.3
     }
@@ -402,7 +402,7 @@
      "gain": 0.3
     },
     {
-     "at": 3.84,
+     "at": 3.933,
      "cue": "pop",
      "gain": 0.65
     },
@@ -422,7 +422,7 @@
      "gain": 0.3
     },
     {
-     "at": 6.47,
+     "at": 6.233,
      "cue": "tick",
      "gain": 0.3
     },
@@ -432,7 +432,7 @@
      "gain": 0.65
     },
     {
-     "at": 7.23,
+     "at": 7.133,
      "cue": "draw",
      "gain": 0.45
     }
@@ -573,17 +573,17 @@
      "gain": 0.3
     },
     {
+     "at": 3.167,
+     "cue": "whoosh",
+     "gain": 0.5
+    },
+    {
      "at": 3.19,
      "cue": "pop",
      "gain": 0.65
     },
     {
-     "at": 3.28,
-     "cue": "whoosh",
-     "gain": 0.5
-    },
-    {
-     "at": 4.18,
+     "at": 4.267,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -1468,7 +1468,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.567,
      "cue": "tick",
      "gain": 0.3
     }
@@ -2141,7 +2141,7 @@
      "gain": 0.5
     },
     {
-     "at": 6.71,
+     "at": 6.567,
      "cue": "whoosh",
      "gain": 0.5
     },
@@ -3183,7 +3183,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.733,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -3263,7 +3263,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.6,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -3583,7 +3583,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.4,
      "cue": "type",
      "gain": 0.35
     }
@@ -3615,7 +3615,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 2.3,
      "cue": "type",
      "gain": 0.3
     }
@@ -3654,7 +3654,7 @@
      "gain": 0.3
     },
     {
-     "at": 1.16,
+     "at": 1.333,
      "cue": "type",
      "gain": 0.3
     },
@@ -3664,14 +3664,14 @@
      "gain": 0.5
     },
     {
+     "at": 1.633,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
      "at": 1.82,
      "cue": "whoosh",
      "gain": 0.5
-    },
-    {
-     "at": 1.88,
-     "cue": "type",
-     "gain": 0.3
     },
     {
      "at": 2.87,
@@ -3679,12 +3679,12 @@
      "gain": 0.5
     },
     {
-     "at": 3.13,
+     "at": 2.933,
      "cue": "type",
      "gain": 0.3
     },
     {
-     "at": 3.63,
+     "at": 3.767,
      "cue": "whoosh",
      "gain": 0.5
     },
@@ -3694,14 +3694,14 @@
      "gain": 0.5
     },
     {
+     "at": 4.167,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
      "at": 4.35,
      "cue": "whoosh",
      "gain": 0.5
-    },
-    {
-     "at": 4.38,
-     "cue": "type",
-     "gain": 0.3
     },
     {
      "at": 7.55,
@@ -3742,7 +3742,7 @@
      "gain": 0.3
     },
     {
-     "at": 1.16,
+     "at": 1.333,
      "cue": "type",
      "gain": 0.3
     },
@@ -3752,14 +3752,14 @@
      "gain": 0.5
     },
     {
+     "at": 1.633,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
      "at": 1.82,
      "cue": "whoosh",
      "gain": 0.5
-    },
-    {
-     "at": 1.88,
-     "cue": "type",
-     "gain": 0.3
     },
     {
      "at": 2.87,
@@ -3767,12 +3767,12 @@
      "gain": 0.5
     },
     {
-     "at": 3.13,
+     "at": 2.933,
      "cue": "type",
      "gain": 0.3
     },
     {
-     "at": 3.63,
+     "at": 3.767,
      "cue": "whoosh",
      "gain": 0.5
     },
@@ -3782,14 +3782,14 @@
      "gain": 0.5
     },
     {
+     "at": 4.233,
+     "cue": "type",
+     "gain": 0.3
+    },
+    {
      "at": 4.35,
      "cue": "whoosh",
      "gain": 0.5
-    },
-    {
-     "at": 4.38,
-     "cue": "type",
-     "gain": 0.3
     },
     {
      "at": 7.55,
@@ -3853,12 +3853,12 @@
    ],
    "cues": [
     {
-     "at": 1.32,
+     "at": 0.933,
      "cue": "whoosh",
      "gain": 0.5
     },
     {
-     "at": 1.38,
+     "at": 0.933,
      "cue": "type",
      "gain": 0.3
     },
@@ -3936,7 +3936,7 @@
    ],
    "cues": [
     {
-     "at": 0.633,
+     "at": 0.533,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -4000,7 +4000,7 @@
    ],
    "cues": [
     {
-     "at": 0.5,
+     "at": 0.767,
      "cue": "pop",
      "gain": 0.65
     }
@@ -4420,7 +4420,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.133,
      "cue": "click",
      "gain": 0.5
     }
@@ -4527,7 +4527,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.167,
      "cue": "click",
      "gain": 0.5
     }
@@ -4629,7 +4629,7 @@
    ],
    "cues": [
     {
-     "at": 1.86,
+     "at": 1.733,
      "cue": "tick",
      "gain": 0.3
     },
@@ -4988,7 +4988,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.7,
      "cue": "impact",
      "gain": 0.85
     }
@@ -5214,7 +5214,7 @@
    ],
    "cues": [
     {
-     "at": 1.433,
+     "at": 1.3,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -5636,7 +5636,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.733,
      "cue": "tick",
      "gain": 0.3
     }
@@ -5672,7 +5672,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.367,
      "cue": "glitch",
      "gain": 0.6
     }
@@ -7003,7 +7003,7 @@
      "gain": 0.3
     },
     {
-     "at": 2.2,
+     "at": 2.1,
      "cue": "whoosh",
      "gain": 0.5
     },
@@ -7978,17 +7978,17 @@
      "gain": 0.45
     },
     {
-     "at": 2.15,
+     "at": 1.933,
      "cue": "draw",
      "gain": 0.45
     },
     {
-     "at": 2.7,
+     "at": 2.5,
      "cue": "draw",
      "gain": 0.45
     },
     {
-     "at": 3.25,
+     "at": 3.033,
      "cue": "draw",
      "gain": 0.45
     }
@@ -8534,7 +8534,7 @@
    ],
    "cues": [
     {
-     "at": 0.55,
+     "at": 0.433,
      "cue": "draw",
      "gain": 0.45
     }
@@ -8786,7 +8786,7 @@
      "gain": 0.45
     },
     {
-     "at": 0.34,
+     "at": 0.233,
      "cue": "whoosh",
      "gain": 0.5
     },
@@ -9229,7 +9229,7 @@
      "gain": 0.65
     },
     {
-     "at": 1.81,
+     "at": 2,
      "cue": "pop",
      "gain": 0.65
     },
@@ -9254,14 +9254,14 @@
      "gain": 0.65
     },
     {
-     "at": 4.09,
-     "cue": "pop",
-     "gain": 0.65
-    },
-    {
      "at": 4.18,
      "cue": "draw",
      "gain": 0.45
+    },
+    {
+     "at": 4.2,
+     "cue": "pop",
+     "gain": 0.65
     },
     {
      "at": 4.36,
@@ -9416,7 +9416,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.333,
      "cue": "swish",
      "gain": 0.4
     }
@@ -9881,7 +9881,7 @@
    ],
    "cues": [
     {
-     "at": 0.62,
+     "at": 0.133,
      "cue": "swish",
      "gain": 0.45
     }
@@ -9915,7 +9915,7 @@
    ],
    "cues": [
     {
-     "at": 0.5,
+     "at": 0.1,
      "cue": "swish",
      "gain": 0.45
     }
@@ -10171,7 +10171,7 @@
    ],
    "cues": [
     {
-     "at": 0.53,
+     "at": 0.433,
      "cue": "pop",
      "gain": 0.65
     },
@@ -10429,7 +10429,7 @@
    ],
    "cues": [
     {
-     "at": 1.633,
+     "at": 1.5,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -10525,7 +10525,7 @@
    ],
    "cues": [
     {
-     "at": 0.5,
+     "at": 0.633,
      "cue": "glitch",
      "gain": 0.6
     }
@@ -10586,7 +10586,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.367,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -10776,7 +10776,7 @@
      "gain": 0.3
     },
     {
-     "at": 2.15,
+     "at": 2.033,
      "cue": "tick",
      "gain": 0.3
     },
@@ -10939,7 +10939,7 @@
    ],
    "cues": [
     {
-     "at": 0.28,
+     "at": 0.367,
      "cue": "tick",
      "gain": 0.3
     },
@@ -11408,46 +11408,6 @@
    ]
   },
   {
-   "name": "soft-blob-touch",
-   "file": "assets/video/examples/hf/soft-blob-touch.html",
-   "class": "cursor",
-   "about": "A granular soft blob idles with slow internal drift; a scripted touch dot decel-arrives, the blob deforms toward it with an attraction bulge, then recovers with a velocity-preserving spring. No hard edges anywhere.",
-   "seconds": 4,
-   "libraries": [
-    "gsap"
-   ],
-   "params": [
-    "fit",
-    "touch_x",
-    "touch_y",
-    "touch_at",
-    "grain",
-    "accent",
-    "exit"
-   ],
-   "cues": [
-    {
-     "at": 0.55,
-     "cue": "whoosh",
-     "gain": 0.5
-    },
-    {
-     "at": 1.81,
-     "cue": "whoosh",
-     "gain": 0.5
-    }
-   ],
-   "source": "hyperframes:components/soft-blob-touch",
-   "tags": [
-    "motion-primitive",
-    "product-demo",
-    "material",
-    "blob",
-    "touch",
-    "grain"
-   ]
-  },
-  {
    "name": "soft-blur-in",
    "file": "assets/video/examples/hf/soft-blur-in.html",
    "class": "text",
@@ -11494,7 +11454,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.1,
      "cue": "swish",
      "gain": 0.45
     }
@@ -11707,9 +11667,19 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.2,
+     "cue": "shimmer",
+     "gain": 0.5
+    },
+    {
+     "at": 0.267,
+     "cue": "sparkle",
+     "gain": 0.48
+    },
+    {
+     "at": 0.33,
      "cue": "pop",
-     "gain": 0.65
+     "gain": 0.7
     }
    ],
    "source": "hyperframes:components/spring-pop",
@@ -12037,7 +12007,7 @@
    ],
    "cues": [
     {
-     "at": 0.267,
+     "at": 0.5,
      "cue": "swish",
      "gain": 0.4
     }
@@ -12392,7 +12362,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.067,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -12439,7 +12409,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.233,
      "cue": "whoosh",
      "gain": 0.5
     },
@@ -12797,7 +12767,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.533,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -12946,7 +12916,7 @@
    ],
    "cues": [
     {
-     "at": 2.25,
+     "at": 2.4,
      "cue": "tick",
      "gain": 0.3
     }
@@ -14072,12 +14042,7 @@
      "gain": 0.45
     },
     {
-     "at": 8.05,
-     "cue": "draw",
-     "gain": 0.45
-    },
-    {
-     "at": 8.2,
+     "at": 8.167,
      "cue": "draw",
      "gain": 0.45
     },
@@ -14158,13 +14123,8 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.167,
      "cue": "swish",
-     "gain": 0.45
-    },
-    {
-     "at": 6,
-     "cue": "draw",
      "gain": 0.45
     }
    ],
@@ -14195,13 +14155,8 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.133,
      "cue": "swish",
-     "gain": 0.45
-    },
-    {
-     "at": 3.5,
-     "cue": "draw",
      "gain": 0.45
     },
     {
@@ -14325,7 +14280,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.133,
      "cue": "swish",
      "gain": 0.45
     }
@@ -14538,7 +14493,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.033,
      "cue": "swish",
      "gain": 0.4
     }
@@ -14567,7 +14522,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.533,
      "cue": "swish",
      "gain": 0.4
     }
@@ -14969,7 +14924,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 1.033,
      "cue": "whoosh",
      "gain": 0.5
     }
@@ -15105,7 +15060,7 @@
    ],
    "cues": [
     {
-     "at": 0,
+     "at": 0.2,
      "cue": "swish",
      "gain": 0.45
     }
@@ -16165,6 +16120,12 @@
    "name": "shutter-slam",
    "source": "hyperframes:components/shutter-slam",
    "class": "text",
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
+  },
+  {
+   "name": "soft-blob-touch",
+   "source": "hyperframes:components/soft-blob-touch",
+   "class": "cursor",
    "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {

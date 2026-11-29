@@ -2,7 +2,7 @@
 // catalogue sits on the frame where its picture visibly changes. A whoosh 150 ms before the move is heard as a mistake,
 // and sfx placement puts sounds where these cues are.
 //
-// Every entry is drawn as the scene of a later shot (as verify-examples.ts does), every frame at 30 fps up to a little
+// Every entry is drawn as the scene of a later shot (as verify-examples.ts does, its font roles installed), every frame at 30 fps up to a little
 // after its last cue, shrunk to grey 320x180, and measured (cue-curve.ts): for each frame, the share of the pixels that
 // moved, and the share that moved where nothing moved just before (a new element). A change starts where the curve
 // rises out of quiet, jumps inside a running change, or a burst of new pixels appears; pop is judged against its onset
@@ -27,9 +27,11 @@
 // that counts where it covers a large share of the frame (default 2; 0 turns it off): a slow dissolve or flash. Run it under the machine's lock for heavy jobs.
 import { writeFile, readFile } from 'node:fs/promises';
 import { createDiskRuntime } from '../../src/testing/disk';
+import { DEFAULT_FONT_BASE_URL } from '../../src/fonts/source';
 import { runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { openSession } from '../../src/video/render/session';
 import { librariesOf, readCatalogue, readExample, setExample } from '../../src/video/scene/examples';
+import { addFonts, fontRolesOf } from '../../src/video/scene/fonts';
 import { addLibrary } from '../../src/video/scene/library';
 import { curvesOfGrey, FAINT_LEVEL, judgeCues, LEVEL, proposeCues, seenCurves, type CueVerdict, type Proposal } from './cue-curve';
 
@@ -39,7 +41,19 @@ const GREY: [number, number] = [320, 180];
 /** Frames drawn after the last cue: room for a change the cue comes before. */
 const TAIL = 24;
 
-const rt = await createDiskRuntime();
+// The font roles scenes link come from the download cache, or from the public font bucket into it: the only network
+// this check uses.
+const rt = await createDiskRuntime({
+  env: Object.fromEntries(['HOME', 'POPOST_CACHE_DIR'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : []))),
+  fetchHandler: (request) => (request.url.startsWith(DEFAULT_FONT_BASE_URL + '/') ? fetch(request) : Promise.reject(new Error('only the font library is downloaded here'))),
+});
+/** The font roles scenes link, installed into their project (downloaded once into the cache, so tried three times). */
+const installFonts = async (dir: string, pages: readonly string[]): Promise<void> => {
+  const roles = [...new Set(pages.flatMap(fontRolesOf))];
+  for (let attempt = 1; roles.length; attempt++) {
+    try { await addFonts(rt, dir, roles); return; } catch (e) { if (attempt >= 3) throw e; }
+  }
+};
 const arg = (name: string): string | undefined => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
 const cat = await readCatalogue(rt);
 const only = process.argv[2] ? process.argv[2].split(',') : undefined;
@@ -86,11 +100,12 @@ const drawBatch = async (b: number): Promise<void> => {
   const batch = entries.slice(b, b + BATCH);
   const dir = rt.path.join(rt.dir, 'p' + b);
   await rt.fs.mkdir(rt.path.join(dir, 'scenes'));
-  const libs = new Set<string>();
+  const libs = new Set<string>(), pages: string[] = [];
   const segs: { id: string; frames: number; base: { scene: string } | { color: string } }[] = [{ id: 'lead', frames: LEAD, base: { color: '#000000' } }];
   for (const e of batch) {
     const html = setExample(await readExample(rt, e.name), [], [1280, 720]).html;
     librariesOf(html).forEach((l) => libs.add(l));
+    pages.push(html);
     await rt.fs.writeFile(rt.path.join(dir, 'scenes', e.name + '.html'), html);
     const last = Math.max(0, ...(given?.[e.name] ?? e.cues).map((c) => c.at));
     const whole = Math.round((e.seconds || 3) * FPS);
@@ -99,6 +114,7 @@ const drawBatch = async (b: number): Promise<void> => {
   for (const l of libs) await addLibrary(rt, dir, l);
   await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({ version: 1, canvas: { width: 1280, height: 720, fps: FPS }, materials: [], segments: segs, tracks: [] }));
   try {
+    await installFonts(dir, pages);
     const session = await openSession(rt, dir, { scale: SCALE });
     try {
       let start = 0;

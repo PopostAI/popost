@@ -9,6 +9,7 @@
  "grade-split-reveal": "the same picture only when it loads shown: 6.1% of the pixels differ when it loads hidden",
  "motion-blur": "not the same picture when drawn again",
  "shutter-slam": "not the same picture when drawn again",
+ "soft-blob-touch": "not the same picture when drawn again",
  "type-match-cut": "not the same picture when drawn again",
  "variable-axis-type": "the same picture at three times",
  "velocity-throw-snap": "not the same picture when drawn again",
