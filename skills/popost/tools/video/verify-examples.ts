@@ -2,7 +2,8 @@
 // in the renderer, each as the scene of a later shot (so that it loads in a layer that is not displayed, as the scenes
 // of a real video do), and writes which entries fail and why:
 //   - a lint error, a script that throws, a file that does not load;
-//   - the same picture at five moments of its length (nothing moves, or nothing is drawn);
+//   - the same picture at six moments of its length (nothing moves, or nothing is drawn): 0.1, 0.5, 0.8 and 1.2 s,
+//     where most entries make their entrance, then 60% and 90% of it;
 //   - a different picture when it loads hidden (as the scene of a later shot) than when it loads shown (as the first
 //     shot of a project of its own), at the same moment: it depends on being shown while it loads; or a different
 //     picture each time its page loads (a random number the scene does not seed, or the clock);
@@ -67,7 +68,7 @@ for (let b = 0; b < entries.length; b += BATCH) {
       for (const s of segs) {
         if (s.id === 'lead') { start += s.frames; continue; }
         const before = session.errors().length;
-        const frames = [...new Set([3, 15, 36, Math.floor(s.frames * 0.6), Math.floor(s.frames * 0.9)].map((f) => start + Math.min(s.frames - 1, f)))];
+        const frames = [...new Set([3, 15, 24, 36, Math.floor(s.frames * 0.6), Math.floor(s.frames * 0.9)].map((f) => start + Math.min(s.frames - 1, f)))];
         const first: Buffer[] = [];
         for (const f of frames) first.push(await session.frame(f));
         const again: Buffer[] = [];
