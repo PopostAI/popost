@@ -2,7 +2,8 @@
 // next to the original it was ported from, for a quick review by eye: the same length, size and times on both sides.
 //
 //   node_modules/.bin/vite-node skills/popost/tools/video/render-effects.ts -- --hyperframes <checkout> --out <dir>
-//     [--from 0 --count 20 | --only name,name] [--jobs 2] [--runtime <hyperframe.runtime.iife.js>] [--no-originals] [--force]
+//     [--from 0 --count 20 | --only name,name] [--jobs 2] [--runtime <hyperframe.runtime.iife.js>] [--no-originals]
+//     [--force [ours|original]]
 //
 // Items, in the order of the review page: the catalogue's ported entries, its own entries, then the registry items it
 // skipped (catalogue "skipped"); each group by class, then name. --from/--count pick a run of that order (a driver can
@@ -17,10 +18,11 @@
 //     one row;
 //   - item.json: what the drawing found (an unported item's length, notes), the diff, and the content key of each side.
 // A side is drawn again only when its content key changed (the settings above and the scene's HTML, or every file of
-// the registry item and the runtime), or with --force. After every run <dir>/effects.json lists every item drawn so
-// far, with its times, files (relative to <dir>), diff and note. diff is the mean absolute grey difference of the two
-// strips' frames shrunk to 64x36 (0..1): a sort key, not a score, since a picture slot of ours shows a drawn stand-in
-// where the original shows its own picture, and ours uses the fonts of the machine.
+// the registry item and the runtime), or with --force (both sides of the items picked, or the side named). After every
+// run <dir>/effects.json lists every item drawn so far, with its times, files (relative to <dir>), diff and note. diff
+// is the mean absolute grey difference of the two strips' frames shrunk to 64x36 (0..1): a sort key, not a score, since
+// a picture slot of ours shows a drawn stand-in where the original shows its own picture, and ours uses the fonts of
+// the machine.
 //
 // The original is drawn as HyperFrames' own renderer draws it (packages/producer/src/services/fileServer.ts and
 // packages/engine/src/services/frameCapture.ts of the checkout): its page is served with the producer's page scripts
@@ -73,7 +75,8 @@ const jobs = Math.max(1, Number(arg('--jobs') ?? 2));
 const only = arg('--only')?.split(',');
 const from = Number(arg('--from') ?? 0), count = Number(arg('--count') ?? Infinity);
 const withOriginals = !process.argv.includes('--no-originals');
-const force = process.argv.includes('--force');
+/** --force: draw again every side of the items picked; --force ours / --force original: that side only. */
+const forced = (side: 'ours' | 'original'): boolean => { const i = process.argv.indexOf('--force'); const v = process.argv[i + 1]; return i >= 0 && (v === side || (v !== 'ours' && v !== 'original')); };
 if (withOriginals && !checkout) throw new Error('--hyperframes <checkout> is required (or --no-originals)');
 
 type Status = 'ported' | 'own' | 'unported';
@@ -152,9 +155,9 @@ const filesOf = (it: Item, side: Side): Partial<Record<Kind, string>> => {
   return existsSync(path.join(outDir, video)) && existsSync(path.join(outDir, strip)) ? { [side]: video, [side === 'ours' ? 'oursStrip' : 'originalStrip']: strip } : {};
 };
 /** Takes over what a record says of an item: its length (unported), and every side whose key it still has (--force: none). */
-const recall = (it: Item, r: Record_ | undefined, fresh: Partial<Record<Side, string>>, redraw = force): Side[] => {
+const recall = (it: Item, r: Record_ | undefined, fresh: Partial<Record<Side, string>>, redraw = forced): Side[] => {
   if (!r) return [];
-  const kept = (['ours', 'original'] as const).filter((side) => !redraw && fresh[side] !== undefined && r.keys[side] === fresh[side] && (!r.drawn[side] || Object.keys(filesOf(it, side)).length));
+  const kept = (['ours', 'original'] as const).filter((side) => !redraw(side) && fresh[side] !== undefined && r.keys[side] === fresh[side] && (!r.drawn[side] || Object.keys(filesOf(it, side)).length));
   for (const side of kept) { it.keys[side] = r.keys[side]; it.notes[side] = r.notes[side] ?? []; Object.assign(it.files, filesOf(it, side)); }
   if (it.status === 'unported' && kept.includes('original') && r.strip?.length === STRIP) Object.assign(it, { seconds: r.seconds, frames: r.frames, strip: r.strip });
   if (kept.length === 2 || (kept.length === 1 && it.status !== 'ported')) it.diff = r.diff;
@@ -436,7 +439,7 @@ for (const it of items) {
   if (!chosen.includes(it)) {
     const r = await readRecord(it);
     if (!r) continue;
-    recall(it, r, r.keys, false);
+    recall(it, r, r.keys, () => false);
   } else if (!existsSync(recordFile(it))) continue;
   const note = [...it.notes.ours, ...it.notes.original];
   listed.push({
