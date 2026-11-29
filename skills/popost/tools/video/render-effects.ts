@@ -32,11 +32,12 @@
 // (or esbuild packages/core/src/runtime/entry.ts with the options of packages/core/scripts/build-hyperframes-runtime-
 // artifact.ts); --runtime defaults to <checkout>/packages/core/dist/hyperframe.runtime.iife.js. A page that is one
 // <template> (a composition meant to be mounted) is drawn inside a host page that mounts it, as the registry's demos
-// do. The checkout may be sparse (registry/, packages/producer/src/, and what the runtime build reads); sound and
-// footage files need not, and should not, be in it: they are never read, and a page that asks for one gets nothing
-// (its note says so). Scripts and fonts the pages load from a public CDN (jsdelivr, cdnjs, Google Fonts) are fetched
-// once and kept in <tmp>/popost-render-effects-cdn; nothing else is loaded. A skipped item that needs WebGPU, or whose
-// page never becomes ready to seek, has no files and a note.
+// do; a page that paints no ground of its own is drawn over black, as ours is. The checkout may be sparse (registry/,
+// packages/producer/src/, and what the runtime build reads); sound and footage files need not, and should not, be in
+// it: they are never read, and a page that asks for one gets nothing (its note says so). Scripts and fonts the pages
+// load from a public CDN (jsdelivr, cdnjs, Google Fonts) are fetched once and kept in <tmp>/popost-render-effects-cdn;
+// nothing else is loaded. A skipped item that needs WebGPU, or whose page never becomes ready to seek, has no files and
+// a note.
 //
 // Run it under the machine's lock for heavy jobs; --jobs pages draw at once (default 2).
 import { execFileSync } from 'node:child_process';
@@ -335,6 +336,10 @@ const drawOriginal = async (browser: Browser, s: PageScripts, it: Item): Promise
   try {
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(String(e.message).split('\n')[0] ?? ''));
+    // A page that paints no ground of its own (an overlay made to sit on footage) shows black, as ours does, not
+    // Chrome's white: the comparison is of the motion, and white text on white shows nothing.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 1 } });
     const host = mountingHost(page0, html, it.size), main = host ? path.dirname(page0) + '/popost-host.html' : page0;
     await page.route('**/*', serveOriginal(s, main, host, notes));
     await page.goto(ORIGIN + '/' + main, { waitUntil: 'load', timeout: 60000 });
@@ -346,7 +351,6 @@ const drawOriginal = async (browser: Browser, s: PageScripts, it: Item): Promise
       it.frames = framesOf(it.seconds);
       it.strip = stripOf(it.frames);
     }
-    const cdp = await context.newCDPSession(page);
     await mkdir(frames, { recursive: true });
     for (let f = 0; f < it.frames; f++) {
       await page.evaluate(async (t) => {
