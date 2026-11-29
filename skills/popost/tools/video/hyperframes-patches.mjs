@@ -219,6 +219,10 @@ export const PATCHES = {
       ['if (document.fonts && document.fonts.ready) {\n            document.fonts.ready.then(publishProbe);\n          } else {\n            publishProbe();\n          }', ''],
     ],
   },
+  'cursor-marquee-select': {
+    why: 'the file names its photos show as labels kept as text, their extension added where the label is written (the port took a quoted file name in a script for a picture it loads; its photos are drawn as SVG)',
+    edits: [{ file: 'cursor-marquee-select.html', edits: [['"beach-sunset.jpg",', '"beach-sunset",'], ['"mountain-lake.jpg",', '"mountain-lake",'], ['"city-night.jpg",', '"city-night",'], ['"morning-coffee.jpg",', '"morning-coffee",'], ['"forest-path.jpg",', '"forest-path",'], ['"aurora.jpg",', '"aurora",'], ['"desert-dunes.jpg",', '"desert-dunes",'], ['"window-portrait.jpg",', '"window-portrait",'], ['"harbor-boats.jpg",', '"harbor-boats",'], ['"poppy-closeup.jpg",', '"poppy-closeup",'], ['"snow-peak.jpg",', '"snow-peak",'], ['"market-stall.jpg",', '"market-stall",'], ['p[0] +\n              "</div>";', 'p[0] +\n              ".jpg</div>";']] }],
+  },
   'split-flap-board': {
     why: 'a variable named top renamed (the scene lint reserves the name)',
     edits: [['var top = makeFace("sf-top", 0);', 'var topFace = makeFace("sf-top", 0);'], ['cell.appendChild(top);', 'cell.appendChild(topFace);'], ['top: top.firstChild,', 'top: topFace.firstChild,']],
