@@ -18,6 +18,13 @@
 // Then it reads every example of assets/video/examples (the Skill's own too), writes catalogue.json and
 // references/video-effects.md.
 //
+// The general rewrites are in tools/video/hyperframes-rules.mjs (each names the change it makes; with
+// hyperframes-scripts.mjs and hyperframes-page-scripts.mjs), the fixes of single
+// items by hand in tools/video/hyperframes-patches.mjs, the WebGL2 translations of the WebGPU shader blocks in
+// tools/video/hyperframes-shaders.json (written by tools/video/capture-hyperframes-shaders.mjs), and the libraries and
+// data the port puts into pages in tools/video/hyperframes-vendor/. hyperframes-excluded.json lists what is left out
+// on purpose, with the reason.
+//
 // A ported file is checked by the Skill's own tests (tests/video/scene-catalogue.test.ts: lint, parameters,
 // determinism of a sample) and by `popost video scene check`.
 import { execFileSync } from 'node:child_process';
@@ -26,6 +33,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile, copyFile } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { applyRules, imageVariables, SLOT_SYNC, standInCss, standInSvg } from './hyperframes-rules.mjs';
+import { patchChange, patched, REPLAY } from './hyperframes-patches.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skill = path.resolve(here, '../..');
@@ -35,27 +44,6 @@ const arg = (name) => { const i = process.argv.indexOf(name); return i < 0 ? und
 const flag = (name) => process.argv.includes(name);
 
 const MAX_BYTES = 400 * 1024;
-/**
- * Stand-ins for pictures, one per slot and each its own picture (two colours, stripes, a ring and a letter), so that a
- * transition from one picture to the next shows, and a shader that reads a picture's pixels gets some: a CSS background
- * behind an empty image gives a shader nothing, and one gradient for every slot makes a transition invisible.
- */
-const STAND_COLOURS = [['#3d5a80', '#98c1d9'], ['#9c4f2e', '#f2b880'], ['#2f6b4f', '#a8d8b9'], ['#5b3f86', '#c9b6e4'], ['#8a2f4f', '#f0a6bf'], ['#6b6224', '#e6dc8c']];
-const colours = (k) => STAND_COLOURS[(k - 1) % STAND_COLOURS.length];
-/** The CSS stand-in of picture k (1, 2, ...): stripes of its two colours, one value with no top-level comma. */
-const standInCss = (k) => 'repeating-linear-gradient(45deg, ' + colours(k)[0] + ' 0 40px, ' + colours(k)[1] + ' 40px 80px)';
-/** The picture stand-in of slot k as an SVG data address (parentheses escaped: the url() rewrite below must not see it). */
-const standInSvg = (k) => {
-  const [a, b] = colours(k), letter = String.fromCharCode(65 + ((k - 1) % 26));
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">'
-    + '<defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>'
-    + '<pattern id="s" width="96" height="96" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="48" height="96" fill="#fff" fill-opacity=".14"/></pattern></defs>'
-    + '<rect width="1280" height="720" fill="url(#g)"/><rect width="1280" height="720" fill="url(#s)"/>'
-    + '<circle cx="640" cy="360" r="210" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="28"/>'
-    + '<text x="640" y="440" font-family="Arial, Helvetica, sans-serif" font-size="240" font-weight="700" text-anchor="middle" fill="#fff" fill-opacity=".9">' + letter + '</text></svg>';
-  return 'data:image/svg+xml,' + encodeURIComponent(svg).replace(/\(/g, '%28').replace(/\)/g, '%29');
-};
-
 // ---------------------------------------------------------------------------------------------------------------------
 // Classes: one per entry, from the registry item's tags and name, the first rule that fits.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -91,10 +79,10 @@ const classOf = (item) => {
 const SKIP = [
   [/<video\b/i, 'shows footage in a <video>, which a scene cannot hold: place footage as a video item over a scene (references/video-scenes.md, "Footage inside a scene")'],
   [/<audio\b/i, 'plays sound in the page: sound belongs to the project (its cues say where)'],
-  [/data-shader=|shaders\.iife\.js|navigator\.gpu/i, 'a WebGPU shader of a third-party library (1.4 MB): WebGPU is not available to the renderer, and the library is not shipped'],
-  [/liquid-glass\.iife\.js|surface\.js|shadows\.js|glass-main\.js|frost\.js|caveat-pen\.js/i, 'needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped'],
+  [/shaders\.iife\.js/i, 'a WebGPU shader of a third-party library with no WebGL2 translation in tools/video/hyperframes-shaders.json (run tools/video/capture-hyperframes-shaders.mjs)'],
+  [/<script\b[^>]*\bsrc=["'][^"']*(?:liquid-glass\.iife|surface|shadows|glass-main|frost|caveat-pen)\.js/i, 'needs a bundled script of its own (a WebGL or path library built for this block), which is not shipped'],
   [/<script[^>]+type=["']module["']|\bimport\s*\(|^\s*import\s.+from\s/m, 'is written as JavaScript modules loaded from the network'],
-  [/topojson|d3-delaunay|clipper|lottie|GLTFLoader|DRACOLoader|EffectComposer|UnrealBloomPass/i, 'needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)'],
+  [/topojson-client@|src=["'][^"']*(?:d3-delaunay|clipper-lib)|lottie-web|lottie\.loadAnimation|lottie_light/i, 'needs a library the Skill does not supply (map data, Lottie, glTF or post-processing loaders)'],
   [/\brequestAnimationFrame\s*\(/, 'draws from requestAnimationFrame, on the real clock'],
   [/\b(?:setTimeout|setInterval)\s*\(/, 'uses timers, on the real clock'],
   [/\b(?:Date\.now|performance\.now)\s*\(|\bnew\s+Date\s*\(/, 'reads the real clock'],
@@ -110,7 +98,7 @@ const stripComments = (html) => html.replace(/<!--[\s\S]*?-->/g, '');
 
 /** Lines of a script that are only a comment and name something the scene lint looks for. */
 const stripFlaggedComments = (html) =>
-  html.replace(/^[ \t]*(?:\/\/|\*|\/\*).*\b(?:setTimeout|setInterval|requestAnimationFrame|Date\.now|performance\.now|Math\.random|fetch|XMLHttpRequest|transition\s*:|parent\.|top\.)[^\n]*\n/gm, '');
+  html.replace(/^[ \t]*(?:\/\/|\*|\/\*).*\b(?:setTimeout|setInterval|requestAnimationFrame|Date\.now|performance\.now|Math\.random|fetch|XMLHttpRequest|transition\s*:|parent\.|top\.)[^\n]*\n/gim, '');
 
 const paramOf = (v) => {
   const what = (v.description || v.label || v.id).replace(/\s+/g, ' ').trim();
@@ -121,7 +109,25 @@ const paramOf = (v) => {
   return { name: v.id, type: 'text', default: v.default ?? '', maxLength: v.maxLength ?? 200, what };
 };
 
-const SHIM = (native, given = {}, starts = []) => `<script>
+/**
+ * A page that draws in the onUpdate of a tween that comes before later tweens of the same state object draws, on a
+ * seek, with those later values still at the previous frame. Such a page gets its timelines taken to a moment next to
+ * the frame's time and then to it, so what it draws follows from the time alone; so does a page that draws in the
+ * onUpdate of a tween of a driver object that starts before the tweens of its state. The name of that object, or false.
+ */
+const settles = (s) => {
+  // A tween of a driver object ({} or { v: 0 }) that draws in its onUpdate, on a timeline with tweens of the state it draws.
+  if (/\.(?:to|fromTo)\(\s*\{[^{}]*\}\s*,[^;]*?\bonUpdate\s*:/.test(s) && /\.(?:to|from|fromTo|set)\(\s*[\w$]/.test(s)) return '{}';
+  const re = /\.(?:to|fromTo)\(\s*([\w$]+)\s*,[^;]*?\bonUpdate\s*:/g;
+  for (let m = re.exec(s); m; m = re.exec(s)) {
+    const later = new RegExp('\\.(?:to|from|fromTo|set)\\(\\s*' + m[1].replace(/\$/g, '\\$') + '\\s*,', 'g');
+    later.lastIndex = re.lastIndex;
+    if (later.test(s)) return m[1];
+  }
+  return false;
+};
+
+const SHIM = (native, given = {}, starts = [], slots = false, seekEvents = false, settle = false) => `<script>
   /* popost: the scene's parameters stand in for HyperFrames variables; random numbers are seeded; the composition is
      scaled into the canvas; clips are shown and hidden from the scene's time. */
   (function () {
@@ -145,8 +151,8 @@ const SHIM = (native, given = {}, starts = []) => `<script>
         if (tl) window.__timelines[m.id] = { pause: function () { tl.pause(); }, seek: function (t) { tl.seek(Math.max(0, t - m.start)); }, duration: function () { return tl.duration() + m.start; } };
       });
       var scene = (window.__popostScene = window.__popostScene || {}), before = scene.render;
-      scene.render = function (seconds, fps) {
-        if (before) before(seconds, fps);
+      scene.render = function (seconds, fps) {${slots ? '\n        ' + SLOT_SYNC : ''}
+        if (before) before(seconds, fps);${settle === 'replay' ? "\n        // What its timelines set depends on the frames drawn before (calls and sets that a seek back does not undo): they\n        // go back to the start and then to the time, so a frame follows from its time alone.\n        Object.keys(window.__timelines || {}).forEach(function (k) { var t = window.__timelines[k]; if (t && t.seek) { t.seek(0, false); t.seek(seconds, false); } });" : settle ? "\n        // Its drawing tween comes before later tweens of the same state: seek next to the time, then to it.\n        Object.keys(window.__timelines || {}).forEach(function (k) { var t = window.__timelines[k]; if (t && t.seek) { t.seek(seconds + (seconds > 0.001 ? -0.0001 : 0.0001), false); t.seek(seconds, false); } });" : ''}${seekEvents ? "\n        // A page that draws on the HyperFrames seek event gets it for every frame; what it waits for resolves before the frame is taken.\n        window.dispatchEvent(new CustomEvent('hf-seek', { detail: { time: seconds, waitUntil: function () {} } }));" : ''}
         for (var i = 0; i < clips.length; i++) {
           var a = parseFloat(clips[i].getAttribute('data-start')), d = parseFloat(clips[i].getAttribute('data-duration'));
           clips[i].style.visibility = seconds >= a && (!isFinite(d) || seconds < a + d) ? 'visible' : 'hidden';
@@ -156,11 +162,40 @@ const SHIM = (native, given = {}, starts = []) => `<script>
   })();
 </script>`;
 
+/** A file of the installed three.js package (r147, the Skill's optional dependency), or undefined. */
+/** The WebGL2 translations of the registry's WebGPU shaders (tools/video/capture-hyperframes-shaders.mjs), read once. */
+let shaderData;
+const shaderOf = (name) => {
+  if (shaderData === undefined) { const f = path.join(here, 'hyperframes-shaders.json'); shaderData = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; }
+  const one = shaderData?.shaders?.[name];
+  return one && { vert: shaderData.vert, ...one };
+};
+
+const threeFile = (rel) => [path.join(skill, 'node_modules/three', rel), path.join(skill, '../../node_modules/three', rel)].map((p) => (existsSync(p) ? readFileSync(p, 'utf8') : undefined)).find((t) => t !== undefined);
+
 const header = (kind, name, commit, changes) => `<!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/${kind}/${name}, commit ${commit}.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
   Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): ${changes.join('; ')}.
 -->`;
+
+/**
+ * A mounted composition's ids that the page (or a mount before it) already uses, renamed with suffix: the attribute, its
+ * #id selectors and references, and getElementById("id"). A colour-like id (#abc) is left alone. used grows by the result.
+ */
+const ID_ATTR = /(?<![\w-])id=["']([^"']+)["']/g;
+const scopeIds = (html, used, suffix) => {
+  const own = [...new Set([...html.matchAll(ID_ATTR)].map((m) => m[1]))];
+  let out = html;
+  for (const id of own.filter((x) => used.has(x) && !/^[0-9a-f]{3,8}$/i.test(x))) {
+    const e = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp('((?<![\\w-])id=["\'])' + e + '(["\'])', 'g'), '$1' + id + suffix + '$2')
+      .replace(new RegExp('#' + e + '(?![\\w-])', 'g'), '#' + id + suffix)
+      .replace(new RegExp('(getElementById\\(\\s*["\'])' + e + '(["\']\\s*\\))', 'g'), '$1' + id + suffix + '$2');
+  }
+  for (const m of out.matchAll(ID_ATTR)) used.add(m[1]);
+  return out;
+};
 
 /** A registry item as a scene, or why not. */
 const convert = (item, kind, html, commit, sibling) => {
@@ -170,30 +205,61 @@ const convert = (item, kind, html, commit, sibling) => {
   // A host that mounts another composition file (data-composition-src) gets that file's <template> put inside it,
   // with the values the host gives its variables.
   const mounts = [], mounted = [];
+  // HyperFrames scopes each mounted composition's CSS and script to its own box; put into one page, an id it shares with
+  // the page or another mount (a root called "root" in both) would take the other's rules and lookups: it gets a suffix.
+  const used = new Set([...s.matchAll(ID_ATTR)].map((m) => m[1]));
   let missing;
   s = s.replace(/<([a-z0-9]+)\b([^>]*\bdata-composition-src=["']([^"']+)["'][^>]*)>\s*<\/\1>/gi, (tag, el, attrs, src) => {
     const sub = sibling(src);
     if (!sub) { missing = src; return tag; }
     const cleaned = stripFlaggedComments(stripComments(sub));
-    const inner = /<template[^>]*>([\s\S]*)<\/template>/i.exec(cleaned)?.[1] ?? /<body[^>]*>([\s\S]*)<\/body>/i.exec(cleaned)?.[1];
+    // A whole page (no <template>) keeps the styles of its head, which HyperFrames carries over with its body.
+    const headStyles = (/<head[^>]*>([\s\S]*?)<\/head>/i.exec(cleaned)?.[1] ?? '').match(/<style\b[^>]*>[\s\S]*?<\/style>/gi) ?? [];
+    const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(cleaned)?.[1];
+    const inner = /<template[^>]*>([\s\S]*)<\/template>/i.exec(cleaned)?.[1] ?? (body === undefined ? undefined : headStyles.join('\n') + body);
     if (!inner) { missing = src; return tag; }
     let declared = [], given = {};
     try { declared = JSON.parse(/data-composition-variables='([^']*)'/.exec(cleaned)?.[1] ?? '[]'); } catch { declared = []; }
     try { given = JSON.parse(/data-variable-values='([^']*)'/.exec(attrs)?.[1] ?? '{}'); } catch { given = {}; }
     mounts.push({ id: /data-composition-id=["']([^"']+)["']/.exec(attrs)?.[1] ?? '', start: Number(/data-start=["']([\d.]+)["']/.exec(attrs)?.[1] ?? 0), declared, given, raw: /data-composition-variables='([^']*)'/.exec(cleaned)?.[1] });
     mounted.push(src.replace(/^\.\//, ''));
-    return '<' + el + attrs.replace(/\sdata-composition-src=["'][^"']*["']/, '') + '>' + inner + '</' + el + '>';
+    // Its scripts run in a scope of their own, as HyperFrames wraps each composition's script: a `const tl` of the page
+    // and one of the mount no longer collide.
+    const scoped = scopeIds(inner, used, '--m' + mounts.length).replace(/<script\b(?![^>]*\b(?:src|type)=)([^>]*)>([\s\S]*?)<\/script>/gi, (_m, a, code) => '<script' + a + '>(function () {' + code + '})();</script>');
+    // The host is placed as HyperFrames places a composition's box (absolute, where the page's own rules say nothing).
+    return '<' + el + attrs.replace(/\sdata-composition-src=["'][^"']*["']/, '') + ' data-popost-mount>' + scoped + '</' + el + '>';
   });
   if (missing) return { skip: 'mounts ' + missing + ', which has no template to put in' };
-  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page');
+  if (mounts.length) changes.push('the composition' + (mounts.length > 1 ? 's' : '') + ' it mounts (' + mounted.join(', ') + ') put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own)');
+  // A page that keeps its composition inside a <template> (the mount contract of a component) shows and runs it.
+  let unwrapped = 0;
+  s = s.replace(/<template\b[^>]*>([\s\S]*?)<\/template>/gi, (t, inner) => (/\bdata-composition-id=/.test(inner) ? (unwrapped++, inner) : t));
+  if (unwrapped) changes.push('its composition taken out of the <template> that holds it for a host');
   // One mounted composition reads its declared variables from the page's root element.
-  if (mounts.length === 1 && mounts[0].raw && !/<html[^>]*data-composition-variables/i.test(s)) s = s.replace(/<html\b/i, "<html data-composition-variables='" + mounts[0].raw + "'");
-  for (const [re, reason] of SKIP) if (re.test(s)) return { skip: reason };
+  if (mounts.length === 1 && mounts[0].raw && !/<html[^>]*data-composition-variables/i.test(s)) s = s.replace(/<html\b/i, () => "<html data-composition-variables='" + mounts[0].raw + "'");
+  // The general rewrites (tools/video/hyperframes-rules.mjs): sound, footage, reserved names.
+  const ctx = { placeholders, pictures: 0, read: sibling, three: threeFile, shaders: shaderOf, vendor: (rel) => readFileSync(path.join(here, 'hyperframes-vendor', rel), 'utf8'), addons: [], inlined: [], compacted: [], vendored: [], missing: [] };
+  if (patchChange(item.name)) changes.push(patchChange(item.name));
+  const declaredVars = [...(item.variables ?? []), ...mounts.flatMap((m) => m.declared.map((v) => ({ ...v, default: m.given[v.id] ?? v.default })))];
+  const pics = imageVariables(s, declaredVars, ctx);
+  s = pics.s;
+  if (pics.names.length) changes.push('picture variables (' + pics.names.length + ') replaced by picture slots with a drawn stand-in');
+  const ruled = applyRules(s, ctx);
+  s = ruled.s;
+  changes.push(...ruled.changes);
+  if (ctx.missing.length) return { skip: 'needs what the Skill does not supply: ' + [...new Set(ctx.missing)].join(', ') };
+  // The checks read the page without the comments of its styles (a comment that says "fetch" loads nothing) and without
+  // its <link> elements, which the port removes.
+  const checked = s.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, a, css, b) => a + css.replace(/\/\*[\s\S]*?\*\//g, '') + b).replace(/<link\b[^>]*>/gi, '');
+  for (const [re, reason] of SKIP) if (re.test(checked)) return { skip: reason };
   if (!/<html[\s>]/i.test(s)) { s = '<!doctype html>\n<html><head><meta charset="utf-8"></head>\n<body>\n' + s + '\n</body></html>'; changes.push('wrapped into a whole page'); }
   // Libraries from the project, never from the network.
   let external = false;
   s = s.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>\s*<\/script>/gi, (tag, src) => {
+    if (/^\.\.\/lib\/(?:gsap|three|CustomEase|MotionPathPlugin)\.min\.js$/.test(src)) return tag;
     if (/gsap(?:@[\d.]+)?\/dist\/gsap\.min\.js|gsap-[\d.]+\.min\.js/.test(src)) return '<script src="../lib/gsap.min.js"></script>';
+    const plugin = /gsap(?:@[\d.]+)?\/dist\/(CustomEase|MotionPathPlugin)\.min\.js/.exec(src);
+    if (plugin) return '<script src="../lib/' + plugin[1] + '.min.js"></script>';
     if (/three@0\.147\.0\/build\/three\.min\.js/.test(src)) return '<script src="../lib/three.min.js"></script>';
     external = true;
     return tag;
@@ -203,38 +269,43 @@ const convert = (item, kind, html, commit, sibling) => {
   if (/<link\b[^>]*>/i.test(s) || /@import\b/i.test(s)) { placeholders.push('web fonts are replaced by the fonts of the machine'); changes.push('web font links removed'); }
   s = s.replace(/<link\b[^>]*>\s*/gi, '').replace(/@import\s+url\([^)]*\)[^;]*;\s*/gi, '').replace(/@import\s+["'][^"']*["'][^;]*;\s*/gi, '');
   // Pictures become slots with a drawn stand-in.
-  let pictures = 0;
+  let pictures = ctx.pictures;
   s = s.replace(/<img\b([^>]*?)\bsrc=["']([^"']*)["']([^>]*)>/gi, (tag, a, src, b) => {
     if (src.startsWith('data:')) return tag;
     pictures++;
     const rest = (a + b).replace(/\bdata-slot=["'][^"']*["']/i, '');
     const styled = /\bstyle=["']/i.test(rest) ? rest.replace(/\bstyle=["']/i, (m) => m + 'background: ' + standInCss(pictures) + '; ') : rest + ' style="background: ' + standInCss(pictures) + ';"';
-    return '<img' + styled + ' src="' + standInSvg(pictures) + '" data-slot="picture-' + pictures + '">';
+    return '<img' + styled + ' src="' + standInSvg(pictures) + '" data-slot="picture-' + (pictures - ctx.pictures) + '">';
   });
   let urls = 0;
-  s = s.replace(/url\(\s*(["']?)([^)"']+)\1\s*\)/gi, (m, _q, u) => { if (u.startsWith('#') || u.startsWith('data:')) return m; urls++; return standInCss(urls); });
-  if (pictures || urls) { placeholders.push((pictures ? pictures + ' picture' + (pictures === 1 ? '' : 's') + ' as slots (picture-1 ...) with a drawn stand-in' : '') + (pictures && urls ? ', ' : '') + (urls ? urls + ' CSS picture' + (urls === 1 ? '' : 's') + ' as a gradient' : '')); changes.push('pictures replaced by slots and drawn stand-ins'); }
-  if (/["'`][^"'`\n]*\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov|mp3|wav|ogg|woff2?|ttf|otf|glb|gltf|hdr)["'`]|__hyperframes\.assetUrl/i.test(s)) return { skip: 'loads picture, footage, sound or font files from its script or its data (material the Skill does not ship)' };
+  s = s.replace(/(?<![\w$.-])url\(\s*(["']?)([^)"']+)\1\s*\)/gi, (m, _q, u) => { if (u.startsWith('#') || u.startsWith('data:')) return m; urls++; return standInCss(urls); });
+  if (pictures > ctx.pictures || urls) { const n = pictures - ctx.pictures; placeholders.push((n ? n + ' picture' + (n === 1 ? '' : 's') + ' as slots (picture-1 ...) with a drawn stand-in' : '') + (n && urls ? ', ' : '') + (urls ? urls + ' CSS picture' + (urls === 1 ? '' : 's') + ' as a gradient' : '')); changes.push('pictures replaced by slots and drawn stand-ins'); }
+  const fileUse = /["'`][^"'`\n]*\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov|mp3|wav|ogg|woff2?|ttf|otf|glb|gltf|hdr)["'`]|__hyperframes\.assetUrl/i.exec(s.replace(/\sdata-composition-variables='[^']*'/gi, ''));
+  if (fileUse) return { skip: 'loads picture, footage, sound or font files from its script or its data (material the Skill does not ship): ' + fileUse[0].slice(0, 80) };
   if (/\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i.test(s) || /\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i.test(s)) return { skip: 'still loads something from the network after the rewrite' };
   if (/\bMath\.random\s*\(/.test(s)) { s = s.replace(/\bMath\.random\s*\(/g, 'window.__popostRandom('); changes.push('Math.random replaced by a seeded generator'); }
   if (/\btransition\s*:/i.test(s)) { s = s.replace(/(^|[;{\s"'`])transition(?:-[a-z-]+)?\s*:[^;}"'`]*;?/gi, '$1'); changes.push('CSS transitions removed'); }
   if (/(?<![.\w$])(?:window\.)?(?:parent|top|opener)\s*\.|\bwindow\.open\s*\(|(?<![.\w$])(?:window\.|document\.)?location\s*(?:\.\s*\w+\s*)?=[^=]/.test(s)) return { skip: 'its script uses a name the scene lint reserves (parent, top, location)' };
   // The composition's own size, from the registry item or its root.
   const w = Number(/data-width=["'](\d+)["']/.exec(s)?.[1] ?? item.dimensions?.width ?? 1920), h = Number(/data-height=["'](\d+)["']/.exec(s)?.[1] ?? item.dimensions?.height ?? 1080);
-  const params = [{ name: 'fit', type: 'choice', default: 'contain', options: ['contain', 'cover'], what: 'how the ' + w + 'x' + h + ' composition is fitted into the canvas: whole with bars, or filling it and cropped' }, ...[...(item.variables ?? []), ...mounts.flatMap((m) => m.declared.map((v) => ({ ...v, default: m.given[v.id] ?? v.default })))].filter((v, i, list) => v && v.id && v.id !== 'fit' && list.findIndex((x) => x.id === v.id) === i).map(paramOf)];
-  const given = Object.assign({}, ...mounts.map((m) => m.given));
+  const params = [{ name: 'fit', type: 'choice', default: 'contain', options: ['contain', 'cover'], what: 'how the ' + w + 'x' + h + ' composition is fitted into the canvas: whole with bars, or filling it and cropped' }, ...declaredVars.filter((v, i, list) => v && v.id && v.id !== 'fit' && !pics.names.includes(v.id) && list.findIndex((x) => x.id === v.id) === i).map(paramOf)];
+  const given = Object.assign({}, ...mounts.map((m) => m.given), pics.given);
   const starts = mounts.filter((m) => m.id && m.start > 0).map((m) => ({ id: m.id, start: m.start }));
   // "transition:" in a sentence would read as a CSS transition to the scene lint.
   const about = (item.description || item.title || item.name).replace(/\s+/g, ' ').replace(/\btransition\s*:/gi, 'transition,').trim();
-  const block = (extra) => '<script type="application/json" id="popost-params">\n' + JSON.stringify({ about, class: classOf(item), ...(item.tags?.length ? { tags: item.tags } : {}), ...(placeholders.length ? { placeholders: placeholders.join('; ') } : {}), ...extra, params }, null, 1) .replace(/\n}$/, ',\n "values": {}\n}') + '\n</script>';
+  const block = (extra) => '<script type="application/json" id="popost-params">\n' + JSON.stringify({ about, class: classOf(item), ...(item.tags?.length ? { tags: item.tags } : {}), ...(placeholders.length ? { placeholders: [...new Set(placeholders)].join('; ') } : {}), ...extra, params }, null, 1) .replace(/\n}$/, ',\n "values": {}\n}') + '\n</script>';
   const body = /<body([^>]*)>([\s\S]*)<\/body>/i.exec(s);
   if (!body) return { skip: 'has no body' };
-  const fitCss = '<style id="popost-fit">\n  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }\n  #popost-stage { position: absolute; left: 0; top: 0; width: ' + w + 'px; height: ' + h + 'px; transform-origin: 0 0; overflow: hidden; }\n</style>';
-  const page = (extra) => s.replace(/<\/head>/i, fitCss + '\n' + block(extra) + '\n' + SHIM([w, h], given, starts) + '\n</head>')
-    .replace(body[0], '<body' + body[1] + '>\n<div id="popost-stage">' + body[2] + '</div>\n<script>window.__popostFit();</script>\n</body>')
-    .replace(/^\s*<!doctype html>/i, '<!doctype html>\n' + header(kind, item.name, commit, [...changes, 'the ' + w + 'x' + h + ' composition scaled into the scene\'s canvas (parameter "fit")', 'HyperFrames variables declared as parameters', 'its clips shown and hidden from the scene\'s time', 'sound cues derived from its tweens']));
+  // The canvas is black around the composition, unless the page gives its root a background of its own: that one stays.
+  const styles = [...s.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
+  const rootBackgrounds = [...styles.matchAll(/(?:^|[},;\s])(?:html|body)\b[^{}]*\{([^}]*)\}/gi)].flatMap((m) => [...m[1].matchAll(/\bbackground(?:-color)?\s*:\s*([^;]+)/gi)].map((b) => b[1].trim().toLowerCase()));
+  const ownBackground = rootBackgrounds.some((b) => !/^(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))(?:\s*!important)?$/.test(b));
+  const fitCss = '<style id="popost-fit">\n  html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important;' + (ownBackground ? ' }\n  :where(html, body) { background: #000000; }' : ' background: #000000; }') + '\n  #popost-stage { position: absolute; left: 0; top: 0; width: ' + w + 'px; height: ' + h + 'px; transform-origin: 0 0; overflow: hidden; }\n' + (mounts.length ? '  :where([data-popost-mount]) { position: absolute; }\n' : '') + '</style>';
+  const page = (extra) => s.replace(/<\/head>/i, () => fitCss + '\n' + block(extra) + '\n' + SHIM([w, h], given, starts, pics.names.length > 0, /addEventListener\(\s*["']hf-seek["']/.test(s), REPLAY.has(item.name) ? 'replay' : settles(s)) + '\n</head>')
+    .replace(body[0], () => '<body' + body[1] + '>\n' + pics.slots + '<div id="popost-stage">' + body[2] + '</div>\n<script>window.__popostFit();</script>\n</body>')
+    .replace(/^\s*<!doctype html>/i, () => '<!doctype html>\n' + header(kind, item.name, commit, [...changes, 'the ' + w + 'x' + h + ' composition scaled into the scene\'s canvas (parameter "fit")', 'HyperFrames variables declared as parameters', 'its clips shown and hidden from the scene\'s time', 'sound cues derived from its tweens']));
   if (!/<\/head>/i.test(s) || !/^\s*<!doctype html>/i.test(s)) return { skip: 'is not a whole page with a head' };
-  return { page, about, class: classOf(item), params: params.map((p) => p.name), placeholders: placeholders.join('; '), tags: item.tags ?? [] };
+  return { page, about, class: classOf(item), params: params.map((p) => p.name), placeholders: [...new Set(placeholders)].join('; '), tags: item.tags ?? [] };
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -346,9 +417,9 @@ const effectsPage = (catalogue, source) => {
     'GENERATED by `tools/video/port-hyperframes.mjs` from `assets/video/examples/catalogue.json`. Do not edit by hand.', '',
     'Every example scene of the Skill: ' + catalogue.entries.length + ' scenes, each seekable by time (a paused GSAP timeline handed to the engine, or `render(seconds)`), with declared parameters and declared sound cues. Find one, look at it, write it into the project:', '',
     '```bash', 'popost video scene example --search "bounce ball"            # entries that have every word, the best first; --class text narrows', 'popost video scene example <name> --sheet look/<name>.jpg   # a sheet of its frames, each with its time; no project needed',
-    'popost video scene example <name> --set fit=cover --size 1080x1920 --out project/scenes/shot-03.html', 'popost video scene library project --name gsap             # the libraries the entry names: gsap, motion, three',
+    'popost video scene example <name> --set fit=cover --size 1080x1920 --out project/scenes/shot-03.html', 'popost video scene library project --name gsap             # the libraries the entry names: gsap (and its plugins), motion, three',
     'popost video scene check project && popost video scene cues project', '```', '',
-    '- **Libraries**: `gsap` entries hand a paused GSAP timeline to the engine; `motion` entries draw with the Skill\'s motion helper; `three` entries draw lit 3D. Put each into the project once with `scene library`.',
+    '- **Libraries**: `gsap` entries hand a paused GSAP timeline to the engine (`gsap-custom-ease` and `gsap-motion-path` add a GSAP plugin, loaded after it); `motion` entries draw with the Skill\'s motion helper; `three` entries draw lit 3D. Put each into the project once with `scene library`.',
     '- **Parameters**: `--set name=value`, checked against the entry\'s declaration (`popost video scene example <name>` prints them). `fit` (contain, cover) places a ported 1920x1080 composition into any canvas.',
     '- **Cues**: seconds from the start of the scene, by kind (`video-motion.md`, "Sound cues"). A ported entry\'s cues are derived from its tweens by rule; check them against its sheet.',
     '- **Stand-ins**: where the original loaded pictures or web fonts, the entry has slots (`picture-1` ...) with a drawn stand-in and uses the fonts of the machine. Give the slots your pictures in the fill (`"slots": {"picture-1": "../assets/a.webp"}`).',
@@ -372,7 +443,7 @@ const effectsPage = (catalogue, source) => {
   return L.join('\n');
 };
 
-const librariesOf = (html) => [...new Set([...html.matchAll(/<script\b[^>]*\bsrc=["']\.\.\/lib\/([^"']+)["']/gi)].map((m) => ({ 'gsap.min.js': 'gsap', 'popost-motion.js': 'motion', 'three.min.js': 'three', 'popost-screen.js': 'screen' })[m[1]]).filter(Boolean))];
+const librariesOf = (html) => [...new Set([...html.matchAll(/<script\b[^>]*\bsrc=["']\.\.\/lib\/([^"']+)["']/gi)].map((m) => ({ 'gsap.min.js': 'gsap', 'CustomEase.min.js': 'gsap-custom-ease', 'MotionPathPlugin.min.js': 'gsap-motion-path', 'popost-motion.js': 'motion', 'three.min.js': 'three', 'popost-screen.js': 'screen' })[m[1]]).filter(Boolean))];
 
 const scratchProject = async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'popost-port-'));
@@ -382,6 +453,7 @@ const scratchProject = async () => {
   const find = (rel) => modules.map((m) => path.join(m, rel)).find((p) => existsSync(p));
   const gsap = find('gsap/dist/gsap.min.js'), three = find('three/build/three.min.js');
   if (gsap) await copyFile(gsap, path.join(dir, 'lib/gsap.min.js'));
+  for (const plugin of ['CustomEase', 'MotionPathPlugin']) { const f = find('gsap/dist/' + plugin + '.min.js'); if (f) await copyFile(f, path.join(dir, 'lib/' + plugin + '.min.js')); }
   if (three) await copyFile(three, path.join(dir, 'lib/three.min.js'));
   await copyFile(path.join(skill, 'assets/video/motion.js'), path.join(dir, 'lib/popost-motion.js'));
   return dir;
@@ -429,8 +501,10 @@ const main = async () => {
         if (!file) { skip('has no page of its own to port'); continue; }
         if (excluded[name]) { skip(String(excluded[name])); await rm(path.join(outDir, name + '.html'), { force: true }); continue; }
         if (unverified[name]) { const why = String(unverified[name]); skip((REASONS.find(([re]) => re.test(why))?.[1] ?? why) + (/^(error|lint|batch): /.test(why) ? ' (' + why.replace(/^(error|lint|batch): /, '').slice(0, 100) + ')' : '')); await rm(path.join(outDir, name + '.html'), { force: true }); continue; }
-        const html = await readFile(file, 'utf8');
-        const made = convert(item, kind, html, commit, (rel) => { const f = path.join(dir, name, rel); return f.startsWith(path.join(dir, name)) && existsSync(f) ? readFileSync(f, 'utf8') : undefined; });
+        const raw = (rel) => { const f = path.join(dir, name, rel); return f.startsWith(path.join(dir, name)) && existsSync(f) ? readFileSync(f, 'utf8') : undefined; };
+        const registryFile = (rel) => { const f = path.join(checkout, 'registry', rel); return f.startsWith(path.join(checkout, 'registry')) && existsSync(f) ? readFileSync(f, 'utf8') : undefined; };
+        const html = patched(name, '', await readFile(file, 'utf8'), raw, registryFile);
+        const made = convert(item, kind, html, commit, (rel) => { const f = path.join(dir, name, rel); return f.startsWith(path.join(dir, name)) && existsSync(f) ? patched(name, rel.replace(/^\.\//, ''), readFileSync(f, 'utf8')) : undefined; });
         if (made.skip) { skip(made.skip); continue; }
         let read = { seconds: Number(item.duration) || 0, cues: [], errors: [], timelines: 1 };
         if (browser) {
@@ -438,11 +512,12 @@ const main = async () => {
           await writeFile(scene, made.page({ seconds: 0 }));
           read = await readPage(browser, scene);
           if (read.errors.length) { skip('its script fails as a scene: ' + read.errors[0].slice(0, 140)); continue; }
-          if (!read.timelines && !/__popostScene/.test(html)) { skip('hands no timeline over (it is driven by the HyperFrames runtime alone)'); continue; }
+          // A page with no timeline may still draw from the time: its own render(), or the HyperFrames seek event the shim forwards.
+          if (!read.timelines && !/__popostScene/.test(html) && !/addEventListener\(\s*["']hf-seek["']/.test(made.page({ seconds: 0 }))) { skip('hands no timeline over (it is driven by the HyperFrames runtime alone)'); continue; }
         }
         const seconds = read.seconds || Number(item.duration) || Number(/data-duration=["']([\d.]+)["']/.exec(html)?.[1]) || 3;
         const cues = (measuredCues[name] ?? measuredCues['hf-' + name])?.cues ?? (read.cues.length ? read.cues : fallbackCues(name, made.class, read.first ?? 0));
-        const out = made.page({ seconds }).replace('</head>', '<script type="application/json" id="popost-cues">' + JSON.stringify(cues) + '</script>\n</head>');
+        const out = made.page({ seconds }).replace('</head>', () => '<script type="application/json" id="popost-cues">' + JSON.stringify(cues) + '</script>\n</head>');
         if (Buffer.byteLength(out) > MAX_BYTES) { skip('is ' + Math.round(Buffer.byteLength(out) / 1024) + ' KB as one page (inlined data or pictures); the limit for an example is ' + MAX_BYTES / 1024 + ' KB'); continue; }
         await writeFile(path.join(outDir, name + '.html'), out);
         ported.push(name);

@@ -2,7 +2,7 @@
 <!--
   Adapted from HyperFrames (https://github.com/heygen-com/hyperframes), registry/components/oversized-cursor, commit a8332860c396e9224d42b7ea2a9cc8f42918c961.
   Copyright 2026 HeyGen, Inc. Licensed under the Apache License, Version 2.0; the licence text is in the popost
-  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (oversized-cursor.html) put into the page; GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
+  Skill's THIRD_PARTY_NOTICES. Changed for the popost Skill (tools/video/port-hyperframes.mjs): its comments removed; the composition it mounts (oversized-cursor.html) put into the page, placed and scoped as HyperFrames mounts it (its box placed, the ids it shares with the page renamed, its scripts in a scope of their own); GSAP loaded from the project (../lib/gsap.min.js) instead of a CDN; the 1920x1080 composition scaled into the scene's canvas (parameter "fit"); HyperFrames variables declared as parameters; its clips shown and hidden from the scene's time; sound cues derived from its tweens.
 -->
 
 <html data-composition-variables='[
@@ -253,6 +253,7 @@
   <style id="popost-fit">
   html, body { margin: 0 !important; width: 1280px; height: 720px; overflow: hidden !important; background: #000000; }
   #popost-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+  :where([data-popost-mount]) { position: absolute; }
 </style>
 <script type="application/json" id="popost-params">
 {
@@ -435,7 +436,7 @@
         data-width="1920"
         data-height="1080"
         style="position: absolute; inset: 0; width: 1920px; height: 1080px"
-      >
+       data-popost-mount>
       <style>
         *,
         *::before,
@@ -443,14 +444,14 @@
           box-sizing: border-box;
         }
 
-        /* Root is styled by #root, never a class: the compositor scopes CSS to
+        /* Root is styled by #root--m1, never a class: the compositor scopes CSS to
            [data-composition-id="oversized-cursor"] as a descendant selector, so a
            rule keyed on the root's own class would never match the root itself.
 
            Elastic and position-blind: fills whatever box the host slot gives it
            (inset:0), owns its own stacking + container-query context, no
            position:fixed anywhere in this file. */
-        #root {
+        #root--m1 {
           position: absolute;
           inset: 0;
           overflow: hidden;
@@ -559,7 +560,7 @@
         }
       </style>
 
-      <div id="root" data-composition-id="oversized-cursor" data-duration="2.6">
+      <div id="root--m1" data-composition-id="oversized-cursor" data-duration="2.6">
         <div class="oc-stage">
           <div class="oc-target" id="oc-target">
             <div class="oc-target-row">
@@ -577,7 +578,7 @@
         </div>
       </div>
 
-      <script>
+      <script>(function () {
         (function () {
           "use strict";
 
@@ -589,7 +590,7 @@
           // falls through to its inline default (55 / 55 / "Generate" /
           // "light"), which match this file's own declared defaults above.
           var html = document.documentElement;
-          var root = document.getElementById("root");
+          var root = document.getElementById("root--m1");
           var cursor = document.getElementById("oc-cursor");
           var target = document.getElementById("oc-target");
           var targetLabel = document.getElementById("oc-target-label");
@@ -762,7 +763,7 @@
           window.__timelines = window.__timelines || {};
           window.__timelines[compositionId] = tl;
         })();
-      </script>
+      })();</script>
     </div>
     </div>
 
