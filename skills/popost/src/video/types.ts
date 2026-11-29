@@ -383,9 +383,11 @@ export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; mat
  * project's own as before: it keeps footage silent unless a use says "audio". 'sfx': a one-shot sound effect placed on
  * an event of the picture (popost video sfx place): it sits above the music and below speech, lowered a little while
  * someone speaks unless it is the "lead" of its moment. at: the frame of the video its file starts on (an effect is
- * placed by frame, not by segment); cue: the event it was placed for, for the record.
+ * placed by frame, not by segment); cue: the event it was placed for, for the record. gaps: spans of the video, in
+ * seconds, on which the track is silent: the music breaks of the reference (sound/breaks.ts), with a short fade before
+ * each and after it (timeline/mix.ts).
  */
-export interface AudioTrack { id: string; type: 'audio'; material: string; gain?: number; during?: Span; note?: string; bed?: true; in?: number; fadeOut?: number; role?: 'voice' | 'music' | 'sfx'; lines?: [number, number][]; at?: number; lead?: true; cue?: string }
+export interface AudioTrack { id: string; type: 'audio'; material: string; gain?: number; during?: Span; note?: string; bed?: true; in?: number; fadeOut?: number; role?: 'voice' | 'music' | 'sfx'; lines?: [number, number][]; at?: number; lead?: true; cue?: string; gaps?: [number, number][] }
 
 /** One caption: shown on its span (which may run past its segment), in the track's box, style, entrance and exit. */
 export interface CaptionCue { text: string; during: Span; spans?: TextSpanStyle[]; note?: string }
@@ -594,6 +596,11 @@ export interface Duck {
    * at a time), lowered by its own db over its own, longer ramp. Added to the lowering above.
    */
   away?: { spans: [number, number][]; db: number; ramp: number };
+  /**
+   * Spans on which the sound is silent (the "gaps" of its track: music breaks), its level going to nothing over "out"
+   * frames before a span and coming back over "in" frames after it, linear in amplitude. Applied on top of the rest.
+   */
+  gaps?: { spans: [number, number][]; out: number; in: number };
 }
 
 export interface ResolvedAudio {

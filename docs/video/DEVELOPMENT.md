@@ -198,7 +198,12 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   more cost the same credits (a tier priced by the track) it orders them (`orderLength`, the key stays the asked
   length's); its answer gives the measured length of the file and `short` when it falls short of the video. The build
   step and the render warn when the music ends more than a second before the video (`musicEnding` in
-  `project/check-sound.ts`, lengths from the receipt), unless the plan records `silentEnd`.
+  `project/check-sound.ts`, lengths from the receipt), unless the plan records `silentEnd`. Music breaks (the
+  reference's music stops for a moment): found in the measured level and silences while a listener heard music
+  (`sound/breaks.ts`, `facts.musicBreaks`), recorded with a bed in `music-plan.json` (`breaks`, or `breaksOff` from
+  `--breaks none`), written by `template fill` as `gaps` of the music track (`gapsOf`, moved by the re-flow's map),
+  resolved into `Duck.gaps` (`withGaps`: silence, linear fades of 80 ms before and 40 ms after, the render's gain
+  taken every 64 samples) and held against the plan by `musicBreakGaps`.
 - R3, the mode of a clip's sound: `sound/modes.ts` (`SOUND_MODES` in `types.ts`; the request's `"sound"`, the
   timeline's `"soundMode"`, the receipt `<clip>.mode.json` read by `media/footage.ts`), applied per materials run by
   `generate/clip-sound.ts`. A silent clip asks for `generateAudio: false` only where the model's `audioOptional` is

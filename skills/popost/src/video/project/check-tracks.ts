@@ -74,11 +74,21 @@ const effectProblems = (ctx: CheckContext, t: AudioTrack, at: string): Problem[]
   return out;
 };
 
+/** The gaps of an audio track (seconds of the video on which it is silent): each from before to, inside the video. */
+const gapProblems = (ctx: CheckContext, t: AudioTrack, at: string): Problem[] => {
+  const seconds = ctx.tl.total / ctx.fps;
+  return (t.gaps ?? []).flatMap(([from, to], k): Problem[] => {
+    if (!(to > from)) return [error(at + '.gaps[' + k + ']', 'A gap of "' + t.id + '" is [from, to] in seconds of the video, from before to; it is [' + from + ', ' + to + '].', 'Write the second where the sound stops first, then the second where it comes back, e.g. [39.32, 40.02].')];
+    if (from >= seconds) return [error(at + '.gaps[' + k + ']', 'A gap of "' + t.id + '" starts at ' + from + ' s, and the video is ' + seconds.toFixed(2) + ' s long.', 'Put the gap inside the video, or remove it.')];
+    return [];
+  });
+};
+
 const checkAudio = (ctx: CheckContext, t: AudioTrack, i: number): Problem[] => {
   const at = 'tracks[' + i + ']';
   const span = audioSpan(ctx, t, at);
   // A bed plays the sound of a clip: its material is the video material the shots are cut from.
-  return [...span, ...effectProblems(ctx, t, at), ...materialRef(ctx, t.material, at + '.material', t.bed ? 'video' : 'audio', (t.bed ? 'bed "' : 'audio track "') + t.id + '"'),
+  return [...span, ...effectProblems(ctx, t, at), ...gapProblems(ctx, t, at), ...materialRef(ctx, t.material, at + '.material', t.bed ? 'video' : 'audio', (t.bed ? 'bed "' : 'audio track "') + t.id + '"'),
     ...(t.bed ? silentBedProblems(ctx, t.material, at + '.material', t.id) : [])];
 };
 

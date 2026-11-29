@@ -73,6 +73,36 @@ popost video music plan --project project --music none
   own file still works. Say it once to the user; nothing waits for the generator or asks it again.
 - `music plan` prints `show`: the lines to put in front of the user with the other items and the price.
 
+### Music breaks: where the reference's music stops
+
+A reference's music often stops for a moment on purpose: a drop before the last hook, a tape stop between sections.
+`describe` finds these breaks in what it measured (`sound.json`, `facts.musicBreaks`: `from`, `to` in seconds,
+`kind`, `depthDb`), only when the sound analysis heard music:
+
+- a **silence**: the sound stops altogether for 0.3 s or more (`measured.silences`);
+- a **dip**: one to three half-second level steps (0.5 to 1.5 s) that each lie 12 dB or more under the median level
+  of the 3 s before and after them.
+
+Not a break: the first and last 0.5 s (intro, outro), anything outside the music sections the analysis heard, a quiet
+stretch longer than 1.5 s, and a kind of break that comes more often than once every 3 s (the gaps between the notes
+of a sparse music, the pauses of a voice over a quiet bed). REFERENCE.md and the default plan list them.
+
+By default the bed follows them. `music plan --music generated|own` records the reading's breaks with the plan
+(`breaks`) and `show` lists them; `template fill` then writes them on the music track as `"gaps"`, seconds of the
+video, on which the mix makes the bed silent, with a fade of about 80 ms before each gap and 40 ms after it, so it
+sounds like a deliberate stop and not a click. When `template fill` re-times the video to its spoken lines, each gap
+keeps its length and ends where the reference's music comes back, moved with the shots; otherwise it keeps the
+reference's times. In a `video.json` written another way, add them to the music track yourself:
+`{ "id": "music", "type": "audio", "material": "music", "role": "music", "gaps": [[39.32, 40.02]] }`.
+
+```bash
+popost video music plan --project project --breaks none      # the bed plays straight through the reference's breaks
+popost video music plan --project project --breaks follow    # back to the default: the bed stops where the reference's music does
+```
+
+`--breaks` goes with `--music` or alone on the plan on record; `template fill` again writes or drops the gaps. While
+the plan follows breaks and the music track has fewer `"gaps"` than there are breaks, `check` and `preview` warn.
+
 ### Exceptions: music made by a clip (R4)
 
 ```bash

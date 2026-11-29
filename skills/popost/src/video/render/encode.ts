@@ -30,29 +30,48 @@ const s6 = (v: number): string => String(Math.round(v * 1e6) / 1e6);
 
 interface AudioInput { file: string; chain: string }
 
+type Spans = readonly (readonly [number, number])[];
+/** The block of samples a gain with gaps is evaluated on: 1.3 ms at 48 kHz. */
+const GAP_SAMPLES = 64;
+
+/**
+ * The depth (0..1) of a lowering as an expression of t (seconds of the rendered range; offset: its first frame), the
+ * level going down over `before` frames ahead of a span and coming back over `after` frames behind it; '' when none
+ * of its spans is heard in the range.
+ */
+const depthExpr = (spans: Spans, before: number, after: number, fps: number, offset: number, duration: number): string => {
+  const [down, up] = [before / fps, after / fps];
+  const terms = spans
+    .map(([start, end]) => [(start - offset) / fps, (end - offset) / fps] as const)
+    .filter(([a, b]) => b + up > 0 && a - down < duration)
+    .map(([a, b]) => 'min(clip((t-' + s6(a - down) + ')/' + s6(down) + ',0,1),clip((' + s6(b + up) + '-t)/' + s6(up) + ',0,1))');
+  return terms.length ? terms.reduce((x, y) => 'max(' + x + ',' + y + ')') : '';
+};
+
+/** The lowering in dB of the spans under speech and of those the sound gives way on, as an expression; '' when neither is heard. */
+const loweringExpr = (duck: Duck, under: string, away: string): string => {
+  // Without a span to give way on the expression is the one a sound under speech always had.
+  if (!away) return under ? 'pow(10,-' + s6(duck.db) + '/20*' + under + ')' : '';
+  const sum = [under ? s6(duck.db) + '*' + under : '', s6(duck.away?.db ?? 0) + '*' + away].filter(Boolean).join('+');
+  return 'pow(10,-(' + sum + ')/20)';
+};
+
 /**
  * The envelope of a sound that gives way to speech (timeline/mix.ts) as a volume filter, evaluated for every block of
  * samples: the gain in dB falls linearly from 0 to -db over the ramp before a span, holds through it and comes back
- * over the ramp after it. Times are seconds of the rendered range (offset: its first frame). '' when no span is heard
- * in the range.
+ * over the ramp after it. The gaps of its track (music breaks) multiply it by 1 - their depth: silence through a gap,
+ * linear fades in amplitude before and after it; the gain is then taken every GAP_SAMPLES samples (asetnsamples), as
+ * a fade of a few hundredths of a second taken once per block of a thousand samples would step and click. Times are
+ * seconds of the rendered range (offset: its first frame). '' when no span is heard in the range.
  */
 export const duckFilter = (duck: Duck | undefined, fps: number, offset = 0, duration = Infinity): string => {
   if (!duck) return '';
-  /** The depth (0..1) of one lowering as an expression of t, or '' when none of its spans is heard in the range. */
-  const depthOf = (spans: readonly (readonly [number, number])[], frames: number): string => {
-    const ramp = frames / fps;
-    const terms = spans
-      .map(([start, end]) => [(start - offset) / fps, (end - offset) / fps] as const)
-      .filter(([a, b]) => b + ramp > 0 && a - ramp < duration)
-      .map(([a, b]) => 'min(clip((t-' + s6(a - ramp) + ')/' + s6(ramp) + ',0,1),clip((' + s6(b + ramp) + '-t)/' + s6(ramp) + ',0,1))');
-    return terms.length ? terms.reduce((x, y) => 'max(' + x + ',' + y + ')') : '';
-  };
-  const under = depthOf(duck.spans, duck.ramp), away = duck.away ? depthOf(duck.away.spans, duck.away.ramp) : '';
-  if (!under && !away) return '';
-  // Without a span to give way on the expression is the one a sound under speech always had.
-  if (!away) return ",volume=volume='pow(10,-" + s6(duck.db) + '/20*' + under + ")':eval=frame";
-  const sum = [under ? s6(duck.db) + '*' + under : '', s6(duck.away?.db ?? 0) + '*' + away].filter(Boolean).join('+');
-  return ",volume=volume='pow(10,-(" + sum + ")/20)':eval=frame";
+  const under = depthExpr(duck.spans, duck.ramp, duck.ramp, fps, offset, duration);
+  const away = duck.away ? depthExpr(duck.away.spans, duck.away.ramp, duck.away.ramp, fps, offset, duration) : '';
+  const gaps = duck.gaps ? depthExpr(duck.gaps.spans, duck.gaps.out, duck.gaps.in, fps, offset, duration) : '';
+  const lowering = loweringExpr(duck, under, away);
+  const gain = [lowering, gaps ? '(1-' + gaps + ')' : ''].filter(Boolean).join('*');
+  return gain ? (gaps ? ',asetnsamples=n=' + GAP_SAMPLES + ':p=0' : '') + ",volume=volume='" + gain + "':eval=frame" : '';
 };
 
 /**

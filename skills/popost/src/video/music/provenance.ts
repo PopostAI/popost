@@ -11,6 +11,7 @@ import type { Runtime } from '../../runtime';
 import { error } from '../project/check-common';
 import type { Problem } from '../types';
 import { replicationSoundSource, REFERENCE_SOUND_RECEIPT } from '../replication/audio-provenance';
+import type { MusicBreak } from '../sound/breaks';
 import { isClipMusicBasis, type ClipMusicBasis } from '../sound/modes';
 
 export const MUSIC_PLAN_FILE = 'music-plan.json';
@@ -25,9 +26,11 @@ export interface ClipMusicException { basis: ClipMusicBasis; clip: string; why: 
  * generated track. asked: the user's words when the plan departs from the reading (R5). clipMusic: the recorded
  * exceptions under which clips carry music. unavailable: why a planned bed could not be generated (no account, the
  * generator off): said with the plan and in the notes of materials. silentEnd: the video ends without music on purpose
- * (the words of the reading or of the user): the check that the music lasts to the end is then not made.
+ * (the words of the reading or of the user): the check that the music lasts to the end is then not made. breaks: the
+ * reference's music breaks the bed follows (sound/breaks.ts; seconds of the reference), recorded from the reading with
+ * a bed; breaksOff: the bed plays straight through them (music plan --breaks none).
  */
-export interface MusicPlan { version: 1; music: 'generated' | 'own' | 'none'; style?: string; basis?: string; asked?: string; clipMusic?: ClipMusicException[]; unavailable?: string; silentEnd?: string }
+export interface MusicPlan { version: 1; music: 'generated' | 'own' | 'none'; style?: string; basis?: string; asked?: string; clipMusic?: ClipMusicException[]; unavailable?: string; silentEnd?: string; breaks?: MusicBreak[]; breaksOff?: true }
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
@@ -37,12 +40,38 @@ const exceptionOf = (c: unknown): ClipMusicException[] => {
   return r && isClipMusicBasis(r.basis) && why ? [{ basis: r.basis, clip: text(r.clip) ?? 'all', why }] : [];
 };
 
+const breakOf = (b: unknown): MusicBreak[] => {
+  const r = b as Partial<MusicBreak> | null;
+  const time = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  return r && time(r.from) && time(r.to) && r.to > r.from ? [{ from: r.from, to: r.to, kind: r.kind === 'dip' ? 'dip' : 'silence', depthDb: typeof r.depthDb === 'number' ? r.depthDb : 0 }] : [];
+};
+
+/** The breaks a plan records and whether it turns them off. */
+const breaksPart = (raw: Partial<MusicPlan>): Pick<MusicPlan, 'breaks' | 'breaksOff'> => {
+  if (raw.breaksOff === true) return { breaksOff: true };
+  const breaks = (Array.isArray(raw.breaks) ? raw.breaks : []).flatMap(breakOf);
+  return breaks.length ? { breaks } : {};
+};
+
 export const readMusicPlan = async (rt: Runtime, project: string): Promise<MusicPlan | undefined> => {
   const raw = await rt.fs.readText(rt.path.join(project, MUSIC_PLAN_FILE)).then((t) => JSON.parse(t) as Partial<MusicPlan>, () => undefined);
   if (!raw || !(raw.music === 'generated' || raw.music === 'own' || raw.music === 'none')) return undefined;
   const clipMusic = (Array.isArray(raw.clipMusic) ? raw.clipMusic : []).flatMap(exceptionOf);
   const [style, basis, asked, unavailable, silentEnd] = [text(raw.style), text(raw.basis), text(raw.asked), text(raw.unavailable), text(raw.silentEnd)];
-  return { version: 1, music: raw.music, ...(style ? { style } : {}), ...(basis ? { basis } : {}), ...(asked ? { asked } : {}), ...(clipMusic.length ? { clipMusic } : {}), ...(unavailable ? { unavailable } : {}), ...(silentEnd ? { silentEnd } : {}) };
+  return {
+    version: 1, music: raw.music, ...(style ? { style } : {}), ...(basis ? { basis } : {}), ...(asked ? { asked } : {}), ...(clipMusic.length ? { clipMusic } : {}), ...(unavailable ? { unavailable } : {}), ...(silentEnd ? { silentEnd } : {}),
+    ...(raw.music !== 'none' ? breaksPart(raw) : {}),
+  };
+};
+
+/**
+ * The music breaks a fill gives its bed: the ones the project's music plan records; none when it turns them off or has
+ * no music; the reading's (reading: the template's facts) when no plan records any.
+ */
+export const breaksToFollow = async (rt: Runtime, project: string, reading: readonly MusicBreak[] | undefined): Promise<MusicBreak[]> => {
+  const plan = await readMusicPlan(rt, project);
+  if (plan?.breaksOff || plan?.music === 'none') return [];
+  return plan?.breaks ?? [...(reading ?? [])];
 };
 
 /** The exceptions a project records for music inside its clips. */
