@@ -7,8 +7,8 @@
   "licence": "Apache-2.0",
   "copyright": "Copyright 2026 HeyGen, Inc.",
   "found": 457,
-  "ported": 437,
-  "skipped": 20
+  "ported": 436,
+  "skipped": 21
  },
  "entries": [
   {
@@ -11408,46 +11408,6 @@
    ]
   },
   {
-   "name": "soft-blob-touch",
-   "file": "assets/video/examples/hf/soft-blob-touch.html",
-   "class": "cursor",
-   "about": "A granular soft blob idles with slow internal drift; a scripted touch dot decel-arrives, the blob deforms toward it with an attraction bulge, then recovers with a velocity-preserving spring. No hard edges anywhere.",
-   "seconds": 4,
-   "libraries": [
-    "gsap"
-   ],
-   "params": [
-    "fit",
-    "touch_x",
-    "touch_y",
-    "touch_at",
-    "grain",
-    "accent",
-    "exit"
-   ],
-   "cues": [
-    {
-     "at": 0.55,
-     "cue": "whoosh",
-     "gain": 0.5
-    },
-    {
-     "at": 1.81,
-     "cue": "whoosh",
-     "gain": 0.5
-    }
-   ],
-   "source": "hyperframes:components/soft-blob-touch",
-   "tags": [
-    "motion-primitive",
-    "product-demo",
-    "material",
-    "blob",
-    "touch",
-    "grain"
-   ]
-  },
-  {
    "name": "soft-blur-in",
    "file": "assets/video/examples/hf/soft-blur-in.html",
    "class": "text",
@@ -16165,6 +16125,12 @@
    "name": "shutter-slam",
    "source": "hyperframes:components/shutter-slam",
    "class": "text",
+   "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
+  },
+  {
+   "name": "soft-blob-touch",
+   "source": "hyperframes:components/soft-blob-touch",
+   "class": "cursor",
    "reason": "a frame is not the same picture when it is drawn again after other frames: it does not follow from its time alone"
   },
   {
