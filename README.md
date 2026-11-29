@@ -31,9 +31,9 @@ The stylish grandmother becomes a boldly dressed grandfather. The calm lead and 
 **13,943,561 source video plays** · 10.04s
 
 <!-- video-case:08 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">Reference: stylish grandmother</th><th width="50%">Popost: boldly dressed grandfather</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="1000" alt="Reference: stylish grandmother"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="1000" alt="Popost: boldly dressed grandfather"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="320" alt="Reference: stylish grandmother"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="320" alt="Popost: boldly dressed grandfather"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the stylish grandmother with a boldly dressed white grandfather, calmly adjusting his outfit and handbag as two people behind him stare.
@@ -157,9 +157,9 @@ The commerce example is above; here are six more formats. Every pair includes th
 **165,830 source X post views** · 43.60s
 
 <!-- video-case:14 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">Reference: vertical kinetic type</th><th width="50%">Popost: “Just five minutes”</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" width="1000" alt="Reference: vertical kinetic type"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" width="1000" alt="Popost: “Just five minutes”"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" width="320" alt="Reference: vertical kinetic type"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" width="320" alt="Popost: “Just five minutes”"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the copy to “Just five minutes”: five minutes become five hours, the clock turns into dark circles, and the last line is “I’ll go to bed early tomorrow.” Text in English.
@@ -173,9 +173,9 @@ The commerce example is above; here are six more formats. Every pair includes th
 **31,648 source X post views** · 17.80s
 
 <!-- video-case:17 -->
-<table width="100%">
+<table align="center" width="67%">
 <tr><th width="50%">Reference: AI double introduction</th><th width="50%">Popost: male fitness coach</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" width="1000" alt="Reference: AI double introduction"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" width="1000" alt="Popost: male fitness coach"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" width="320" alt="Reference: AI double introduction"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" width="320" alt="Popost: male fitness coach"></a></td></tr>
 </table>
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the woman with an American male fitness coach: “My face. My voice. But the me telling you to get up is still in bed.”
