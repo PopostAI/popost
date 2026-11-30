@@ -123,16 +123,19 @@ popost video doctor
 
 Put the actual source at `reference.mp4` (`cp` a supplied local file, or download a readable video file URL) before
 quoting speech analysis. Before the first paid call, give the project its task title (free). Inspect the account only when using Popost services;
-quote hosted reference transcription when the reference reading needs it:
+price the reading of the reference (the hosted transcription and sound analysis) when it needs them:
 
 ```bash
 popost usage --dir project --title "<a few words naming this video for the user: the product and the platform>"
 popost account                                         # selected Popost account and balance, when needed
-popost video transcript reference.mp4 --quote          # when hosted speech analysis is needed; quote is free
+popost video describe reference.mp4 --out ref --project project   # free: prints the price of the whole reading, exit code 3
 ```
 
 The first line names the video's line on the account page, in the user's language (for example "Coffee grinder
-for TikTok"); run it once, before the first paid command (it is free and creates `project/`). Any paid transcription
+for TikTok"); run it once, before the first paid command (it is free and creates `project/`). `describe` without
+`--confirm` charges nothing and prints `confirm.credits` with one item per paid part (the transcription and the sound
+analysis); that total is the `--max-credits` step 1 needs. (`transcript --quote` prices the transcription alone, so
+it is less than what `describe` asks for.) Any paid transcription
 must be covered before it runs: apply the existing analysis/commission authorization, or explain its quote and obtain
 an initial analysis authorization. Do not require a separate yes when already covered. Propose no voice-over yet:
 whether the video has one, and whether its people speak, is decided by
