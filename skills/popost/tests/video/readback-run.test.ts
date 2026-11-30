@@ -146,21 +146,29 @@ describe.skipIf(!ok)('readback on a render', () => {
     expect(first.lines[0]).toBe('readback: the text reader reads 2 frames of 2.0 s and the transcriber hears the sound, one after the other (CPU budget 1); expect about 10 s (up to twice that on a slower machine).');
     expect(first.r.text.cues.map((c) => [c.text, c.start, c.end])).toEqual([['第一句', 0, 60]]);
     expect(first.r.transcript?.words.map((w) => w.text)).toEqual(['第一句']);
-    expect(first.r.took).toMatchObject({ frames: 2, step: 8, transcriptReused: false, expected: 10 });
+    expect(first.r.took).toMatchObject({ frames: 2, step: 8, textReused: 0, transcriptReused: false, expected: 10 });
     expect(tools.heard()).toBe(1);
 
-    // The same sound again (a render after a scene was fixed): the kept transcript, the same answer.
+    // The same sound and frames again (a render after a fix elsewhere): the kept transcript and lines, the same answer.
     const again = await run('4', 'a.mp4', tools);
     expect(again.lines[0]).toContain(', side by side;');
-    expect(again.r.took.transcriptReused).toBe(true);
+    expect(again.lines).toContain('readback: 2 of 2 frames are the same as at the last readback: their text is taken from it, and the reader reads 0.');
+    expect(again.r.took).toMatchObject({ textReused: 2, transcriptReused: true });
     expect(again.r.transcript).toEqual(first.r.transcript);
+    expect(again.r.text).toEqual(first.r.text);
     expect(tools.heard()).toBe(1);
-    expect(tools.read).toHaveLength(2);
+    expect(tools.read).toHaveLength(1);
+
+    // A kept transcript that is not JSON (a write cut short) is heard again, not a crash.
+    await rt.fs.writeFile(rt.path.join(rt.dir, 'project', TRANSCRIPT_CACHE), '{ "format": ');
+    const broken = await run('4', 'a.mp4', tools);
+    expect(broken.r.took.transcriptReused).toBe(false);
+    expect(tools.heard()).toBe(2);
 
     // Other sound: heard again, and kept in its place.
     const other = await run('4', 'b.mp4', tools);
     expect(other.r.took.transcriptReused).toBe(false);
-    expect(tools.heard()).toBe(2);
+    expect(tools.heard()).toBe(3);
     const kept = JSON.parse(await rt.fs.readText(rt.path.join(rt.dir, 'project', TRANSCRIPT_CACHE))) as { format: string; key: string };
     expect(kept.format).toBe('popost-video-readback-transcript');
     expect(kept.key).toMatch(/^[0-9a-f]{64}$/);

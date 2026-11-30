@@ -50,7 +50,7 @@ keep their previous behavior; an approved repair uses a separate project and doe
   each has `level` (`error` stops you, `warning` does not), `at` (where), `message` and `fix`. Do what `fix`
   says and run the same command again.
 - Read only the files this page names. Never open `measure.json`, `text.json`, `transcript.json`,
-  `reference.measure.json`, `slots.json`, `*.words.json` or `.cache/`: they are data for the programs.
+  `reference.measure.json`, `slots.json`, `*.words.json`, `readback.*.json` or `.cache/`: they are data for the programs.
 - Open pictures one at a time: each one stays in your context. The measured reference clock, the source contract,
   capture plan and final compiled target map own their respective times. Keep reference, target and footage FPS
   explicit; never guess cumulative scene offsets. Never invent numbers, quotes, names or results that the user or a
@@ -740,8 +740,8 @@ fewer words. It also warns for each shot whose captions do not stand out from wh
 (`captionContrast`: white letters on a light page, dark ones over the page's own text): put them on a plate,
 outline them, change their colour, or move the band to a calm part of the frame. It reads every caption and every
 shot twice, at most two frames a second, and its first line says how long that takes (a second line when the frames
-hold much more text than captions). It keeps the transcript beside the project, so a readback after a fix that left
-the sound alone does not listen again.
+hold much more text than captions). It keeps the transcript and the text it read beside the project, so a readback after
+a fix that left the sound alone does not listen again, and reads only the frames the fix changed.
 
 With effects, run the `look` command `sfx place` printed, on the render, and open its frames (`review/sfx/`): where each
 effect meets its picture something moves or lands, or the effect goes (a sound ahead of its picture is worse than one a
