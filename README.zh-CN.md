@@ -1,12 +1,14 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h1 align="center">复刻任何爆款社媒内容</h1>
+<h1 align="center">逆向一切社媒爆款</h1>
 
-<p align="center">在你的 <strong>AI Agent</strong> 里<br><strong>用社媒链接生成同款百万爆款</strong></p>
+<p align="center">支持复刻视频和图文类型</p>
 
-<p align="center">刷到喜欢的内容，发链接，说改法，一键做出同款百万爆款</p>
+<p align="center">支持 Instagram（ins）、TikTok、YouTube、X、小红书、抖音等平台链接</p>
 
-<p align="center">Instagram（ins） · YouTube · TikTok · X · 小红书 · 抖音</p>
+<p align="center">粘贴链接，一键做<strong>同款百万爆款</strong></p>
+
+<p align="center"><strong>Higgsfield、Canva 与剪映的开源最佳平替</strong><br>200+ 爆款模板开箱即用</p>
 
 <p align="center"><sub><a href="#quick-start">安装 Skill</a> &nbsp;·&nbsp; <a href="#video-examples">看视频复刻</a> &nbsp;·&nbsp; <a href="#carousel-examples">看图文复刻</a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a> &nbsp;·&nbsp; <a href="./README.md">English</a></sub></p>
 
@@ -14,9 +16,8 @@
   <a href="https://github.com/PopostAI/popost/stargazers"><img src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Star%20Popost" alt="GitHub Stars" height="18"></a>
   <a href="https://www.npmjs.com/package/popost"><img src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm" alt="npm version" height="18"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js ^20.19 or >=22.12" height="18"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9" height="18"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-with%20conditions-e3b341?style=flat-square" alt="License with additional conditions" height="18"></a><br>
-  <a href="./skills/popost/templates/community/"><img src="https://img.shields.io/badge/carousel%20templates-199-ef476f?style=flat-square" alt="199 carousel templates" height="18"></a>
+  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9" height="18"></a><br>
+  <a href="./skills/popost/templates/"><img src="https://img.shields.io/badge/templates-200%2B-ef476f?style=flat-square" alt="200+ templates" height="18"></a>
   <a href="./skills/popost/references/post-bundle.md"><img src="https://img.shields.io/badge/link%20platforms-6-6d5bd0?style=flat-square" alt="Six supported social link platforms" height="18"></a>
   <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" height="18"></a>
   <a href="https://popost.ai"><img src="https://img.shields.io/badge/website-popost.ai-1f2328?style=flat-square" alt="Popost website" height="18"></a>
@@ -40,13 +41,15 @@
 
 [原帖与作者](https://www.tiktok.com/@grannyspills/video/7701040240282111245) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4)
 
-<h2 align="center">复刻任何爆款社媒内容，<br><strong>用社媒链接生成同款百万爆款</strong></h2>
+<h2 align="center">逆向一切社媒爆款<br>视频、图文都能复刻，粘贴链接，一键做<strong>同款百万爆款</strong></h2>
 
 <p align="center"><a href="#quick-start">安装 Popost 开始复刻</a> · <a href="https://github.com/PopostAI/popost">⭐ Star 收藏，下次直接找到这个 Skill</a></p>
 
-## 视频、图文、灵感，都在你熟悉的 Agent 里
+## 把爆款图文、视频创作，统统搬进你的 Agent
 
-Popost 是社媒内容复刻与创作 Skill。把参考链接、你的主题和素材交给 Agent，让它完成参考分析与制作，交付成品和可继续修改的工程。
+Popost 是社媒内容复刻与创作 Skill，支持包括 **Codex、Claude Code（CC）、DSH、WorkBuddy 在内的 20+ AI Agent**。直接在原来的对话里提出需求，把参考链接、主题和素材交给 Agent，让它完成参考分析与制作，交付成品和可继续修改的工程。
+
+**在对话里创作，也能直接打开编辑器修改。** 视频和图文都有编辑器：继续告诉 Agent 要改哪里，或自己调整文字、图层与时间线，让社媒内容创作像写文档一样简单。
 
 <table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>视频做同款</sub></strong><br><sub>换主角、商品或主题，参考原片的画风、结构、节奏与动效。</sub></td><td width="34%" valign="top"><strong><sub>图文做同款</sub></strong><br><sub>换成自己的文案与素材，文字、图片和版式还能继续修改。</sub></td><td width="33%" valign="top"><strong><sub>灵感随手存</sub></strong><br><sub>把六个平台的帖子链接收进「我的灵感」，下次接着创作。</sub></td></tr></table>
 
@@ -76,7 +79,7 @@ Popost 是社媒内容复刻与创作 Skill。把参考链接、你的主题和�
 
 ## 安装一次，下次发链接就能开始
 
-把下面这句话发给 Codex、Claude Code 等支持 Skill 的 Agent：
+把下面这句话发给 Codex、Claude Code（CC）、DSH、WorkBuddy 等支持 Skill 与命令行工具的 Agent：
 
 <!-- install:start -->
 ```text
@@ -99,12 +102,12 @@ XXX
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：<br>
 > 把时髦奶奶换成穿搭大胆的外国白人爷爷，身后两个人都看呆了。
 
-用自己的商品做同款时，把商品图一起发给 Agent。没有链接，也可以上传本地参考视频、图片或截图；没有参考，就从创作需求或 [近 200 套图文模板](./skills/popost/templates/community/) 开始。
+用自己的商品做同款时，把商品图一起发给 Agent。没有链接，也可以上传本地参考视频、图片或截图；没有参考，就从创作需求或 [200+ 爆款模板](#templates) 开始。
 
 <details>
 <summary>运行环境与其他 Agent 的安装方式</summary>
 
-需要 Node.js <code>^20.19.0 || >=22.12.0</code>。视频制作还需要 FFmpeg 与 Chrome/Chromium，Agent 会先检查环境。其他支持 Skill 的 Agent 可用 <code>popost install --dir &lt;skills 目录&gt;</code> 指定安装位置。
+需要 Node.js <code>^20.19.0 || >=22.12.0</code>。视频制作还需要 FFmpeg 与 Chrome/Chromium，Agent 会先检查环境。安装命令会自动识别 Codex 和 Claude Code；DSH、WorkBuddy 等其他支持 Skill 的 Agent 可用 <code>popost install --dir &lt;skills 目录&gt;</code> 指定安装位置。
 
 完整流程见 [Skill 说明](./skills/popost/SKILL.md)，也可以直接使用 [popost.ai 网页版](https://popost.ai)。
 
@@ -244,13 +247,17 @@ XXX
 
 [查看原帖](https://www.instagram.com/p/DcgaornE46r/) · [下载完整 11 页 WebP](https://static.popost.ai/readme/four-cases-20261120/travel/images-0a9c251267bc.webp.zip) · [下载可编辑工程](https://static.popost.ai/readme/four-cases-20261120/travel/project-4cbb25213817.popost.zip) · [观看画布编辑 MP4](https://static.popost.ai/readme/four-cases-20261120/travel/edit-10s-02e8a7400242.mp4)
 
-## 图文想改？直接编辑，不用二次生成
+## Post to code：像写文档一样创作社媒内容
+
+**图片、视频生成后，修改不必从头重新生成。** Popost 同时交付成品和可编辑工程，图文有画布编辑器，视频有 Studio。继续在原来的对话里说改法，或直接操作编辑器，修改独立文字、图层、排版、字幕与时间线。
+
+### 图文想改？直接编辑，不用二次生成
 
 **图文进入画布。** 改字、换图、换字体与颜色，移动图层、调整页序，再导出成品。
 
 <p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/carousel-edit-22a9b0a16abd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/carousel-edit-20d028fd07de.gif" width="850" alt="实际画布编辑：对照参考，继续修改手链故事的标题"></a><br><sub>真实图文画布录屏：参考与新作并排，继续修改标题。</sub></p>
 
-## 视频持续编辑，像改文档一样改视频
+### 视频持续编辑，像改文档一样改视频
 
 在 Studio 中，你可以查看视频代码，修改元素、图片、文字。也可以继续告诉 Agent 要改哪里；除了导出 MP4，还支持导入剪映 / CapCut 继续剪辑。
 
@@ -266,11 +273,11 @@ XXX
 
 <a id="templates"></a>
 
-## 没有参考？从近 200 套图文模板开始
+## 200+ 爆款模板，开箱即用
 
-选一套适合主题的模板，告诉 Agent 你的产品和内容。TikTok 电商、Instagram 轮播、杂志与极简版式都能找到具体起点。
+没有参考链接，也能从模板开始。模板库包含 199 套社媒图文创作配方和通用排版模板，合计 200+ 套。TikTok 电商、Instagram 轮播、杂志与极简版式都能找到具体起点；选一套适合主题的模板，告诉 Agent 你的产品和内容，就能继续创作与编辑。
 
-[浏览模板库](./skills/popost/templates/community/) · [查看全部模板目录](./skills/popost/templates/community/README.md)
+[浏览模板库](./skills/popost/templates/) · [查看社媒图文模板目录](./skills/popost/templates/community/README.md)
 
 ## 开始前，你可能想问
 
@@ -280,7 +287,7 @@ XXX
 
 **支持哪些 Agent？**
 
-Codex、Claude Code、WorkBuddy、DeepSeek、豆包工作等 10+ AI Agent。继续使用你熟悉的对话和素材，不需要为这次创作切换 Agent。
+支持包括 Codex、Claude Code（CC）、DSH、WorkBuddy 在内的 20+ AI Agent。Agent 需要能够读取 Skill、运行命令行工具；Codex 和 Claude Code 可自动识别安装，其他 Agent 使用 <code>popost install --dir &lt;skills 目录&gt;</code>。继续使用你熟悉的对话和素材即可。
 
 **六个平台的链接都支持吗？**
 
@@ -316,6 +323,6 @@ npm run build
 npm run build:skill
 ```
 
-源码采用 [含附加条件的许可证](./LICENSE)。开发与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)，展示素材来源见 [案例署名](./docs/readme-showcase-credits.md)。
+源码采用 [Apache 2.0 + 附加条款](./LICENSE)，具体使用条件以 LICENSE 为准。开发与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)，展示素材来源见 [案例署名](./docs/readme-showcase-credits.md)。
 
 </details>
