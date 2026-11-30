@@ -50,7 +50,7 @@ keep their previous behavior; an approved repair uses a separate project and doe
   each has `level` (`error` stops you, `warning` does not), `at` (where), `message` and `fix`. Do what `fix`
   says and run the same command again.
 - Read only the files this page names. Never open `measure.json`, `text.json`, `transcript.json`,
-  `reference.measure.json`, `slots.json`, `*.words.json` or `.cache/`: they are data for the programs.
+  `reference.measure.json`, `slots.json`, `*.words.json`, `readback.*.json` or `.cache/`: they are data for the programs.
 - Open pictures one at a time: each one stays in your context. The measured reference clock, the source contract,
   capture plan and final compiled target map own their respective times. Keep reference, target and footage FPS
   explicit; never guess cumulative scene offsets. Never invent numbers, quotes, names or results that the user or a
@@ -69,12 +69,20 @@ Keep one working directory and the same project throughout a commission. Measure
 them even when a filename and timestamp stay the same. An unreadable or invalid cache is recomputed. Set
 `POPOST_VIDEO_CACHE=off` to diagnose a cold run; do not delete accepted projects or media to make a benchmark cold.
 The cache contains measurements, not a quality verdict. Every changed final render still needs its own review.
+Lines spoken by popost.ai are kept the same way under `.popost/video-cache/voice/`, by voice, words and speed: a line
+asked for again is taken from there, priced at nothing and not sent (`POPOST_VIDEO_CACHE=off` turns this off too).
+A whole `render` keeps each shot it encoded in the project's `.cache/render-chunks/`, keyed by everything the shot
+shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
+video again: only the shots the fix touched are drawn, the others are copied, and `chunks` in the answer says how
+many were reused. A scene may load any file of `assets/`, so changing one re-draws the shots with scenes. The result
+is the same picture as a full redraw; `--no-reuse` (or `POPOST_VIDEO_CACHE=off`) draws everything again.
 
 Visually confirmed caption roles remain authoritative when a template later checks them against speech. Page text
 that a reading excluded cannot become a subtitle again merely because the narrator mentions similar words. Keep
 the confirmed reading instead of repairing the same extra caption or voice fragment in every fill.
 
-Request all moments needed from one video in a single `look --at` call. Review pictures are extracted together at
+Request all moments needed from one video in a single `look --at` call, and all frames of a project in a single
+`frame --frames` call (one browser session; never one `frame` command a frame, nor a loop of them). Review pictures are extracted together at
 the exact requested source frames, including explicit original/remake pairs; batching does not reduce their number
 or resolution. Reuse the described reference and its pictures instead of calling `describe` again after a scene edit.
 
@@ -123,16 +131,19 @@ popost video doctor
 
 Put the actual source at `reference.mp4` (`cp` a supplied local file, or download a readable video file URL) before
 quoting speech analysis. Before the first paid call, give the project its task title (free). Inspect the account only when using Popost services;
-quote hosted reference transcription when the reference reading needs it:
+price the reading of the reference (the hosted transcription and sound analysis) when it needs them:
 
 ```bash
 popost usage --dir project --title "<a few words naming this video for the user: the product and the platform>"
 popost account                                         # selected Popost account and balance, when needed
-popost video transcript reference.mp4 --quote          # when hosted speech analysis is needed; quote is free
+popost video describe reference.mp4 --out ref --project project   # free: prints the price of the whole reading, exit code 3
 ```
 
 The first line names the video's line on the account page, in the user's language (for example "Coffee grinder
-for TikTok"); run it once, before the first paid command (it is free and creates `project/`). Any paid transcription
+for TikTok"); run it once, before the first paid command (it is free and creates `project/`). `describe` without
+`--confirm` charges nothing and prints `confirm.credits` with one item per paid part (the transcription and the sound
+analysis); that total is the `--max-credits` step 1 needs. (`transcript --quote` prices the transcription alone, so
+it is less than what `describe` asks for.) Any paid transcription
 must be covered before it runs: apply the existing analysis/commission authorization, or explain its quote and obtain
 an initial analysis authorization. Do not require a separate yes when already covered. Propose no voice-over yet:
 whether the video has one, and whether its people speak, is decided by
@@ -289,7 +300,9 @@ platform's or the author's), the speech kind is confirmed, and the user agreed a
 
 Before saving a new replication template, run `popost video replication init ref --reference reference.mp4`,
 complete `replication.json` from the actual source video/audio, and run
-`popost video replication check ref --reference reference.mp4`. Include short in-shot events as well as cuts:
+`popost video replication check ref --reference reference.mp4`. Put every piece of evidence in with
+`popost video replication evidence ref --file <the frame, sheet or reading you looked at> --detail "<what it shows>" --add <place>`
+(it copies a file from outside, hashes it and prints what is still missing); never write a path or a SHA-256 by hand. Include short in-shot events as well as cuts:
 typing, cursor/marks, masked rolling digits, actor visibility, camera/focus moves and prop causality. Uncertain
 speech/style or an unreviewed empty inventory stops paid production. A song does not become a narrator because ASR
 recognized its lyrics. The complete contract and its local evidence are carried into the template and filled project.
@@ -638,14 +651,19 @@ Done when: `scene check` prints `"ok": true` with no warning about a scene, and 
 ```bash
 popost video template fill template --fill fill.json --out project --speak --keep-length --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>
 popost video sfx place project
-popost video check project --layout
-popost video scene check project
+popost video preflight project
 popost video template check template --fill fill.json --assets project --pace <budgets.pace> --fit-tempo 1.12
 ```
 
+`preflight` is `check --layout` and `scene check` in one call and, for a strict replication, what `replication check
+--artifact` finds before there is a video (the contract, `replication.plan.json` against the compiled timeline,
+`replication.audio.json`): it prints every problem at once, so correct them all and run it once more. Run it again
+after every change and before every render.
+
 `--speak` speaks every caption line of a narration beat into `project/assets/voice.m4a` (a line a person says on
-camera is left to its clip; every time it runs; it takes minutes; a line already spoken in the same words is not
-paid again) and
+camera is left to its clip; with popost.ai four lines at a time; a line already spoken in the same words, voice and
+speed is taken from this machine, neither sent nor paid again, so running it again after a change of `--fit-tempo`
+or of a few lines costs only the changed lines and takes seconds) and
 re-flows each beat to its spoken line; `--keep-length` keeps each beat at least as long as in the reference, so the
 cuts keep its rhythm; `--fit-tempo 1.12` speeds a line that would run over its beat up as far as it needs, at most
 12% (hardly heard; the pitch stays), and only the rest makes the beat longer. Its `notes` say which lines were sped
@@ -666,6 +684,12 @@ prints each effect (`effects`: where it meets its picture, its cue and sound) an
 it with `--density low`. `video check` holds every effect to the voice: lower or drop the one a warning names. A single
 effect you delete or change by hand in `video.json` stays only until the next fill.
 
+Before the render, look at the composed video where a render most often needs another round, in one call: the first
+frame of each caption line, the resolved state of each required event (what a cursor or a highlight points at, a
+reveal at its end), the frames either side of each transition and the last frame:
+`popost video frame project --frames <f1,f2,...> --out project/check-frames` (seconds; a render takes minutes).
+Correct what they show, then render.
+
 Done when: all five print `"ok": true`, with no warning about the size of the captions or about an effect.
 
 ## 7. Render, compare, deliver
@@ -674,8 +698,12 @@ For a new replication, rendering reports `artifactReady: true`, `requirementsMet
 reviewed. Numeric similarity and a successful `compare` are measurements, not a fidelity pass. Follow
 [strict replication review](video-replication.md): inspect the opening, active motion and resolved state of every
 required event, not only 25/50/75% scene samples. Check real pair identity/stage, style/performer archetype, all
-audible roles and duration. Keep `replication.plan.json` mapped to the compiled project, write the evidence review,
-then run `popost video replication check project --reference reference.mp4 --artifact final.mp4`.
+audible roles and duration. Keep `replication.plan.json` mapped to the compiled project. Then
+`popost video replication review project --artifact final.mp4` binds the review to this very file and writes sheets of
+the frames each finding needs (every event's lead-in, middle and resolved frame from the plan); open them, listen to
+the video, give the verdicts with `replication review project --artifact final.mp4 --passed <names> --failed <names>`,
+and run `popost video replication check project --reference reference.mp4 --artifact final.mp4`. After a new render
+run `replication review` again: it binds the new file and sets every finding back to pending.
 Only `qualityStatus: "accepted"` establishes a completed strict replication. Missing or failed requirements remain
 pending/failed even when the file renders. An upstream failure is a checkpoint, not permission to substitute a
 simpler visual medium. Ordinary comparison warnings still guide iteration; they are not all made fatal globally.
@@ -727,8 +755,8 @@ fewer words. It also warns for each shot whose captions do not stand out from wh
 (`captionContrast`: white letters on a light page, dark ones over the page's own text): put them on a plate,
 outline them, change their colour, or move the band to a calm part of the frame. It reads every caption and every
 shot twice, at most two frames a second, and its first line says how long that takes (a second line when the frames
-hold much more text than captions). It keeps the transcript beside the project, so a readback after a fix that left
-the sound alone does not listen again.
+hold much more text than captions). It keeps the transcript and the text it read beside the project, so a readback after
+a fix that left the sound alone does not listen again, and reads only the frames the fix changed.
 
 With effects, run the `look` command `sfx place` printed, on the render, and open its frames (`review/sfx/`): where each
 effect meets its picture something moves or lands, or the effect goes (a sound ahead of its picture is worse than one a

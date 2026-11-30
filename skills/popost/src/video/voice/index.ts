@@ -8,15 +8,17 @@
  * skills/popost/tools/video/tts-sherpa-kokoro is one such command for the development loop.
  */
 import type { Runtime } from '../../runtime';
-import { toolCommand, withTempDir } from '../host';
 import { runFfmpeg, runFfmpegOk } from '../media/ffmpeg';
 import { runTool } from '../tool';
 import { NOTHING, type Wallet } from '../wallet';
-import { hasHostedVoice, hostedSpeaker } from './hosted';
+import { mapLimit, toolCommand, withTempDir } from '../host';
+import { hasHostedVoice, hostedSpeaker, VOICE_JOBS } from './hosted';
 
 export interface Speaker {
   /** Speaks text into a WAV file at out. voice and speed are passed on as given. */
   speak(text: string, out: string, opts?: { voice?: string; speed?: number }): Promise<void>;
+  /** True when lines in `voice` are spoken elsewhere (popost.ai): speakLines then speaks several at once. */
+  remote?(voice?: string): boolean;
 }
 
 const VARIABLE = 'POPOST_TTS_CMD';
@@ -34,6 +36,7 @@ export const commandSpeaker = (rt: Runtime, wallet: Wallet = NOTHING()): Speaker
   if (!custom && !hasHostedVoice(rt)) return undefined;
   const hosted = hostedSpeaker(rt, wallet);
   return {
+    remote: (voice) => !custom || Boolean(voice?.startsWith('popost:')),
     speak: (text, out, opts = {}) => !custom || opts.voice?.startsWith('popost:') ? hosted.speak(text, out, opts) :
       withTempDir(rt, 'popost-video-tts-', async (dir) => {
         const file = rt.path.join(dir, 'text.txt');
@@ -81,22 +84,24 @@ const wordsBeside = async (rt: Runtime, clip: string): Promise<SpokenTime[] | un
 /** Silence at the start and at the end of a clip is cut off, so that a line starts on its first sound. */
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-45dB:detection=peak,areverse,silenceremove=start_periods=1:start_threshold=-45dB:detection=peak,areverse';
 
-/** Speaks every non-empty line into dir/line-NN.wav (48 kHz mono, trimmed) and measures it. */
+/**
+ * Speaks every non-empty line into dir/line-NN.wav (48 kHz mono, trimmed) and measures it. popost.ai speaks VOICE_JOBS
+ * lines at once (Speaker.remote); a speaker on this machine one at a time. The lines come back in their order.
+ */
 export const speakLines = async (rt: Runtime, o: { lines: string[]; dir: string; speaker: Speaker; fps: number; voice?: string; speed?: number }): Promise<VoiceLine[]> => {
   await rt.fs.mkdir(o.dir);
-  const out: VoiceLine[] = [];
-  for (const [i, raw] of o.lines.entries()) {
+  const jobs = o.speaker.remote?.(o.voice) ? VOICE_JOBS : 1;
+  return mapLimit(o.lines, jobs, async (raw, i): Promise<VoiceLine> => {
     const text = raw.trim();
-    if (!text) { out.push({ text, frames: 0 }); continue; }
+    if (!text) return { text, frames: 0 };
     const rawFile = rt.path.join(o.dir, 'raw-' + String(i + 1).padStart(2, '0') + '.wav');
     const file = rt.path.join(o.dir, 'line-' + String(i + 1).padStart(2, '0') + '.wav');
     await o.speaker.speak(text, rawFile, { ...(o.voice ? { voice: o.voice } : {}), ...(o.speed ? { speed: o.speed } : {}) });
     const words = await wordsBeside(rt, rawFile);
     await runFfmpegOk(rt, ['-y', '-i', rawFile, '-af', TRIM, '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', file]);
     await rt.fs.rm(rawFile);
-    out.push({ text, file, frames: Math.max(1, Math.ceil((await audioSeconds(rt, file)) * o.fps)), ...(words ? { words } : {}) });
-  }
-  return out;
+    return { text, file, frames: Math.max(1, Math.ceil((await audioSeconds(rt, file)) * o.fps)), ...(words ? { words } : {}) };
+  });
 };
 
 /** Lays the clips on one track: clip i starts at frame starts[i]. Writes AAC (or WAV, by the extension of out). */

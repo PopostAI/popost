@@ -3,10 +3,12 @@ import { sha256 } from '../../core/util';
 import { PopostClient } from '../../providers/api';
 import { isRecord } from '../../providers/base';
 import { AmbiguousSubmitError, PopostApiError } from '../../providers/errors';
+import { mapLimit } from '../host';
 import { operationKeyOf, speechAnswerOf, type SpeechAnswer } from '../hosted-api';
 import { downloadPaid } from '../paid-download';
 import { sendIdempotent } from '../submit-retry';
 import type { PriceItem, Wallet } from '../wallet';
+import { keepLine, keptLine, type KeptLine } from './cache';
 import type { Speaker } from './index';
 
 const clip = (text: string): string => (text.length > 40 ? text.slice(0, 39) + '…' : text);
@@ -66,36 +68,88 @@ const speak = (rt: Runtime, body: Record<string, unknown>): Promise<SpeechAnswer
       throw new AmbiguousSubmitError('popost.ai answered without the recording, so whether it spoke the line is unknown. ' + SPEECH_HINT);
     }
   }, { stillWorking: busy });
+/** How many lines popost.ai speaks for one command at once (and how many it prices at once); the order is kept. */
+export const VOICE_JOBS = 4;
+/** The line's words and its receipt beside out, the words removed when there are none (a clip never keeps another's). */
+const writeLine = async (rt: Runtime, out: string, voice: HostedVoice, text: string, line: KeptLine): Promise<void> => {
+  if (line.words?.length) await rt.fs.writeFile(out + '.words.json', JSON.stringify({ words: line.words }, null, 1) + '\n');
+  else await rt.fs.rm(out + '.words.json');
+  await rt.fs.writeFile(out + '.voice.json', JSON.stringify({ version: 1, voiceId: voice.id, text, operationKey: line.operationKey, audioSha256: sha256(line.audio), tool: 'popost-hosted-voice' }, null, 2));
+};
+/** One line spoken by the platform, paid within `wallet` (reserved first: lines run side by side), and kept (cache.ts). */
+const speakFresh = async (rt: Runtime, voice: HostedVoice, text: string, out: string, wallet: Wallet, speed: number, operationPath: string): Promise<number> => {
+  const credits = await quoteHostedVoice(rt, voice.id, text);
+  wallet.reserve(credits, 'Speaking "' + clip(text) + '" with popost.ai');
+  let charged = 0;
+  try {
+    const operationKey = hostedOperationKey(voice.id, text, speed, operationPath);
+    const result = await speak(rt, { voiceId: voice.id, text, operationKey, maxCredits: credits, speed });
+    charged = result.chargedCredits;
+    await downloadVoiceAudio(rt, result.audioUrl, out, LINE_AGAIN);
+    const line: KeptLine = { audio: await rt.fs.readFile(out), operationKey, ...(result.words.length ? { words: result.words.map(({ text: t, start, end }) => ({ text: t, start, end })) } : {}) };
+    await writeLine(rt, out, voice, text, line);
+    await keepLine(rt, voice.id, text, speed, line);
+    return charged;
+  } finally {
+    wallet.settle(credits, charged);
+  }
+};
+/** Lines being spoken in this process, by voice, text and speed: the same line asked twice at once is spoken once. */
+const speaking = new WeakMap<Runtime, Map<string, Promise<number>>>();
 /**
  * Speaks text into the WAV at out and returns the credits charged. The platform's word times go beside it, as
  * <out>.words.json { "words": [{ "text", "start", "end" }] } in seconds from the start of the WAV (speakLines reads
- * them); an answer without them removes an older file there, so a clip never keeps the words of another.
+ * them); an answer without them removes an older file there, so a clip never keeps the words of another. A line this
+ * machine already has in the same voice and speed (cache.ts) is written from there: nothing sent, nothing charged.
  */
-export const hostedSpeech = async (rt: Runtime, voice: HostedVoice, text: string, out: string, wallet: Wallet, speed = 1, operationPath = out) => {
-  const credits = await quoteHostedVoice(rt, voice.id, text);
-  wallet.check(credits, 'Speaking "' + clip(text) + '" with popost.ai');
-  const operationKey = hostedOperationKey(voice.id, text, speed, operationPath);
-  const result = await speak(rt, { voiceId: voice.id, text, operationKey, maxCredits: credits, speed });
-  await downloadVoiceAudio(rt, result.audioUrl, out, LINE_AGAIN);
-  const words = result.words.map(({ text: t, start, end }) => ({ text: t, start, end }));
-  if (words.length) await rt.fs.writeFile(out + '.words.json', JSON.stringify({ words }, null, 1) + '\n');
-  else await rt.fs.rm(out + '.words.json');
-  await rt.fs.writeFile(out + '.voice.json', JSON.stringify({ version: 1, voiceId: voice.id, text, operationKey, audioSha256: sha256(await rt.fs.readFile(out)), tool: 'popost-hosted-voice' }, null, 2));
-  wallet.pay(result.chargedCredits);
-  return result.chargedCredits;
+export const hostedSpeech = async (rt: Runtime, voice: HostedVoice, text: string, out: string, wallet: Wallet, speed = 1, operationPath = out): Promise<number> => {
+  const key = JSON.stringify([voice.id, text, speed]);
+  let running = speaking.get(rt);
+  if (!running) { running = new Map(); speaking.set(rt, running); }
+  // Chained behind the same line in flight (set before any await), which then finds it kept.
+  const before = running.get(key) ?? Promise.resolve(0);
+  const work = before.catch(() => 0).then(async () => {
+    const kept = await keptLine(rt, voice.id, text, speed);
+    if (!kept) return speakFresh(rt, voice, text, out, wallet, speed, operationPath);
+    await rt.fs.writeFile(out, kept.audio);
+    await writeLine(rt, out, voice, text, kept);
+    return 0;
+  });
+  running.set(key, work);
+  try {
+    return await work;
+  } finally {
+    if (running.get(key) === work) running.delete(key);
+  }
 };
-/** popost.ai's speaker: every line is quoted and paid within `wallet` (wallet.ts). */
-export const hostedSpeaker = (rt: Runtime, wallet: Wallet): Speaker => ({
-  speak: async (text, out, options = {}) => {
-    await hostedSpeech(rt, await selectHostedVoice(rt, options.voice), text, out, wallet, options.speed ?? 1);
-  },
-});
-/** What speaking `lines` in `voice` costs (free quotes), one item a line that has words. */
-export const speechPrice = async (rt: Runtime, lines: readonly string[], voice?: string): Promise<PriceItem[]> => {
+/** popost.ai's speaker: the voice looked up once per selector, every line quoted and paid within `wallet` (wallet.ts). */
+export const hostedSpeaker = (rt: Runtime, wallet: Wallet): Speaker => {
+  const voices = new Map<string, Promise<HostedVoice>>();
+  const voiceOf = (selector: string | undefined): Promise<HostedVoice> => {
+    const known = voices.get(selector ?? '');
+    if (known) return known;
+    const looked = selectHostedVoice(rt, selector);
+    voices.set(selector ?? '', looked);
+    looked.catch(() => voices.delete(selector ?? ''));
+    return looked;
+  };
+  return {
+    remote: () => true,
+    speak: async (text, out, options = {}) => {
+      await hostedSpeech(rt, await voiceOf(options.voice), text, out, wallet, options.speed ?? 1);
+    },
+  };
+};
+/**
+ * What speaking `lines` in `voice` at `speed` costs (free quotes, VOICE_JOBS at once), one item a line that has
+ * words; a line this machine already has (cache.ts) costs nothing and says so.
+ */
+export const speechPrice = async (rt: Runtime, lines: readonly string[], voice?: string, speed = 1): Promise<PriceItem[]> => {
   const spoken = lines.map((l) => l.trim()).filter(Boolean);
   if (!spoken.length) return [];
   const chosen = await selectHostedVoice(rt, voice);
-  const items: PriceItem[] = [];
-  for (const text of spoken) items.push({ kind: 'speech', what: '"' + clip(text) + '" in the voice ' + chosen.name, credits: await quoteHostedVoice(rt, chosen.id, text) });
-  return items;
+  return mapLimit(spoken, VOICE_JOBS, async (text): Promise<PriceItem> => {
+    const what = '"' + clip(text) + '" in the voice ' + chosen.name;
+    return (await keptLine(rt, chosen.id, text, speed)) ? { kind: 'speech', what: what + ' (spoken before: reused, no charge)', credits: 0 } : { kind: 'speech', what, credits: await quoteHostedVoice(rt, chosen.id, text) };
+  });
 };

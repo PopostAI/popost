@@ -10,7 +10,7 @@ import { CaptureError, capturePage, outlinePage, stillPage, type CaptureStep } f
 import { buildPage } from '../compile/index';
 import { envModel, type Model } from '../plan/model';
 import { openPreview, PreviewInputError } from '../preview/index';
-import { checkLayout, renderFrame, renderVideo, RenderRangeError } from '../render/index';
+import { checkLayout, renderFrame, renderFrames, renderVideo, RenderRangeError } from '../render/index';
 import { reviewRender } from '../render/record';
 import { ProjectError } from '../render/session';
 import { BrowserStepTimeoutError } from '../render/browser-step';
@@ -29,11 +29,28 @@ import type { Problem, Project } from '../types';
 import { command, userPath, VideoCommandError, type Body, type Commands } from './shared';
 import { sceneExample } from './example';
 import { REPLICATION_FILE } from '../replication/contract';
+import { preRenderProblems } from '../replication/production';
 
 const PROJECT = { name: 'project-dir', help: 'the directory that holds video.json' } as const;
 const SCALE = { flag: '--scale', kind: 'number', help: 'size of the picture against the canvas, for example 0.5' } as const;
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
+
+/**
+ * What check finds in a project besides its build: with layout, text that does not fit its box (Chrome); the captions
+ * against the reference's size (the record template fill keeps, template/facts.ts); the reading of the reference's
+ * frames (an effect a preset replaced, the layout changed, the platform's words shown); the pictures the sources gave
+ * that the project does not show.
+ */
+const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnType<typeof buildPage>>, layout: boolean): Promise<Problem[]> => {
+  const measured = layout && page.resolved ? await checkLayout(rt, dir) : [];
+  const root = userPath(rt, dir);
+  const facts = page.project ? await readFacts(rt, root) : undefined;
+  const sizes = facts && page.project ? captionSizeProblems({ template: facts }, page.project) : [];
+  const reading = facts && page.project ? projectReadingProblems(readingOfFacts(facts, (p) => rt.path.relative(rt.cwd, rt.path.resolve(root, p))), page.project, await projectSceneSources(rt, root, page.project)) : [];
+  const unused = page.project ? await sourcePictureProblems(rt, root, page.project) : [];
+  return [...page.problems, ...measured, ...sizes, ...reading, ...unused];
+};
 
 /**
  * The failures of the making half that the caller can fix: a project with errors (printed with its problems), a frame
@@ -58,43 +75,84 @@ const check = command(
   making(async (args, rt) => {
     const dir = args.req('project-dir');
     const page = await buildPage(rt, dir);
-    const layout = args.flag('layout') && page.resolved ? await checkLayout(rt, dir) : [];
-    // The record template fill keeps in the project (template/facts.ts): a hand edit of the captions' style is held to the reference's size.
-    const facts = page.project ? await readFacts(rt, userPath(rt, dir)) : undefined;
-    const sizes = facts && page.project ? captionSizeProblems({ template: facts }, page.project) : [];
-    // The reading of the reference's frames, kept in the record: an effect a preset replaced, the layout changed, the platform's words shown.
-    const root = userPath(rt, dir);
-    const reading = facts && page.project ? projectReadingProblems(readingOfFacts(facts, (p) => rt.path.relative(rt.cwd, rt.path.resolve(root, p))), page.project, await projectSceneSources(rt, root, page.project)) : [];
-    // The pictures the sources gave (popost video source): a project that shows none of them is told.
-    const unused = page.project ? await sourcePictureProblems(rt, root, page.project) : [];
-    const problems = [...page.problems, ...layout, ...sizes, ...reading, ...unused];
+    const problems = await projectProblems(rt, dir, page, args.flag('layout'));
     const errors = errorsIn(problems);
     printJson(rt, { ok: errors === 0, frames: page.resolved?.frames ?? 0, segments: page.resolved?.segments.length ?? 0, items: page.resolved?.items.length ?? 0, errors, problems });
     return errors ? 2 : 0;
   }),
 );
 
+/** Problems once, in order: the same level, place and message from two checks is one problem. */
+const once = (problems: readonly Problem[]): Problem[] => {
+  const seen = new Set<string>();
+  return problems.filter((p) => { const key = p.level + '|' + p.at + '|' + p.message; if (seen.has(key)) return false; seen.add(key); return true; });
+};
+
+const preflight = command(
+  'every check before a render, in one call, so that one round corrects them all: the project (check --layout), its scenes (scene check) and, for a strict replication, the contract, the plan against the compiled timeline and the audio inventory (what replication check --artifact finds, but the review of the video)',
+  { positionals: [PROJECT], options: [{ flag: '--no-browser', kind: 'flag', help: 'leave out the two checks that open Chrome (the text that does not fit its box, the scenes)' }] },
+  making(async (args, rt) => {
+    const dir = args.req('project-dir');
+    const browser = !args.flag('no-browser');
+    const page = await buildPage(rt, dir);
+    const project = await projectProblems(rt, dir, page, browser);
+    const scenes = browser && page.resolved && errorsIn(page.problems) === 0 ? (await checkScenes(rt, dir)).problems : [];
+    const replication = await preRenderProblems(rt, userPath(rt, dir), page.resolved);
+    const problems = once([...project, ...scenes, ...replication]);
+    const errors = errorsIn(problems);
+    printJson(rt, {
+      ok: errors === 0, errors, checked: ['project', ...(browser ? ['layout', 'scenes'] : []), ...(replication.length || (await rt.fs.stat(rt.path.join(userPath(rt, dir), REPLICATION_FILE))) ? ['replication'] : [])],
+      counts: { project: errorsIn(project), scenes: errorsIn(scenes), replication: errorsIn(replication) }, problems,
+      next: errors ? 'Correct every error above, then run preflight again.' : 'popost video render ' + dir + ' --out <the MP4>',
+    });
+    return errors ? 2 : 0;
+  }),
+);
+
+/** "0,3,13" as frame numbers; anything else is the user's to fix. */
+const framesOf = (typed: string): number[] => {
+  const frames = typed.split(',').map((s) => s.trim()).filter(Boolean).map(Number);
+  if (!frames.length || frames.some((n) => !Number.isInteger(n) || n < 0))
+    throw new VideoCommandError('--frames takes frame numbers from 0 separated by commas, for example 0,45,90; got "' + typed + '".');
+  return frames;
+};
+
 const frame = command(
-  'draw one frame of the project as a PNG',
-  { positionals: [PROJECT], options: [{ flag: '--frame', kind: 'int', required: true, help: 'the frame number, from 0' }, { flag: '--out', required: true, help: 'the PNG to write' }, SCALE] },
+  'draw frames of the project as PNGs: one with --frame N --out f.png, or many in one browser session with --frames 0,45,90 --out dir (dir/f000045.png ...), which is much faster than one command a frame',
+  {
+    positionals: [PROJECT],
+    options: [
+      { flag: '--frame', kind: 'int', help: 'the frame number, from 0' },
+      { flag: '--frames', help: 'frame numbers separated by commas; --out is then a directory' },
+      { flag: '--out', required: true, help: 'the PNG to write (a directory with --frames)' },
+      SCALE,
+    ],
+  },
   making(async (args, rt) => {
     const out = args.req('out');
-    const n = args.number('frame') ?? 0;
     const scale = args.number('scale');
-    const r = await renderFrame(rt, { projectDir: args.req('project-dir'), frame: n, out, ...(scale === undefined ? {} : { scale }) });
+    const many = args.string('frames');
+    const n = args.number('frame');
+    if ((many === undefined) === (n === undefined)) throw new VideoCommandError('Give either --frame N (one PNG) or --frames N,N,... (a directory of PNGs).');
+    if (many !== undefined) {
+      const r = await renderFrames(rt, { projectDir: args.req('project-dir'), frames: framesOf(many), outDir: out, ...(scale === undefined ? {} : { scale }) });
+      printJson(rt, { ok: true, dir: out, frames: r.files, width: r.width, height: r.height });
+      return;
+    }
+    const r = await renderFrame(rt, { projectDir: args.req('project-dir'), frame: n ?? 0, out, ...(scale === undefined ? {} : { scale }) });
     printJson(rt, { ok: true, out, frame: n, width: r.width, height: r.height });
   }),
 );
 
 const render = command(
-  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does',
+  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied',
   {
     positionals: [PROJECT],
     options: [
       { flag: '--out', required: true, help: 'the MP4 to write' },
       SCALE,
       { flag: '--pages', kind: 'int', help: 'Chrome pages that draw side by side (default: by the size of the job, or POPOST_RENDER_PAGES)' },
-      { flag: '--no-reuse', kind: 'flag', help: 'take a screenshot of every frame, also of frames that did not change' },
+      { flag: '--no-reuse', kind: 'flag', help: 'draw everything again: a screenshot of every frame, also of frames that did not change, and no shot copied from the render before' },
     ],
   },
   making(async (args, rt) => {
@@ -106,7 +164,7 @@ const render = command(
     // The record of renders counts the review rounds for compare; the render is done whatever becomes of it.
     const review = await reviewRender(rt, projectDir, out).catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.' }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
-    printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...review,
+    printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...review,
       ...(r.problems.length ? { problems: r.problems } : {}),
       ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out } : {}),
     });
@@ -286,7 +344,7 @@ const sceneWrite = command(
   }),
 );
 
-export const makeCommands: Commands = { check, frame, render, capture, preview };
+export const makeCommands: Commands = { check, preflight, frame, render, capture, preview };
 
 const sceneLibrary = command(
   'put a script file into the project for its scenes to load, under lib/ (' + Object.keys(LIBRARIES).join(', ') + '): gsap, the unchanged file of the installed package (gsap-custom-ease and gsap-motion-path: its CustomEase and MotionPathPlugin, loaded after it); screen, the Skill\'s helper that shows a still of a page under a camera, with highlight, pointer, click and typing; motion, the Skill\'s motion helper (easings, springs, seeded randomness and effects that are functions of the time, each with its sound cues); three, the unchanged three.js r147 for lit 3D drawn by render(seconds)',

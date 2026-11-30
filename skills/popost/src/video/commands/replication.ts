@@ -18,6 +18,7 @@ import { replicationSchema, SCHEMA_FILES } from '../replication/schema';
 import type { Problem, Resolved } from '../types';
 import { error } from '../project/check-common';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
+import { bookCommands } from './replication-books';
 
 const DIR = { name: 'dir', help: 'reference, template or project directory' } as const;
 const writeJson = (rt: Runtime, file: string, data: unknown) => rt.fs.writeFile(file, JSON.stringify(data, null, 2) + '\n');
@@ -194,4 +195,4 @@ const check = command('check source readiness, or an exact final artifact and it
   return accepted ? 0 : 2;
 });
 
-export const replicationCommands: Commands = { init, check, schema, helpers, timeline, sound, observe, clock };
+export const replicationCommands: Commands = { init, check, schema, helpers, timeline, sound, observe, clock, ...bookCommands };

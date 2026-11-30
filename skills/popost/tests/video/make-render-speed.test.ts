@@ -60,8 +60,12 @@ describe.skipIf(!ready)('render: pages side by side and unchanged frames (Chrome
   it('gives the same frames with one page and every screenshot taken, with reuse, and with three pages', async () => {
     const plain = await renderVideo(rt, { projectDir: dir, out: path.join(dir, 'out', 'plain.mp4'), pages: 1, reuse: false });
     const reused = await renderVideo(rt, { projectDir: dir, out: path.join(dir, 'out', 'reused.mp4'), pages: 1 });
+    // Without the shots the render before kept (render-chunks.test.ts), so that the three pages draw.
+    await rm(path.join(dir, '.cache', 'render-chunks'), { recursive: true, force: true });
     const three = await renderVideo(rt, { projectDir: dir, out: path.join(dir, 'out', 'three.mp4'), pages: 3 });
-    expect([plain.pages, plain.reused]).toEqual([1, 0]);
+    // Three segments shorter than a second each: one chunk.
+    expect([plain.pages, plain.reused, plain.chunks]).toEqual([1, 0, { total: 1, reused: 0 }]);
+    expect([reused.chunks, three.chunks]).toEqual([{ total: 1, reused: 0 }, { total: 1, reused: 0 }]);
     // Unchanged: frames 1..3 (before the title), 13..19 after its pop (frame 12 is the first settled one), 45..59 after the fade.
     expect(reused.reused).toBeGreaterThanOrEqual(20);
     expect(reused.reused).toBeLessThanOrEqual(27);

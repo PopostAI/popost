@@ -80,16 +80,30 @@ const describeHearing = async (rt: Runtime, args: ParsedArgs, video: string, o: 
   return { transcriber: o.speech ? commandTranscriber(rt, wallet) : undefined, wallet };
 };
 
-/** The reading of the reference's sound: measured here, and listened to when the plan says so (sound/analysis.ts). */
-const readSound = async (rt: Runtime, video: string, m: Measure, heard: HeardSound | undefined, plan: AnalysisPlan, wallet: Wallet | undefined): Promise<SoundFile> => {
+/**
+ * The reading of the reference's sound: measured here, and listened to when the plan says so (sound/analysis.ts).
+ * listening: the analysis describe started before reading the frames (listenEarly), awaited here.
+ */
+const readSound = async (rt: Runtime, video: string, m: Measure, heard: HeardSound | undefined, plan: AnalysisPlan, wallet: Wallet | undefined, listening?: Promise<SoundAnalysisRecord>): Promise<SoundFile> => {
   if (!heard) return soundFileOf({ hasAudio: false, analysis: { status: 'silent' } });
   const fps = m.source.fps;
   const measured = await measureFile(rt, video, { cuts: m.boundaries.map((b) => b.frame / fps), motion: m.shots.flatMap((s) => s.events.map((e) => e.start / fps)) }).catch((e: unknown) => {
     if (e instanceof ToolError) throw e;
     return undefined;
   });
-  const analysis: SoundAnalysisRecord = plan.kind === 'run' ? await runAnalysis(rt, heard, wallet ?? new Wallet(0)) : plan.record;
+  const analysis: SoundAnalysisRecord = plan.kind === 'run' ? await (listening ?? runAnalysis(rt, heard, wallet ?? new Wallet(0))) : plan.record;
   return soundFileOf({ hasAudio: true, audioSha256: heard.sha256, ...(measured ? { measured } : {}), analysis });
+};
+
+/**
+ * The sound analysis started at once: it needs only the sound, and popost.ai does the listening, so it waits beside
+ * the frames being read instead of after them. Its failure is thrown where readSound awaits it.
+ */
+const listenEarly = (rt: Runtime, heard: HeardSound | undefined, plan: AnalysisPlan, wallet: Wallet | undefined): Promise<SoundAnalysisRecord> | undefined => {
+  if (!heard || plan.kind !== 'run') return undefined;
+  const listening = runAnalysis(rt, heard, wallet ?? new Wallet(0));
+  listening.catch(() => undefined);
+  return listening;
 };
 
 /** A file the user named, against the working directory; a missing one is an error the user can fix. */
@@ -267,6 +281,7 @@ const describe = command(
     // With popost.ai the speech and the sound analysis are priced before anything else is done: without --confirm the price is all there is.
     const { transcriber, wallet } = await describeHearing(rt, args, video, { speech: !skipped, sound: soundPlan });
     const language = args.string('language');
+    const listening = listenEarly(rt, heard, soundPlan, wallet);
     await removeOldPictures(rt, dir);
     // Minutes with a reader and a transcriber: a line on stderr every 15 s says which part is where.
     const got = await readReference(rt, video, {
@@ -283,7 +298,7 @@ const describe = command(
     const status: SpeechStatus = !m.source.hasAudio ? 'silent' : spoken ? 'transcribed' : got.speechFailed !== undefined ? 'failed' : skipped ? 'skipped' : 'no-tool';
     const boundaries = m.boundaries.map((b) => b.frame);
     const before = await rt.fs.readText(rt.path.join(dir, SPEECH_FILE)).then((t) => JSON.parse(t) as unknown, () => undefined);
-    const measuredSound = await readSound(rt, video, m, heard, soundPlan, wallet);
+    const measuredSound = await readSound(rt, video, m, heard, soundPlan, wallet, listening);
     const listened = measuredSound.analysis.status === 'done' ? measuredSound.analysis.result : undefined;
     // Words inside the music (sung, a sampled voice) get their kind from the listener; a reader of the frames can still correct it.
     const speech = await phrasePictures(rt, video, dir, withHeardKinds(keepConfirmed(speechOf({

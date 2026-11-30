@@ -26,6 +26,7 @@ import { captionSizeProblems } from '../template/project';
 import { notSaidBy, projectReadingProblems, projectSceneSources, readingOfTemplate } from '../elements/findings';
 import { FACTS_FILE } from '../template/facts';
 import { fillPackage, STRUCTURE_FILE } from '../template/fill';
+import { fillReplicationProblems } from '../replication/production';
 import { loadTemplate, saveTemplate } from '../template/save';
 import { splitLongShots } from '../template/split';
 import { startsOf } from '../template/structure';
@@ -253,7 +254,11 @@ const fill = command(
     if (fitTempo && !speak) throw new VideoCommandError('--fit-tempo changes the tempo of the spoken lines: give --speak too.');
     // The user's words that asked for a narration: given now, or kept in the project by an earlier fill.
     const voiceAsked = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
-    const before = await fillProblems(rt, pkg, plan, assetsDir ?? outDir, args.number('pace'), fitTempo, { speak, ...(voiceAsked ? { asked: voiceAsked } : {}) });
+    // The replication record is read before the voice is priced too: a fill it refuses costs no price round trip.
+    const before = [
+      ...await fillProblems(rt, pkg, plan, assetsDir ?? outDir, args.number('pace'), fitTempo, { speak, ...(voiceAsked ? { asked: voiceAsked } : {}) }),
+      ...await fillReplicationProblems(rt, pkg.dir, assetsDir ?? outDir, { speak, sound: plan.sound, beds: plan.beds, projectDir: outDir }),
+    ];
     if (errorsIn(before).length) return refused(rt, 'The fill has ' + errorsIn(before).length + ' error(s); nothing was written. Correct them and run it again.', before);
     // The lines a popost.ai voice speaks are priced before anything is written: without --confirm the price is all there is.
     const wallet = speak ? await walletFor(rt, args, await spokenPrice(rt, plan, await dialogueOf(rt, pkg, plan, assetsDir ?? outDir, voiceAsked))) : undefined;

@@ -146,3 +146,14 @@ export const outputPlanProblems = async (rt: Runtime, dir: string, c: Replicatio
 };
 
 export const artifactFacts = async (rt: Runtime, file: string, clock: { fps: number; frames: number }) => ({ fingerprint: await sha256File(rt, file), fps: clock.fps, frames: clock.frames });
+
+/**
+ * What replication check --artifact finds before there is a video to review (preflight): the contract's evidence and
+ * readiness, the plan against the compiled timeline and the audio inventory. Nothing for a project without a contract.
+ */
+export const preRenderProblems = async (rt: Runtime, dir: string, r: Resolved | undefined): Promise<Problem[]> => {
+  const read = await readReplication(rt, dir);
+  if (!read.contract) return read.problems;
+  const built = r ? [...await outputPlanProblems(rt, dir, read.contract, r), ...await outputAudioProblems(rt, dir, read.contract, r)] : [];
+  return [...read.problems, ...checkReplicationReadiness(read.contract), ...built];
+};

@@ -57,6 +57,20 @@ export class Wallet {
   pay(credits: number): void {
     this.spent += Math.max(0, credits);
   }
+
+  /**
+   * check, then count `credits` as spent until settle says what was charged: calls that run side by side (lines spoken
+   * four at a time) cannot pass the ceiling together, each having seen the same credits left.
+   */
+  reserve(credits: number, what: string): void {
+    this.check(credits, what);
+    this.spent += Math.max(0, credits);
+  }
+
+  /** What a reserved call was charged in the end (0 when it failed before the platform spoke). */
+  settle(reserved: number, charged: number): void {
+    this.spent += Math.max(0, charged) - Math.max(0, reserved);
+  }
 }
 
 /** A wallet that pays nothing: what a hosted call gets when its command confirmed no spending. */

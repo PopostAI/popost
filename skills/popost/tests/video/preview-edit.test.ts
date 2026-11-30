@@ -355,6 +355,7 @@ describe.skipIf(!chrome || !ffmpeg)('render from the page', () => {
     expect((await state(url)).edit?.render).toMatchObject({ state: 'done', frames: 40 });
     const video = await call(url, 'GET', info.url, undefined, { range: 'bytes=0-99' });
     expect([video.status, video.headers['content-type']]).toEqual([206, 'video/mp4']);
-    expect((await readdir(dir)).sort()).toEqual(['out.mp4', 'video.json']);
+    // .cache: the shots the render keeps for the next one (render/chunks.ts).
+    expect((await readdir(dir)).sort()).toEqual(['.cache', 'out.mp4', 'video.json']);
   });
 });

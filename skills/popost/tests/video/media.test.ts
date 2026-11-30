@@ -120,6 +120,12 @@ describe.skipIf(!ffmpeg)('popost video probe and doctor', () => {
     expect(rt.json()).toMatchObject({ ok: false });
   });
 
+  it('probe gives the length of an audio file, which has no picture', async () => {
+    await runFfmpegOk(rt, ['-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1.5', '-c:a', 'pcm_s16le', rt.path.join(rt.dir, 'voice.wav')]);
+    expect((await runCli(rt, ['video', 'probe', 'voice.wav'])).code).toBe(0);
+    expect(rt.json()).toEqual({ ok: true, hasVideo: false, hasAudio: true, duration: 1.5 });
+  });
+
   it('doctor reports ffmpeg, the browser and the tools named in the environment', async () => {
     const withTool = await createDiskRuntime({ env: { POPOST_TTS_CMD: 'my-speaker' } });
     try {

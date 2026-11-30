@@ -13,7 +13,7 @@ export const SURE = 0.4;
 
 const secs = (ctx: CheckContext, frame: number): string => (frame / ctx.fps).toFixed(2) + ' s';
 
-const ADD_WORDS = 'Add "words": "assets/<name>.words.json" to the audio material that is spoken (one token per unit, as src/align writes them) and play it on an audio track';
+const ADD_WORDS = 'Add "words": "assets/<name>.words.json" to the audio material that is spoken (the { fps, tokens } file src/align writes, or the word times a voice wrote beside its WAV) and play it on an audio track';
 
 /** The track whose words a phrase span ("of") or a caption track ("words") means, or the Problem why it is not clear. */
 export const wordsSource = (ctx: CheckContext, of: string | boolean | undefined, at: { none: string; key: string }, lead: string, need: string): { words?: TrackWords; problem?: Problem } => {

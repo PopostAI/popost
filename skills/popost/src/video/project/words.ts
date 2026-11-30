@@ -1,10 +1,11 @@
 /**
  * Words files (types.ts WordsFile): what is said in an audio material and when, one token per unit of the script,
  * exactly as src/align writes its tokens. parseWordsFile checks a file's content (the build step reads the file,
- * compile/words.ts); wordsFileOf writes one from an alignment.
+ * compile/words.ts); wordsFileOf writes one from an alignment. The word times a voice leaves beside its WAV
+ * (<wav>.words.json, { "words": [{ "text", "start", "end" }] } in seconds, voice/index.ts) are taken too, as tokens.
  */
 import { z } from 'zod';
-import type { WordsFile, WordsInfo } from '../types';
+import type { WordToken, WordsFile, WordsInfo } from '../types';
 import { tokenize, type AlignedToken, type Alignment } from '../align/index';
 import { issueProblems } from './issues';
 
@@ -18,6 +19,28 @@ const TokenSchema = z.object({
 const WordsFileSchema = z.object({ fps: z.number().gt(0).max(1000), tokens: z.array(TokenSchema) });
 
 const FORMAT = '{ "fps": 30, "tokens": [{ "text": "一", "start": 0, "end": 5, "confidence": 1, "matched": true }, ...] }';
+
+/** The word times a voice writes beside its WAV: seconds from the start of the file. */
+const VoiceWordsSchema = z.object({ words: z.array(z.object({ text: z.string(), start: z.number().min(0), end: z.number().min(0) })) });
+
+/** Tokens of the voice's words are counted in milliseconds: no rounding a frame rate would add. */
+const VOICE_FPS = 1000;
+
+/**
+ * The voice's words as tokens: a word of several units shares its time evenly among them (as src/align does with a
+ * recogniser's words), punctuation is left out, and a token starts no earlier than the one before it ends.
+ */
+const voiceTokens = (words: z.infer<typeof VoiceWordsSchema>['words']): WordToken[] =>
+  words
+    .flatMap((w) => {
+      const units = tokenize(w.text);
+      const span = Math.max(0, w.end - w.start) / Math.max(1, units.length);
+      return units.map((text, i) => ({ text, start: Math.round((w.start + i * span) * VOICE_FPS), end: Math.round((w.start + (i + 1) * span) * VOICE_FPS) }));
+    })
+    .reduce<WordToken[]>((out, t) => {
+      const start = Math.max(t.start, out.at(-1)?.end ?? 0);
+      return [...out, { text: t.text, start, end: Math.max(start + 1, t.end), confidence: 1, matched: true }];
+    }, []);
 
 /** The first thing wrong with token k against the one before it, or undefined. */
 const tokenError = (file: WordsFile, k: number): { error: string; fix: string } | undefined => {
@@ -43,9 +66,11 @@ const tokenError = (file: WordsFile, k: number): { error: string; fix: string } 
 /** A words file's content, or the first reason it cannot be used. name: the file, for messages. */
 export const parseWordsFile = (json: unknown, name: string): WordsInfo => {
   const parsed = WordsFileSchema.safeParse(json, { reportInput: true });
+  const voice = parsed.success ? undefined : VoiceWordsSchema.safeParse(json);
+  if (voice?.success) return parseWordsFile({ fps: VOICE_FPS, tokens: voiceTokens(voice.data.words) }, name);
   if (!parsed.success) {
     const first = issueProblems(parsed.error.issues)[0];
-    return { error: 'The words file "' + name + '" is not a words file: ' + (first?.message ?? 'wrong shape'), fix: (first?.fix ? first.fix + ' ' : '') + 'The format is ' + FORMAT + ' (as src/align writes it).' };
+    return { error: 'The words file "' + name + '" is not a words file: ' + (first?.message ?? 'wrong shape'), fix: (first?.fix ? first.fix + ' ' : '') + 'The format is ' + FORMAT + ' (as src/align writes it), or the { "words": [{ "text", "start", "end" }] } in seconds a voice writes beside its WAV.' };
   }
   const file: WordsFile = parsed.data;
   for (let k = 0; k < file.tokens.length; k++) {

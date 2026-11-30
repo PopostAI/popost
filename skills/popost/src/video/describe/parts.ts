@@ -1,7 +1,9 @@
 /**
  * The three readings of a reference that describe needs: the measurement (always), the on-screen text (with a text
  * reader) and the speech (with a transcriber). None needs another, so they run side by side when the CPU budget has
- * room (SIDE_BY_SIDE_FROM processors), and one after another below it; the result is the same either way. On a 30 s
+ * room (SIDE_BY_SIDE_FROM processors), and one after another below it; the result is the same either way. A transcriber
+ * that works elsewhere (Transcriber.remote: popost.ai's) takes none of the budget: it starts at once at any budget and
+ * waits beside the local parts, so the speech no longer waits for the reader's minutes. On a 30 s
  * video they take from half a minute to several minutes, the reader most, so a progress line about all three goes
  * out every everyMs, and it says which part works and which waits its turn. Beside them (or after them, below the
  * budget) a few frames a second are decoded for the frame around the content (inset.ts); the same frames give each shot
@@ -69,7 +71,10 @@ export const withShotFills = (m: Measure, s: InsetSamples): Measure => ({
 
 export const readReference = async (rt: Runtime, video: string, o: ReadReferenceOptions = {}): Promise<ReferenceReading> => {
   const together = partsSideBySide(rt);
-  const label = together ? 'describe' : 'describe (one part at a time, CPU budget ' + cpuBudgetOf(rt).cpus + ')';
+  const { reader, transcriber } = o;
+  // Below the budget the local parts take turns; a remote transcriber does not join the queue (see the header).
+  const aside = !together && transcriber?.remote === true;
+  const label = together ? 'describe' : 'describe (one part at a time, CPU budget ' + cpuBudgetOf(rt).cpus + (aside ? '; the speech is heard elsewhere meanwhile' : '') + ')';
   const progress = o.progress ? watchProgress(o.progress.write, { label, everyMs: o.progress.everyMs }) : undefined;
   /** A part with its own reporter, marked done when it ends. */
   const part = async <T>(name: string, work: (onStage: OnStage | undefined) => Promise<T>): Promise<T> => {
@@ -80,7 +85,6 @@ export const readReference = async (rt: Runtime, video: string, o: ReadReference
       progress?.end(name);
     }
   };
-  const { reader, transcriber } = o;
   const measureIt = (): Promise<Measure> => part('measure', (onStage) => measureCached(rt, video, onStage ? { onStage } : {}));
   const readIt = (): Promise<TextTrack | undefined> => reader ? part('text', async (onStage) => {
     const track = cuesOf(await readSamples(rt, video, reader, onStage ? { onStage } : {}));
@@ -105,7 +109,7 @@ export const readReference = async (rt: Runtime, video: string, o: ReadReference
       // Every part is listed from the start, in the order they will run.
       progress?.wait('measure');
       if (reader) progress?.wait('text');
-      if (transcriber) progress?.wait('speech');
+      if (transcriber && !aside) progress?.wait('speech');
       if (dir !== undefined) progress?.wait('pictures');
     }
     // A few frames a second for the frame around the content; the shots it is read by come from the measurement. With
@@ -115,9 +119,13 @@ export const readReference = async (rt: Runtime, video: string, o: ReadReference
       const m = await measureIt();
       return [m, await lookIt(m)];
     };
+    // The remote transcriber starts before the local parts; its failure is thrown where it is awaited, and until then
+    // it must not count as an unhandled rejection.
+    const early = aside ? hearIt() : undefined;
+    early?.catch(() => undefined);
     const [[measure, looked], text, transcript] = together
       ? await Promise.all([measured(), readIt(), hearIt()])
-      : await (async () => { const m = await measureIt(); const t = await readIt(); const s = await hearIt(); return [[m, await lookIt(m)], t, s] as const; })();
+      : await (async () => { const m = await measureIt(); const t = await readIt(); const s = await (early ?? hearIt()); return [[m, await lookIt(m)], t, s] as const; })();
     const inset = frameOf(looked.samples, measure, text);
     return {
       measure: withShotFills(measure, looked.samples), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(inset ? { inset } : {}),
