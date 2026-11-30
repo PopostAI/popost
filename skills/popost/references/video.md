@@ -242,6 +242,12 @@ the affected shots (the actual lines seen in the pictures, `[]` for none). The c
 band; the program matches the confirmed words to OCR times when saving the template. Answer unmatched-line warnings
 before proceeding; no timing is guessed for a line OCR did not read.
 
+Verify the caption track against the reference frames at the start, middle and end of each visible run, including the
+cut into and out of a demo. Speech timestamps tell you when a word was heard. Use the visible reference to decide
+when its caption appears, changes or disappears. Where OCR missed a caption, check the frames and record the
+observed boundaries before mapping them to the new edit. Keep a visually continuous caption run continuous across
+brief speech pauses, and keep a caption-free interval clear even when the clip in it has audible words.
+
 ```bash
 popost video elements check ref
 ```
@@ -274,7 +280,13 @@ popost video speech-kind confirm ref --narration <phrases> --on-camera <phrases>
 
 `show` lists the phrases, each with its time and `picture` (a sheet in `ref/speech/` with the frame at the middle of
 each phrase, its time under it). Open the sheets and hold each phrase against its frame and the frames of its shot:
-is the person who says these words visible? `confirm` records one kind for every phrase (`--narration`,
+which layer produces these words? Check whether they come from the main presenter, a voice laid over the shot,
+or the soundtrack of a video shown inside it. Keep the shown video’s own words with its soundtrack as an
+`exhibit`; exclude those words from the new narrator script and leave the voice-over empty for exhibit-only
+intervals. A presenter may speak over the same exhibit in a later interval. Keep that presenter’s actual lines and
+lower the exhibit under them (see [video-sound.md](video-sound.md)). The phrase tool has no exhibit category.
+Record the exhibit’s interval and audio source in the shot reading, and leave its lines empty in the voice-over fill
+if the speech tool assigned those words to narration. `confirm` records one kind for every phrase (`--narration`,
 `--on-camera`, `--sung`, `--fragments`, each with the numbers of its phrases, singly or as ranges like `2-6`; `--all <kind>` for all of them); a video
 can be part narration, part on camera. It writes `timeline.md` again: read its beats once more ("on camera" marks a
 beat a person says; sung words and fragments are no beats). `template save` refuses a reference whose kind is
