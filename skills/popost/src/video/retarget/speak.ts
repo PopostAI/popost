@@ -70,7 +70,7 @@ export const spokenLinesOf = (plan: RetargetPlan, dialogue: readonly number[] = 
 
 /** What speaking a plan costs with popost.ai (free quotes): nothing when a speaker of the user's own speaks its voice. */
 export const spokenPrice = (rt: Runtime, plan: RetargetPlan, dialogue: readonly number[] = []): Promise<PriceItem[]> =>
-  speaksHosted(rt, plan.voice) ? speechPrice(rt, spokenLinesOf(plan, dialogue), plan.voice) : Promise.resolve([]);
+  speaksHosted(rt, plan.voice) ? speechPrice(rt, spokenLinesOf(plan, dialogue), plan.voice, plan.speed ?? 1) : Promise.resolve([]);
 
 export const speakRetarget = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarget> => {
   const { measure, plan } = o.input;

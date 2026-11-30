@@ -69,6 +69,8 @@ Keep one working directory and the same project throughout a commission. Measure
 them even when a filename and timestamp stay the same. An unreadable or invalid cache is recomputed. Set
 `POPOST_VIDEO_CACHE=off` to diagnose a cold run; do not delete accepted projects or media to make a benchmark cold.
 The cache contains measurements, not a quality verdict. Every changed final render still needs its own review.
+Lines spoken by popost.ai are kept the same way under `.popost/video-cache/voice/`, by voice, words and speed: a line
+asked for again is taken from there, priced at nothing and not sent (`POPOST_VIDEO_CACHE=off` turns this off too).
 
 Visually confirmed caption roles remain authoritative when a template later checks them against speech. Page text
 that a reading excluded cannot become a subtitle again merely because the narrator mentions similar words. Keep
@@ -647,8 +649,9 @@ popost video template check template --fill fill.json --assets project --pace <b
 ```
 
 `--speak` speaks every caption line of a narration beat into `project/assets/voice.m4a` (a line a person says on
-camera is left to its clip; every time it runs; it takes minutes; a line already spoken in the same words is not
-paid again) and
+camera is left to its clip; with popost.ai four lines at a time; a line already spoken in the same words, voice and
+speed is taken from this machine, neither sent nor paid again, so running it again after a change of `--fit-tempo`
+or of a few lines costs only the changed lines and takes seconds) and
 re-flows each beat to its spoken line; `--keep-length` keeps each beat at least as long as in the reference, so the
 cuts keep its rhythm; `--fit-tempo 1.12` speeds a line that would run over its beat up as far as it needs, at most
 12% (hardly heard; the pitch stays), and only the rest makes the beat longer. Its `notes` say which lines were sped

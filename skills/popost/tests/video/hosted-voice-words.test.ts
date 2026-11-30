@@ -8,7 +8,7 @@ import { createDiskRuntime, type DiskRuntime } from '../../src/testing/disk';
 import { createTestRuntime, runCli } from '../../src/testing/memory';
 import { runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { hostedSpeaker, hostedSpeech } from '../../src/video/voice/hosted';
-import { speakLines } from '../../src/video/voice/index';
+import { speakLines, type Speaker } from '../../src/video/voice/index';
 import { Wallet } from '../../src/video/wallet';
 import { ENV, fakePlatform, MALE } from './hosted-fake';
 import { ffmpegReady } from './read-clips';
@@ -18,7 +18,8 @@ const WORDS = [{ text: '你', start: 0.5, end: 0.8 }, { text: '好', start: 0.8,
 describe('hosted speech word times', () => {
   it('writes the words beside the clip, and removes an older file when an answer has none', async () => {
     const platform = fakePlatform({ speechWords: [...WORDS, { text: 'no time' }] });
-    const rt = createTestRuntime({ env: ENV, fetchHandler: platform.handler });
+    // Without the machine's cache of spoken lines: the second answer, without words, has to come from the platform.
+    const rt = createTestRuntime({ env: { ...ENV, POPOST_VIDEO_CACHE: 'off' }, fetchHandler: platform.handler });
     await hostedSpeech(rt, MALE, '你好', '/work/line.wav', new Wallet(5));
     expect(JSON.parse(await rt.fs.readText('/work/line.wav.words.json'))).toEqual({ words: WORDS });
     const silent = fakePlatform({ speechWords: null });
@@ -56,6 +57,28 @@ describe.skipIf(!ok)('hosted word times through the engine', () => {
     expect(lines[0]?.frames).toBeGreaterThanOrEqual(29);
     expect(lines[1]).toEqual({ text: '', frames: 0 });
     expect((await rt.fs.readdir(dir)).filter((n) => n.endsWith('.words.json'))).toEqual([]);
+  });
+
+  it('speakLines speaks four lines at a time with a remote speaker, one at a time with a local one, and keeps their order', async () => {
+    const run = async (remote: boolean) => {
+      let now = 0, most = 0;
+      const speaker: Speaker = {
+        ...(remote ? { remote: () => true } : {}),
+        speak: async (text, out) => {
+          most = Math.max(most, ++now);
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          await rt.fs.writeFile(out, speech);
+          now--;
+          void text;
+        },
+      };
+      const lines = await speakLines(rt, { lines: ['一', '二', '', '三', '四', '五', '六'], dir: rt.path.join(rt.dir, remote ? 'many' : 'one'), speaker, fps: 30 });
+      return { most, lines };
+    };
+    const many = await run(true);
+    expect(many.most).toBe(4);
+    expect(many.lines.map((l) => [l.text, l.file?.split('/').pop()])).toEqual([['一', 'line-01.wav'], ['二', 'line-02.wav'], ['', undefined], ['三', 'line-04.wav'], ['四', 'line-05.wav'], ['五', 'line-06.wav'], ['六', 'line-07.wav']]);
+    expect((await run(false)).most).toBe(1);
   });
 
   it('voice speak keeps the words beside its output', async () => {
