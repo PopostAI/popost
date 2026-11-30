@@ -295,7 +295,9 @@ platform's or the author's), the speech kind is confirmed, and the user agreed a
 
 Before saving a new replication template, run `popost video replication init ref --reference reference.mp4`,
 complete `replication.json` from the actual source video/audio, and run
-`popost video replication check ref --reference reference.mp4`. Include short in-shot events as well as cuts:
+`popost video replication check ref --reference reference.mp4`. Put every piece of evidence in with
+`popost video replication evidence ref --file <the frame, sheet or reading you looked at> --detail "<what it shows>" --add <place>`
+(it copies a file from outside, hashes it and prints what is still missing); never write a path or a SHA-256 by hand. Include short in-shot events as well as cuts:
 typing, cursor/marks, masked rolling digits, actor visibility, camera/focus moves and prop causality. Uncertain
 speech/style or an unreviewed empty inventory stops paid production. A song does not become a narrator because ASR
 recognized its lyrics. The complete contract and its local evidence are carried into the template and filled project.
@@ -644,10 +646,14 @@ Done when: `scene check` prints `"ok": true` with no warning about a scene, and 
 ```bash
 popost video template fill template --fill fill.json --out project --speak --keep-length --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>
 popost video sfx place project
-popost video check project --layout
-popost video scene check project
+popost video preflight project
 popost video template check template --fill fill.json --assets project --pace <budgets.pace> --fit-tempo 1.12
 ```
+
+`preflight` is `check --layout` and `scene check` in one call and, for a strict replication, what `replication check
+--artifact` finds before there is a video (the contract, `replication.plan.json` against the compiled timeline,
+`replication.audio.json`): it prints every problem at once, so correct them all and run it once more. Run it again
+after every change and before every render.
 
 `--speak` speaks every caption line of a narration beat into `project/assets/voice.m4a` (a line a person says on
 camera is left to its clip; with popost.ai four lines at a time; a line already spoken in the same words, voice and
@@ -687,8 +693,12 @@ For a new replication, rendering reports `artifactReady: true`, `requirementsMet
 reviewed. Numeric similarity and a successful `compare` are measurements, not a fidelity pass. Follow
 [strict replication review](video-replication.md): inspect the opening, active motion and resolved state of every
 required event, not only 25/50/75% scene samples. Check real pair identity/stage, style/performer archetype, all
-audible roles and duration. Keep `replication.plan.json` mapped to the compiled project, write the evidence review,
-then run `popost video replication check project --reference reference.mp4 --artifact final.mp4`.
+audible roles and duration. Keep `replication.plan.json` mapped to the compiled project. Then
+`popost video replication review project --artifact final.mp4` binds the review to this very file and writes sheets of
+the frames each finding needs (every event's lead-in, middle and resolved frame from the plan); open them, listen to
+the video, give the verdicts with `replication review project --artifact final.mp4 --passed <names> --failed <names>`,
+and run `popost video replication check project --reference reference.mp4 --artifact final.mp4`. After a new render
+run `replication review` again: it binds the new file and sets every finding back to pending.
 Only `qualityStatus: "accepted"` establishes a completed strict replication. Missing or failed requirements remain
 pending/failed even when the file renders. An upstream failure is a checkpoint, not permission to substitute a
 simpler visual medium. Ordinary comparison warnings still guide iteration; they are not all made fatal globally.

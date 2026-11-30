@@ -17,6 +17,12 @@ popost video replication check ref --reference inputs/reference.mp4
 
 Initialization binds the real source file's fingerprint and clock. When the describe reading of the same video is in the directory, it also writes in what that reading established, with evidence pointing at `speech.json` and `sound.json`: speech presence and `narration` from confirmed speech kinds (none gives `absent` and `forbid`), and the `music`, `effects` and `ambient` roles a listener heard. It is not an automatic assertion that the agent has understood its visual style, speech, or story. Complete the inventory and evidence from the inspected source before choosing or buying production media. A successful local check is not a semantic content recognizer.
 
+Add evidence with `popost video replication evidence ref --file <file> --detail "<what it shows>" --add <place>`
+(places: `audio`, `visual`, `inventory`, `music`, `scope`, `event:<id>`, `plan:visual`, `plan:event:<id>`,
+`review:audio`, `review:visual`, `review:event:<id>`). It copies a file that lies outside the directory into
+`replication-evidence/`, reads its SHA-256 and media kind, replaces an entry of the same file whose bytes changed, and
+prints what the contract still lacks. Do not write evidence paths or hashes by hand.
+
 `popost video replication schema` prints the format of `replication.json`, the review, `replication.audio.json` and `replication.plan.json`: every field path with its type and allowed values, and a valid event and evidence entry (`--file <name>` for one file). Read it instead of guessing enum values from check errors.
 
 Record these source invariants:
@@ -256,12 +262,23 @@ window.__popostScene = {
 
 ## 5. Review the actual artifact, then deliver
 
-Run the normal render and visual/speech checks, inspect the original and output together, and correct actual failures. Record an output review only after the artifact exists:
+Before every render, `popost video preflight project` reports the contract, the plan against the compiled timeline,
+the audio inventory and the project's own checks in one call. Run the normal render and visual/speech checks, inspect
+the original and output together, and correct actual failures. Record an output review only after the artifact exists:
 
 ```bash
-popost video replication check project --reference inputs/reference.mp4 \
-  --artifact renders/final.mp4 --review review.json
+popost video replication review project --artifact renders/final.mp4      # binds the file, writes sheets to look at
+popost video replication review project --artifact renders/final.mp4 \
+  --passed audio,visual,<event ids that hold> --failed <those that do not>  # after looking and listening
+popost video replication check project --reference inputs/reference.mp4 --artifact renders/final.mp4
 ```
+
+`replication review` writes `replication.review.json`: the source fingerprint and revision, the artifact's SHA-256 and
+clock, the audio inventory from `replication.audio.json`, and for the sound, the look and every required event
+evidence bound to this file (the whole sound; the middle of each shot; each event's lead-in, middle and resolved frame
+from its span in the plan, or `--event <id>=F,F,F`), each finding pending, with sheets of those frames in
+`review/replication/`. Verdicts are given in a call of their own on the same file, after looking. A new render bound
+again sets every finding back to pending. Add other evidence with `replication evidence project --file … --add review:<name>`.
 
 The review binds the actual source fingerprint, artifact fingerprint, target FPS and frame count. It separately records audio, visual, and every required event as pending, passed, failed or unknown, with evidence. Include all actual audio uses in the audio manifest. A generated speech file routed through a generic `sound` field still counts as added speech; it cannot bypass the no-new-narrator rule.
 

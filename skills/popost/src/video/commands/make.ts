@@ -29,11 +29,28 @@ import type { Problem, Project } from '../types';
 import { command, userPath, VideoCommandError, type Body, type Commands } from './shared';
 import { sceneExample } from './example';
 import { REPLICATION_FILE } from '../replication/contract';
+import { preRenderProblems } from '../replication/production';
 
 const PROJECT = { name: 'project-dir', help: 'the directory that holds video.json' } as const;
 const SCALE = { flag: '--scale', kind: 'number', help: 'size of the picture against the canvas, for example 0.5' } as const;
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
+
+/**
+ * What check finds in a project besides its build: with layout, text that does not fit its box (Chrome); the captions
+ * against the reference's size (the record template fill keeps, template/facts.ts); the reading of the reference's
+ * frames (an effect a preset replaced, the layout changed, the platform's words shown); the pictures the sources gave
+ * that the project does not show.
+ */
+const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnType<typeof buildPage>>, layout: boolean): Promise<Problem[]> => {
+  const measured = layout && page.resolved ? await checkLayout(rt, dir) : [];
+  const root = userPath(rt, dir);
+  const facts = page.project ? await readFacts(rt, root) : undefined;
+  const sizes = facts && page.project ? captionSizeProblems({ template: facts }, page.project) : [];
+  const reading = facts && page.project ? projectReadingProblems(readingOfFacts(facts, (p) => rt.path.relative(rt.cwd, rt.path.resolve(root, p))), page.project, await projectSceneSources(rt, root, page.project)) : [];
+  const unused = page.project ? await sourcePictureProblems(rt, root, page.project) : [];
+  return [...page.problems, ...measured, ...sizes, ...reading, ...unused];
+};
 
 /**
  * The failures of the making half that the caller can fix: a project with errors (printed with its problems), a frame
@@ -58,18 +75,36 @@ const check = command(
   making(async (args, rt) => {
     const dir = args.req('project-dir');
     const page = await buildPage(rt, dir);
-    const layout = args.flag('layout') && page.resolved ? await checkLayout(rt, dir) : [];
-    // The record template fill keeps in the project (template/facts.ts): a hand edit of the captions' style is held to the reference's size.
-    const facts = page.project ? await readFacts(rt, userPath(rt, dir)) : undefined;
-    const sizes = facts && page.project ? captionSizeProblems({ template: facts }, page.project) : [];
-    // The reading of the reference's frames, kept in the record: an effect a preset replaced, the layout changed, the platform's words shown.
-    const root = userPath(rt, dir);
-    const reading = facts && page.project ? projectReadingProblems(readingOfFacts(facts, (p) => rt.path.relative(rt.cwd, rt.path.resolve(root, p))), page.project, await projectSceneSources(rt, root, page.project)) : [];
-    // The pictures the sources gave (popost video source): a project that shows none of them is told.
-    const unused = page.project ? await sourcePictureProblems(rt, root, page.project) : [];
-    const problems = [...page.problems, ...layout, ...sizes, ...reading, ...unused];
+    const problems = await projectProblems(rt, dir, page, args.flag('layout'));
     const errors = errorsIn(problems);
     printJson(rt, { ok: errors === 0, frames: page.resolved?.frames ?? 0, segments: page.resolved?.segments.length ?? 0, items: page.resolved?.items.length ?? 0, errors, problems });
+    return errors ? 2 : 0;
+  }),
+);
+
+/** Problems once, in order: the same level, place and message from two checks is one problem. */
+const once = (problems: readonly Problem[]): Problem[] => {
+  const seen = new Set<string>();
+  return problems.filter((p) => { const key = p.level + '|' + p.at + '|' + p.message; if (seen.has(key)) return false; seen.add(key); return true; });
+};
+
+const preflight = command(
+  'every check before a render, in one call, so that one round corrects them all: the project (check --layout), its scenes (scene check) and, for a strict replication, the contract, the plan against the compiled timeline and the audio inventory (what replication check --artifact finds, but the review of the video)',
+  { positionals: [PROJECT], options: [{ flag: '--no-browser', kind: 'flag', help: 'leave out the two checks that open Chrome (the text that does not fit its box, the scenes)' }] },
+  making(async (args, rt) => {
+    const dir = args.req('project-dir');
+    const browser = !args.flag('no-browser');
+    const page = await buildPage(rt, dir);
+    const project = await projectProblems(rt, dir, page, browser);
+    const scenes = browser && page.resolved && errorsIn(page.problems) === 0 ? (await checkScenes(rt, dir)).problems : [];
+    const replication = await preRenderProblems(rt, userPath(rt, dir), page.resolved);
+    const problems = once([...project, ...scenes, ...replication]);
+    const errors = errorsIn(problems);
+    printJson(rt, {
+      ok: errors === 0, errors, checked: ['project', ...(browser ? ['layout', 'scenes'] : []), ...(replication.length || (await rt.fs.stat(rt.path.join(userPath(rt, dir), REPLICATION_FILE))) ? ['replication'] : [])],
+      counts: { project: errorsIn(project), scenes: errorsIn(scenes), replication: errorsIn(replication) }, problems,
+      next: errors ? 'Correct every error above, then run preflight again.' : 'popost video render ' + dir + ' --out <the MP4>',
+    });
     return errors ? 2 : 0;
   }),
 );
@@ -309,7 +344,7 @@ const sceneWrite = command(
   }),
 );
 
-export const makeCommands: Commands = { check, frame, render, capture, preview };
+export const makeCommands: Commands = { check, preflight, frame, render, capture, preview };
 
 const sceneLibrary = command(
   'put a script file into the project for its scenes to load, under lib/ (' + Object.keys(LIBRARIES).join(', ') + '): gsap, the unchanged file of the installed package (gsap-custom-ease and gsap-motion-path: its CustomEase and MotionPathPlugin, loaded after it); screen, the Skill\'s helper that shows a still of a page under a camera, with highlight, pointer, click and typing; motion, the Skill\'s motion helper (easings, springs, seeded randomness and effects that are functions of the time, each with its sound cues); three, the unchanged three.js r147 for lit 3D drawn by render(seconds)',
