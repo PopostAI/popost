@@ -76,7 +76,8 @@ Visually confirmed caption roles remain authoritative when a template later chec
 that a reading excluded cannot become a subtitle again merely because the narrator mentions similar words. Keep
 the confirmed reading instead of repairing the same extra caption or voice fragment in every fill.
 
-Request all moments needed from one video in a single `look --at` call. Review pictures are extracted together at
+Request all moments needed from one video in a single `look --at` call, and all frames of a project in a single
+`frame --frames` call (one browser session; never one `frame` command a frame, nor a loop of them). Review pictures are extracted together at
 the exact requested source frames, including explicit original/remake pairs; batching does not reduce their number
 or resolution. Reuse the described reference and its pictures instead of calling `describe` again after a scene edit.
 
@@ -671,6 +672,12 @@ user wants the re-make to sound like the reference, cut its own effect sounds fi
 prints each effect (`effects`: where it meets its picture, its cue and sound) and what it left out (`skippedBy`). Busier than the reference: run
 it with `--density low`. `video check` holds every effect to the voice: lower or drop the one a warning names. A single
 effect you delete or change by hand in `video.json` stays only until the next fill.
+
+Before the render, look at the composed video where a render most often needs another round, in one call: the first
+frame of each caption line, the resolved state of each required event (what a cursor or a highlight points at, a
+reveal at its end), the frames either side of each transition and the last frame:
+`popost video frame project --frames <f1,f2,...> --out project/check-frames` (seconds; a render takes minutes).
+Correct what they show, then render.
 
 Done when: all five print `"ok": true`, with no warning about the size of the captions or about an effect.
 

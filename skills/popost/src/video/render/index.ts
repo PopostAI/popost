@@ -184,6 +184,33 @@ export const openRenderer = async (rt: Runtime, projectDir: string, opts: { scal
 };
 
 /** Writes one frame as PNG. projectDir and out: as the user typed them (against rt.cwd). */
+/** The file of frame n in a directory of frames: f000045.png, so that names sort as the frames do. */
+export const frameFileName = (n: number): string => 'f' + String(n).padStart(6, '0') + '.png';
+
+/**
+ * Several frames of the project, drawn in one browser session (one page load instead of one a frame) into outDir as
+ * frameFileName(n), in frame order, each frame once. The page is a pure function of the frame number, so a frame
+ * reached by jumping is the one a render draws. A frame the video does not have stops it before anything is drawn.
+ */
+export const renderFrames = async (rt: Runtime, opts: { projectDir: string; frames: readonly number[]; outDir: string; scale?: number }): Promise<{ width: number; height: number; files: { frame: number; out: string }[] }> => {
+  const renderer = await openRenderer(rt, opts.projectDir, { scale: opts.scale });
+  try {
+    const outside = opts.frames.find((n) => !Number.isInteger(n) || n < 0 || n >= renderer.frames);
+    if (outside !== undefined || !opts.frames.length)
+      throw new RenderRangeError('renderFrames: ' + (outside === undefined ? 'no frame was asked for' : 'frame ' + outside + ' is outside the video') + '; the video has frames 0..' + (renderer.frames - 1) + '.');
+    await rt.fs.mkdir(rt.path.resolve(rt.cwd, opts.outDir));
+    const files: { frame: number; out: string }[] = [];
+    for (const n of [...new Set(opts.frames)].sort((a, b) => a - b)) {
+      const out = rt.path.join(opts.outDir, frameFileName(n));
+      await rt.fs.writeFile(rt.path.resolve(rt.cwd, out), await renderer.frame(n));
+      files.push({ frame: n, out });
+    }
+    return { width: renderer.width, height: renderer.height, files };
+  } finally {
+    await renderer.close();
+  }
+};
+
 export const renderFrame = async (rt: Runtime, opts: { projectDir: string; frame: number; out: string; scale?: number }): Promise<{ width: number; height: number }> => {
   const renderer = await openRenderer(rt, opts.projectDir, { scale: opts.scale });
   try {

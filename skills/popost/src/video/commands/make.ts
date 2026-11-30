@@ -10,7 +10,7 @@ import { CaptureError, capturePage, outlinePage, stillPage, type CaptureStep } f
 import { buildPage } from '../compile/index';
 import { envModel, type Model } from '../plan/model';
 import { openPreview, PreviewInputError } from '../preview/index';
-import { checkLayout, renderFrame, renderVideo, RenderRangeError } from '../render/index';
+import { checkLayout, renderFrame, renderFrames, renderVideo, RenderRangeError } from '../render/index';
 import { reviewRender } from '../render/record';
 import { ProjectError } from '../render/session';
 import { BrowserStepTimeoutError } from '../render/browser-step';
@@ -74,14 +74,37 @@ const check = command(
   }),
 );
 
+/** "0,3,13" as frame numbers; anything else is the user's to fix. */
+const framesOf = (typed: string): number[] => {
+  const frames = typed.split(',').map((s) => s.trim()).filter(Boolean).map(Number);
+  if (!frames.length || frames.some((n) => !Number.isInteger(n) || n < 0))
+    throw new VideoCommandError('--frames takes frame numbers from 0 separated by commas, for example 0,45,90; got "' + typed + '".');
+  return frames;
+};
+
 const frame = command(
-  'draw one frame of the project as a PNG',
-  { positionals: [PROJECT], options: [{ flag: '--frame', kind: 'int', required: true, help: 'the frame number, from 0' }, { flag: '--out', required: true, help: 'the PNG to write' }, SCALE] },
+  'draw frames of the project as PNGs: one with --frame N --out f.png, or many in one browser session with --frames 0,45,90 --out dir (dir/f000045.png ...), which is much faster than one command a frame',
+  {
+    positionals: [PROJECT],
+    options: [
+      { flag: '--frame', kind: 'int', help: 'the frame number, from 0' },
+      { flag: '--frames', help: 'frame numbers separated by commas; --out is then a directory' },
+      { flag: '--out', required: true, help: 'the PNG to write (a directory with --frames)' },
+      SCALE,
+    ],
+  },
   making(async (args, rt) => {
     const out = args.req('out');
-    const n = args.number('frame') ?? 0;
     const scale = args.number('scale');
-    const r = await renderFrame(rt, { projectDir: args.req('project-dir'), frame: n, out, ...(scale === undefined ? {} : { scale }) });
+    const many = args.string('frames');
+    const n = args.number('frame');
+    if ((many === undefined) === (n === undefined)) throw new VideoCommandError('Give either --frame N (one PNG) or --frames N,N,... (a directory of PNGs).');
+    if (many !== undefined) {
+      const r = await renderFrames(rt, { projectDir: args.req('project-dir'), frames: framesOf(many), outDir: out, ...(scale === undefined ? {} : { scale }) });
+      printJson(rt, { ok: true, dir: out, frames: r.files, width: r.width, height: r.height });
+      return;
+    }
+    const r = await renderFrame(rt, { projectDir: args.req('project-dir'), frame: n ?? 0, out, ...(scale === undefined ? {} : { scale }) });
     printJson(rt, { ok: true, out, frame: n, width: r.width, height: r.height });
   }),
 );

@@ -4,7 +4,8 @@
 text that appears when a word is spoken, another transition). `template fill` writes the whole file again each time
 it runs, so make hand edits last, after the fill is final, and keep a copy of them. After every edit run
 `popost video check <project>` (add `--layout` to measure text in the page) and look at a frame with
-`popost video frame <project> --frame 45 --out f45.png`. The example that uses every feature once:
+`popost video frame <project> --frame 45 --out f45.png` (several at once, in one browser session:
+`--frames 0,45,90 --out frames`). The example that uses every feature once:
 `<skill>/references/video-examples/showcase/video.json`.
 
 ## Conventions
