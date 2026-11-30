@@ -126,6 +126,14 @@ export interface PopostVideoPage {
    */
   changed(): boolean;
   /**
+   * The picture of the last applyFrame as data: the stage's markup (every inline style, text and picture address; an
+   * HTML element hidden by display: none left out with what is in it) and
+   * the scenes on screen with the time each was put at. Equal states of the same files are the same picture, since a
+   * scene is a function of its time: a render keeps the pictures it drew by their states across runs.
+   */
+  /** With n: compute composition state without drawing the scenes; scene files and time are keyed separately. */
+  state(n?: number): { markup: string; scenes: { segment: number; seconds: number }[] };
+  /**
    * Every scene base as it is drawn now (after applyFrame and settle): the room its content needs and the marked places
    * whose text is not drawn whole, and its texts. Only a scene whose segment is on screen is laid out. segment: only
    * the scene of that segment (its index), which is all a check of one shot needs.

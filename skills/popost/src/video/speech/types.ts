@@ -26,6 +26,11 @@ export interface RawTranscript { language: string; words: { text: string; start:
 export interface Transcriber {
   /** file: a 16 kHz mono WAV. language: a hint such as "zh" or "en", or undefined to detect. */
   transcribe(file: string, language?: string): Promise<RawTranscript>;
+  /**
+   * True when the recognising is done elsewhere (popost.ai): here it only cuts the WAV and waits, so it takes no
+   * processor of the CPU budget and runs beside the local parts at any budget (describe/parts.ts, eval/readback-run.ts).
+   */
+  remote?: boolean;
 }
 
 /** A stretch of speech between two pauses. */

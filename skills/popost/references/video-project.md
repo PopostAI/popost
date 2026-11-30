@@ -4,7 +4,8 @@
 text that appears when a word is spoken, another transition). `template fill` writes the whole file again each time
 it runs, so make hand edits last, after the fill is final, and keep a copy of them. After every edit run
 `popost video check <project>` (add `--layout` to measure text in the page) and look at a frame with
-`popost video frame <project> --frame 45 --out f45.png`. The example that uses every feature once:
+`popost video frame <project> --frame 45 --out f45.png` (several at once, in one browser session:
+`--frames 0,45,90 --out frames`). The example that uses every feature once:
 `<skill>/references/video-examples/showcase/video.json`.
 
 ## Conventions
@@ -27,8 +28,9 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
 ```
 
 - **Material**: a file the project uses, with an `id`: `kind` is `image`, `video`, `audio` or `font`; an audio
-  material may name a `words` file (the time of every spoken word, written by `--speak`), or a sound of the effects
-  catalogue by `effect` (its id; `video-sfx.md`), fetched at render when its file is missing.
+  material may name a `words` file (the time of every spoken word, written by `--speak`; the `<file>.wav.words.json`
+  a voice leaves beside its WAV is taken as it is), or a sound of the effects catalogue by `effect` (its id;
+  `video-sfx.md`), fetched at render when its file is missing.
 - **Segment**: one shot, in order; the video is the segments one after another, each `frames` long. Its **base** is
   what fills it: `{ "color": "#101014" }` (or a gradient: `{ "type": "linear", "angle": 160, "stops": [ { "at": 0,
   "color": "#1b1f3b" }, { "at": 1, "color": "#e94e77" } ] }`), `{ "material": "<id>", "fit": "cover" }` for a picture

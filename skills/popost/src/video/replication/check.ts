@@ -7,10 +7,15 @@ import {
   type ReplicationFinding, type ReplicationReview, type ReplicationSource,
 } from './contract';
 
-const problem = (at: string, message: string, level: Problem['level'] = 'error'): Problem => ({
-  level, at: 'replication.' + at, message,
-  fix: 'Preserve the reference requirement, or record the explicit user change and actual media evidence. Unknown is not a pass.',
+const problem = (at: string, message: string, level: Problem['level'] = 'error', fix = 'Preserve the reference requirement, or record the explicit user change and actual media evidence. Unknown is not a pass.'): Problem => ({
+  level, at: 'replication.' + at, message, fix,
 });
+/** The fixes of readiness that the books (replication evidence) can do. */
+const BIND = {
+  visual: 'Write visual.medium and visual.style from what you saw, then bind what you watched: popost video replication evidence <dir> --source --at <from,to> --detail "<what it shows>" --add visual (or --file <a sheet>).',
+  inventory: 'List every required event (an empty list is a finding too), set inventory.status to complete, then bind what you watched: popost video replication evidence <dir> --source --at <from,to> --detail "<what you checked>" --add inventory.',
+  event: 'Give the event its span [from, to] in frames of the reference and run popost video replication evidence <dir> --events (it binds every event with a span), or add a frame or sheet with --file <file> --add event:<id>.',
+};
 const sameHash = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 const validSource = (s: ReplicationSource): boolean => /^[a-f0-9]{64}$/i.test(s.fingerprint) && Number.isFinite(s.fps) && s.fps > 0 && Number.isInteger(s.frames) && s.frames > 0;
 const hasMedia = (e: ReplicationEvidence, media: readonly NonNullable<ReplicationEvidence['media']>[]): boolean =>
@@ -45,12 +50,12 @@ export const checkReplicationReadiness = (c: ReplicationContract): Problem[] => 
       (c.audio.sourceSpeech === 'absent' && c.audio.sourceRoles.some(r => r === 'dialogue' || r === 'narration')))
     out.push(problem('audio.sourceRoles', 'Classify the actual source audio roles consistently with its observed speech presence.'));
   if (!c.visual.medium.trim() || c.visual.medium.toLowerCase() === 'unknown' || !c.visual.style.length || c.visual.style.some(s => s.toLowerCase() === 'unknown') || !mediaEvidence(c.visual.evidence, VISUAL))
-    out.push(problem('visual', 'The reference medium/style has not been confirmed.'));
+    out.push(problem('visual', 'The reference medium/style has not been confirmed.', 'error', BIND.visual));
   if (c.inventory?.status !== 'complete' || !mediaEvidence(c.inventory.evidence, VISUAL))
-    out.push(problem('inventory', 'Confirm the required-event inventory with actual reference frames/video, even when it is empty.'));
+    out.push(problem('inventory', 'Confirm the required-event inventory with actual reference frames/video, even when it is empty.', 'error', BIND.inventory));
   for (const e of c.events) {
     const at = 'events.' + e.id;
-    if (!knownEvidence(e.evidence) || !mediaEvidence(e.evidence, VISUAL)) out.push(problem(at + '.evidence', 'The required event needs actual reference-frame/video evidence.'));
+    if (!knownEvidence(e.evidence) || !mediaEvidence(e.evidence, VISUAL)) out.push(problem(at + '.evidence', 'The required event needs actual reference-frame/video evidence.', 'error', BIND.event.replace('<id>', e.id)));
     if (['typing', 'digit-reveal', 'text-reveal'].includes(e.kind) && !e.mechanism)
       out.push(problem(at + '.mechanism', 'Record whether the text appears by characters, words, at once or digit roll.'));
     if (e.kind === 'transition' && (!e.owner || e.owner === 'unknown')) out.push(problem(at + '.owner', 'Confirm which scene owns the complete transition.'));

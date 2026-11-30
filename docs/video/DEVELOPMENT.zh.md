@@ -57,7 +57,8 @@
   只开一个），最多四个，每个页面的 `--num-raster-threads` 也取自预算（1 到 4，Chrome 的范围；`src/render/browser.ts` 的
   `chromiumArgs`）。工具拿到 `POPOST_TOOL_THREADS`，等于预算但最多为四，用户自己设了就用用户的；
   `POPOST_OCR_JOBS` 份数乘以线程数不超过预算。describe 的三个部分和 readback 的两个部分，预算有四个处理器起并行，
-  不到四个就依次运行（两种方式结果逐字节相同）。成批的 ffmpeg（draft 的图片、synth 的图片、素材探测、测量的两次解码）
+  不到四个就依次运行（两种方式结果逐字节相同）；在别处识别的转写（`Transcriber.remote`，即 popost.ai 的）和
+  describe 的声音分析不占处理器，任何预算下都立即开始，和本机的部分同时进行。成批的 ffmpeg（draft 的图片、synth 的图片、素材探测、测量的两次解码）
   每两个处理器跑一个（`heavyJobs`、`mapLimit`）。
 - **优先级**：在 Linux 和 macOS 上，ffmpeg 和工具通过 `nice -n 10` 启动（在 Linux 上，事后降低一个正在运行的进程
   只影响它的第一个线程）；在 Windows 上降为 BELOW_NORMAL（`os.setPriority`）。Chrome 由 Playwright 以 CLI 的

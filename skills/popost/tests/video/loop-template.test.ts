@@ -338,7 +338,7 @@ describe.skipIf(!chrome || !ffmpeg)('template: swap tests (Chrome + ffmpeg)', ()
     expect(fills.map((f) => f.name)).toEqual(['short', 'at-capacity', 'over-capacity']);
     const e = await swapTest(rt, { templateDir: dir, fills, workDir: path.join(root, 'swap') });
     console.log(['fill            passed stage   structure transitions seconds', ...e.fills.map((f) => f.name.padEnd(16) + String(f.passed).padEnd(7) + f.stage.padEnd(8) + (f.scores ? f.scores.structure.toFixed(3).padStart(9) + f.scores.transitions.toFixed(3).padStart(12) : ' '.repeat(21)) + f.seconds.toFixed(1).padStart(8))].join('\n') + '\nall: ' + e.seconds.toFixed(1) + ' s');
-    expect(e.fills.map((f) => [f.name, f.passed, f.stage])).toEqual([['short', true, 'done'], ['at-capacity', true, 'done'], ['over-capacity', false, 'check']]);
+    expect(e.fills.map((f) => [f.name, f.passed, f.stage]), JSON.stringify(e.fills, null, 2)).toEqual([['short', true, 'done'], ['at-capacity', true, 'done'], ['over-capacity', false, 'check']]);
     expect(e.fills[2]?.problems[0]?.at).toBe('captions[0]');
     expect(e.fills[0]?.scores?.structure).toBeGreaterThanOrEqual(0.9);
     expect(JSON.parse(await readFile(path.join(dir, 'evidence.json'), 'utf8'))).toEqual(e);

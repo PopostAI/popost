@@ -68,8 +68,9 @@ supported clips/images and the music service supplies an agreed generated bed wh
 adapters take precedence. Read live account/model information for availability, plan access and prices rather than
 promising a fixed tariff or a subscription entitlement.
 
-- Cover needed paid reference analysis before running it. `popost video transcript reference.mp4 --quote` reads its
-  exact price without generating. That analysis may already be included in the commission; otherwise agree an
+- Cover needed paid reference analysis before running it. `popost video describe reference.mp4 --out ref --project
+  project` without `--confirm` reads its exact price (transcription and sound analysis together) without running
+  anything; `popost video transcript reference.mp4 --quote` prices the transcription alone. That analysis may already be included in the commission; otherwise agree an
   initial analysis stage. A known speech-free reference needs no paid transcript just to start.
 - After reading the reference, show the remaining work and its estimate: narration only when needed (`video voice
   quote --voice <voice> --text "<script>"`), any necessary pace calibration, clip/image generation (`video generate
@@ -109,8 +110,9 @@ ids stay on the server.
 Transcription is popost.ai's with a connected account, unless `POPOST_ASR_CMD` names a transcriber of the user's own:
 
 ```bash
-popost video transcript reference.mp4 --quote                                  # free: the seconds of sound and the credits
+popost video describe reference.mp4 --out ref --project project                # free: the price of the whole reading, exit code 3
 popost video describe reference.mp4 --out ref --project project --confirm --max-credits <left>   # within what is left
+popost video transcript reference.mp4 --quote                                  # free: the transcription alone, its seconds and credits
 ```
 
 `--quote` prints `seconds`, `credits` and `next`. A command that needs no speech can say so with `--no-speech`

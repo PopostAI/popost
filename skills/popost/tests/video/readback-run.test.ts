@@ -146,21 +146,29 @@ describe.skipIf(!ok)('readback on a render', () => {
     expect(first.lines[0]).toBe('readback: the text reader reads 2 frames of 2.0 s and the transcriber hears the sound, one after the other (CPU budget 1); expect about 10 s (up to twice that on a slower machine).');
     expect(first.r.text.cues.map((c) => [c.text, c.start, c.end])).toEqual([['第一句', 0, 60]]);
     expect(first.r.transcript?.words.map((w) => w.text)).toEqual(['第一句']);
-    expect(first.r.took).toMatchObject({ frames: 2, step: 8, transcriptReused: false, expected: 10 });
+    expect(first.r.took).toMatchObject({ frames: 2, step: 8, textReused: 0, transcriptReused: false, expected: 10 });
     expect(tools.heard()).toBe(1);
 
-    // The same sound again (a render after a scene was fixed): the kept transcript, the same answer.
+    // The same sound and frames again (a render after a fix elsewhere): the kept transcript and lines, the same answer.
     const again = await run('4', 'a.mp4', tools);
     expect(again.lines[0]).toContain(', side by side;');
-    expect(again.r.took.transcriptReused).toBe(true);
+    expect(again.lines).toContain('readback: 2 of 2 frames are the same as at the last readback: their text is taken from it, and the reader reads 0.');
+    expect(again.r.took).toMatchObject({ textReused: 2, transcriptReused: true });
     expect(again.r.transcript).toEqual(first.r.transcript);
+    expect(again.r.text).toEqual(first.r.text);
     expect(tools.heard()).toBe(1);
-    expect(tools.read).toHaveLength(2);
+    expect(tools.read).toHaveLength(1);
+
+    // A kept transcript that is not JSON (a write cut short) is heard again, not a crash.
+    await rt.fs.writeFile(rt.path.join(rt.dir, 'project', TRANSCRIPT_CACHE), '{ "format": ');
+    const broken = await run('4', 'a.mp4', tools);
+    expect(broken.r.took.transcriptReused).toBe(false);
+    expect(tools.heard()).toBe(2);
 
     // Other sound: heard again, and kept in its place.
     const other = await run('4', 'b.mp4', tools);
     expect(other.r.took.transcriptReused).toBe(false);
-    expect(tools.heard()).toBe(2);
+    expect(tools.heard()).toBe(3);
     const kept = JSON.parse(await rt.fs.readText(rt.path.join(rt.dir, 'project', TRANSCRIPT_CACHE))) as { format: string; key: string };
     expect(kept.format).toBe('popost-video-readback-transcript');
     expect(kept.key).toMatch(/^[0-9a-f]{64}$/);
@@ -174,6 +182,26 @@ describe.skipIf(!ok)('readback on a render', () => {
     await runReadback({ ...rt, env: { ...rt.env, POPOST_CPUS: '1' } }, { dir: rt.path.join(rt.dir, 'dense'), video: rt.path.join(rt.dir, 'twelve.mp4'), resolved: resolved(Array.from({ length: 12 }, (_, k) => text('captions#' + k, '第一句', 30 * k, 30 * k + 30)), 30, 360, 12), reader, write: (l) => lines.push(l) });
     expect(lines[0]).toContain('reads 24 frames of 12.0 s, one after the other (CPU budget 1); expect about 10 s');
     expect(lines[1]).toBe('readback: 8 frames spread over the video hold about 50 lines of text each (a frame of captions holds 3 or 4), so reading takes longer: expect about 80 s in all.');
+  }, 60_000);
+
+  it('hears with a remote transcriber while the reader reads, at budget 1 too', async () => {
+    const spans: Record<string, [number, number]> = {};
+    const slow = async <T>(name: string, value: T): Promise<T> => {
+      const start = Date.now();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      spans[name] = [start, Date.now()];
+      return value;
+    };
+    const reader: TextReader = { read: (frames) => slow('reader', frames.map((f) => ({ frame: f.frame, lines: [{ text: '第一句', confidence: 0.95, box: [0.2, 0.8, 0.6, 0.08] as [number, number, number, number] }] }))) };
+    const transcriber: Transcriber = { remote: true, transcribe: () => slow('transcriber', { language: 'zh', words: [{ text: '第一句', start: 0.1, end: 0.9, confidence: 0.9 }] }) };
+    const lines: string[] = [];
+    await rt.fs.mkdir(rt.path.join(rt.dir, 'remote'));
+    const r = await runReadback({ ...rt, env: { ...rt.env, POPOST_CPUS: '1' } }, { dir: rt.path.join(rt.dir, 'remote'), video: rt.path.join(rt.dir, 'b.mp4'), resolved: resolved([text('captions#0', '第一句', 0, 60)]),
+      reader, transcriber, language: 'zh', write: (l) => lines.push(l) });
+    expect(r.transcript?.words.map((w) => w.text)).toEqual(['第一句']);
+    const [a, b] = [spans.reader, spans.transcriber];
+    expect(a && b && b[0] < a[1]).toBe(true);
+    expect(lines[0]).toContain('and the transcriber hears the sound, side by side;');
   }, 60_000);
 
   it('hears nothing in a render without sound, and keeps no transcript', async () => {

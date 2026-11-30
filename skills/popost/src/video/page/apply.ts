@@ -85,18 +85,21 @@ const setPicture = (img: HTMLImageElement | undefined, url: string | undefined, 
 };
 
 /** Puts the whole picture in the state of frame n. Returns the video pictures it shows, for settle(). */
-export const applyFrame = (nodes: StageNodes, r: Resolved, frame: number, pictures = true): HTMLImageElement[] => {
+export const applyFrame = (nodes: StageNodes, r: Resolved, frame: number, pictures = true, scenes = true): HTMLImageElement[] => {
   const g = geometry(r);
   const n = clampFrame(r, frame);
   const view = segmentsAt(r, n);
   const shown: HTMLImageElement[] = [];
   nodes.live = false;
+  nodes.shown = [];
   nodes.segments.forEach((node, k) => {
     const layer = view.layers.find((l) => l.index === k);
     applyLayer(node, layer, g);
     const base = r.segments[k]?.base;
     // A scene runs on its segment's own time; while the transition into it shows it early, it holds its first moment.
-    if (node.scene && layer && seekScene(node.scene, (n - (r.segments[k]?.start ?? 0)) / r.canvas.fps + (r.segments[k]?.base.kind === 'scene' ? (r.segments[k]?.base as { offset?: number }).offset ?? 0 : 0), r.canvas.fps)) nodes.live = true;
+    const seconds = (n - (r.segments[k]?.start ?? 0)) / r.canvas.fps + (base?.kind === 'scene' ? (base as { offset?: number }).offset ?? 0 : 0);
+    if (node.scene && layer) nodes.shown.push({ segment: k, seconds: Math.max(0, seconds) });
+    if (scenes && node.scene && layer && seekScene(node.scene, seconds, r.canvas.fps)) nodes.live = true;
     if (pictures && base?.kind === 'video') setPicture(node.img, layer ? frameUrl(r, base.play, n) : undefined, shown);
   });
   nodes.overlay.style.cssText = view.overlay

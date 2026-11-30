@@ -5,6 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { Runtime } from '../../runtime';
+import { targetFps } from '../retarget/fps';
 import type { Inset } from '../describe/inset';
 import type { Measure, Problem, Unrecovered } from '../types';
 import { droppedFrom, droppedShots, droppedTexts, endAt, withReading } from '../elements/carry';
@@ -56,6 +57,8 @@ const capacitiesOf = async (rt: Runtime, t: Template): Promise<{ capacity?: Capa
 };
 
 export interface SaveOptions {
+  /** Choose the output rate before converting the template's shots and beats. */
+  fps?: number;
   measure: Measure;
   text?: TextTrack;
   transcript?: Transcript;
@@ -99,6 +102,7 @@ const sourceOf = (o: SaveOptions): { measure: Measure; text?: TextTrack; transcr
 };
 
 export const saveTemplate = async (rt: Runtime, o: SaveOptions): Promise<{ problems: Problem[] }> => {
+  const fps = targetFps(o.measure.source.fps, o.fps);
   const referenceDir = o.referenceDir ?? o.reading?.dir;
   if (referenceDir) {
     const replication = await readReplication(rt, referenceDir);
@@ -110,7 +114,7 @@ export const saveTemplate = async (rt: Runtime, o: SaveOptions): Promise<{ probl
   const src = sourceOf(o);
   const m = src.measure;
   const kinds = kindsUntil(o.speech, src.from === undefined ? undefined : m.source.frames);
-  const made = templateFrom({ measure: m, ...(src.text ? { text: src.text } : {}), ...(src.transcript ? { transcript: src.transcript } : {}), ...(o.inset ? { inset: o.inset } : {}), name: o.name, label: o.label ?? o.name, hash: measureHash(m), ...(kinds ? { kinds } : {}) });
+  const made = templateFrom({ measure: m, fps, ...(src.text ? { text: src.text } : {}), ...(src.transcript ? { transcript: src.transcript } : {}), ...(o.inset ? { inset: o.inset } : {}), name: o.name, label: o.label ?? o.name, hash: measureHash(m), ...(kinds ? { kinds } : {}) });
   if (o.speech) made.speech = factsOfSpeech(o.speech);
   // With speech confirmed, only silences are music breaks (sound/breaks.ts).
   if (o.sound) made.sound = o.speech?.confirmed ? factsUnderSpeech(o.sound.facts, o.speech.kinds) : o.sound.facts;

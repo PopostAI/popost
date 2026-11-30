@@ -3,7 +3,7 @@
  * engine behind each has its own tests (make-render, make-capture, make-scene, preview-server); these check the
  * command around it. Frames need Chrome and ffmpeg; without them those tests skip.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import path from 'node:path';
@@ -118,6 +118,23 @@ describe.skipIf(!ready)('making commands that draw (Chrome + ffmpeg)', () => {
     expect(existsSync(path.join(rt.dir, 'f3.png'))).toBe(true);
     expect((await runCli(rt, ['video', 'frame', dir, '--frame', '99', '--out', 'f99.png'])).code).toBe(2);
     expect(String(rt.json().error)).toMatch(/outside the video, which has frames 0\.\.39/);
+  });
+
+  it('frame --frames draws many frames in one session, each the same bytes as one frame alone, in frame order and once', async () => {
+    const dir = await project('framed-many', PROJECT);
+    expect((await runCli(rt, ['video', 'frame', dir, '--frames', '30,3,0,30', '--out', 'many'])).code).toBe(0);
+    expect(rt.json()).toEqual({ ok: true, dir: 'many', frames: [{ frame: 0, out: 'many/f000000.png' }, { frame: 3, out: 'many/f000003.png' }, { frame: 30, out: 'many/f000030.png' }], width: 180, height: 320 });
+    for (const n of [0, 3, 30]) {
+      expect((await runCli(rt, ['video', 'frame', dir, '--frame', String(n), '--out', 'one-' + n + '.png'])).code).toBe(0);
+      expect(readFileSync(path.join(rt.dir, 'many', 'f' + String(n).padStart(6, '0') + '.png')).equals(readFileSync(path.join(rt.dir, 'one-' + n + '.png')))).toBe(true);
+    }
+    expect((await runCli(rt, ['video', 'frame', dir, '--frames', '1,40', '--out', 'outside'])).code).toBe(2);
+    expect(String(rt.json().error)).toMatch(/frame 40 is outside the video; the video has frames 0\.\.39/);
+    expect(existsSync(path.join(rt.dir, 'outside', 'f000001.png'))).toBe(false);
+    expect((await runCli(rt, ['video', 'frame', dir, '--frames', '1,x', '--out', 'typo'])).code).toBe(2);
+    expect(String(rt.json().error)).toContain('--frames takes frame numbers');
+    expect((await runCli(rt, ['video', 'frame', dir, '--out', 'none.png'])).code).toBe(2);
+    expect(String(rt.json().error)).toContain('Give either --frame N');
   });
 
   it('render writes the MP4 and keeps every fact the old line had', async () => {

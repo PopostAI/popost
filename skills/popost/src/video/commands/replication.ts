@@ -11,6 +11,7 @@ import { checkPairs, PAIRS_FILE, type PairUse } from '../replication/pairs';
 import { MOTION_BUNDLE } from '../replication/motion-bundle';
 import { preserveReferenceSound } from '../replication/audio-provenance';
 import { sourceRevision } from '../replication/revision';
+import { eventClock } from '../replication/retiming';
 import { observeNativeSpeech } from '../replication/speech-observed';
 import { inspectSourceClock } from '../replication/source-clock';
 import { prefillAudio, readingIn } from '../replication/prefill';
@@ -18,6 +19,7 @@ import { replicationSchema, SCHEMA_FILES } from '../replication/schema';
 import type { Problem, Resolved } from '../types';
 import { error } from '../project/check-common';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
+import { bookCommands } from './replication-books';
 
 const DIR = { name: 'dir', help: 'reference, template or project directory' } as const;
 const writeJson = (rt: Runtime, file: string, data: unknown) => rt.fs.writeFile(file, JSON.stringify(data, null, 2) + '\n');
@@ -49,7 +51,9 @@ const init = command('bind a reference SHA-256 and its own frame clock; write an
   await writeJson(rt, file, c);
   printJson(rt, {
     ok: true, file, source: c.source, ready: false, ...(Object.keys(prefilled).length ? { prefilled } : {}), ...(why ? { readingSkipped: why } : {}),
-    next: 'Watch the reference and complete its audio, visual and temporal-event inventory, then run video replication check. popost video replication schema lists every field and its allowed values.',
+    // Everything still to write, at once, so it is written in one go instead of found one check at a time.
+    left: checkReplicationReadiness(c),
+    next: 'Watch the reference and write everything in left in one go: audio, visual and the temporal-event inventory (popost video replication schema lists every field and its allowed values). Bind what you watched with popost video replication evidence (--source --at … --add <place>; --events for every event with a span), then run popost video replication check.',
   });
 });
 
@@ -98,9 +102,17 @@ const timeline = command('show actual compiled target frames, scene offsets, sou
   const built = await buildPage(rt, userPath(rt, args.req('dir')));
   if (!built.resolved) return report(rt, built.problems);
   const r = built.resolved;
-  const data = { canvas: r.canvas, frames: r.frames, segments: r.segments, items: r.items, audio: r.audio, speech: r.speech, footage: r.footage, words: r.words ?? [] };
+  const dir = userPath(rt, args.req('dir'));
+  const source = await readReplication(rt, dir);
+  const clock = source.contract ? await eventClock(rt, dir, source.contract, r) : { map: undefined, problems: [] };
+  const c = source.contract;
+  const events = c && !clock.problems.length ? c.events.map(event => ({
+    id: event.id, source: event.span,
+    target: event.span.map(frame => clock.map ? clock.map(frame) : Math.round((frame - (c.scope?.span[0] ?? 0)) / c.source.fps * r.canvas.fps)),
+  })) : undefined;
+  const data = { ...(events ? { events } : {}), canvas: r.canvas, frames: r.frames, segments: r.segments, items: r.items, audio: r.audio, speech: r.speech, footage: r.footage, words: r.words ?? [] };
   if (args.string('out')) await writeJson(rt, userPath(rt, args.req('out')), data);
-  return report(rt, built.problems, { timeline: data });
+  return report(rt, [...built.problems, ...source.problems, ...clock.problems], { timeline: data });
 });
 
 const observe = command('import actual native-clip ASR and optional inspected words/articulation evidence, independently of requested line slots', {
@@ -194,4 +206,4 @@ const check = command('check source readiness, or an exact final artifact and it
   return accepted ? 0 : 2;
 });
 
-export const replicationCommands: Commands = { init, check, schema, helpers, timeline, sound, observe, clock };
+export const replicationCommands: Commands = { init, check, schema, helpers, timeline, sound, observe, clock, ...bookCommands };

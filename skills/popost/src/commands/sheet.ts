@@ -9,7 +9,7 @@ import { Project } from '../core/project';
 import { errorText, fail, isFile, printJson, relPosix, writeAtomic } from '../core/util';
 import { cachedPng } from '../render/png';
 import { renderSheet, type SheetPicture } from '../render/sheet';
-import { layoutSheet } from '../render/sheet-layout';
+import { layoutSheet, MAX_SHEET_IMAGES } from '../render/sheet-layout';
 import type { CommandMain, Runtime } from '../runtime';
 import { failureText, isExpectedFailure, ValueError } from '../workflow/errors';
 import { readUserBytes } from '../workflow/io';
@@ -130,6 +130,39 @@ const projectBands = async (project: Project, args: ParsedArgs): Promise<SheetPi
   return args.flag('compare') ? [await layoutReferences(project, dir), pages] : [pages];
 };
 
+/**
+ * The sheets to draw: one band longer than a sheet holds is dealt in order and evenly over as few sheets as hold it
+ * (44 pictures: 22 and 22), so a long list needs no second call; several bands (`--compare`) stay on one sheet.
+ */
+const sheetParts = (bands: SheetPicture[][]): SheetPicture[][][] => {
+  const only = bands.length === 1 ? bands[0]! : undefined;
+  if (!only || only.length <= MAX_SHEET_IMAGES) return [bands];
+  const count = Math.ceil(only.length / MAX_SHEET_IMAGES);
+  const size = Math.ceil(only.length / count);
+  return Array.from({ length: count }, (_, k) => [only.slice(k * size, (k + 1) * size)]);
+};
+
+/** Sheet k of several: sheet.jpg, then sheet-2.jpg, sheet-3.jpg … beside it. */
+const partPath = (path: string, k: number): string => (k === 0 ? path : path.replace(/(\.jpe?g)$/i, `-${k + 1}$1`));
+
+/** Draws and writes each sheet; `shown` is the path as the user wrote it (or the default), `target` where it goes. */
+const drawSheets = async (rt: Runtime, parts: SheetPicture[][][], target: string, shown: string) => {
+  const drawn = [];
+  for (const [k, part] of parts.entries()) {
+    const layout = layoutSheet(part);
+    const jpeg = await renderSheet(rt, layout);
+    await writeAtomic(rt, partPath(target, k), jpeg);
+    drawn.push({
+      path: partPath(shown, k),
+      width: layout.width,
+      height: layout.height,
+      bytes: jpeg.byteLength,
+      tiles: layout.tiles.map(({ label, source }) => ({ label, source })),
+    });
+  }
+  return drawn;
+};
+
 const sheet = (): Subcommand => ({
   spec: {
     description: msg(
@@ -151,7 +184,10 @@ const sheet = (): Subcommand => ({
       },
       {
         flag: '--out',
-        help: msg('JPEG to write (default <dir>/exports/sheet.jpg; required with --files)', '要写入的 JPEG（默认 <dir>/exports/sheet.jpg；用 --files 时必填）'),
+        help: msg(
+          `JPEG to write (default <dir>/exports/sheet.jpg; required with --files); more than ${MAX_SHEET_IMAGES} pictures go on several sheets: <name>.jpg, <name>-2.jpg …`,
+          `要写入的 JPEG（默认 <dir>/exports/sheet.jpg；用 --files 时必填）；超过 ${MAX_SHEET_IMAGES} 张图片时分成几张：<name>.jpg、<name>-2.jpg …`,
+        ),
       },
     ],
   },
@@ -161,19 +197,25 @@ const sheet = (): Subcommand => ({
     const project = args.has('dir') ? await Project.load(rt, args.req('dir')) : null;
     try {
       const bands = project ? await projectBands(project, args) : await fileBands(args, rt);
-      const layout = layoutSheet(bands);
-      const jpeg = await renderSheet(rt, layout);
+      const parts = sheetParts(bands);
       const out = args.string('out');
       const target = out ? rt.path.resolve(rt.cwd, out) : rt.path.join(project!.exportsDir, 'sheet.jpg');
-      await writeAtomic(rt, target, jpeg);
-      printJson(rt, {
-        ok: true,
-        path: out ?? target,
-        width: layout.width,
-        height: layout.height,
-        bytes: jpeg.byteLength,
-        tiles: layout.tiles.map(({ label, source }) => ({ label, source })),
-      });
+      const drawn = await drawSheets(rt, parts, target, out ?? target);
+      const total = bands.flat().length;
+      printJson(
+        rt,
+        drawn.length === 1
+          ? { ok: true, ...drawn[0] }
+          : {
+              ok: true,
+              path: drawn[0]!.path,
+              sheets: drawn,
+              note: msg(
+                `${total} pictures are more than one sheet holds (${MAX_SHEET_IMAGES}): they are on ${drawn.length} sheets, in order`,
+                `${total} 张图片超过一张总览图的上限（${MAX_SHEET_IMAGES} 张）：已按顺序分成 ${drawn.length} 张总览图`,
+              ),
+            },
+      );
       return 0;
     } catch (error) {
       return fail(rt, isExpectedFailure(error) ? failureText(error) : errorText(error));

@@ -9,7 +9,7 @@ import type { KindRange } from '../describe/speech-kind';
 import { cameraAim } from '../describe/aim';
 import type { Inset } from '../describe/inset';
 import { shotLooks } from '../describe/kind';
-import { projectFps } from '../retarget/fps';
+import { targetFps } from '../retarget/fps';
 import { retarget, type ShotFill } from '../retarget/index';
 import { barPlaces, titlePlaces, type WordPlace } from '../retarget/titles';
 import type { Transcript } from '../speech/types';
@@ -108,9 +108,9 @@ const captionsOf = (m: Measure, read: ReferenceBeats, toFrames: (n: number) => n
 };
 
 /** The template of a measured reference (and its on-screen text and speech, and the frame around its content, when they were read). */
-export const templateFrom = (o: { measure: Measure; text?: TextTrack; transcript?: Transcript; inset?: Inset; name: string; label: string; hash: string; kinds?: readonly KindRange[] }): Template => {
+export const templateFrom = (o: { measure: Measure; fps?: number; text?: TextTrack; transcript?: Transcript; inset?: Inset; name: string; label: string; hash: string; kinds?: readonly KindRange[] }): Template => {
   const m = o.measure;
-  const fps = projectFps(m.source.fps);
+  const fps = targetFps(m.source.fps, o.fps);
   const ratio = fps / m.source.fps;
   const toFrames = (n: number): number => Math.round(n * ratio);
   const total = toFrames(m.source.frames);
@@ -263,7 +263,7 @@ export const cardLayout = (t: Template): { title: Band; line: Band; lines: numbe
   const k = t.shots.findIndex((s) => s.frames >= CARD_MIN_SECONDS * t.canvas.fps);
   if (k < 0) return undefined;
   const card = { card: { title: 'x', lines: Array.from({ length: 12 }, () => 'x') } } as unknown as ShotFill;
-  const r = retarget({ measure: retargetInputs(t).measure, plan: { shots: t.shots.map((_s, j) => (j === k ? card : { color: '#000000' })) } });
+  const r = retarget({ measure: retargetInputs(t).measure, fps: t.canvas.fps, plan: { shots: t.shots.map((_s, j) => (j === k ? card : { color: '#000000' })) } });
   const texts = (r.project?.tracks ?? []).filter(isText);
   const lines = texts.filter((x) => /-line\d+$/.test(x.id));
   const title = bandOf(t, texts.find((x) => x.id.endsWith('-title')));

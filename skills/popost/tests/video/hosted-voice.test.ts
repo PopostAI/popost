@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTestRuntime, runCli } from '../../src/testing/memory';
-import { hostedSpeaker, hostedSpeech, selectHostedVoice } from '../../src/video/voice/hosted';
+import { hostedSpeaker, hostedSpeech, selectHostedVoice, speechPrice } from '../../src/video/voice/hosted';
 import { NOTHING, Wallet } from '../../src/video/wallet';
 
 const male = { id: '40ae377c-7f86-4a57-ab15-aa2bd917cf37', name: 'Default male', description: '', language: 'zh', official: true, sampleUrl: 'https://audio.example.test/sample.wav', defaultFor: 'male' as const, cloneState: 'ready' };
@@ -12,9 +12,9 @@ const wav = () => {
   view.setUint16(20,1,true); view.setUint16(22,1,true); view.setUint32(24,24000,true); view.setUint32(28,48000,true);
   view.setUint16(32,2,true); view.setUint16(34,16,true); text(36,'data'); view.setUint32(40,2,true); return bytes;
 };
-const setup = () => {
+const setup = (more: Record<string, string> = {}) => {
   const requests: Request[] = []; const operationKeys: string[] = [];
-  const rt = createTestRuntime({ env: { POPOST_API_KEY: 'test-platform-credential', POPOST_BASE_URL: 'https://platform.example.test/api/open/v1' },
+  const rt = createTestRuntime({ env: { POPOST_API_KEY: 'test-platform-credential', POPOST_BASE_URL: 'https://platform.example.test/api/open/v1', ...more },
     fetchHandler: async request => {
       requests.push(request.clone()); const url = new URL(request.url);
       const ok = (data: unknown) => Response.json({success:true,data,error:null});
@@ -45,7 +45,8 @@ describe('hosted voice identity and spending', () => {
     expect(operationKeys).toHaveLength(1); expect(await rt.fs.stat('/work/second.wav')).toBeNull();
   });
   it('keeps a stable operation key for retries and records real downloaded bytes', async () => {
-    const {rt,operationKeys} = setup();
+    // Without the machine's cache of spoken lines, so that the second call reaches the platform as a retry would.
+    const {rt,operationKeys} = setup({ POPOST_VIDEO_CACHE: 'off' });
     await hostedSpeech(rt,male,'Hello','/work/line.wav',new Wallet(5));
     await hostedSpeech(rt,male,'Hello','/work/line.wav',new Wallet(5));
     expect(operationKeys[0]).toBe(operationKeys[1]);
@@ -53,5 +54,44 @@ describe('hosted voice identity and spending', () => {
     expect(JSON.parse(await rt.fs.readText('/work/line.wav.voice.json'))).toMatchObject({voiceId:male.id,text:'Hello',operationKey:operationKeys[0],tool:'popost-hosted-voice'});
     await hostedSpeech(rt,male,'New words','/work/line.wav',new Wallet(5));
     expect(operationKeys[2]).not.toBe(operationKeys[0]);
+  });
+});
+
+describe('lines spoken before, side by side and once', () => {
+  const paths = (requests: Request[], end: string) => requests.filter((r) => new URL(r.url).pathname.endsWith(end));
+  it('writes a line this machine has spoken in the same voice and speed from its cache: nothing sent or charged', async () => {
+    const {rt,requests,operationKeys} = setup();
+    expect(await hostedSpeech(rt,male,'Hello','/work/a.wav',new Wallet(5))).toBe(1);
+    const quotes = paths(requests,'/quote').length;
+    // No spending confirmed, and none needed: the line is not spoken again.
+    expect(await hostedSpeech(rt,male,'Hello','/work/b.wav',new Wallet(0))).toBe(0);
+    expect([operationKeys.length, paths(requests,'/quote').length]).toEqual([1, quotes]);
+    expect(await rt.fs.readFile('/work/b.wav')).toEqual(await rt.fs.readFile('/work/a.wav'));
+    expect(JSON.parse(await rt.fs.readText('/work/b.wav.voice.json'))).toMatchObject({voiceId:male.id,text:'Hello',operationKey:operationKeys[0],tool:'popost-hosted-voice'});
+    // Another speed is another line.
+    await hostedSpeech(rt,male,'Hello','/work/c.wav',new Wallet(5),1.2);
+    expect(operationKeys).toHaveLength(2);
+  });
+  it('looks the voice up once for all its lines, and prices a line spoken before at nothing', async () => {
+    const {rt,requests} = setup();
+    const speaker = hostedSpeaker(rt,new Wallet(10));
+    for (const [i,text] of ['One','Two','Three'].entries()) await speaker.speak(text,'/work/l'+i+'.wav',{voice:'popost:default-male'});
+    expect(paths(requests,'/voices')).toHaveLength(1);
+    expect((await speechPrice(rt,['Two','Four'],'popost:default-male')).map((i) => i.credits)).toEqual([0, 1]);
+  });
+  it('speaks a line asked for twice at the same time once', async () => {
+    const {rt,operationKeys} = setup();
+    const charged = await Promise.all([hostedSpeech(rt,male,'Twice','/work/x.wav',new Wallet(5)), hostedSpeech(rt,male,'Twice','/work/y.wav',new Wallet(5))]);
+    expect(charged.sort()).toEqual([0, 1]);
+    expect(operationKeys).toHaveLength(1);
+    expect(await rt.fs.readFile('/work/y.wav')).toEqual(await rt.fs.readFile('/work/x.wav'));
+  });
+  it('keeps lines spoken side by side within the ceiling of the command', async () => {
+    const {rt,operationKeys} = setup();
+    const wallet = new Wallet(2);
+    const done = await Promise.allSettled(['A line','B line','C line'].map((t,i) => hostedSpeech(rt,male,t,'/work/s'+i+'.wav',wallet)));
+    expect(done.filter((d) => d.status === 'fulfilled')).toHaveLength(2);
+    expect(String((done.find((d) => d.status === 'rejected') as PromiseRejectedResult).reason)).toContain('0 of the --max-credits 2 of this command are left');
+    expect([operationKeys.length, wallet.spent]).toEqual([2, 2]);
   });
 });

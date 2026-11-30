@@ -48,6 +48,8 @@ export interface StageNodes {
   images: HTMLImageElement[];
   /** Set by applyFrame: a scene on screen may look different on the next frame although the stage's markup is the same. */
   live: boolean;
+  /** Set by applyFrame: the scenes on screen (segment index) and the time each was put at, in seconds. */
+  shown: { segment: number; seconds: number }[];
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -212,5 +214,5 @@ export const buildStage = (doc: Document, root: Element, r: Resolved, scale: num
   const itemLayer = element(doc, 'div', full(r) + 'z-index:2;isolation:isolate;', stage);
   const items = r.items.map((item) => buildItem(doc, r, item, itemLayer));
   const images = [...segments.filter((_n, k) => r.segments[k]?.base.kind === 'image'), ...items.filter((_n, i) => r.items[i]?.type === 'image')].flatMap((node) => (node.img ? [node.img] : []));
-  return { stage, segments, overlay, overlayCss, items, images, live: false };
+  return { stage, segments, overlay, overlayCss, items, images, live: false, shown: [] };
 };

@@ -44,7 +44,7 @@ const readCache = (rt: Runtime, file: string | undefined): Promise<Record<string
 export const pacePrice = async (rt: Runtime, o: Omit<PaceOptions, 'speaker'>): Promise<PriceItem[]> => {
   const known = (await readCache(rt, o.cacheFile))[keyOf(o)];
   if ((typeof known === 'number' && known > 0) || !speaksHosted(rt, o.voice)) return [];
-  return (await speechPrice(rt, o.sample ?? PACE_SAMPLE[o.script], o.voice)).map((i) => ({ ...i, what: 'timing the voice: ' + i.what }));
+  return (await speechPrice(rt, o.sample ?? PACE_SAMPLE[o.script], o.voice, o.speed ?? 1)).map((i) => ({ ...i, what: 'timing the voice: ' + i.what }));
 };
 
 /** Characters a second of this voice at this speed (one decimal). Speaks the sample lines once unless the pace is in the cache. */

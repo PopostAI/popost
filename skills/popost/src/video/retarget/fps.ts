@@ -1,11 +1,14 @@
-/**
- * The frame rate of a project made from a reference. A reference at 50 or 60 frames a second (58.65 was seen) is
- * re-created at half its rate: twice the frames cost twice the drawing, reading and encoding, and what a re-creation
- * keeps (cuts, transitions, captions, the voice) does not need them. Every other rate is rounded to a whole number.
- */
+/** Default output rate; an explicit target rate is validated separately. */
 export const HIGH_RATE = 40;
 
 export const projectFps = (sourceFps: number): number => {
   const fps = sourceFps > HIGH_RATE ? sourceFps / 2 : sourceFps;
   return Math.max(1, Math.round(fps));
+};
+
+/** Lock an output specification before converting any shots, events or speech to frames. */
+export const targetFps = (sourceFps: number, requested?: number): number => {
+  if (requested === undefined) return projectFps(sourceFps);
+  if (!Number.isFinite(requested) || requested < 1 || requested > 120) throw new Error('Target fps must be a finite number from 1 to 120.');
+  return requested;
 };

@@ -322,13 +322,30 @@ describe('sheet --files: any pictures', () => {
     expect(launches.count).toBe(0);
   });
 
-  it('refuses more pictures than one sheet holds', async () => {
-    const { rt, launches } = await setup();
-    const names = Array.from({ length: 41 }, (_, i) => `f${i}.png`);
+  it('deals more pictures than one sheet holds over several sheets, evenly and in order, in one call', async () => {
+    const { rt, shots } = await setup();
+    const names = Array.from({ length: 81 }, (_, i) => `f${i}.png`);
     await addFiles(rt, names);
-    expect((await runCli(rt, ['sheet', '--files', ...names, '--out', 's.jpg'])).code).toBe(2);
-    expect(String(rt.json().error)).toContain('at most 40 pictures');
-    expect(launches.count).toBe(0);
+    const result = await runCli(rt, ['sheet', '--files', ...names, '--out', 'review/s.jpg']);
+    expect(result.code, result.stdout + result.stderr).toBe(0);
+    const json = rt.json() as { path: string; note: string; sheets: { path: string; tiles: { label: string }[] }[] };
+    expect(json.path).toBe('review/s.jpg');
+    expect(json.sheets.map((s) => s.path)).toEqual(['review/s.jpg', 'review/s-2.jpg', 'review/s-3.jpg']);
+    expect(json.sheets.map((s) => s.tiles.length)).toEqual([27, 27, 27]);
+    expect(json.sheets.flatMap((s) => s.tiles.map((tile) => tile.label))).toEqual(names);
+    expect(json.note).toContain('81 pictures are more than one sheet holds (40): they are on 3 sheets');
+    expect(shots.map((shot) => cells(shot.html).length)).toEqual([27, 27, 27]);
+    for (const path of ['s.jpg', 's-2.jpg', 's-3.jpg']) expect(await rt.fs.readFile(`/work/review/${path}`)).toEqual(JPEG);
+  });
+
+  it('keeps exactly 40 pictures on one sheet', async () => {
+    const { rt } = await setup();
+    const names = Array.from({ length: 40 }, (_, i) => `f${i}.png`);
+    await addFiles(rt, names);
+    expect((await runCli(rt, ['sheet', '--files', ...names, '--out', 's.jpg'])).code).toBe(0);
+    expect(rt.json()).toMatchObject({ ok: true, path: 's.jpg' });
+    expect(rt.json().sheets).toBeUndefined();
+    expect(await rt.fs.stat('/work/s-2.jpg')).toBeNull();
   });
 });
 

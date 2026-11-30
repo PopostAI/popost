@@ -45,6 +45,15 @@ const ICONS = {
   addText: 'M2 3.5h7M5.5 3.5V12M11.5 8v5M9 10.5h5',
   duplicate: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7',
   render: 'M2.5 3.5h11v9h-11zM7 6l3 2-3 2z',
+  compare: 'M2 2h12v12H2zM8 2v12M4 6h2M10 10h2',
+  layout: 'M2 2h12v12H2zM5.5 2v12M10.5 2v12',
+  history: 'M2 2v4h4M2 6a6 6 0 1 1 0 4M8 4v4l3 2',
+  theme: 'M8 1a7 7 0 1 0 7 7A5 5 0 0 1 8 1z',
+  language: 'M1 3h8M5 1v2M3 3c0 4 3 6 6 7M8 3c0 4-3 6-7 7M9 14l3-8 3 8M10 11h4',
+  download: 'M8 1v9M4 6l4 4 4-4M2 11v3h12v-3',
+  external: 'M9 2h5v5M14 2 7 9M6 2H2v12h12v-4',
+  cloud: 'M4 12a3 3 0 0 1-1-5.8A5 5 0 0 1 12 5a3.5 3.5 0 0 1 0 7M8 14V7M5.5 9.5 8 7l2.5 2.5',
+  refresh: 'M13 2v4H9M13 6a5.5 5.5 0 1 0 .2 5',
 } as const;
 
 export type IconName = keyof typeof ICONS;

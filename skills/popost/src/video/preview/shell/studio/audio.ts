@@ -11,7 +11,7 @@ export const mountProjectAudio = (store: Store): void => {
   const wanted = r.audio;
   if (wanted.length !== nodes.length || nodes.some((n, i) => n.source !== wanted[i]?.src)) {
    clear(); context ??= new AudioContext();
-   nodes = wanted.map(a => { const audio = new Audio(fileUrl(a.src)); audio.preload = 'auto'; const gain = context!.createGain(); context!.createMediaElementSource(audio).connect(gain).connect(context!.destination); return { audio, gain, source: a.src }; });
+   nodes = wanted.map(a => { const audio = new Audio(); audio.crossOrigin = 'anonymous'; audio.preload = 'auto'; audio.src = fileUrl(a.src); const gain = context!.createGain(); context!.createMediaElementSource(audio).connect(gain).connect(context!.destination); return { audio, gain, source: a.src }; });
   }
   if (v.playing && context?.state === 'suspended') void context.resume().catch(() => undefined);
   const t = v.frame / r.canvas.fps;

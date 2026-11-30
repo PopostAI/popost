@@ -1,0 +1,135 @@
+/**
+ * The voice-over in takes (retarget/takes.ts): the narration's consecutive lines are spoken in one call, the lines are
+ * found in it by the speaker's word times, and the picture follows the voice. A take is cut only between two lines
+ * when a reference hold is requested, or --keep-length keeps a beat. A fake speaker that times its words writes
+ * tones of known lengths; the parts that cut and mix audio need ffmpeg.
+ */
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { createDiskRuntime } from '../../src/testing/disk';
+import { createTestRuntime } from '../../src/testing/memory';
+import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
+import { reflow, type RetargetPlan } from '../../src/video/retarget/index';
+import { speakRetarget, spokenPrice } from '../../src/video/retarget/speak';
+import { flowOf, lineSpans, piecesOf, takesOf, takeText, TAKE_MAX } from '../../src/video/retarget/takes';
+import type { TextTrack } from '../../src/video/text/types';
+import type { Measure } from '../../src/video/types';
+import type { Speaker } from '../../src/video/voice/index';
+import { ENV, fakePlatform } from './hosted-fake';
+
+describe('takes of a narration', () => {
+  it('joins lines with a light pause where a line has no punctuation of its own', () => {
+    expect(takeText(['先说结论', '再说原因'])).toBe('先说结论，再说原因');
+    expect(takeText(['好！', '走'])).toBe('好！走');
+    expect(takeText(['Hello', 'world.'])).toBe('Hello, world.');
+  });
+
+  it('ends a take where the voice says nothing, and before it grows past its length', () => {
+    expect(takesOf(['甲', '', '乙', '丙']).map((t) => [t.lines, t.text])).toEqual([[[0], '甲'], [[2, 3], '乙，丙']]);
+    const long = '字'.repeat(Math.ceil(TAKE_MAX / 2));
+    expect(takesOf([long, long, long]).map((t) => t.lines)).toEqual([[0], [1], [2]]);
+  });
+
+  it('finds each line in the take by the words said, also a word said otherwise', () => {
+    const words = [{ text: '甲', start: 0, end: 0.2 }, { text: '乙', start: 0.2, end: 0.4 }, { text: '冰', start: 0.7, end: 0.9 }, { text: '丁', start: 0.9, end: 1.1 }];
+    expect(lineSpans(['甲乙', '丙丁'], words)).toEqual({ spans: [{ start: 0, end: 0.4 }, { start: 0.7, end: 1.1 }], matched: 0.75 });
+  });
+
+  it('cuts a take only where the reference holds the picture, or a held beat needs more time than the voice', () => {
+    const take = { lines: [0, 1, 2], text: '' };
+    const spans = [{ start: 0, end: 0.5 }, { start: 0.8, end: 1.3 }, { start: 1.6, end: 2.1 }];
+    // Beats 0 and 1 touch; 45 frames (1.5 s) lie between beats 1 and 2.
+    const ref = { starts: [0, 60, 195], slots: [60, 90, 60] };
+    expect(piecesOf(take, spans, ref, 30, false, true)).toEqual([{ lines: [0, 1], from: 0, to: 1.45, why: 'the reference holds the picture 1.5 s before the next line' }, { lines: [2], from: 1.45 }]);
+    expect(piecesOf(take, spans, ref, 30, true).map((p) => p.lines)).toEqual([[0], [1], [2]]);
+    expect(piecesOf(take, spans, ref, 30, false)).toEqual([{ lines: [0, 1, 2], from: 0 }]);
+    const flow = flowOf(piecesOf(take, spans, ref, 30, false, true), (i) => spans[i] as { start: number; end: number }, 30, 3);
+    expect(flow).toEqual({ frames: [15, 15, 15], next: [24, undefined, undefined] });
+  });
+
+  it('re-flows a beat tied to the next line of its take to that line\'s start, the reference pause given way', () => {
+    const r = reflow([{ start: 0, end: 30 }, { start: 40, end: 70 }, { start: 100, end: 130 }], [20, 20, 20], 150, false, [25, undefined, undefined]);
+    expect([r.starts, r.total]).toEqual([[0, 25, 79], 123]);
+  });
+
+  it('is priced a take at a time', async () => {
+    const platform = fakePlatform();
+    const rt = createTestRuntime({ env: { ...ENV, POPOST_VIDEO_CACHE: 'off' }, fetchHandler: platform.handler });
+    const items = await spokenPrice(rt, { shots: [], captions: ['甲乙', '丙丁', '', '庚辛'] }, []);
+    expect(items.map((i) => i.what.split('"')[1])).toEqual(['甲乙，丙丁', '庚辛']);
+  });
+});
+
+const rt = await createDiskRuntime();
+const ffmpeg = await hasFfmpeg(rt);
+afterAll(() => rt.cleanup());
+
+const still = { kind: 'static' as const, zoomPerS: 0, panPerS: [0, 0] as [number, number], confidence: 1 };
+const shot = (index: number, start: number, end: number) => ({ index, start, end, camera: still, background: '#203040', palette: [{ hex: '#203040', share: 0.5 }], events: [] });
+const measure: Measure = {
+  version: 1,
+  source: { width: 720, height: 1280, fps: 30, frames: 300, duration: 10, hasAudio: true },
+  boundaries: [{ frame: 150, kind: 'cut', start: 149, end: 150, confidence: 1 }],
+  shots: [shot(0, 0, 150), shot(1, 150, 300)],
+  rhythm: { step: 3, change: Array.from({ length: 99 }, () => 0.01) },
+  signature: { every: 3, width: 16, height: 16, count: 0, data: '' },
+};
+const cue = (text: string, start: number, end: number) =>
+  ({ text, start, end, box: [0.25, 0.825, 0.5, 0.05] as [number, number, number, number], role: 'caption' as const, size: 0.05, samples: 5, confidence: 0.95 });
+const text: TextTrack = { step: 6, sampled: 50, cues: [cue('先说结论再说原因', 0, 60), cue('这个方法真的很有用', 60, 150), cue('第三句话也很重要', 150, 210), cue('第四句话', 215, 270), cue('关注我', 270, 300)] };
+const plan: RetargetPlan = { shots: [{ color: '#1d3557' }, { color: '#f4a261' }], captions: ['甲乙', '丙丁', '戊己', '', '庚辛'] };
+
+/** A speaker that times its words: each character `each` seconds, a pause of 0.3 s at a comma. */
+const timedSpeaker = (each: number, said: string[]): Speaker => ({
+  timed: () => true,
+  speak: async (line, out) => {
+    said.push(line);
+    const words: { text: string; start: number; end: number }[] = [];
+    let t = 0;
+    for (const ch of line) {
+      if (ch === '，') { t += 0.3; continue; }
+      words.push({ text: ch, start: t, end: t + each });
+      t += each;
+    }
+    await runFfmpegOk(rt, ['-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=' + t.toFixed(3), '-ac', '1', out]);
+    await writeFile(out + '.words.json', JSON.stringify({ words }));
+  },
+});
+
+describe.skipIf(!ffmpeg)('a narration spoken in takes (ffmpeg)', () => {
+  const run = async (name: string, o: { each?: number; hold?: boolean; fitTempo?: number } = {}) => {
+    const said: string[] = [];
+    const r = await speakRetarget(rt, { input: { measure, text, plan }, outDir: path.join(rt.dir, name), speaker: timedSpeaker(o.each ?? 0.25, said), ...(o.hold ? { hold: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) });
+    return { r, said };
+  };
+
+  it('speaks each run of lines once and lets the beats follow the voice', async () => {
+    const { r, said } = await run('takes');
+    expect(said).toEqual(['甲乙，丙丁，戊己', '庚辛']);
+    const starts = r.result.timing?.starts ?? [];
+    // Line 1 starts 0.8 s into the take, line 2 1.6 s: the beats start there.
+    expect([(starts[1] ?? 0) - (starts[0] ?? 0), (starts[2] ?? 0) - (starts[1] ?? 0)]).toEqual([24, 24]);
+    expect(r.lines.map((l) => l.frames)).toEqual([15, 15, 15, 0, 15]);
+    expect(r.lines.filter((l) => l.file).map((l) => path.basename(l.file ?? ''))).toEqual(['take-01.wav', 'take-01.wav', 'take-01.wav', 'take-02.wav']);
+    expect(r.notes[0]).toMatch(/^4 line\(s\) spoken in 2 take\(s\), one call each; the picture follows the voice/);
+    const words = JSON.parse(await readFile(path.join(rt.dir, 'takes', 'assets', 'voice.words.json'), 'utf8')) as { tokens: { text: string; start: number }[] };
+    expect(words.tokens.slice(0, 4).map((t) => [t.text, t.start - (starts[0] ?? 0)])).toEqual([['甲', 0], ['乙', 8], ['丙', 24], ['丁', 32]]);
+    expect(r.notes.some((n) => / off its beats/.test(n))).toBe(false);
+  });
+
+  it('with --keep-length cuts the take where a beat is longer than the voice, and keeps the reference clock', async () => {
+    const { r, said } = await run('hold', { hold: true });
+    expect(said).toEqual(['甲乙，丙丁，戊己', '庚辛']);
+    expect(r.result.timing?.starts.slice(0, 3)).toEqual([0, 60, 150]);
+    expect(r.notes[0]).toContain('A take is cut after captions[0] (the beat keeps its reference length (--keep-length)); after captions[1]');
+    const words = JSON.parse(await readFile(path.join(rt.dir, 'hold', 'assets', 'voice.words.json'), 'utf8')) as { tokens: { text: string; start: number }[] };
+    expect(words.tokens.filter((t) => t.text === '丙' || t.text === '戊').map((t) => t.start)).toEqual([60, 150]);
+  });
+
+  it('with --fit-tempo speeds up a take that runs past the reference\'s beats, as a whole', async () => {
+    const { r } = await run('fit', { each: 1.5, fitTempo: 1.12 });
+    expect(r.notes.find((n) => n.startsWith('fit-tempo'))).toMatch(/^fit-tempo 1\.12: the take of captions\[0\.\.2\] ran 9\.6 s for 7\.0 s of the reference's beats: sped up 1\.12 as a whole/);
+    expect(r.lines[0]?.frames).toBe(Math.round((3 / 1.12) * 30));
+  });
+});

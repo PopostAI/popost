@@ -1,8 +1,9 @@
-import { h } from '../dom';
+import { h, icon, type IconName } from '../dom';
 import type { Store } from '../app';
 import type { PreviewState } from '../../protocol';
 import { copy } from './copy';
 export const button = (text: string, run: () => void, cls = ''): HTMLButtonElement => h('button', { class: 'studio-btn ' + cls, text, attrs: { type: 'button' }, on: { click: run } });
+export const iconButton = (label: string, image: IconName, run: () => void): HTMLButtonElement => h('button', { class: 'studio-btn studio-icon-btn', attrs: { type: 'button', title: label, 'aria-label': label }, on: { click: run } }, [icon(image)]);
 export const title = (text: string, sub?: string): HTMLElement => h('div', { class: 'studio-heading' }, [h('h2', { text }), ...(sub ? [h('small', { text: sub })] : [])]);
 export const note = (text: string, cls = ''): HTMLElement => h('p', { class: 'studio-note ' + cls, text });
 export const fileUrl = (file: string): string => '/project/' + file.replace(/^\.\//, '').split('/').map(encodeURIComponent).join('/');

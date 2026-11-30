@@ -15,7 +15,7 @@ import type { KindRange } from '../describe/speech-kind';
 import { gapsOf } from '../sound/breaks';
 import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
-import { projectFps } from './fps';
+import { targetFps } from './fps';
 import { footageAudioProblems, itemTracks, shotItemProblems, type ShotItem } from './items';
 import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
@@ -123,6 +123,8 @@ export const bedProblems = (beds: unknown, shots: number): Problem[] => {
 
 export interface RetargetInput {
   measure: Measure;
+  /** An explicit output rate; a filled template keeps its already chosen canvas rate. */
+  fps?: number;
   text?: TextTrack;
   /** The reference's speech: roles follow it, and speech that no caption covers gets beats of its own. */
   transcript?: Transcript;
@@ -159,6 +161,12 @@ export interface RetargetInput {
      * rhythm. false (default): a beat takes the length of its spoken line, shorter or longer.
      */
     hold?: boolean;
+    /**
+     * next[i]: line i+1 follows line i in the same take of the voice (takes.ts), this many frames after line i starts.
+     * Beat i then lasts exactly that long and the next beat begins where its line does: the pause between them is
+     * the speaker's, not the reference's, and the picture follows the voice.
+     */
+    next?: readonly (number | undefined)[];
   };
   /** The words file of the plan's sound, relative to the project: the sound material names it and captions may follow it. */
   wordsFile?: string;
@@ -287,21 +295,24 @@ export const LINE_TAIL = 4;
  * end of every caption beat; before the first beat and after the last, time passes as in the reference. With hold,
  * a beat is at least as long as it was.
  */
-export const reflow = (beats: { start: number; end: number }[], spoken: number[], total: number, hold = false): { map: (frame: number) => number; starts: number[]; ends: number[]; total: number } => {
+export const reflow = (beats: { start: number; end: number }[], spoken: number[], total: number, hold = false, next: readonly (number | undefined)[] = []): { map: (frame: number) => number; starts: number[]; ends: number[]; total: number } => {
   const knots: [number, number][] = [[0, 0]];
   const starts: number[] = [], ends: number[] = [];
   let shift = 0;
   beats.forEach((b, i) => {
     const was = b.end - b.start;
-    const length = spoken[i] ? Math.max(hold ? was : 0, (spoken[i] as number) + LINE_TAIL) : was;
+    const tied = beats[i + 1] ? next[i] : undefined;
+    const length = tied !== undefined ? Math.max(1, tied) : spoken[i] ? Math.max(hold ? was : 0, (spoken[i] as number) + LINE_TAIL) : was;
     const start = b.start + shift;
     starts.push(start);
     ends.push(start + length);
     knots.push([b.start, start], [b.end, start + length]);
     shift += length - (b.end - b.start);
     // The next beat may begin before this one's new end only if the reference let them touch: keep at least no overlap.
-    const next = beats[i + 1];
-    if (next && next.start + shift < start + length) shift = start + length - next.start;
+    const after = beats[i + 1];
+    // A line that follows in the same take starts where the voice says it: the reference's pause gives way.
+    if (after && tied !== undefined) shift = start + length - after.start;
+    else if (after && after.start + shift < start + length) shift = start + length - after.start;
   });
   knots.push([total, total + shift]);
   const map = (frame: number): number => {
@@ -320,8 +331,8 @@ export const reflow = (beats: { start: number; end: number }[], spoken: number[]
  * moved with its spoken line would count as wrong. Rhythm and the picture signature are tied to the old clock and
  * are left empty.
  */
-export const reflowMeasure = (m: Measure, map: (frame: number) => number, total: number): Measure => {
-  const fps = projectFps(m.source.fps);
+export const reflowMeasure = (m: Measure, map: (frame: number) => number, total: number, requestedFps?: number): Measure => {
+  const fps = targetFps(m.source.fps, requestedFps);
   const ratio = fps / m.source.fps;
   const at = (frame: number): number => map(Math.round(frame * ratio));
   return {
@@ -365,14 +376,14 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const problems = [...checkPlan(plan, m.shots.length, read.beats, places.map((p) => p.length)), ...barProblems(plan.bar, bar?.places.length ?? 0)];
   if (problems.some((p) => p.level === 'error')) return { problems, notes: [] };
   const notes: string[] = [];
-  const fps = projectFps(m.source.fps);
+  const fps = targetFps(m.source.fps, input.fps);
   const ratio = fps / m.source.fps;
   const toFrames = (n: number): number => Math.round(n * ratio);
   const refTotal = toFrames(m.source.frames);
   const beats = read.beats.map((b) => ({ start: toFrames(b.start), end: Math.min(toFrames(b.end), refTotal), shown: b.shown }));
   const slots = beats.map((b) => b.end - b.start);
   if (!input.spoken) problems.push(...paceWarnings(plan.captions ?? [], slots, fps, input.pace ?? paceOf(input.transcript)));
-  const flow = input.spoken ? reflow(beats, input.spoken.frames, refTotal, input.spoken.hold === true) : undefined;
+  const flow = input.spoken ? reflow(beats, input.spoken.frames, refTotal, input.spoken.hold === true, input.spoken.next) : undefined;
   const at = (frame: number): number => (flow ? flow.map(frame) : frame);
   const total = flow ? flow.total : refTotal;
   const starts = m.shots.map((s) => at(toFrames(s.start)));
@@ -494,7 +505,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     version: 1, canvas: { width: even(m.source.width), height: even(m.source.height), fps }, materials, segments, tracks,
     note: plan.note ?? 'retargeted from a measured reference: its shots, transitions and caption beats, with new content',
   };
-  if (Math.abs(m.source.fps - fps) > 1) notes.push('The reference runs at ' + Number(m.source.fps.toFixed(2)) + ' frames a second; the project is made at ' + fps + ', which halves the cost and keeps every cut, caption and word where it is in time.');
+  if (Math.abs(m.source.fps - fps) > 1) notes.push('The reference runs at ' + Number(m.source.fps.toFixed(2)) + ' frames a second; the project is made at ' + fps + ', keeping every cut, caption and word where it is in time.');
   if (flow) notes.push('Time was re-flowed to the spoken lines: ' + refTotal + ' frames in the reference, ' + total + ' now.');
   return { project, problems, notes, ...(flow ? { timing: { starts: flow.starts, total, map: flow.map, slots, reference: refTotal } } : {}) };
 };

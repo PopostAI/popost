@@ -97,6 +97,16 @@ const createPreparation = (nodes: StageNodes, data: PageData) => {
   };
 };
 
+/**
+ * The stage's markup without what is not drawn: an HTML element hidden by its own display: none goes with what is in
+ * it (SVG keeps its hidden parts, which a drawn element may name). Two frames with the same markup look the same.
+ */
+const drawnMarkup = (stage: HTMLElement): string => {
+  const copy = stage.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll<HTMLElement>('*').forEach((el) => { if (el instanceof HTMLElement && el.style.display === 'none') el.remove(); });
+  return copy.innerHTML;
+};
+
 const start = (): void => {
   const data = readData();
   const r = data.resolved;
@@ -120,6 +130,10 @@ const start = (): void => {
     settle: () => pictures.settle(),
     layout: () => layoutOf(nodes, r, data.scale),
     scenes: (segment?: number) => sceneFacts(nodes, segment),
+    state: (n) => {
+      if (n !== undefined) pictures.set(applyFrame(nodes, r, n, true, false));
+      return { markup: drawnMarkup(nodes.stage), scenes: nodes.shown.map((s) => ({ ...s })) };
+    },
     changed: () => {
       const now = nodes.stage.innerHTML;
       const same = now === markup;

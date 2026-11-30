@@ -163,6 +163,7 @@ export const hostedTranscriber = (rt: Runtime, wallet: Wallet = NOTHING()): Tran
     return rawTranscriptOf(result.language || language || '', result.words);
   };
   return {
+    remote: true,
     // Refusals of the platform keep their code (PopostApiError); anything else is the transcriber's failure, as a tool's.
     transcribe: (file, language) => transcribe(file, language).catch((e: unknown) => {
       if (e instanceof ToolError || e instanceof PopostApiError) throw e;

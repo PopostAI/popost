@@ -8,15 +8,22 @@
  * skills/popost/tools/video/tts-sherpa-kokoro is one such command for the development loop.
  */
 import type { Runtime } from '../../runtime';
-import { toolCommand, withTempDir } from '../host';
 import { runFfmpeg, runFfmpegOk } from '../media/ffmpeg';
 import { runTool } from '../tool';
 import { NOTHING, type Wallet } from '../wallet';
-import { hasHostedVoice, hostedSpeaker } from './hosted';
+import { mapLimit, toolCommand, withTempDir } from '../host';
+import { hasHostedVoice, hostedSpeaker, VOICE_JOBS } from './hosted';
 
 export interface Speaker {
   /** Speaks text into a WAV file at out. voice and speed are passed on as given. */
   speak(text: string, out: string, opts?: { voice?: string; speed?: number }): Promise<void>;
+  /** True when lines in `voice` are spoken elsewhere (popost.ai): speakLines then speaks several at once. */
+  remote?(voice?: string): boolean;
+  /**
+   * True when the speaker times every word it says in `voice` (<out>.words.json): a narration is then spoken in takes,
+   * several lines a call (retarget/takes.ts), and the lines are found in it by those times.
+   */
+  timed?(voice?: string): boolean;
 }
 
 const VARIABLE = 'POPOST_TTS_CMD';
@@ -34,6 +41,8 @@ export const commandSpeaker = (rt: Runtime, wallet: Wallet = NOTHING()): Speaker
   if (!custom && !hasHostedVoice(rt)) return undefined;
   const hosted = hostedSpeaker(rt, wallet);
   return {
+    remote: (voice) => !custom || Boolean(voice?.startsWith('popost:')),
+    timed: (voice) => !custom || Boolean(voice?.startsWith('popost:')),
     speak: (text, out, opts = {}) => !custom || opts.voice?.startsWith('popost:') ? hosted.speak(text, out, opts) :
       withTempDir(rt, 'popost-video-tts-', async (dir) => {
         const file = rt.path.join(dir, 'text.txt');
@@ -81,32 +90,41 @@ const wordsBeside = async (rt: Runtime, clip: string): Promise<SpokenTime[] | un
 /** Silence at the start and at the end of a clip is cut off, so that a line starts on its first sound. */
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-45dB:detection=peak,areverse,silenceremove=start_periods=1:start_threshold=-45dB:detection=peak,areverse';
 
-/** Speaks every non-empty line into dir/line-NN.wav (48 kHz mono, trimmed) and measures it. */
-export const speakLines = async (rt: Runtime, o: { lines: string[]; dir: string; speaker: Speaker; fps: number; voice?: string; speed?: number }): Promise<VoiceLine[]> => {
+/**
+ * Speaks every non-empty line into dir/line-NN.wav (48 kHz mono, trimmed) and measures it. popost.ai speaks VOICE_JOBS
+ * lines at once (Speaker.remote); a speaker on this machine one at a time. The lines come back in their order.
+ */
+export const speakLines = async (rt: Runtime, o: { lines: string[]; dir: string; speaker: Speaker; fps: number; voice?: string; speed?: number; name?: string }): Promise<VoiceLine[]> => {
   await rt.fs.mkdir(o.dir);
-  const out: VoiceLine[] = [];
-  for (const [i, raw] of o.lines.entries()) {
+  const jobs = o.speaker.remote?.(o.voice) ? VOICE_JOBS : 1;
+  return mapLimit(o.lines, jobs, async (raw, i): Promise<VoiceLine> => {
     const text = raw.trim();
-    if (!text) { out.push({ text, frames: 0 }); continue; }
-    const rawFile = rt.path.join(o.dir, 'raw-' + String(i + 1).padStart(2, '0') + '.wav');
-    const file = rt.path.join(o.dir, 'line-' + String(i + 1).padStart(2, '0') + '.wav');
+    if (!text) return { text, frames: 0 };
+    const rawFile = rt.path.join(o.dir, 'raw-' + (o.name ?? 'line') + '-' + String(i + 1).padStart(2, '0') + '.wav');
+    const file = rt.path.join(o.dir, (o.name ?? 'line') + '-' + String(i + 1).padStart(2, '0') + '.wav');
     await o.speaker.speak(text, rawFile, { ...(o.voice ? { voice: o.voice } : {}), ...(o.speed ? { speed: o.speed } : {}) });
     const words = await wordsBeside(rt, rawFile);
     await runFfmpegOk(rt, ['-y', '-i', rawFile, '-af', TRIM, '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', file]);
     await rt.fs.rm(rawFile);
-    out.push({ text, file, frames: Math.max(1, Math.ceil((await audioSeconds(rt, file)) * o.fps)), ...(words ? { words } : {}) });
-  }
-  return out;
+    return { text, file, frames: Math.max(1, Math.ceil((await audioSeconds(rt, file)) * o.fps)), ...(words ? { words } : {}) };
+  });
+};
+
+/** A stretch of a clip laid on the track: seconds from .. to of file (to: its end), heard from second at of the track. */
+export interface VoicePiece { file: string; from: number; to?: number; at: number }
+
+/** Lays pieces of clips on one track of `seconds`. Writes AAC (or WAV, by the extension of out). */
+export const mixPieces = async (rt: Runtime, o: { pieces: readonly VoicePiece[]; seconds: number; out: string }): Promise<void> => {
+  if (!o.pieces.length) throw new Error('There is no spoken line to mix.');
+  await rt.fs.mkdir(rt.path.dirname(o.out));
+  const cut = (p: VoicePiece): string => (p.from > 0 || p.to !== undefined ? 'atrim=start=' + p.from.toFixed(6) + (p.to === undefined ? '' : ':end=' + p.to.toFixed(6)) + ',asetpts=PTS-STARTPTS,' : '');
+  const chains = o.pieces.map((p, i) => '[' + i + ':a]' + cut(p) + 'aresample=48000,adelay=delays=' + Math.round(p.at * 48000) + 'S:all=1[a' + i + ']');
+  const mix = o.pieces.map((_p, i) => '[a' + i + ']').join('') + (o.pieces.length > 1 ? 'amix=inputs=' + o.pieces.length + ':normalize=0:dropout_transition=0,' : '') +
+    'aresample=async=1:first_pts=0,apad=whole_dur=' + o.seconds.toFixed(6) + ',atrim=end=' + o.seconds.toFixed(6) + '[out]';
+  const codec = o.out.endsWith('.wav') ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '160k'];
+  await runFfmpegOk(rt, ['-y', ...o.pieces.flatMap((p) => ['-i', p.file]), '-filter_complex', [...chains, mix].join(';'), '-map', '[out]', ...codec, o.out]);
 };
 
 /** Lays the clips on one track: clip i starts at frame starts[i]. Writes AAC (or WAV, by the extension of out). */
-export const mixLines = async (rt: Runtime, o: { lines: VoiceLine[]; starts: number[]; fps: number; totalFrames: number; out: string }): Promise<void> => {
-  const clips = o.lines.flatMap((l, i) => (l.file ? [{ file: l.file, start: o.starts[i] ?? 0 }] : []));
-  if (!clips.length) throw new Error('There is no spoken line to mix.');
-  await rt.fs.mkdir(rt.path.dirname(o.out));
-  const chains = clips.map((c, i) => '[' + i + ':a]aresample=48000,adelay=delays=' + Math.round((c.start / o.fps) * 48000) + 'S:all=1[a' + i + ']');
-  const mix = clips.map((_c, i) => '[a' + i + ']').join('') + (clips.length > 1 ? 'amix=inputs=' + clips.length + ':normalize=0:dropout_transition=0,' : '') +
-    'aresample=async=1:first_pts=0,apad=whole_dur=' + (o.totalFrames / o.fps).toFixed(6) + ',atrim=end=' + (o.totalFrames / o.fps).toFixed(6) + '[out]';
-  const codec = o.out.endsWith('.wav') ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '160k'];
-  await runFfmpegOk(rt, ['-y', ...clips.flatMap((c) => ['-i', c.file]), '-filter_complex', [...chains, mix].join(';'), '-map', '[out]', ...codec, o.out]);
-};
+export const mixLines = (rt: Runtime, o: { lines: VoiceLine[]; starts: number[]; fps: number; totalFrames: number; out: string }): Promise<void> =>
+  mixPieces(rt, { pieces: o.lines.flatMap((l, i) => (l.file ? [{ file: l.file, from: 0, at: (o.starts[i] ?? 0) / o.fps }] : [])), seconds: o.totalFrames / o.fps, out: o.out });

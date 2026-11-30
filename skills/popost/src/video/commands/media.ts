@@ -4,7 +4,8 @@
 import { printJson } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { cpuBudgetOf, toolCommand } from '../host';
-import { ffmpegPath, hasFfmpeg, probe, runFfmpeg } from '../media/ffmpeg';
+import { FfmpegError, ffmpegPath, hasFfmpeg, probe, runFfmpeg } from '../media/ffmpeg';
+import { audioSeconds } from '../voice/index';
 import { connected } from '../hosted-api';
 import { musicEnabled } from '../music/hosted';
 import { command, userPath, type Commands } from './shared';
@@ -62,11 +63,18 @@ const doctor = command(
   },
 );
 
+/** A file without a picture that ffmpeg can play (a voice, a song): its length; otherwise the probe's own error. */
+const soundOnly = async (rt: Runtime, file: string, e: unknown): Promise<{ hasVideo: false; hasAudio: true; duration: number }> => {
+  if (!(e instanceof FfmpegError && e.message.startsWith('No video stream') && /Stream #0:\d+[^\n]*: Audio:/.test(e.stderr))) throw e;
+  return { hasVideo: false, hasAudio: true, duration: Math.round((await audioSeconds(rt, file)) * 1000) / 1000 };
+};
+
 const probeCommand = command(
-  'size, frame rate, exact frame count, duration and sound of a video file',
-  { positionals: [{ name: 'video', help: 'a video file ffmpeg can read' }] },
+  'size, frame rate, exact frame count, duration and sound of a video file; the duration of an audio file',
+  { positionals: [{ name: 'video', help: 'a video (or audio) file ffmpeg can read' }] },
   async (args, rt) => {
-    printJson(rt, { ok: true, ...(await probe(rt, userPath(rt, args.req('video')))) });
+    const file = userPath(rt, args.req('video'));
+    printJson(rt, { ok: true, ...(await probe(rt, file).catch((e: unknown) => soundOnly(rt, file, e))) });
   },
 );
 

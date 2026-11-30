@@ -49,7 +49,7 @@ const decodedPath = (pathname: string): string | undefined => {
  * Serves the page and the files of the project directory, and nothing else: a path that leaves the directory, by ".."
  * or by a symbolic link (a linked .cache, say), is refused. A file system without realpath has no links to follow.
  */
-const serve = (rt: Runtime, projectDir: string, html: string) => {
+const serve = (rt: Runtime, projectDir: string, html: string, served?: Set<string>) => {
   const root = rt.path.resolve(rt.cwd, projectDir);
   const realpath = rt.fs.realpath?.bind(rt.fs);
   const realRoot = realpath ? realpath(root) : Promise.resolve(root);
@@ -60,6 +60,7 @@ const serve = (rt: Runtime, projectDir: string, html: string) => {
     if (url.pathname === PAGE_PATH) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
     const rel = decodedPath(url.pathname);
     if (rel === undefined) return route.fulfill({ status: 404, body: 'not found' });
+    served?.add(rel);
     const file = rt.path.resolve(root, rel);
     if (!inside(rt, root, file)) return route.fulfill({ status: 403, body: 'outside the project' });
     try {
@@ -99,6 +100,15 @@ export interface Session {
   scenes(at?: { frame?: number; segment?: number }): Promise<SceneFact[]>;
   /** Errors the page and its scenes have thrown so far (a script error, a file that did not load). */
   errors(): string[];
+  /**
+   * Applies frame n without a screenshot and returns the page's state() (page/contract.ts): what a render keeps the
+   * pictures it drew by (chunks.ts). The next frame() takes a screenshot of its own.
+   */
+  state(n: number): Promise<{ markup: string; scenes: { segment: number; seconds: number }[] }>;
+  /** The browser that draws, name and version: another one may draw the same page otherwise. */
+  browser: string;
+  /** The files of the project the page and its scenes have asked for so far, relative to the project directory. */
+  served(): string[];
   close(): Promise<void>;
 }
 
@@ -187,7 +197,8 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('requestfailed', (q) => { if (q.url().startsWith(ORIGIN)) errors.push('could not load ' + new URL(q.url()).pathname); });
     page.on('response', (s) => { if (s.status() >= 400 && s.url().startsWith(ORIGIN)) errors.push('could not load ' + new URL(s.url()).pathname + ' (' + s.status() + ')'); });
-    await page.route('**/*', serve(rt, projectDir, built.html));
+    const served = new Set<string>();
+    await page.route('**/*', serve(rt, projectDir, built.html, served));
     await page.goto(ORIGIN + PAGE_PATH, { waitUntil: 'load' });
     const started = await browserStep('starting the video runtime', () => page.evaluate(() => window.__popostVideo !== undefined));
     if (!started) throw new Error('The video page did not start: ' + (errors.join(' | ') || 'no error was reported') + '.');
@@ -264,7 +275,19 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
       queue = next.catch(() => undefined);
       return next;
     };
-    return { resolved: r, project: built.project, width, height, frame, layout, scenes, errors: () => [...errors], counts: () => ({ ...counts }), close };
+    const state = (n: number): Promise<{ markup: string; scenes: { segment: number; seconds: number }[] }> => {
+      const next = queue.then(() => {
+        // The page moves without a screenshot: the next frame() must not return the last one again.
+        kept = undefined;
+        return browserStep('reading frame ' + n, () => page.evaluate((f) => {
+          const v = window.__popostVideo;
+          return v?.state(f) ?? { markup: '', scenes: [] };
+        }, n));
+      });
+      queue = next.catch(() => undefined);
+      return next;
+    };
+    return { resolved: r, project: built.project, width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
   } catch (e) {
     await close().catch(() => undefined);
     throw e;
