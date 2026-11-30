@@ -71,6 +71,11 @@ them even when a filename and timestamp stay the same. An unreadable or invalid 
 The cache contains measurements, not a quality verdict. Every changed final render still needs its own review.
 Lines spoken by popost.ai are kept the same way under `.popost/video-cache/voice/`, by voice, words and speed: a line
 asked for again is taken from there, priced at nothing and not sent (`POPOST_VIDEO_CACHE=off` turns this off too).
+A whole `render` keeps each shot it encoded in the project's `.cache/render-chunks/`, keyed by everything the shot
+shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
+video again: only the shots the fix touched are drawn, the others are copied, and `chunks` in the answer says how
+many were reused. A scene may load any file of `assets/`, so changing one re-draws the shots with scenes. The result
+is the same picture as a full redraw; `--no-reuse` (or `POPOST_VIDEO_CACHE=off`) draws everything again.
 
 Visually confirmed caption roles remain authoritative when a template later checks them against speech. Page text
 that a reading excluded cannot become a subtitle again merely because the narrator mentions similar words. Keep

@@ -145,14 +145,14 @@ const frame = command(
 );
 
 const render = command(
-  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does',
+  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied',
   {
     positionals: [PROJECT],
     options: [
       { flag: '--out', required: true, help: 'the MP4 to write' },
       SCALE,
       { flag: '--pages', kind: 'int', help: 'Chrome pages that draw side by side (default: by the size of the job, or POPOST_RENDER_PAGES)' },
-      { flag: '--no-reuse', kind: 'flag', help: 'take a screenshot of every frame, also of frames that did not change' },
+      { flag: '--no-reuse', kind: 'flag', help: 'draw everything again: a screenshot of every frame, also of frames that did not change, and no shot copied from the render before' },
     ],
   },
   making(async (args, rt) => {
@@ -164,7 +164,7 @@ const render = command(
     // The record of renders counts the review rounds for compare; the render is done whatever becomes of it.
     const review = await reviewRender(rt, projectDir, out).catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.' }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
-    printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...review,
+    printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...review,
       ...(r.problems.length ? { problems: r.problems } : {}),
       ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out } : {}),
     });

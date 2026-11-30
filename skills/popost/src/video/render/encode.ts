@@ -153,3 +153,21 @@ export const encodeArgs = (job: EncodeJob): string[] => {
     ...threads, job.out,
   ];
 };
+
+/**
+ * ffmpeg arguments that put a picture encoded in chunks (list: a concat list of their files, render/chunks.ts) together
+ * with the sound of the job. The picture is copied as it is; the sound is mixed as encodeArgs mixes it.
+ */
+export const muxArgs = (job: EncodeJob, list: string): string[] => {
+  const inputs = job.audioEnabled === false ? [] : audioInputs(job);
+  const duration = (job.to - job.from) / job.fps;
+  const audio = inputs.length === 0 ? ['-an'] : ['-filter_complex', audioGraph(inputs, duration), '-map', '[aout]', '-c:a', 'aac', '-b:a', '192k', '-ar', String(RATE)];
+  const threads = job.threads === undefined ? [] : ['-threads', String(Math.max(1, Math.floor(job.threads)))];
+  return [
+    '-y', '-loglevel', 'error',
+    ...threads, '-f', 'concat', '-safe', '0', '-i', list,
+    ...inputs.flatMap((x) => [...threads, '-i', x.file]),
+    '-map', '0:v', ...audio, '-c:v', 'copy', '-movflags', '+faststart',
+    ...threads, job.out,
+  ];
+};

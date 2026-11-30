@@ -8,9 +8,11 @@ import { FfmpegError, runFfmpeg } from '../media/ffmpeg';
 import { musicEndingProblems } from '../project/check-sound';
 import type { Problem, ResolvedAudio } from '../types';
 import { audioSeconds } from '../voice/index';
-import { encodeArgs, heardSeconds } from './encode';
+import { encodeArgs, heardSeconds, type EncodeJob } from './encode';
 import { verifyVideo } from './verify';
 import { openSession, type ImageFormat, type Session } from './session';
+import { JPEG_QUALITY, screenshots } from './shots';
+import { renderInChunks } from './chunked';
 
 export { checkLayout } from './layout';
 
@@ -51,9 +53,10 @@ export interface RenderVideoResult {
   reused: number;
   /** What the finished sound lacks, for the answer (warnings): the music ending before the video. Whole renders with sound only. */
   problems: Problem[];
+  /** A whole render's chunks (render/chunked.ts), and how many were copied from the render before. */
+  chunks?: { total: number; reused: number };
 }
 
-const JPEG_QUALITY = 92;
 
 /** A frame or a range that the video does not have: the caller asked for it, so the message says what it has. */
 export class RenderRangeError extends Error {
@@ -86,33 +89,6 @@ export const pagesFor = (rt: Runtime, job: { frames: number; width: number; heig
 };
 
 /**
- * The screenshots of frames from .. to-1, in order. Frame n is drawn by page (n - from) modulo the page count, and
- * every page is asked a few frames ahead, so the pages draw side by side while the frames leave in order. A failure
- * ends the stream (so ffmpeg sees its input end) and is kept in box.
- */
-async function* screenshots(sessions: Session[], from: number, to: number, image: ImageFormat, box: { error?: unknown }, onProgress?: (f: number, t: number) => void): AsyncGenerator<Buffer> {
-  const ahead = sessions.length * 2;
-  const waiting: Promise<Buffer>[] = [];
-  let asked = from;
-  const ask = (upTo: number): void => {
-    for (; asked < Math.min(to, upTo); asked++) {
-      const shot = (sessions[(asked - from) % sessions.length] as Session).frame(asked, image, JPEG_QUALITY);
-      shot.catch(() => undefined);
-      waiting.push(shot);
-    }
-  };
-  try {
-    for (let n = from; n < to; n++) {
-      ask(n + 1 + ahead);
-      yield await (waiting.shift() as Promise<Buffer>);
-      onProgress?.(n - from + 1, to - from);
-    }
-  } catch (e) {
-    box.error = e;
-  }
-}
-
-/**
  * A fade-out is for a sound the video cuts off (music longer than the video): an item whose file ends by itself before
  * the end of what is heard of it loses its fadeOut. A file whose length cannot be read keeps it.
  */
@@ -126,6 +102,23 @@ const cutSounds = (rt: Runtime, audio: readonly ResolvedAudio[], frames: number,
     const { fadeOut: _none, ...plain } = a;
     return plain;
   }));
+
+/**
+ * A whole render at the project's frame rate and quality is drawn in chunks (render/chunked.ts), so a render after a
+ * local fix draws only the shots it changed. A part of the video, another frame rate or a bitrate: one ffmpeg run.
+ */
+const inChunks = (opts: RenderVideoOptions, frames: number, fps: number): boolean =>
+  (opts.from ?? 0) === 0 && (opts.to ?? frames) === frames && opts.bitrate === undefined && (opts.outputFps === undefined || opts.outputFps === fps);
+
+/** Frames from .. to-1 piped from the pages into one ffmpeg run that also mixes the sound. */
+const renderOnce = async (rt: Runtime, sessions: Session[], job: EncodeJob, onProgress?: (f: number, t: number) => void): Promise<undefined> => {
+  const box: { error?: unknown } = {};
+  // At Chrome's priority: the encoder drains the pages (runFfmpeg).
+  const result = await runFfmpeg(rt, encodeArgs(job), screenshots(sessions, job.from, job.to, job.image, box, onProgress), undefined, { lowPriority: false });
+  if (box.error) throw box.error;
+  if (result.code !== 0) throw new FfmpegError('renderVideo: ffmpeg exited with ' + result.code + ': ' + result.stderr.trim().split('\n').slice(-3).join(' | '), result.stderr);
+  return undefined;
+};
 
 export const renderVideo = async (rt: Runtime, opts: RenderVideoOptions): Promise<RenderVideoResult> => {
   const t0 = performance.now();
@@ -147,19 +140,17 @@ export const renderVideo = async (rt: Runtime, opts: RenderVideoOptions): Promis
     await rt.fs.mkdir(rt.path.dirname(out));
     const root = rt.path.resolve(rt.cwd, opts.projectDir);
     const audio = await cutSounds(rt, r.audio.map((a) => ({ ...a, src: rt.path.resolve(root, a.src) })), r.frames, r.canvas.fps);
-    const args = encodeArgs({ out: partial, fps: r.canvas.fps, from, to, image, crf: opts.crf ?? 18, audio, outputFps: opts.outputFps, bitrate: opts.bitrate, audioEnabled: opts.audioEnabled, ...(opts.encoderThreads === undefined ? {} : { threads: opts.encoderThreads }) });
-    const box: { error?: unknown } = {};
-    // At Chrome's priority: the encoder drains the pages (runFfmpeg).
-    const result = await runFfmpeg(rt, args, screenshots(sessions, from, to, image, box, opts.onProgress), undefined, { lowPriority: false });
-    if (box.error) throw box.error;
-    if (result.code !== 0) throw new FfmpegError('renderVideo: ffmpeg exited with ' + result.code + ': ' + result.stderr.trim().split('\n').slice(-3).join(' | '), result.stderr);
+    const threads = opts.encoderThreads === undefined ? {} : { threads: opts.encoderThreads };
+    const chunks = inChunks(opts, r.frames, r.canvas.fps)
+      ? await renderInChunks(rt, { sessions, root, image, quality: JPEG_QUALITY, crf: opts.crf ?? 18, audio, audioEnabled: opts.audioEnabled, out: partial, keep: opts.reuse !== false && rt.env.POPOST_VIDEO_CACHE !== 'off', ...threads, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) })
+      : await renderOnce(rt, sessions, { out: partial, fps: r.canvas.fps, from, to, image, crf: opts.crf ?? 18, audio, outputFps: opts.outputFps, bitrate: opts.bitrate, audioEnabled: opts.audioEnabled, ...threads }, opts.onProgress);
     const outputFps = opts.outputFps ?? r.canvas.fps;
     const want = { frames: Math.max(1, Math.round((to - from) / r.canvas.fps * outputFps)), width: session.width, height: session.height, fps: outputFps };
     await verifyVideo(rt, partial, want);
     await rt.fs.rename(partial, out);
     const whole = from === 0 && to === r.frames && opts.audioEnabled !== false;
     const problems = whole ? await musicEndingProblems(rt, root, session.project, r) : [];
-    return { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems };
+    return { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems, ...(chunks ? { chunks } : {}) };
   } catch (e) {
     await rt.fs.rm(partial);
     throw e;
