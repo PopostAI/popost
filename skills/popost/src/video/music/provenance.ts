@@ -1,9 +1,10 @@
 /**
- * Where a video's sound comes from, on record. A fill's "sound" is one of two things: a file the user gave, taken into
+ * Where a video's sound comes from, on record. A fill's "sound" is one of three things: a file the user gave, taken into
  * the project by `popost video music own` (which writes <file>.sound.json: the user's words that gave it, and the
- * file's hash), or the music `popost video music make` wrote (<file>.music.json, music/hosted.ts). Anything else has no
- * record and is refused where a sound enters a project: a narration put together with other tools, a track mixed by
- * hand, the sound cut out of the reference. The music plan agreed with the user (music-plan.json in the project) says
+ * file's hash), the music `popost video music make` wrote (<file>.music.json, music/hosted.ts), or the reference's own
+ * soundtrack kept as agreed, `popost video replication sound` (<file>.replication-sound.json, verified against the
+ * reference; never a soundtrack with spoken words). Anything else has no record and is refused where a sound enters a
+ * project: a narration put together with other tools, a track mixed by hand, the sound cut out of the reference by hand. The music plan agreed with the user (music-plan.json in the project) says
  * before any clip is made whether the video gets a music track of its own.
  */
 import { sha256 } from '../../core/util';
@@ -22,7 +23,8 @@ export const MUSIC_PLAN_FILE = 'music-plan.json';
  */
 export interface ClipMusicException { basis: ClipMusicBasis; clip: string; why: string }
 /**
- * generated: one track made for the whole video; own: the user's file; none: no music. style: the agreed style of a
+ * generated: one track made for the whole video; own: the user's file; reference: the reference's own music, its
+ * soundtrack kept as it is (popost video replication sound); none: no music. style: the agreed style of a
  * generated track. asked: the user's words when the plan departs from the reading (R5). clipMusic: the recorded
  * exceptions under which clips carry music. unavailable: why a planned bed could not be generated (no account, the
  * generator off): said with the plan and in the notes of materials. silentEnd: the video ends without music on purpose
@@ -30,7 +32,7 @@ export interface ClipMusicException { basis: ClipMusicBasis; clip: string; why: 
  * reference's music breaks the bed follows (sound/breaks.ts; seconds of the reference), recorded from the reading with
  * a bed; breaksOff: the bed plays straight through them (music plan --breaks none).
  */
-export interface MusicPlan { version: 1; music: 'generated' | 'own' | 'none'; style?: string; basis?: string; asked?: string; clipMusic?: ClipMusicException[]; unavailable?: string; silentEnd?: string; breaks?: MusicBreak[]; breaksOff?: true }
+export interface MusicPlan { version: 1; music: 'generated' | 'own' | 'reference' | 'none'; style?: string; basis?: string; asked?: string; clipMusic?: ClipMusicException[]; unavailable?: string; silentEnd?: string; breaks?: MusicBreak[]; breaksOff?: true }
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
@@ -55,12 +57,12 @@ const breaksPart = (raw: Partial<MusicPlan>): Pick<MusicPlan, 'breaks' | 'breaks
 
 export const readMusicPlan = async (rt: Runtime, project: string): Promise<MusicPlan | undefined> => {
   const raw = await rt.fs.readText(rt.path.join(project, MUSIC_PLAN_FILE)).then((t) => JSON.parse(t) as Partial<MusicPlan>, () => undefined);
-  if (!raw || !(raw.music === 'generated' || raw.music === 'own' || raw.music === 'none')) return undefined;
+  if (!raw || !(raw.music === 'generated' || raw.music === 'own' || raw.music === 'reference' || raw.music === 'none')) return undefined;
   const clipMusic = (Array.isArray(raw.clipMusic) ? raw.clipMusic : []).flatMap(exceptionOf);
   const [style, basis, asked, unavailable, silentEnd] = [text(raw.style), text(raw.basis), text(raw.asked), text(raw.unavailable), text(raw.silentEnd)];
   return {
     version: 1, music: raw.music, ...(style ? { style } : {}), ...(basis ? { basis } : {}), ...(asked ? { asked } : {}), ...(clipMusic.length ? { clipMusic } : {}), ...(unavailable ? { unavailable } : {}), ...(silentEnd ? { silentEnd } : {}),
-    ...(raw.music !== 'none' ? breaksPart(raw) : {}),
+    ...(raw.music === 'generated' || raw.music === 'own' ? breaksPart(raw) : {}),
   };
 };
 
@@ -70,7 +72,7 @@ export const readMusicPlan = async (rt: Runtime, project: string): Promise<Music
  */
 export const breaksToFollow = async (rt: Runtime, project: string, reading: readonly MusicBreak[] | undefined): Promise<MusicBreak[]> => {
   const plan = await readMusicPlan(rt, project);
-  if (plan?.breaksOff || plan?.music === 'none') return [];
+  if (plan?.breaksOff || plan?.music === 'none' || plan?.music === 'reference') return [];
   return plan?.breaks ?? [...(reading ?? [])];
 };
 

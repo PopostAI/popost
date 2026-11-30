@@ -133,8 +133,10 @@ const setup = async (o: { breaks?: boolean; measuredOnly?: boolean; speech?: Spe
 describe('popost video music plan and the music breaks', () => {
   it('proposes and records the reference\'s breaks with a bed, shows them, turns them off with --breaks none and back with follow', async () => {
     const { rt, plan } = await setup();
+    // A bed of the user's own file (the reference's own soundtrack, proposed without one, keeps its breaks by itself).
+    await rt.fs.writeFile('/work/p/assets/song.mp3.sound.json', '{}');
     expect((await plan()).code).toBe(0);
-    expect(rt.json()).toMatchObject({ proposed: { music: 'generated' }, show: [expect.any(String), expect.stringContaining('the reference\'s music stops at 12.0-12.5 s (dip, 15 dB), 39.3-40.0 s (silence)')] });
+    expect(rt.json()).toMatchObject({ proposed: { music: 'own' }, show: [expect.any(String), expect.stringContaining('the reference\'s music stops at 12.0-12.5 s (dip, 15 dB), 39.3-40.0 s (silence)')] });
     expect((await plan('--music', 'generated', '--style', 'house')).code).toBe(0);
     expect(rt.json()).toMatchObject({ plan: { breaks: [DIP, SILENCE] }, show: expect.arrayContaining([expect.stringMatching(/^Music breaks: the bed stops where the reference's music does, at 12\.0-12\.5 s .*--breaks none/)]) });
     expect((await plan('--breaks', 'none')).code).toBe(0);

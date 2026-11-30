@@ -1,7 +1,8 @@
 /**
  * The music plan of a video, from the reading of its reference (references/video-sound.md, rules R2, R4 and R5). One
- * music source at any moment: by default one bed for the whole video, the user's own file first, else one generated
- * track when the reference has music, else none. A clip makes music of its own only under a stated exception (R4)
+ * music source at any moment: by default one bed for the whole video, the user's own file first; else the reference's
+ * own music (its soundtrack kept as it is, `popost video replication sound`) when the reference has music and no spoken
+ * words over it; else one generated track when the reference has music; else none. A clip makes music of its own only under a stated exception (R4)
  * that the plan records with what it rests on, and that is shown to the user with the plan and its price. What the
  * reading says decides; a plan that departs from it (music where the reference has none, none where it has some)
  * rests on the user's own words.
@@ -65,8 +66,20 @@ export const withoutException = (plan: MusicPlan, clip: string): MusicPlan => {
 export const exceptionLines = (list: readonly ClipMusicException[] | undefined): string[] =>
   (list ?? []).map((c) => (c.clip === WHOLE_VIDEO ? 'the whole video' : c.clip) + ': (' + letterOf(c.basis) + ') ' + c.basis + ', ' + BASIS_MEANS[c.basis] + '. On record: "' + c.why + '"');
 
-/** The reading of the reference's sound: its facts and where they were read, or undefined when none is at hand. */
-export interface Reading { facts: SoundFacts; from: string; seconds?: number }
+/**
+ * The reading of the reference's sound: its facts and where they were read, or undefined when none is at hand. speech:
+ * the confirmed kinds of its speech (describe's speech.json, or the template's), absent when they are not confirmed.
+ */
+export interface Reading { facts: SoundFacts; from: string; seconds?: number; speech?: readonly string[] }
+
+/** Kinds of speech whose words belong to the reference's subject: kept in its soundtrack, they would come into the new video. */
+const SPOKEN = ['narration', 'on-camera'];
+
+/** The spoken kinds the reference has (narration, on-camera); sung words and fragments are part of the music or noise. */
+export const spokenKinds = (r: Reading | undefined): string[] => (r?.speech ?? []).filter((k) => SPOKEN.includes(k));
+
+/** Whether the reference's own music can be kept as the bed: a listener heard music, and nobody speaks over it. */
+export const keepable = (r: Reading | undefined): boolean => r?.facts.music === 'yes' && spokenKinds(r).length === 0;
 
 /** The confirmed kinds of the speech describe recorded beside a sound.json (speech.json), when they are confirmed. */
 const confirmedKinds = async (rt: Runtime, dir: string): Promise<string[] | undefined> => {
@@ -78,14 +91,15 @@ const fromDescribe = async (rt: Runtime, dir: string): Promise<Reading | undefin
   const file = dir.endsWith('.json') ? dir : rt.path.join(dir, SOUND_FILE);
   const data = await rt.fs.readText(file).then((t) => JSON.parse(t) as unknown, () => undefined);
   if (!isSoundFile(data)) return undefined;
-  const facts = factsUnderSpeech(factsWithBreaks(data), await confirmedKinds(rt, rt.path.dirname(file)));
-  return { facts, from: file, ...(data.measured ? { seconds: data.measured.seconds } : {}) };
+  const kinds = await confirmedKinds(rt, rt.path.dirname(file));
+  const facts = factsUnderSpeech(factsWithBreaks(data), kinds);
+  return { facts, from: file, ...(data.measured ? { seconds: data.measured.seconds } : {}), ...(kinds ? { speech: kinds } : {}) };
 };
 
 const fromTemplate = async (rt: Runtime, dir: string): Promise<Reading | undefined> => {
   const pkg = await loadTemplate(rt, dir).catch(() => undefined);
   const t = pkg?.template;
-  return t?.sound ? { facts: factsUnderSpeech(t.sound, t.speech?.kinds), from: rt.path.join(dir, 'template.json'), seconds: t.frames / t.canvas.fps } : undefined;
+  return t?.sound ? { facts: factsUnderSpeech(t.sound, t.speech?.kinds), from: rt.path.join(dir, 'template.json'), seconds: t.frames / t.canvas.fps, ...(t.speech?.kinds ? { speech: t.speech.kinds } : {}) } : undefined;
 };
 
 /**
@@ -125,23 +139,40 @@ export const musicOffer = async (rt: Runtime, seconds: number): Promise<MusicOff
   }
 };
 
-/** What the reading proposes: a bed (generated, or the user's file when there is one), none, or ask (it cannot tell). */
-export type Proposal = { music: 'generated' | 'own' | 'none'; style?: string; says: string } | { music: 'ask'; says: string };
+/** What the reading proposes: a bed (the user's file, the reference's own music, or generated), none, or ask (it cannot tell). */
+export type Proposal = { music: 'generated' | 'own' | 'reference' | 'none'; style?: string; says: string } | { music: 'ask'; says: string };
+
+/** The lines for the user about keeping the reference's own music: what it is, that their own file goes first, and whose music it is. */
+export const KEPT_SAYS = 'Music: the reference\'s own music, kept as the one bed of the video (its soundtrack has no spoken words, so nothing of its old words comes along); every clip is asked for without music. Free. If the user gives a music file of their own, it goes first instead.';
+export const RIGHTS_SAYS = 'It is the original\'s music: post the video where that music may be used (the platforms\' sound libraries often have it), or give a file of your own.';
+
+const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 /**
- * The default plan (R2, R5): the user's own file first; else a generated bed when the reference has music and the
- * generator answers; else none. A reading that cannot tell (likely, unknown) proposes nothing until someone listens or
- * the user says.
+ * The default plan (R2, R5): the user's own file first; else the reference's own music when it can be kept (music, no
+ * spoken words over it); else a generated bed when the reference has music and the generator answers; else none. A
+ * reading that cannot tell (likely, unknown) proposes nothing until someone listens or the user says.
  */
 export const proposal = (o: { reading?: Reading; ownFile: boolean; offer?: MusicOffer }): Proposal => {
   const music = o.reading?.facts.music;
   if (o.ownFile) return { music: 'own', says: 'Music: the user\'s own file, as the one bed of the video.' };
   if (music === 'no') return { music: 'none', says: 'Music: none, as in the reference. A track is added only on the user\'s own words (--music generated|own --asked "<their words>").' };
   if (music !== 'yes') return { music: 'ask', says: 'Music: the reading cannot tell whether the reference has music (' + (music ?? 'no reading') + '). Ask the user, or run describe with the sound analysis; until then no music is planned.' };
-  if (o.offer && !o.offer.available) return { music: 'none', says: 'Music: the reference has music, but ' + o.offer.why.charAt(0).toLowerCase() + o.offer.why.slice(1) };
+  if (keepable(o.reading)) return { music: 'reference', says: KEPT_SAYS + ' ' + RIGHTS_SAYS };
+  const under = 'Music: the reference has music under spoken words (' + spokenKinds(o.reading).join(', ') + '), so its soundtrack cannot be kept without them. Ask the user for a music file of their own (popost video music own)';
+  if (o.offer && !o.offer.available) return { music: 'none', says: under + '; ' + lowerFirst(o.offer.why) };
   const style = o.reading?.facts.style;
   const price = o.offer?.available ? ' About ' + o.offer.quote.credits + ' credits' + (o.offer.quote.model ? ' (' + o.offer.quote.model + ')' : '') + '.' : '';
-  return { music: 'generated', ...(style ? { style } : {}), says: 'Music: one generated bed under the whole video' + (style ? ', in the reference\'s style: ' + style : '') + '; every clip is asked for without music.' + price };
+  return { music: 'generated', ...(style ? { style } : {}), says: under + '; without one, one generated bed under the whole video' + (style ? ', in the reference\'s style: ' + style : '') + '; every clip is asked for without music.' + price };
+};
+
+/** Why the reference's own music cannot be kept, or undefined. Spoken words are never kept, whatever was asked. */
+const referenceProblem = (reading: Reading, asked: string | undefined): string | undefined => {
+  const spoken = spokenKinds(reading);
+  if (spoken.length) return 'The reference speaks over its music (' + spoken.join(', ') + '): its soundtrack cannot be kept without its words, and they must not come into the new video. Plan the user\'s own file (--music own) or a generated bed.';
+  if (reading.facts.music === 'no') return 'The reference has no music (' + reading.from + '): there is none to keep.';
+  if (reading.facts.music === 'yes' || asked?.trim()) return undefined;
+  return 'The reading cannot tell whether the reference has music (' + reading.facts.music + '): listen first (describe with the sound analysis), or record it on the user\'s words: --asked "<their words>".';
 };
 
 /**
@@ -149,9 +180,11 @@ export const proposal = (o: { reading?: Reading; ownFile: boolean; offer?: Music
  * user's file goes first).
  */
 export const departure = (music: MusicPlan['music'], reading: Reading | undefined, asked: string | undefined): string | undefined => {
-  if (asked?.trim() || music === 'own' || !reading) return undefined;
+  if (music === 'own' || !reading) return undefined;
+  if (music === 'reference') return referenceProblem(reading, asked);
+  if (asked?.trim()) return undefined;
   if (music === 'generated' && reading.facts.music === 'no') return 'The reference has no music (' + reading.from + '), and music follows the reading, not taste (video-sound.md, R5). Record generated music only on the user\'s own words: --asked "<their words>".';
-  if (music === 'none' && reading.facts.music === 'yes') return 'The reference has music (' + reading.from + '): its plan is one bed (video-sound.md, R2). Record none only when the user said so: --asked "<their words>".';
+  if (music === 'none' && reading.facts.music === 'yes') return 'The reference has music (' + reading.from + '): its plan is one bed (video-sound.md, R2)' + (keepable(reading) ? ', its own music kept (--music reference) unless the user gives a file of their own' : '') + '. Record none only when the user said so: --asked "<their words>".';
   return undefined;
 };
 
@@ -164,7 +197,8 @@ export type BreaksChoice = 'follow' | 'none';
  */
 export const withBreaks = (plan: MusicPlan, o: { reading?: Reading; choice?: BreaksChoice; kept?: MusicPlan }): MusicPlan => {
   const { breaks: _b, breaksOff: _o, ...rest } = plan;
-  if (plan.music === 'none') return rest;
+  // The reference's own soundtrack stops where its music does by itself.
+  if (plan.music === 'none' || plan.music === 'reference') return rest;
   if (o.choice === 'none' || (o.choice === undefined && o.kept?.breaksOff)) return { ...rest, breaksOff: true };
   const breaks = o.reading ? o.reading.facts.musicBreaks ?? [] : o.kept?.breaks ?? [];
   return breaks.length ? { ...rest, breaks } : rest;
@@ -175,7 +209,7 @@ export const withBreaks = (plan: MusicPlan, o: { reading?: Reading; choice?: Bre
  * the reference has speech, said with them.
  */
 export const breakLines = (plan: MusicPlan, dipsUnderSpeech = 0): string[] => {
-  if (plan.music === 'none') return [];
+  if (plan.music === 'none' || plan.music === 'reference') return [];
   if (plan.breaksOff) return ['Music breaks: off, the bed plays straight through the moments the reference\'s music stops (--breaks follow brings them back).'];
   const note = dipsUnderSpeech > 0 ? ['Music breaks: ' + speechNote(dipsUnderSpeech) + '.'] : [];
   if (!plan.breaks?.length) return note;

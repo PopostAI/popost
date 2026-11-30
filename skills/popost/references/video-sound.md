@@ -10,8 +10,10 @@ why and what to do.
   voice-over lies over it. While the voice-over speaks, the sound of the clips under it is lowered by 18 dB, with
   ramps of 0.2 s, and comes back in its pauses.
 - **R2. One music source at any moment.** By default the video has one music bed for its whole length: the user's
-  own file first; else one generated track when the reading of the reference has music; none when the reference has
-  none. Clips are asked for speech, ambience and effects only, never music.
+  own file first; else the reference's own music, its soundtrack kept as it is, when the reference has music and
+  nobody speaks over it (no narration, no on-camera lines; sung words belong to the song); else one generated track
+  when the reference has music; none when the reference has none. Clips are asked for speech, ambience and effects
+  only, never music.
 - **R3. Every clip has a sound mode**: `speech`, `exhibit`, `ambience` or `silent` (below). It decides the end of the
   clip's prompt, whether it is made with a sound track, and how it is mixed.
 - **R4. Music made by a clip is an exception** with a recorded basis, shown to the user with the plan: (a) one
@@ -52,22 +54,33 @@ remake to offer.
 
 ## The music plan
 
-Agree the music with the user in the cost overview of `video.md` (the end of step 1), before any clip is made, and
-record it:
+Agree the music with the user in the cost overview of `video.md` (the end of step 1), where they agree the budget,
+before any clip is made: say which music the video will have and that a file of their own replaces it. Then record it:
 
 ```bash
 popost video music plan --project project --reading ref                 # prints what the reading proposes, free
 popost video music plan --project project --music generated --style "<genre, mood, tempo, instruments>"
 popost video music plan --project project --music own                   # the user's file (popost video music own)
+popost video music plan --project project --music reference             # the reference's own music, kept as it is
 popost video music plan --project project --music none
 ```
 
 - `--reading` is what describe wrote (its `sound.json`) or the template; without it the plan reads the template the
   project was filled from. Without `--music` the command prints the plan on record, or the proposal: `own` when a
-  file of the user's is in `assets/`; `generated` when the reference has music (with the quote's credits); `none`
-  when it has none; `ask` when the reading cannot tell (ask the user, or run describe with the sound analysis).
+  file of the user's is in `assets/`; `reference` when the reference has music and nobody speaks over it (free);
+  `generated` when the reference has music under spoken words (with the quote's credits; ask the user for a file of
+  their own first); `none` when it has none; `ask` when the reading cannot tell (ask the user, or run describe with
+  the sound analysis).
+- `reference` keeps the reference's soundtrack whole: its music, effects and ambience, at the reference's timing (its
+  breaks are its own). It is never possible where the reference has narration or on-camera lines: its old words must
+  not come into the new video, so the plan refuses it; plan the user's file or a generated bed there. After the first
+  fill, `popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav
+  --given "<the user's words that agreed>"` takes it out and verifies it; write `"sound": "assets/reference.wav"`
+  into the fill and fill again (`video-replication.md`). It is the original's music: say so once with the plan (the
+  `show` line), so the user posts where that music may be used or gives a file of their own.
 - A plan that departs from the reading (generated music where the reference has none, none where it has some) needs
-  the user's own words: `--asked "<their words>"`. `own` is always allowed.
+  the user's own words: `--asked "<their words>"`. `own` is always allowed; `reference` only where there is music
+  to keep and no spoken words.
 - Generated music needs a connected account. When popost.ai's music generator is not available (its quote answers
   HTTP 503, nothing is charged), the plan has no generated bed and says so in one line (`unavailable`); the user's
   own file still works. Say it once to the user; nothing waits for the generator or asks it again.

@@ -16,7 +16,7 @@ import { ENV, fakePlatform, type FakeOptions } from './hosted-fake';
 const facts = (music: SoundFacts['music'], more: Partial<SoundFacts> = {}): SoundFacts => ({
   music, ambience: 'no', effects: [], sfx: 'no', plan: { music: music === 'yes' ? 'bed' : music === 'no' ? 'none' : 'ask', sfx: 'no', ambience: 'no', says: [] }, ...more,
 });
-const reading = (music: SoundFacts['music'], more: Partial<SoundFacts> = {}): Reading => ({ facts: facts(music, more), from: 'ref/sound.json', seconds: 20 });
+const reading = (music: SoundFacts['music'], more: Partial<SoundFacts> = {}, speech?: string[]): Reading => ({ facts: facts(music, more), from: 'ref/sound.json', seconds: 20, ...(speech ? { speech } : {}) });
 
 describe('the mode of a clip request', () => {
   it('is the one it names; else speech for a clip with lines; else silent under a narrator whose places are not heard; else ambience', () => {
@@ -69,27 +69,42 @@ describe('the plan helpers', () => {
     expect(withException({ version: 1, music: 'generated', style: 'jazz' }, { basis: 'single-clip', clip: 'all', why: 'one take' })).toEqual({ version: 1, music: 'none', clipMusic: [{ basis: 'single-clip', clip: 'all', why: 'one take' }] });
   });
 
-  it('propose from the reading: the user\'s file first, a generated bed where the reference has music, none where it has none, ask where it cannot tell', () => {
+  it('propose from the reading: the user\'s file first, the reference\'s own music where nobody speaks over it, a generated bed where it does, none where it has none, ask where it cannot tell', () => {
     const offer = { available: true as const, quote: { credits: 36, model: 'clip', maxTrackSeconds: 30 } };
-    expect(proposal({ reading: reading('yes', { style: 'lo-fi; relaxed' }), ownFile: false, offer })).toMatchObject({ music: 'generated', style: 'lo-fi; relaxed', says: expect.stringContaining('About 36 credits (clip)') });
+    expect(proposal({ reading: reading('yes', { style: 'lo-fi; relaxed' }), ownFile: false, offer })).toMatchObject({ music: 'reference', says: expect.stringContaining('the original\'s music') });
+    // Sung words belong to the song; narration and on-camera lines are the reference's subject and never kept.
+    expect(proposal({ reading: reading('yes', {}, ['sung', 'fragments']), ownFile: false })).toMatchObject({ music: 'reference' });
+    expect(proposal({ reading: reading('yes', { style: 'lo-fi; relaxed' }, ['narration']), ownFile: false, offer })).toMatchObject({ music: 'generated', style: 'lo-fi; relaxed', says: expect.stringContaining('About 36 credits (clip)') });
+    expect(proposal({ reading: reading('yes', {}, ['on-camera']), ownFile: false, offer }).says).toContain('Ask the user for a music file of their own');
     expect(proposal({ reading: reading('yes'), ownFile: true })).toMatchObject({ music: 'own' });
     expect(proposal({ reading: reading('no'), ownFile: false })).toMatchObject({ music: 'none' });
     expect(proposal({ reading: reading('likely'), ownFile: false })).toMatchObject({ music: 'ask' });
     expect(proposal({ ownFile: false })).toMatchObject({ music: 'ask' });
-    expect(proposal({ reading: reading('yes'), ownFile: false, offer: { available: false, why: 'Generated music is not available on popost.ai right now.' } })).toMatchObject({ music: 'none', says: expect.stringContaining('not available') });
+    expect(proposal({ reading: reading('yes', {}, ['narration']), ownFile: false, offer: { available: false, why: 'Generated music is not available on popost.ai right now.' } })).toMatchObject({ music: 'none', says: expect.stringContaining('not available') });
+    expect(proposal({ reading: reading('yes'), ownFile: false, offer: { available: false, why: 'Generated music is not available on popost.ai right now.' } })).toMatchObject({ music: 'reference' });
     // Departing from the reading needs the user's words; the user's own file never does.
     expect(departure('generated', reading('no'), undefined)).toContain('R5');
     expect(departure('generated', reading('no'), 'add some music please')).toBeUndefined();
     expect(departure('none', reading('yes'), undefined)).toContain('--asked');
+    expect(departure('none', reading('yes'), undefined)).toContain('--music reference');
+    expect(departure('none', reading('yes', {}, ['narration']), undefined)).not.toContain('--music reference');
+    // The reference's own music: only where there is music, never under spoken words, whatever was asked.
+    expect(departure('reference', reading('yes'), undefined)).toBeUndefined();
+    expect(departure('reference', reading('yes', {}, ['narration']), 'keep the original music')).toContain('speaks over its music (narration)');
+    expect(departure('reference', reading('no'), 'keep it')).toContain('no music');
+    expect(departure('reference', reading('likely'), undefined)).toContain('--asked');
+    expect(departure('reference', reading('likely'), 'it has music, keep it')).toBeUndefined();
     expect(departure('own', reading('no'), undefined)).toBeUndefined();
     expect(departure('generated', undefined, undefined)).toBeUndefined();
   });
 });
 
-const setup = async (music: SoundFacts['music'], o: FakeOptions = {}) => {
+/** speech: the confirmed kinds of the reference's speech (describe's speech.json beside its sound.json). */
+const setup = async (music: SoundFacts['music'], o: FakeOptions = {}, speech?: string[]) => {
   const platform = fakePlatform({ balance: 500, ...o });
   const rt = createTestRuntime({ env: ENV, fetchHandler: platform.handler });
   await rt.fs.writeFile('/work/ref/sound.json', JSON.stringify({ format: 'popost-video-sound', version: 1, measured: { seconds: 20 }, analysis: { status: 'done' }, facts: facts(music, music === 'yes' ? { style: 'lo-fi hip hop; relaxed; piano' } : {}) }));
+  if (speech) await rt.fs.writeFile('/work/ref/speech.json', JSON.stringify({ format: 'popost-video-speech', version: 1, status: 'transcribed', fps: 30, seconds: { spoken: 8, video: 20 }, confirmed: true, kinds: speech, phrases: [] }));
   await rt.fs.mkdir('/work/p');
   const plan = (...more: string[]) => runCli(rt, ['video', 'music', 'plan', '--project', '/work/p', '--reading', '/work/ref', ...more]);
   const quotes = () => platform.sent.filter((s) => s.path === '/music/quote').length;
@@ -103,8 +118,8 @@ const keeping = (rt: TestRuntime): Generator & { asked: GenerateRequest[] } => {
 };
 
 describe('popost video music plan', () => {
-  it('proposes a generated bed in the reference\'s style with its price when the reference has music, and records it', async () => {
-    const { rt, plan, quotes } = await setup('yes');
+  it('proposes a generated bed in the reference\'s style with its price when the reference speaks over its music, and records it', async () => {
+    const { rt, plan, quotes } = await setup('yes', {}, ['narration']);
     expect((await plan()).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, plan: null, proposed: { music: 'generated', style: 'lo-fi hip hop; relaxed; piano' }, show: [expect.stringContaining('About 36 credits')], next: expect.stringContaining('--music generated --style "lo-fi hip hop; relaxed; piano"') });
     expect((await plan('--music', 'generated', '--style', 'lo-fi hip hop, relaxed, piano')).code).toBe(0);
@@ -130,14 +145,14 @@ describe('popost video music plan', () => {
   });
 
   it('reads a gateway error page on the music quote (plain-text 502) as unavailable too, never as a failure', async () => {
-    const { rt, plan, quotes } = await setup('yes', { musicOff: true, musicOffPage: 502 });
+    const { rt, plan, quotes } = await setup('yes', { musicOff: true, musicOffPage: 502 }, ['narration']);
     expect((await plan()).code).toBe(0);
     expect(rt.json()).toMatchObject({ proposed: { music: 'none', says: expect.stringContaining('not available on popost.ai right now') } });
     expect(quotes()).toBe(1);
   });
 
   it('plans no generated bed when the generator is switched off (HTTP 503), says so once, and materials says it in its notes', async () => {
-    const { rt, platform, plan, quotes } = await setup('yes', { musicOff: true });
+    const { rt, platform, plan, quotes } = await setup('yes', { musicOff: true }, ['on-camera']);
     expect((await plan()).code).toBe(0);
     expect(rt.json()).toMatchObject({ proposed: { music: 'none', says: expect.stringContaining('not available on popost.ai right now') } });
     expect((await plan('--music', 'generated', '--style', 'lo-fi')).code).toBe(0);
@@ -179,6 +194,27 @@ describe('popost video music plan', () => {
     expect((await plan('--music', 'generated')).code).toBe(2);
     expect((await plan('--drop-clip-music', 'all')).code).toBe(0);
     expect((await readMusicPlan(rt, '/work/p'))?.clipMusic?.map((c) => c.clip)).toEqual(['assets/band.mp4']);
+  });
+
+  it('proposes the reference\'s own music where nobody speaks over it, free and with whose music it is, records it without breaks, and refuses it under spoken words', async () => {
+    const { rt, plan, quotes } = await setup('yes', {}, ['sung']);
+    expect((await plan()).code).toBe(0);
+    expect(rt.json()).toMatchObject({ proposed: { music: 'reference' }, show: [expect.stringContaining('the reference\'s own music')], next: expect.stringContaining('popost video replication sound') });
+    expect(quotes()).toBe(0);
+    // None where the reference's music can be kept rests on the user's words, and says what can be kept.
+    expect((await plan('--music', 'none')).code).toBe(2);
+    expect(String(rt.json().error)).toContain('--music reference');
+    expect((await plan('--music', 'reference')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ plan: { music: 'reference' }, show: [expect.stringContaining('the original\'s music')], note: expect.stringContaining('replication sound') });
+    expect(await readMusicPlan(rt, '/work/p')).toEqual({ version: 1, music: 'reference', basis: expect.stringContaining('music yes') });
+    expect((await plan('--breaks', 'none')).code).toBe(2);
+    expect(String(rt.json().error)).toContain('kept as it is');
+    expect(quotes()).toBe(0);
+    const spoken = await setup('yes', {}, ['narration', 'sung']);
+    expect((await spoken.plan('--music', 'reference', '--asked', 'keep the original music')).code).toBe(2);
+    expect(String(spoken.rt.json().error)).toContain('speaks over its music (narration)');
+    expect((await spoken.plan()).code).toBe(0);
+    expect(spoken.rt.json()).toMatchObject({ proposed: { music: 'generated' } });
   });
 
   it('proposes the user\'s own file first, and prints the plan on record', async () => {

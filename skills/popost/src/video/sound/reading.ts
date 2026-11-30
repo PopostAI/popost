@@ -82,7 +82,7 @@ const styleOf = (m: SoundAnalysisResult['music']): string => [m.genre, m.mood, m
 export const planOf = (f: Omit<SoundFacts, 'plan'>, status: AnalysisStatus): SoundPlanDefault => {
   const music = f.music === 'yes' ? 'bed' : f.music === 'no' ? 'none' : 'ask';
   const says: string[] = [];
-  if (music === 'bed') says.push('Music: one bed under the whole video. The user\'s own file first (popost video music own); else one generated track in the reference\'s style (popost video music make), priced and shown to the user with the clips. Every clip is asked for without music.');
+  if (music === 'bed') says.push('Music: one bed under the whole video. The user\'s own file first (popost video music own); else the reference\'s own music, kept as it is, when nobody speaks over it (popost video music plan --music reference); else one generated track in the reference\'s style (popost video music make), priced and shown to the user with the clips. Every clip is asked for without music.');
   const breaks = music === 'bed' ? breaksSays(f.musicBreaks ?? [], f.dipsUnderSpeech) : undefined;
   if (breaks) says.push(breaks);
   else if (music === 'none') says.push('Music: none, the reference has none. A music track is added only on the user\'s own words (popost video music plan --music generated|own records them).');

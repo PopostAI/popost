@@ -46,7 +46,9 @@ popost video replication sound project --reference inputs/reference.mp4 --out pr
 
 This local command verifies the bound original and actual decoded PCM, writes an independent source copy and a
 `.replication-sound.json` receipt, records the explicit music policy and inventories the WAV. Add
-`"sound": "assets/reference.wav"` to the fill and fill again. Project intent survives the refill; reference facts still
+`"sound": "assets/reference.wav"` to the fill and fill again. A music plan of `reference` that the user agreed in the
+cost overview (`video-sound.md`, the music plan) is that approval: quote their words of agreement in `--given`.
+Project intent survives the refill; reference facts still
 come from the template. A source containing spoken dialogue/narration cannot use this route: its old product words
 must not be copied into the new video. Do not disguise reference extraction as an uploaded user sound. Unrequested
 separate music remains off. An existing approval is not a reason to ask again.

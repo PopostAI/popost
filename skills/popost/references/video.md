@@ -270,9 +270,12 @@ The cost overview and the one budget, now that the reference is read (leave out 
   you plan. Every on-camera stretch is a clip in which a person speaks, as long as the stretch (`video-performers.md`).
 - The transcription already paid (`chargedCredits` of `describe`).
 - The music plan: `popost video music plan --project project --reading ref` proposes it from the reading of the
-  reference's sound (one bed: the user's file, else generated when the reference has music; none when it has none)
-  with its price; put its `show` lines in front of the user, then record what they agree to (`video-sound.md`).
-  When it says generated music is not available, say that one line and plan without a generated bed.
+  reference's sound (one bed: the user's file first; else the reference's own music, kept as it is, when nobody speaks
+  over it; else generated when the reference has music; none when it has none) with its price; put its `show` lines
+  in this overview, so the user confirms the music together with the budget: which music the video gets, and that a
+  music file of their own replaces it. Record what they agree to (`video-sound.md`). When the reference speaks over
+  its music, ask for their own file first. When it says generated music is not available, say that one line and plan
+  without a generated bed.
 
 Show the remaining items, estimated total and balance, including any proposed quality-repair allowance. Apply the
 existing commission/batch allocation when it covers them; agree a new scope/budget only where coverage is missing

@@ -1,6 +1,7 @@
 /**
  * `popost video music plan`: the music of a video as agreed with the user (music-plan.json; references/video-sound.md,
- * R2, R4, R5). Without --music it prints the plan on record, or what the reading of the reference proposes. With
+ * R2, R4, R5): the user's file first, else the reference's own music when nobody speaks over it, else a generated bed
+ * when the reference has music. Without --music it prints the plan on record, or what the reading of the reference proposes. With
  * --music it records the plan, held to the reading: a plan that departs from it needs the user's words (--asked).
  * --clip-music records an exception under which a clip carries music of its own, with its basis and what it rests on.
  * --silent-end records that the video ends without music on purpose. A plan with a bed records the reference's music
@@ -13,7 +14,7 @@ import { printJson } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { musicSeconds } from '../music/hosted';
 import {
-  basisOf, breakLines, departure, exceptionLines, exceptionProblem, musicOffer, noBedByException, proposal, readingFor, withBreaks, withException, withoutException, WHOLE_VIDEO,
+  basisOf, breakLines, departure, exceptionLines, exceptionProblem, keepable, KEPT_SAYS, musicOffer, noBedByException, proposal, readingFor, RIGHTS_SAYS, withBreaks, withException, withoutException, WHOLE_VIDEO,
   type BreaksChoice, type MusicOffer, type Reading,
 } from '../music/plan';
 import { breaksSays } from '../sound/breaks';
@@ -39,7 +40,8 @@ const ownFile = async (rt: Runtime, project: string): Promise<boolean> => {
 /** The lines for the user: the bed, the exceptions, and why there is no generated bed when there is none. */
 const showOf = (plan: MusicPlan, offer?: MusicOffer, reading?: Reading): string[] => [
   plan.music === 'generated' ? 'Music: one generated bed under the whole video' + (plan.style ? ' (' + plan.style + ')' : '') + (offer?.available ? ', about ' + offer.quote.credits + ' credits' : '') + '; every clip is asked for without music.'
-    : plan.music === 'own' ? 'Music: the user\'s own file, as the one bed of the video.' : 'Music: none.',
+    : plan.music === 'own' ? 'Music: the user\'s own file, as the one bed of the video.'
+    : plan.music === 'reference' ? KEPT_SAYS + ' ' + RIGHTS_SAYS : 'Music: none.',
   ...(plan.unavailable ? [plan.unavailable] : []),
   ...exceptionLines(plan.clipMusic).map((l) => 'Music made by a clip: ' + l + '.'),
   ...(plan.silentEnd ? ['The video ends without music, on purpose: "' + plan.silentEnd + '".'] : []),
@@ -58,9 +60,10 @@ const withSilentEnd = (plan: MusicPlan, args: ParsedArgs, kept: MusicPlan | unde
 
 /** --silent-end or --breaks without --music: recorded on the plan on record. */
 const amend = async (rt: Runtime, args: ParsedArgs, project: string, kept: MusicPlan | undefined, reading: Reading | undefined): Promise<void> => {
-  if (!kept) throw new VideoCommandError('No music plan is recorded in ' + project + ': record it first (popost video music plan --project ' + args.req('project') + ' --music generated|own|none), then --silent-end or --breaks.');
+  if (!kept) throw new VideoCommandError('No music plan is recorded in ' + project + ': record it first (popost video music plan --project ' + args.req('project') + ' --music generated|own|reference|none), then --silent-end or --breaks.');
   const choice = choiceOf(args);
   if (choice && kept.music === 'none') throw new VideoCommandError('The music plan has no music track, so there is no bed to stop or to play through: --breaks goes with --music generated or own.');
+  if (choice && kept.music === 'reference') throw new VideoCommandError('The reference\'s own soundtrack is kept as it is and stops where its music does by itself: --breaks goes with --music generated or own.');
   const plan = choice ? withBreaks(withSilentEnd(kept, args, kept), { ...(reading ? { reading } : {}), choice, kept }) : withSilentEnd(kept, args, kept);
   await writeMusicPlan(rt, project, plan);
   answer(rt, project, plan, {}, undefined, reading);
@@ -86,7 +89,7 @@ const exceptions = async (rt: Runtime, args: ParsedArgs, project: string, kept: 
   const wrong = exceptionProblem(basis, clip);
   if (wrong) throw new VideoCommandError(wrong);
   const whole = clip === WHOLE_VIDEO && (basis === 'single-clip' || basis === 'per-segment');
-  if (!kept && !whole) throw new VideoCommandError('Record the music plan first (popost video music plan --project ' + args.req('project') + ' --music generated|own|none), then its exceptions.');
+  if (!kept && !whole) throw new VideoCommandError('Record the music plan first (popost video music plan --project ' + args.req('project') + ' --music generated|own|reference|none), then its exceptions.');
   const plan = withException(kept ?? { version: 1, music: 'none' }, { basis, clip, why });
   await writeMusicPlan(rt, project, plan);
   answer(rt, project, plan, noBedByException(plan.clipMusic) ? { note: 'The video has no bed: ' + (basis === 'single-clip' ? 'one continuous clip keeps its own soundtrack.' : 'its clips bring their music segment by segment.') } : {});
@@ -101,8 +104,9 @@ const record = async (rt: Runtime, args: ParsedArgs, project: string, kept: Musi
   // Generated music where the reference has none rests on the user's words, before anything is asked of the platform.
   const generatedOff = music === 'generated' ? departure(music, reading, asked) : undefined;
   if (generatedOff) throw new VideoCommandError(generatedOff);
-  // Whether a bed can be generated now matters to generated, and to none where the reading has music (none is then no departure).
-  const needsOffer = music === 'generated' || (music === 'none' && reading?.facts.music === 'yes' && !asked);
+  // Whether a bed can be generated now matters to generated, and to none where the reading has music that cannot be kept
+  // (none is then no departure). Where the reference's own music can be kept, none rests on the user's words.
+  const needsOffer = music === 'generated' || (music === 'none' && reading?.facts.music === 'yes' && !keepable(reading) && !asked);
   const offer = needsOffer ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;
   const unavailable = offer && !offer.available ? offer.why : undefined;
   const off = unavailable ? undefined : departure(music, reading, asked);
@@ -114,16 +118,18 @@ const record = async (rt: Runtime, args: ParsedArgs, project: string, kept: Musi
     ...(reading ? { basis: 'reading: ' + reading.from + ', music ' + reading.facts.music } : {}), ...(kept?.clipMusic ? { clipMusic: kept.clipMusic } : {}), ...(unavailable ? { unavailable } : {}),
   }, args, kept), { ...(reading ? { reading } : {}), choice: choiceOf(args), ...(kept ? { kept } : {}) });
   await writeMusicPlan(rt, project, plan);
-  answer(rt, project, plan, { note: plan.music === 'none' ? 'The video has no music track: every clip is asked for without music (except under a recorded exception).' : 'The video has one music track over its whole length: popost video materials asks for every clip without music.' }, offer, reading);
+  const note = plan.music === 'none' ? 'The video has no music track: every clip is asked for without music (except under a recorded exception).'
+    : 'The video has one music track over its whole length: popost video materials asks for every clip without music.' + (plan.music === 'reference' ? ' ' + 'After the first fill, take the reference\'s soundtrack into the project: popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav --given "<the user\'s words that agreed>"; write "sound": "assets/reference.wav" into the fill and fill again (video-replication.md).' : '');
+  answer(rt, project, plan, { note }, offer, reading);
 };
 
 export const musicPlan = command(
-  'the music plan of a video (music-plan.json), from the reading of its reference: one bed (the user\'s file, else generated when the reference has music) or none (video-sound.md, R2 and R5). Without --music it prints the plan, or what the reading proposes; --music records it; --clip-music records an exception under which a clip carries music of its own (R4). Prints "show": the lines for the user with the price',
+  'the music plan of a video (music-plan.json), from the reading of its reference: one bed (the user\'s file; else the reference\'s own music when nobody speaks over it; else generated when the reference has music) or none (video-sound.md, R2 and R5). Without --music it prints the plan, or what the reading proposes; --music records it; --clip-music records an exception under which a clip carries music of its own (R4). Prints "show": the lines for the user with the price',
   {
     options: [
       { ...PROJECT_OPTION, required: true, help: 'the video project the plan is for' },
       { flag: '--reading', metavar: 'DIR', help: 'what describe wrote (its sound.json) or the template; default the template the project was filled from' },
-      { flag: '--music', choices: ['generated', 'own', 'none'], help: 'generated: one track made for the whole video (popost video music make); own: the user\'s file (popost video music own); none: no music' },
+      { flag: '--music', choices: ['generated', 'own', 'reference', 'none'], help: 'generated: one track made for the whole video (popost video music make); own: the user\'s file (popost video music own); reference: the reference\'s own soundtrack, kept as it is when nobody speaks over it (popost video replication sound); none: no music' },
       { flag: '--style', metavar: 'TEXT', help: 'with generated: the agreed style in plain words (genre, mood, tempo, instruments)' },
       { flag: '--asked', metavar: 'WORDS', help: 'the user\'s own words, when the plan departs from the reading (music where the reference has none, or none where it has some)' },
       { flag: '--clip-music', metavar: 'CLIP', help: 'record an exception: the clip (a path in the project) that carries music of its own, or "all" for the whole video' },
@@ -145,13 +151,13 @@ export const musicPlan = command(
     if (args.string('silent-end') !== undefined || args.string('breaks') !== undefined) return amend(rt, args, project, kept, reading);
     if (kept) return answer(rt, project, kept, {}, undefined, reading);
     const own = await ownFile(rt, project);
-    const offer = !own && reading?.facts.music === 'yes' ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;
+    const offer = !own && reading?.facts.music === 'yes' && !keepable(reading) ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;
     const proposed = proposal({ ...(reading ? { reading } : {}), ownFile: own, ...(offer ? { offer } : {}) });
     const said = (proposed.music === 'generated' || proposed.music === 'own') && reading ? breaksSays(reading.facts.musicBreaks ?? [], reading.facts.dipsUnderSpeech) : undefined;
     const breaks = said ? [said] : [];
     printJson(rt, {
       ok: true, project, plan: null, proposed, show: [proposed.says, ...breaks], ...(reading ? { reading: reading.from } : { note: 'No reading of the reference\'s sound was found: give --reading <what describe wrote, or the template>.' }),
-      next: proposed.music === 'ask' ? 'Ask the user whether the video has music, then record it with --music.' : 'Show the user this plan with the other items and the price; once they agree, record it: popost video music plan --project <dir> --music ' + proposed.music + (proposed.music === 'generated' && 'style' in proposed && proposed.style ? ' --style "' + proposed.style + '"' : '') + '.',
+      next: proposed.music === 'ask' ? 'Ask the user whether the video has music, then record it with --music.' : 'Show the user this plan with the other items and the price, in the cost overview where they agree the budget; once they agree, record it: popost video music plan --project <dir> --music ' + proposed.music + (proposed.music === 'generated' && 'style' in proposed && proposed.style ? ' --style "' + proposed.style + '"' : '') + '.' + (proposed.music === 'reference' ? ' ' + 'After the first fill, take the reference\'s soundtrack into the project: popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav --given "<the user\'s words that agreed>"; write "sound": "assets/reference.wav" into the fill and fill again (video-replication.md).' : ''),
     });
   },
 );

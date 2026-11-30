@@ -180,8 +180,8 @@ popost video measure curve final.mp4 --from 2.1 --to 3.4 --roi 0.3,0.1,0.4,0.8  
 ## Generated music
 
 The rules of a video's sound are in `video-sound.md` (R1 to R5): one music source at any moment, by default one bed
-for the whole video, the user's own file first, else generated when the reading of the reference has music, none
-when it has none. Clips never make music of their own unless the plan records an exception. With a connected
+for the whole video, the user's own file first, else the reference's own music kept as it is when nobody speaks over
+it, else generated when the reading of the reference has music, none when it has none. Clips never make music of their own unless the plan records an exception. With a connected
 account, the bed can be generated on popost.ai from a description and paid in credits by its length (about 1.8 a
 second: 15 s about 27, 30 s about 54); the quote is the price, and `music make` is one more paid command of the
 money rule (`--confirm --max-credits <left>`).
