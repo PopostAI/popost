@@ -4,7 +4,7 @@ Use these rules for every generated video, including product demonstrations, exp
 
 ## Choose identity by role and recurrence
 
-Inventory the visible roles and the generated clips where each appears before requesting media. Follow the user's explicit character requirements and supplied/selected character material first. Without those, use a new fictional person with a similar role, age range, energy and presentation style, but different facial proportions and features. Similar mood is not permission to reproduce the reference face.
+Inventory the visible roles and the generated clips where each appears before requesting media. Follow the user's explicit character requirements and supplied/selected character material first. Without a selected identity, use a new fictional person with a similar role, age range, energy, presentation and broad facial style. Observe the source's face-shape family, brow/eye character and softer or more angular features; keep that overall casting style while designing distinct facial proportions and features. A broad requirement such as "a man", "a woman" or "a Chinese male presenter" changes the named traits and leaves compatible source traits in place. Similar facial style does not select the reference person's identity.
 
 Instructions such as "keep the male presenter", "retain the avatar window", or "preserve the host's timing, position, size and crop" describe the format. They do **not** select the original person's identity, even when copied into `permission`. Do not extract that person's face as the new cast image, attach their portrait to the image generator, or ask the model to preserve their facial features. Describe the archetype in words and generate an independent face. Review the actual result against the reference before generating the clips; changing only hair, glasses or clothing is insufficient.
 
@@ -25,6 +25,16 @@ Write `project/cast.json`:
 Each video material lists `"cast":["host"]`; `[]` explicitly means no visible person. Send the generated identity pictures, product assets and measured motion descriptions to the video model. Do not send the raw original creator's video as a generation reference: a model may copy its face despite a text instruction. The engine refuses this combination. Keep role ids stable; a different identity or voice uses a new output filename rather than silently reusing a previous clip.
 
 Before delivery, inspect the opening, later appearances and each new clip boundary. Check both requirements separately: the person is visibly different from the reference and is consistent with the new cast image throughout the result. Record any drift honestly; a valid manifest or image hash does not prove visual identity quality.
+
+## Photographic people should feel alive
+
+For every photographic human, including an unspecified host, broad male/female brief or selected human character, set `visual.realism: "natural-human"`. Record observed broad facial traits in `visual.archetype.facialStyle`; explicit user changes take priority. Leave this treatment off for illustration, animation, dolls and deliberately stylized avatars unless the user asks for a photographic human. Preserve a supplied person's actual age, features and skin; do not invent identity marks or beautify them.
+
+For a talking head, use `visual.framing: "portrait"`: one clear head-and-shoulders identity image with enough face detail to condition the clips. Use `"full-body"` when the performance needs body or wardrobe detail. These fields affect the actual host preparation prompt; `natural-human` also travels through the cast instructions to every generated clip, including a single-clip role without an identity image. Keep the same reviewed portrait across recurring clips.
+
+Describe healthy, unretouched human skin with subtle pores and fine facial hair, slight natural tonal variation, age-appropriate texture and slight facial asymmetry, at the detail level the framing can show. Keep plausible facial volume, highlights and shadows under the source's lighting style. Do not rely on "photorealistic", "8K" or "ultra-detailed" alone, or trade smooth skin for exaggerated wrinkles, acne, freckles or added age. A polished source can remain polished while retaining human texture.
+
+In each speaking clip, briefly request natural, non-repetitive blinks, breathing and small expression/head changes following the actual words and emphasis. Preserve the source's delivery energy and required gestures; avoid a fixed smile, periodic nodding or generic constant hand motion. Keep dialogue in the existing `speech` contract. Inspect the real image before video generation, then actual speaking frames and clip boundaries for skin smoothing, face drift and mechanical performance. Judge human presence at normal playback size as well as facial detail in full-size frames; prompt wording alone is not proof of success.
 
 ## A person who speaks on camera speaks on camera
 

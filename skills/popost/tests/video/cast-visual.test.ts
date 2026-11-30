@@ -99,6 +99,46 @@ describe('cast visual medium and reference archetype', () => {
     expect(prepared.data).toMatchObject({ channel: 'host', jobs: [{ id: 'guide', visual: elder.visual }], direct: [{ id: 'guest', visual: elder.visual }] });
     expect(prepared.stdout).not.toContain('photographic character identity');
   });
+  it('prepares a readable human portrait and retains the reference facial style independently of identity', async () => {
+    const host: CastRole = { id: 'host', description: 'A new adult male presenter.', shots: ['intro', 'outro'],
+      visual: { medium: 'photographic live action', realism: 'natural-human', framing: 'portrait',
+        archetype: { ageFeel: 'young adult', facialStyle: 'soft oval face, gently arched brows and relaxed eyes' } } };
+    const { rt } = await scene([host]);
+    const prepared = await cli(rt, 'video', 'cast', 'prepare', '/work/project');
+    expect(prepared.code).toBe(0);
+    const job = (prepared.data as { jobs: { prompt: string; visual: unknown }[] }).jobs[0]!;
+    expect(job.visual).toEqual(host.visual);
+    expect(job.prompt).toContain('head-and-shoulders');
+    expect(job.prompt).not.toContain('full body');
+    expect(job.prompt).toContain(host.visual!.archetype!.facialStyle);
+    expect(job.prompt).toContain('distinct fictional individual');
+    expect(job.prompt).toContain('Healthy unretouched skin');
+  });
+  it('carries human texture into direct and recurring video generation without changing the supplied face', async () => {
+    const host: CastRole = { id: 'host', description: 'An adult woman.',
+      visual: { medium: 'photography', realism: 'natural-human', framing: 'portrait' } };
+    const { rt } = await scene([host]);
+    const direct = await castImages(rt, '/work/project', ['host'], new Map([['host', 1]]));
+    expect(direct.images).toEqual([]);
+    expect(direct.instruction).toContain('Healthy unretouched skin');
+    const picture = tinyPng([90, 100, 110]);
+    await rt.fs.writeFile('/work/project/user.png', picture);
+    await rt.fs.writeFile('/work/project/cast.json', JSON.stringify({ version: 1,
+      roles: [{ ...host, identity: 'user', image: 'user.png', sha256: sha256(picture), provenance: 'user' }] }));
+    const selected = await castImages(rt, '/work/project', ['host'], new Map([['host', 2]]));
+    expect(selected.images).toEqual(['user.png']);
+    expect(selected.instruction).toContain('Healthy unretouched skin');
+    expect(selected.instruction).toContain('Preserve the selected character');
+    expect(sha256(await rt.fs.readFile('/work/project/user.png'))).toBe(sha256(picture));
+  });
+  it('retains full-body and illustrated choices and refuses malformed realism or framing options', async () => {
+    expect(castPrompt({ ...elder, visual: { ...elder.visual, framing: 'full-body' } })).toContain('full body');
+    expect(castPrompt(elder)).not.toContain('Healthy unretouched skin');
+    for (const visual of [{ realism: 'beautified' }, { framing: 'unknown' }, { archetype: { facialStyle: '' } }]) {
+      const { rt } = await scene([{ id: 'host', description: 'An adult presenter.', visual }]);
+      await expect(readCast(rt, '/work/project')).rejects.toThrow('Cast visual');
+    }
+  });
   it('keeps user-supplied image hashes and same-person authorization requirements across visual styles', async () => {
     const image = tinyPng([90, 80, 50]);
     const { rt } = await scene([{ ...elder, identity: 'user', image: 'assets/user.png', sha256: sha256(image), provenance: 'user' }]);

@@ -18,8 +18,11 @@ export interface CastVisual {
   /** Open vocabulary: live action, cel animation, ink illustration, clay 3D, and other media are all valid. */
   medium?: string;
   style?: string[];
+  /** Select for photographic humans; leave deliberately stylized characters unchanged. */
+  realism?: 'natural-human';
+  framing?: 'portrait' | 'full-body';
   /** Observed presentation traits, kept separately from a real person's identity. */
-  archetype?: { ageFeel?: string; build?: string; wardrobe?: string; presence?: string };
+  archetype?: { ageFeel?: string; build?: string; wardrobe?: string; presence?: string; facialStyle?: string };
   evidence?: CastVisualEvidence[];
 }
 export interface CastRole {
@@ -64,15 +67,18 @@ export const castVisualInstruction = (role: CastRole): string => {
   const known = (v.evidence ?? []).filter((e) => e.kind !== 'unknown');
   return (v.medium ? ' Visual medium: ' + v.medium + '.' : ' Keep the evidenced visual medium; do not convert illustration, animation or 3D to photography.') +
     (v.style?.length ? ' Visual style: ' + v.style.join('; ') + '.' : '') +
+    (v.realism === 'natural-human' ? ' Photographic human realism: a distinctive, believable individual with subtle natural facial asymmetry. Healthy unretouched skin retains fine pores, fine facial hair, slight tonal variation and age-appropriate eye and lip texture at the visible shot scale. Preserve these details through expression changes and across shots, with physically plausible skin highlights and shadows under the scene lighting. Keep the selected age and facial structure; avoid beauty-filter smoothing, waxy skin, exaggerated pores, added age or invented prominent blemishes.' : '') +
     (traits ? ' Presentation archetype: ' + [traits.ageFeel && 'age impression: ' + traits.ageFeel, traits.build && 'body proportions: ' + traits.build,
-      traits.wardrobe && 'wardrobe category: ' + traits.wardrobe, traits.presence && 'presentation and energy: ' + traits.presence].filter(Boolean).join('; ') + '.' : '') +
+      traits.wardrobe && 'wardrobe category: ' + traits.wardrobe, traits.presence && 'presentation and energy: ' + traits.presence,
+      traits.facialStyle && 'broad facial style: ' + traits.facialStyle].filter(Boolean).join('; ') + '.' : '') +
     (known.length ? ' Visual evidence: ' + known.map((e) => e.detail).join('; ') + '.' : '') +
     (role.identity === 'user' || role.identity === 'reference' ? ' Preserve the selected character and any explicit user changes.' :
       ' Unless the user requests a change, retain the observed age impression, body proportions, wardrobe category and presentation energy. A new identity changes facial identity, not these traits. Do not invent a younger, older, thinner or heavier archetype.') +
     (v.evidence?.some((e) => e.kind === 'unknown') ? ' Unresolved visual evidence is not a fact; resolve it before claiming a reference match.' : '');
 };
 export const castPrompt = (role: CastRole): string =>
-  (role.visual ? 'Create a single clean character identity reference in the specified visual medium and style, full body and a clearly readable face, on a plain background. ' :
+  (role.visual?.framing === 'portrait' ? 'Create a single clean head-and-shoulders character identity portrait in the specified visual medium and style, with the face large, clearly readable and in focus, on a plain background. ' :
+    role.visual ? 'Create a single clean character identity reference in the specified visual medium and style, full body and a clearly readable face, on a plain background. ' :
     'Create a single clean photographic character identity reference, full body and a clearly readable face, neutral lighting and plain background. ') + role.description + castVisualInstruction(role) +
   (role.identity === 'reference' ? ' Keep only the identity the user explicitly requested.' : role.identity === 'user' ? ' Preserve the user-supplied character.' :
     ' Invent a distinct fictional individual with their own facial geometry and features. The description specifies an archetype, never the identity of a reference creator. Do not reproduce a real reference person.') +
@@ -93,8 +99,10 @@ const readCastVersion = async (rt: Runtime, dir: string, legacyPaths = false): P
       if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Cast visual must be an object with optional medium, style, archetype and evidence.');
       if (v.medium !== undefined && (typeof v.medium !== 'string' || !v.medium.trim())) throw new Error('Cast visual.medium must name the observed or requested visual medium.');
       if (v.style !== undefined && (!Array.isArray(v.style) || v.style.some((s) => typeof s !== 'string' || !s.trim()))) throw new Error('Cast visual.style must be a list of nonempty style descriptions.');
+      if (v.realism !== undefined && v.realism !== 'natural-human') throw new Error('Cast visual.realism supports natural-human for photographic people; omit it for other visual treatments.');
+      if (v.framing !== undefined && !['portrait', 'full-body'].includes(v.framing)) throw new Error('Cast visual.framing must be portrait or full-body. Use portrait for a clearly readable talking-head identity.');
       if (v.archetype !== undefined && (!v.archetype || typeof v.archetype !== 'object' || Array.isArray(v.archetype) || Object.entries(v.archetype).some(([k, s]) =>
-        !['ageFeel', 'build', 'wardrobe', 'presence'].includes(k) || typeof s !== 'string' || !s.trim()))) throw new Error('Cast visual.archetype supports ageFeel, build, wardrobe and presence, each a nonempty observed or requested description.');
+        !['ageFeel', 'build', 'wardrobe', 'presence', 'facialStyle'].includes(k) || typeof s !== 'string' || !s.trim()))) throw new Error('Cast visual.archetype supports ageFeel, build, wardrobe, presence and facialStyle, each a nonempty observed or requested description.');
       if (v.evidence !== undefined && (!Array.isArray(v.evidence) || v.evidence.some((e) => !e || typeof e !== 'object' ||
         !['observed', 'measured', 'user', 'unknown'].includes(e.kind) || typeof e.detail !== 'string' || !e.detail.trim() ||
         (e.source !== undefined && (typeof e.source !== 'string' || !e.source.trim())) ||
