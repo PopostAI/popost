@@ -88,6 +88,20 @@ describe('words: format and check', () => {
     expect(find(problemsOf(onImage), 'materials[1].words').message).toContain('"words" belongs to an audio material');
   });
 
+  it('takes the word times a voice writes beside its WAV (seconds) as tokens in milliseconds', () => {
+    const voice = parseWordsFile({ words: [{ text: '一键', start: 0.5, end: 0.9 }, { text: '，', start: 0.9, end: 1 }, { text: 'Copy', start: 0.85, end: 1.2 }] }, 'voice.wav.words.json');
+    expect(voice).toEqual({ fps: 1000, tokens: [
+      { text: '一', start: 500, end: 700, confidence: 1, matched: true },
+      { text: '键', start: 700, end: 900, confidence: 1, matched: true },
+      // Punctuation carries no time; a word that starts inside the one before it starts where that one ends.
+      { text: 'copy', start: 900, end: 1200, confidence: 1, matched: true },
+    ] });
+    if ('error' in voice) throw new Error(voice.error);
+    expect(toProjectFrames(voice.tokens, voice.fps, 30)).toEqual([{ start: 15, end: 21 }, { start: 21, end: 27 }, { start: 27, end: 36 }]);
+    // A file of neither shape names both.
+    expect(parseWordsFile({ words: 'x' }, 'v.json')).toMatchObject({ fix: expect.stringContaining('a voice writes beside its WAV') as unknown });
+  });
+
   it('needs a sound with a words file for a phrase anchor, and says which sound when there are several', () => {
     const none = project();
     delete none.materials[0]?.words;

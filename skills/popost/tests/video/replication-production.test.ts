@@ -105,6 +105,19 @@ describe('strict generation and fill preflights', () => {
     const filled = await fillPackage(rt, pkg, { outDir: '/work/filled', fill: { shots: [{ color: '#101040' }], captions: ['Hello'] }, speak: true, speaker: { speak: async () => { spoken++; } } });
     expect(errors(filled.problems).length).toBeGreaterThan(0); expect(spoken).toBe(0); expect(filled.project).toBeUndefined();
   });
+  it('refuses template fill --speak on its replication record before the voice is priced', async () => {
+    const asked: string[] = [];
+    const rt = createTestRuntime({ env: { POPOST_API_KEY: 'test-platform-credential', POPOST_BASE_URL: 'https://platform.example.test/api/open/v1' },
+      fetchHandler: async (r) => { asked.push(new URL(r.url).pathname); return new Response('{}', { status: 500 }); } });
+    await template(rt);
+    const c = contract(); c.inventory = { status: 'unknown', evidence: [] }; await bind(rt, '/work/template', c);
+    await rt.fs.writeFile('/work/fill.json', JSON.stringify({ shots: [{ color: '#101040' }], captions: ['Hello'], voice: 'popost:v1' }));
+    const run = await runCli(rt, ['video', 'template', 'fill', '/work/template', '--fill', '/work/fill.json', '--out', '/work/filled', '--speak']);
+    expect(run.code, run.stdout + run.stderr).toBe(2);
+    expect(errors((rt.json() as { problems: Problem[] }).problems).some(p => p.at === 'replication.inventory')).toBe(true);
+    expect(asked).toEqual([]);
+    expect(await rt.fs.stat('/work/filled/video.json')).toBeNull();
+  });
   it('prevents external sound from bypassing narration intent while allowing actual music', async () => {
     const rt = createTestRuntime(); await bind(rt, '/work/template');
     await inventory(rt, '/work/assets', 'narration', 'present');

@@ -84,7 +84,7 @@ popost font install --dir P --roles cjk-sans,cjk-serif   # 含中文的文案
 # 英文：editorial-serif, luxury-serif, clean-sans, geometric-sans, condensed-sans, experimental-display, latin-inter, latin-inter-tight, latin-roboto, latin-open-sans, latin-montserrat, latin-lexend, latin-manrope, latin-dm-sans, latin-poppins, latin-be-vietnam-pro, latin-oswald, latin-anton, latin-bebas-neue, latin-playfair-display, latin-lora, latin-libre-baskerville, latin-cormorant-garamond, latin-source-serif-4, latin-jetbrains-mono, latin-ibm-plex-mono, latin-caveat, latin-pacifico, latin-dancing-script
 popost render --dir P --page all   # 或 --page p1,p3（一个浏览器渲染列表里的页）；只重渲变化的页，输出 rendered / unchanged；先补回漏掉的字体 link（fontLinksRestored），并报告页面问题（problems）
 popost sheet --dir P [--page p1,p3] [--compare] [--out sheet.jpg]
-popost sheet --files a.png b.png [--labels "x,y"] --out sheet.jpg
+popost sheet --files a.png b.png [--labels "x,y"] --out sheet.jpg   # 超过 40 张时一次分成几张：sheet.jpg、sheet-2.jpg …（输出 sheets）
 popost review --dir P --page p1 --note "实际检查与改进结果"
 popost review --dir P --page series --note "钩子、递进、兑现、CTA 与整组视觉检查"
 popost build --dir P
