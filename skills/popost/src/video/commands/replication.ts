@@ -50,7 +50,9 @@ const init = command('bind a reference SHA-256 and its own frame clock; write an
   await writeJson(rt, file, c);
   printJson(rt, {
     ok: true, file, source: c.source, ready: false, ...(Object.keys(prefilled).length ? { prefilled } : {}), ...(why ? { readingSkipped: why } : {}),
-    next: 'Watch the reference and complete its audio, visual and temporal-event inventory, then run video replication check. popost video replication schema lists every field and its allowed values.',
+    // Everything still to write, at once, so it is written in one go instead of found one check at a time.
+    left: checkReplicationReadiness(c),
+    next: 'Watch the reference and write everything in left in one go: audio, visual and the temporal-event inventory (popost video replication schema lists every field and its allowed values). Bind what you watched with popost video replication evidence (--source --at … --add <place>; --events for every event with a span), then run popost video replication check.',
   });
 });
 

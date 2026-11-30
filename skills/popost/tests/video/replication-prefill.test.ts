@@ -98,11 +98,16 @@ describe.skipIf(!available)('replication init with a reading', () => {
     await disk.fs.writeFile(dir + '/sound.json', json(FULL));
     expect(await runCli(disk, ['video', 'replication', 'init', dir, '--reference', file])).toMatchObject({ code: 0 });
     expect(disk.json()).toMatchObject({ ok: true, prefilled: { 'audio.sourceSpeech': 'present', 'audio.narration': 'preserve', from: ['speech.json', 'sound.json'] }, next: expect.stringContaining('popost video replication schema') });
+    // Everything still to write, at once: what the reading did not establish.
+    expect((disk.json().left as { at: string }[]).map((p) => p.at)).toEqual(['replication.visual', 'replication.inventory']);
     const written = JSON.parse(await disk.fs.readText(dir + '/replication.json')) as ReplicationContract;
     expect(written.audio.sourceRoles).toEqual(['dialogue', 'narration', 'music', 'effects', 'ambient']);
     await runCli(disk, ['video', 'replication', 'check', dir]);
     const problems = disk.json().problems as { at: string }[];
     expect(problems.filter((p) => p.at === 'replication.evidence' || p.at === 'replication.audio.sourceSpeech' || p.at === 'replication.audio.sourceRoles')).toEqual([]);
     expect(problems.map((p) => p.at)).toContain('replication.visual');
+    // The copy init keeps is the evidence of what was watched, with no path or hash to write.
+    expect(await runCli(disk, ['video', 'replication', 'evidence', dir, '--source', '--at', '0,1', '--detail', 'A test pattern through the whole second.', '--add', 'visual'])).toMatchObject({ code: 0 });
+    expect(disk.json()).toMatchObject({ evidence: { file: expect.stringMatching(/^replication-evidence\/source-[a-f0-9]{64}\.mp4$/), sha256: written.source.fingerprint, media: 'video', at: [0, 1] }, added: 'visual' });
   });
 });

@@ -302,7 +302,9 @@ Before saving a new replication template, run `popost video replication init ref
 complete `replication.json` from the actual source video/audio, and run
 `popost video replication check ref --reference reference.mp4`. Put every piece of evidence in with
 `popost video replication evidence ref --file <the frame, sheet or reading you looked at> --detail "<what it shows>" --add <place>`
-(it copies a file from outside, hashes it and prints what is still missing); never write a path or a SHA-256 by hand. Include short in-shot events as well as cuts:
+(it copies a file from outside, hashes it and prints what is still missing; `--source --at <from,to>` takes the bound
+reference itself, and `--events` binds every event with a span); never write a path or a SHA-256 by hand. `init`
+prints in `left` everything the contract lacks: write it in one go. Include short in-shot events as well as cuts:
 typing, cursor/marks, masked rolling digits, actor visibility, camera/focus moves and prop causality. Uncertain
 speech/style or an unreviewed empty inventory stops paid production. A song does not become a narrator because ASR
 recognized its lyrics. The complete contract and its local evidence are carried into the template and filled project.

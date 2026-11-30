@@ -109,6 +109,64 @@ const placeOf = (data: Json, where: string): { holder: Json; key: string } => {
   throw new BooksError('Evidence cannot be added at "' + where + '": the places are ' + PLACES + '.');
 };
 
+/** The contract of dir as raw JSON (the books write it back as it is), or a message saying how to make one. */
+const rawContract = async (rt: Runtime, root: string, dir: string): Promise<Json> => {
+  let data: unknown;
+  try { data = JSON.parse(await rt.fs.readText(rt.path.join(root, REPLICATION_FILE))); }
+  catch { throw new BooksError('There is no readable ' + REPLICATION_FILE + ' in ' + dir + '. Run popost video replication init first.'); }
+  if (!object(data)) throw new BooksError(REPLICATION_FILE + ' in ' + dir + ' is not a JSON object.');
+  return data;
+};
+
+export interface BoundReference { file: string; sha256: string; fps: number; frames: number }
+
+/**
+ * The copy of the bound reference that replication init keeps in the directory (replication-evidence/source-<sha>…),
+ * found by the contract's fingerprint among its evidence and that folder and checked against its bytes, with the
+ * contract's clock.
+ */
+export const boundReference = async (rt: Runtime, dir: string): Promise<BoundReference> => {
+  const root = rt.path.resolve(rt.cwd, dir);
+  const data = await rawContract(rt, root, dir);
+  const source = object(data.source) ? data.source : {};
+  const { fingerprint, fps, frames } = source as { fingerprint?: unknown; fps?: unknown; frames?: unknown };
+  if (typeof fingerprint !== 'string' || typeof fps !== 'number' || typeof frames !== 'number') throw new BooksError(REPLICATION_FILE + ' in ' + dir + ' binds no reference (source.fingerprint, fps, frames). Run popost video replication init with --reference.');
+  const listed = JSON.stringify(data).match(/"file":"[^"]*"/g)?.map((m) => m.slice(8, -1)) ?? [];
+  const kept = (await rt.fs.readdir(rt.path.join(root, 'replication-evidence')).catch(() => [] as string[])).filter((n) => n.includes(fingerprint)).map((n) => 'replication-evidence/' + n);
+  for (const rel of [...new Set([...listed.filter((f) => mediaOf(rt, f) === 'video'), ...kept])]) {
+    const abs = rt.path.join(root, rel);
+    if (isOutside(rel) || !(await rt.fs.stat(abs))?.isFile) continue;
+    if ((await sha256File(rt, abs)) === fingerprint) return { file: rel, sha256: fingerprint, fps, frames };
+  }
+  throw new BooksError('There is no copy of the bound reference (SHA-256 ' + fingerprint.slice(0, 12) + '…) in ' + dir + '. Run popost video replication init there with --reference <the video>, or give the file with --file.');
+};
+
+/**
+ * Binds every event of the contract that has a span and no evidence to the bound reference at those frames: the
+ * agent wrote the event after watching it; the CLI writes the entry (file, SHA-256, seconds). Events without a span
+ * are named with what to do.
+ */
+export const bindEventSpans = async (rt: Runtime, dir: string): Promise<{ bound: string[]; skipped: { id: string; why: string }[] }> => {
+  const ref = await boundReference(rt, dir);
+  const root = rt.path.resolve(rt.cwd, dir);
+  const data = await rawContract(rt, root, dir);
+  const events = Array.isArray(data.events) ? data.events.filter(object) : [];
+  const bound: string[] = [], skipped: { id: string; why: string }[] = [];
+  const seconds = (f: number): number => Number((f / ref.fps).toFixed(3));
+  for (const e of events) {
+    const id = String(e.id), span = e.span;
+    if (list(e.evidence).length) continue;
+    const valid = Array.isArray(span) && span.length === 2 && span.every((f) => Number.isInteger(f) && f >= 0 && f <= ref.frames) && (span[0] as number) <= (span[1] as number);
+    if (!valid) { skipped.push({ id, why: 'no span [from, to] in frames of the reference (0..' + ref.frames + '): write it, or add a frame or sheet with --file … --add event:' + id }); continue; }
+    const [from, to] = span as [number, number];
+    const detail = typeof e.description === 'string' && e.description.trim() ? e.description.trim() : 'Event ' + id + ' as watched in the reference.';
+    e.evidence = [{ kind: 'observed', detail, file: ref.file, sha256: ref.sha256, media: 'video', at: [seconds(from), seconds(to)] }];
+    bound.push(id);
+  }
+  if (bound.length) await rt.fs.writeFile(rt.path.join(root, REPLICATION_FILE), JSON.stringify(data, null, 2) + '\n');
+  return { bound, skipped };
+};
+
 /** The file of a place, relative to the directory. */
 export const fileOfPlace = (where: string): string => (where.startsWith('plan:') ? PLAN_FILE : where.startsWith('review:') ? REVIEW_FILE : REPLICATION_FILE);
 

@@ -54,6 +54,45 @@ describe('replication evidence', () => {
     expect(heading.filter((e) => e.file === 'frames/f12.png')).toEqual([{ kind: 'observed', detail: 'The first letter.', file: 'frames/f12.png', sha256: sha256(new TextEncoder().encode('frame twelve, taken again')), media: 'frame' }]);
   });
 
+  it('binds the bound reference by itself: --source for a place, --events for every event with a span', async () => {
+    const rt = createTestRuntime();
+    const c = contract();
+    const heading = c.events[0] as ReplicationContract['events'][number];
+    await bind(rt, '/work/ref', { ...c, visual: { ...c.visual, evidence: [] }, inventory: { status: 'complete', evidence: [] }, events: [
+      { ...heading, evidence: [] },
+      { id: 'zoom', kind: 'camera', objects: ['stage'], span: [30, 45], description: 'The camera pushes in.', evidence: [] },
+      { id: 'pop', kind: 'action', objects: ['badge'], span: [45, 60], description: 'A badge pops.', evidence: [sourceEvidence()] },
+    ] } as ReplicationContract);
+    expect((await runCli(rt, ['video', 'replication', 'evidence', '/work/ref', '--source', '--at', '0,2', '--detail', 'Flat colour fields throughout.', '--add', 'visual'])).code).toBe(0);
+    const one = rt.json() as { evidence: ReplicationEvidence; left: { at: string; fix: string }[] };
+    expect(one.evidence).toEqual({ kind: 'observed', detail: 'Flat colour fields throughout.', file: 'source.mp4', sha256: sourceHash, media: 'video', at: [0, 2] });
+    expect(one.left.map((p) => p.at)).toEqual(['replication.inventory', 'replication.events.heading.evidence', 'replication.events.zoom.evidence']);
+    expect(one.left[1]?.fix).toContain('replication evidence <dir> --events');
+    expect((await runCli(rt, ['video', 'replication', 'evidence', '/work/ref', '--events'])).code).toBe(0);
+    // An event that has evidence keeps it.
+    const bound = rt.json() as { bound: string[]; skipped?: unknown; left: { at: string }[] };
+    expect([bound.bound, bound.skipped]).toEqual([['heading', 'zoom'], undefined]);
+    expect(bound.left.map((p) => p.at)).toEqual(['replication.inventory']);
+    const events = (await readReplication(rt, '/work/ref')).contract?.events ?? [];
+    expect(events[1]?.evidence).toEqual([{ kind: 'observed', detail: 'The camera pushes in.', file: 'source.mp4', sha256: sourceHash, media: 'video', at: [1, 1.5] }]);
+    // Bound once: a second run leaves the entries as they are.
+    const written = await rt.fs.readText('/work/ref/replication.json');
+    expect((await runCli(rt, ['video', 'replication', 'evidence', '/work/ref', '--events'])).code).toBe(0);
+    expect([(rt.json() as { bound: string[] }).bound, await rt.fs.readText('/work/ref/replication.json')]).toEqual([[], written]);
+  });
+
+  it('asks for one source of the evidence, and finds no bound reference whose bytes changed', async () => {
+    const rt = createTestRuntime(); await bind(rt, '/work/ref');
+    const before = await rt.fs.readText('/work/ref/replication.json');
+    const run = async (...more: string[]) => { const r = await runCli(rt, ['video', 'replication', 'evidence', '/work/ref', ...more]); return [r.code, r.stderr + r.stdout]; };
+    expect(await run('--file', '/work/ref/source.mp4', '--source', '--detail', 'x')).toEqual([2, expect.stringContaining('Give one of --file <file>, --source')]);
+    expect(await run('--events', '--detail', 'x')).toEqual([2, expect.stringContaining('--events takes each event')]);
+    expect(await run('--source', '--at', '0,1')).toEqual([2, expect.stringContaining('--detail is needed')]);
+    await rt.fs.writeFile('/work/ref/source.mp4', 'other bytes');
+    expect(await run('--source', '--at', '0,1', '--detail', 'x', '--add', 'visual')).toEqual([2, expect.stringContaining('There is no copy of the bound reference')]);
+    expect(await rt.fs.readText('/work/ref/replication.json')).toBe(before);
+  });
+
   it('says what is wrong with the place, the frame or the file, and writes nothing then', async () => {
     const rt = createTestRuntime(); await bind(rt, '/work/ref');
     await rt.fs.writeFile('/work/ref/sheet.jpg', 'a sheet');

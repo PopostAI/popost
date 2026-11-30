@@ -7,7 +7,7 @@ import type { Runtime } from '../../runtime';
 import { buildPage } from '../compile/index';
 import { writeSheets } from '../look/sheets';
 import { probe } from '../media/ffmpeg';
-import { addEvidence, bindEvidence, BooksError, fileOfPlace, PLACES } from '../replication/books';
+import { addEvidence, bindEventSpans, bindEvidence, boundReference, BooksError, fileOfPlace, PLACES } from '../replication/books';
 import { checkReplicationReadiness } from '../replication/check';
 import { parseReplicationReview, REPLICATION_FILE, REVIEW_FILE, type ReplicationAudioUse, type ReplicationReview } from '../replication/contract';
 import { readReplication } from '../replication/io';
@@ -29,10 +29,25 @@ const books = async <T>(work: () => Promise<T>): Promise<T> => {
   try { return await work(); } catch (e) { throw e instanceof BooksError ? new VideoCommandError(e.message) : e; }
 };
 
-const evidence = command('an evidence entry from a file: copied into the directory when it is outside it, its SHA-256 and media kind read from it, and with --add put where it belongs (replication.json, the plan or the review); prints what is still missing', {
+/** What the contract still lacks, after the books changed it. */
+const leftIn = async (rt: Runtime, dir: string) => {
+  const read = await readReplication(rt, dir);
+  return [...read.problems, ...(read.contract ? checkReplicationReadiness(read.contract) : [])];
+};
+
+/** --events: every event with a span and no evidence bound to the bound reference at its frames. */
+const bindEvents = async (rt: Runtime, dir: string, given: (string | number | undefined)[]): Promise<void> => {
+  if (given.some((v) => v !== undefined)) throw new VideoCommandError('--events takes each event\'s own description and span: leave out --detail, --kind, --frame, --at and --add.');
+  const r = await books(() => bindEventSpans(rt, dir));
+  printJson(rt, { ok: true, bound: r.bound, ...(r.skipped.length ? { skipped: r.skipped } : {}), file: rt.path.join(dir, REPLICATION_FILE), left: await leftIn(rt, dir) });
+};
+
+const evidence = command('an evidence entry from a file: copied into the directory when it is outside it, its SHA-256 and media kind read from it, and with --add put where it belongs (replication.json, the plan or the review); --source takes the bound reference itself, --events binds every event that has a span; prints what is still missing', {
   positionals: [DIR], options: [
-    { flag: '--file', required: true, help: 'the file that was looked at or listened to: a frame, a sheet, a video, a sound, a reading' },
-    { flag: '--detail', required: true, help: 'what it shows, in your words: what you saw or heard in it' },
+    { flag: '--file', help: 'the file that was looked at or listened to: a frame, a sheet, a video, a sound, a reading' },
+    { flag: '--source', kind: 'flag', help: 'the bound reference (the copy replication init keeps), with --at or --frame for the part you watched' },
+    { flag: '--events', kind: 'flag', help: 'bind every event of replication.json that has a span and no evidence to the bound reference at those frames, its description as the detail' },
+    { flag: '--detail', help: 'what it shows, in your words: what you saw or heard in it (with --file or --source)' },
     { flag: '--kind', choices: ['observed', 'measured', 'user'], default: 'observed', help: 'observed (you looked or listened), measured (a program measured it), user (the user said it)' },
     { flag: '--frame', kind: 'int', help: 'with a video: the frame that shows it' },
     { flag: '--at', help: 'with a video or a sound: the seconds that hold it, from,to' },
@@ -41,14 +56,19 @@ const evidence = command('an evidence entry from a file: copied into the directo
 }, async (args, rt) => {
   const dir = userPath(rt, args.req('dir'));
   const at = args.string('at');
-  const bound = await books(() => bindEvidence(rt, dir, userPath(rt, args.req('file')), {
-    detail: args.req('detail'), kind: args.req('kind') as 'observed' | 'measured' | 'user',
+  const given = [args.string('file'), args.flag('source') ? 'source' : undefined, args.flag('events') ? 'events' : undefined].filter(Boolean);
+  if (given.length !== 1) throw new VideoCommandError('Give one of --file <file>, --source (the bound reference) or --events (every event with a span)' + (given.length ? ', not ' + given.length + ' of them.' : '.'));
+  if (args.flag('events')) return bindEvents(rt, dir, [args.string('detail'), args.string('add'), args.number('frame'), at, args.string('kind') === 'observed' ? undefined : args.string('kind')]);
+  const detail = args.string('detail');
+  if (!detail?.trim()) throw new VideoCommandError('--detail is needed: say what the file shows, in your words.');
+  const file = args.flag('source') ? rt.path.join(dir, (await books(() => boundReference(rt, dir))).file) : userPath(rt, args.req('file'));
+  const bound = await books(() => bindEvidence(rt, dir, file, {
+    detail, kind: args.req('kind') as 'observed' | 'measured' | 'user',
     ...(args.number('frame') === undefined ? {} : { frame: args.number('frame') }), ...(at ? { at: secondsOf(at) } : {}),
   }));
   const where = args.string('add');
-  const file = where ? await books(() => addEvidence(rt, dir, where, bound.evidence)) : undefined;
-  const read = file === REPLICATION_FILE ? await readReplication(rt, dir) : undefined;
-  const left = read ? [...read.problems, ...(read.contract ? checkReplicationReadiness(read.contract) : [])] : undefined;
+  const added = where ? await books(() => addEvidence(rt, dir, where, bound.evidence)) : undefined;
+  const left = added === REPLICATION_FILE ? await leftIn(rt, dir) : undefined;
   printJson(rt, {
     ok: true, evidence: bound.evidence, ...(bound.copied ? { copied: bound.copied } : {}),
     ...(where ? { added: where, file: rt.path.join(dir, fileOfPlace(where)) } : { note: 'Not added anywhere: give --add <place>, or put the entry where it belongs.' }),

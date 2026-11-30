@@ -21,7 +21,15 @@ Add evidence with `popost video replication evidence ref --file <file> --detail 
 (places: `audio`, `visual`, `inventory`, `music`, `scope`, `event:<id>`, `plan:visual`, `plan:event:<id>`,
 `review:audio`, `review:visual`, `review:event:<id>`). It copies a file that lies outside the directory into
 `replication-evidence/`, reads its SHA-256 and media kind, replaces an entry of the same file whose bytes changed, and
-prints what the contract still lacks. Do not write evidence paths or hashes by hand.
+prints what the contract still lacks. Do not write evidence paths or hashes by hand. `--source` takes the bound
+reference itself (the copy init keeps) with `--at <from,to>` or `--frame` for the part you watched. Once the events
+are written, each with its `span` and `description`, `popost video replication evidence ref --events` binds every
+event that has no evidence yet to the reference at its span, the description as the detail.
+
+`init` prints `left`: everything the contract still lacks, at once. Write it in one go. The fields that need
+judgment (`visual.medium` and `style`, the inventory, each event's `mechanism`, `owner` and `states`) are never filled
+in from measurements: the reading's measured caption reveal and transitions are where to look, and what you write
+is what you saw in the frames.
 
 `popost video replication schema` prints the format of `replication.json`, the review, `replication.audio.json` and `replication.plan.json`: every field path with its type and allowed values, and a valid event and evidence entry (`--file <name>` for one file). Read it instead of guessing enum values from check errors.
 
