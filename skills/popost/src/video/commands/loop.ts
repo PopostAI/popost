@@ -209,6 +209,8 @@ const retargetCommand = command(
       { flag: '--speak', kind: 'flag', help: 'speak the captions and re-flow the timing to them' },
       VOICE_ASKED,
       { flag: '--keep-length', kind: 'flag', help: 'with --speak: a beat keeps its reference length when its line is shorter (a take of the narration is then cut wherever the reference waits longer than the voice); without it the picture follows the voice' },
+      { flag: '--fps', kind: 'number', help: 'target frame rate from 1 to 120, chosen before retiming' },
+      { flag: '--keep-pauses', kind: 'flag', help: 'with --speak: preserve long silent reference holds between phrases' },
       FIT_TEMPO,
       { flag: '--language', help: 'what the voice speaks, such as zh, for the transcriber that times its words when the voice gives no word times' },
       ...CREDIT_OPTIONS,
@@ -231,7 +233,7 @@ const retargetCommand = command(
     if (speech && !speech.confirmed) throw new VideoCommandError('The kind of the reference\'s speech is not confirmed. Run popost video speech-kind show ' + args.req('reference-dir') + ', then popost video speech-kind confirm, and run this again.');
     const kinds = kindRanges(speech);
     const dialogue = kinds ? sourceBeats(measure, text, transcript, kinds).beats.flatMap((b, i) => (b.speech === 'on-camera' ? [i] : [])) : [];
-    const reference = { measure, ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}) };
+    const reference = { measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}) };
     const first = retarget({ ...reference, plan: given });
     const askedVoice = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     const refusedSound = [
@@ -251,14 +253,14 @@ const retargetCommand = command(
     if (args.flag('speak') && !speaker) throw new VideoCommandError('--speak needs a speaker: ' + TTS_HINT + '.');
     const transcriber = commandTranscriber(rt, wallet);
     const language = args.string('language');
-    const spoken = speaker ? await speakRetarget(rt, { input: { ...reference, plan: given }, outDir, speaker, ...(transcriber ? { transcriber } : {}), ...(language ? { language } : {}), ...(args.flag('keep-length') ? { hold: true } : {}), ...(fitTempo ? { fitTempo } : {}) }) : undefined;
+    const spoken = speaker ? await speakRetarget(rt, { input: { ...reference, plan: given }, outDir, speaker, ...(transcriber ? { transcriber } : {}), ...(language ? { language } : {}), ...(args.flag('keep-length') ? { hold: true } : {}), ...(args.flag('keep-pauses') ? { keepPauses: true } : {}), ...(fitTempo ? { fitTempo } : {}) }) : undefined;
     const r = spoken ? spoken.result : first;
     if (!r.project || (spoken && !r.timing)) {
       printJson(rt, { ok: false, error: 'The re-flowed project could not be built.', problems: r.problems, notes: r.notes });
       return 2;
     }
     // The reference on the re-flowed clock, under the name the preview and "compare" look for.
-    if (spoken && r.timing) await rt.fs.writeFile(rt.path.join(outDir, 'reference.measure.json'), JSON.stringify(reflowMeasure(measure, r.timing.map, r.timing.total), null, 2) + '\n');
+    if (spoken && r.timing) await rt.fs.writeFile(rt.path.join(outDir, 'reference.measure.json'), JSON.stringify(reflowMeasure(measure, r.timing.map, r.timing.total, r.project.canvas.fps), null, 2) + '\n');
     await rt.fs.writeFile(rt.path.join(outDir, 'video.json'), JSON.stringify(r.project, null, 2) + '\n');
     const fps = r.project.canvas.fps;
     printJson(rt, {

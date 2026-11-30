@@ -25,6 +25,7 @@ import { copyReplicationSoundEvidence, REFERENCE_SOUND_RECEIPT } from '../replic
 import { copyObservedSpeech } from '../replication/speech-observed';
 import { breaksToFollow } from '../music/provenance';
 import { factsUnderSpeech } from '../sound/reading';
+import { writeRetimedClock } from '../replication/retiming';
 
 /** The voice track of a spoken fill, relative to the project directory. */
 export const VOICE_FILE = 'assets/voice.m4a';
@@ -47,6 +48,8 @@ export interface FillOptions {
   speaker?: Speaker;
   /** With speech: a beat keeps its reference length when its line is shorter, so the video is as long as the template unless a line runs over. */
   hold?: boolean;
+  /** Preserve long silent reference holds when reflowing a narration take. */
+  keepPauses?: boolean;
   /** With speech: a line that would run over its beat is sped up by at most this much (retarget/tempo.ts). */
   fitTempo?: number;
   /** Where the fill's files are (paths relative to it); they are copied into the project. Default: the project itself. */
@@ -146,13 +149,14 @@ export const fillPackage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<Fil
   // The reference's music breaks the bed follows (the music plan's, else the template's reading): gaps on the music track.
   const reading = pkg.template.sound ? factsUnderSpeech(pkg.template.sound, pkg.template.speech?.kinds) : undefined;
   const musicBreaks = o.fill.sound ? await breaksToFollow(rt, o.outDir, reading?.musicBreaks) : [];
-  const input = { measure: inputs.measure, ...(inputs.text ? { text: inputs.text } : {}), ...(inputs.beats ? { beats: inputs.beats } : {}), ...(pace ? { pace } : {}), plan: o.fill, ...(dialogue.length ? { dialogue } : {}), ...(Object.keys(heard).length ? { heard } : {}), ...(musicBreaks.length ? { musicBreaks } : {}) };
+  const input = { measure: inputs.measure, fps: pkg.template.canvas.fps, ...(inputs.text ? { text: inputs.text } : {}), ...(inputs.beats ? { beats: inputs.beats } : {}), ...(pace ? { pace } : {}), plan: o.fill, ...(dialogue.length ? { dialogue } : {}), ...(Object.keys(heard).length ? { heard } : {}), ...(musicBreaks.length ? { musicBreaks } : {}) };
   const transcriber = commandTranscriber(rt, o.wallet);
-  const spoken = pre.speaker ? await speakRetarget(rt, { input, outDir: o.outDir, speaker: pre.speaker, ...(transcriber ? { transcriber } : {}), ...(o.hold ? { hold: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) }) : undefined;
+  const spoken = pre.speaker ? await speakRetarget(rt, { input, outDir: o.outDir, speaker: pre.speaker, ...(transcriber ? { transcriber } : {}), ...(o.hold ? { hold: true } : {}), ...(o.keepPauses ? { keepPauses: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) }) : undefined;
   const r = spoken ? spoken.result : retarget(input);
   if (!r.project) return { problems: merge(pre.problems, r.problems), notes: r.notes };
   const later = spoken ? await reflowedFootage(rt, pkg, o, r.project) : [];
   await rt.fs.writeFile(rt.path.join(o.outDir, 'video.json'), jsonText(r.project));
+  await writeRetimedClock(rt, o.outDir, { fps: pkg.template.canvas.fps, frames: pkg.template.frames }, r.project, r.timing);
   await rt.fs.writeFile(rt.path.join(o.outDir, STRUCTURE_FILE), jsonText(structureMeasure(pkg.template, r.timing ? { map: r.timing.map, total: r.timing.total } : undefined)));
   // What the checks of the project compare it with, kept in the project (facts.ts).
   await writeFacts(rt, pkg, r.project, o.outDir);

@@ -16,6 +16,8 @@ by position. The program keeps every length, cut, transition and caption time; a
 | `shots.txt` | one line per shot saying what it showed (only when `template see` was run with a model) | if present |
 | `reference-text.json` | the reference's on-screen text by shot (only when describe read text) | no: `template fill` copies it into the project's record |
 
+Use `template save ... --fps <1..120>` when the deliverable has a fixed frame rate. The saved template and every fill keep that rate; the default still halves source rates above 40 fps. Choose it before authoring frame-based motion.
+
 `--max-shot <seconds>` cuts longer shots into equal parts (for clips a generator makes). `template save` refuses a
 reference whose speech kind is unconfirmed (`popost video speech-kind confirm`, video.md step 1): the beats follow the
 kinds. Sung words and fragments are no beats; a beat a person said on camera is marked.
@@ -159,8 +161,9 @@ compare the project with, `video-project.md`) into `--out`; it reads the fill's 
 from `--out` itself (or copies them in from `--assets`) and never changes the files you put there, so it can run
 again and again. `--speak` speaks the lines of the narration beats (a line a person says on camera is left to its clip). A speaker
 that times its words (popost.ai) reads consecutive lines in one call, a take, and the picture follows the voice: each
-beat lasts from its line's first word to the next line's, each shot moves with the beat it falls in, and a take is cut
-between two lines only where the reference holds the picture for more than a second. Another speaker (`POPOST_TTS_CMD`)
+beat lasts from its line's first word to the next line's and each shot moves with the beat it falls in. A take stays
+continuous unless `--keep-pauses` preserves a long silent reference hold or `--keep-length` holds a beat.
+Another speaker (`POPOST_TTS_CMD`)
 says each line on its own and every beat is re-flowed to its line, the pauses between beats kept. `--keep-length`
 keeps a beat at least as long as in the reference (a take is cut wherever the reference waits longer than the
 voice). `--fit-tempo T` (1 to 1.5; 1.12 is hardly heard) speeds a take that runs past the reference's beats up as a
@@ -179,3 +182,5 @@ popost video template show <skill>/references/video-examples/template-demo
 popost video template fill <skill>/references/video-examples/template-demo --fill <skill>/references/video-examples/template-demo/fill.json --out demo
 popost video render demo --out demo.mp4
 ```
+
+A spoken fill keeps each take continuous by default. Add `--keep-pauses` to retain long silent source holds, or `--keep-length` to keep each beat at least its reference length. The latter is a minimum, not an exact-duration guarantee when new speech runs longer; shorten the script or use an authorized tempo fit rather than hand-editing frame counts. A strict spoken fill writes `replication.timing.json`; use `replication timeline` to refresh target event bindings.

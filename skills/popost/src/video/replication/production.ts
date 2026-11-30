@@ -11,6 +11,7 @@ import { checkReplicationAudio, checkReplicationReadiness } from './check';
 import { evidenceProblems, readReplication, replicationWithIntent } from './io';
 import { voiceSpanProblems } from './voice-spans';
 import { readObservedSpeech } from './speech-observed';
+import { eventClock } from './retiming';
 
 export const AUDIO_FILE = 'replication.audio.json';
 export const PLAN_FILE = 'replication.plan.json';
@@ -125,7 +126,8 @@ export const outputPlanProblems = async (rt: Runtime, dir: string, c: Replicatio
   try {
     const parsed = planSchema.safeParse(await json(rt, dir, PLAN_FILE));
     if (!parsed.success) return [error(PLAN_FILE, 'The implementation map is invalid: ' + parsed.error.message, 'Map each required event to its real target frames, scene/segment and drawing method. ' + SCHEMA_HINT)];
-    const plan = parsed.data, problems = await evidenceProblems(rt, dir, plan);
+    const plan = parsed.data, clock = await eventClock(rt, dir, c, r);
+    const problems = [...await evidenceProblems(rt, dir, plan), ...clock.problems];
     const override = plan.visual.userOverride?.evidence.some(e => e.kind === 'user');
     if (plan.visual.medium !== c.visual.medium && !override) problems.push(error(PLAN_FILE + '.visual', 'The target changes the reference visual medium without a user instruction.', 'Preserve the observed medium and finish; failed generation is not permission to substitute a simpler rendering.'));
     if (!override && c.visual.style.some(s => !plan.visual.style.includes(s))) problems.push(error(PLAN_FILE + '.visual.style', 'The implementation drops a required reference style/finish descriptor.', 'Keep the source style constraints distinct from the new content, then verify their real output frames.'));
@@ -137,8 +139,10 @@ export const outputPlanProblems = async (rt: Runtime, dir: string, c: Replicatio
       if ((!b.segment && !b.scene) || (b.segment && !segment) || (b.scene && !r.segments.some(s => s.base.kind === 'scene' && s.base.src === b.scene))) problems.push(error(PLAN_FILE, 'The bound scene/segment does not exist: ' + event.id, 'Use timeline output from this exact filled project.'));
       if (b.span[1] <= b.span[0] || b.span[1] > r.frames || (segment && (b.span[0] < segment.start || b.span[1] > segment.end))) problems.push(error(PLAN_FILE, 'Event span is outside its compiled target segment: ' + event.id, 'Recompute target frames after fill, speech retiming or transition edits.'));
       const start = c.scope?.span[0] ?? 0, tolerance = Math.max(2, Math.ceil(r.canvas.fps / c.source.fps));
-      if (b.span.some((frame, i) => Math.abs(frame - Math.round((event.span[i]! - start) / c.source.fps * r.canvas.fps)) > tolerance))
-        problems.push(error(PLAN_FILE, 'Event timing drifts from the retained reference clock: ' + event.id, 'Use the measured source seconds and actual target FPS; update the whole mapped event after a timeline change.'));
+      if (b.span.some((frame, i) => {
+        const expected = clock.map ? clock.map(event.span[i]!) : Math.round((event.span[i]! - start) / c.source.fps * r.canvas.fps);
+        return !Number.isFinite(expected) || Math.abs(frame - expected) > tolerance;
+      })) problems.push(error(PLAN_FILE, 'Event timing drifts from the retained reference clock: ' + event.id, 'Use the source-to-target clock from template fill when speech retimes the picture; refresh the binding from replication timeline.'));
       if (event.mechanism && event.mechanism !== b.mechanism) problems.push(error(PLAN_FILE, 'The text reveal mechanism changes for ' + event.id, 'Keep character/word/digit-roll behavior unless the user explicitly changes it.'));
     }
     return problems;

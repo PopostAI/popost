@@ -13,6 +13,8 @@
 import type { Runtime } from '../../runtime';
 import { withTempDir } from '../host';
 import { probe, runFfmpegOk } from '../media/ffmpeg';
+import { pickExpression } from '../media/selection';
+import { ToolError } from '../tool';
 import type { OnStage } from '../progress';
 import type { TextReading } from '../text/index';
 import type { TextReader } from '../text/types';
@@ -95,14 +97,16 @@ export const readFrames = async (rt: Runtime, video: string, reader: TextReader,
   const info = await probe(rt, video);
   const scale = Math.min(1, 1280 / Math.max(info.width, info.height));
   const size = scale < 1 ? ',scale=' + Math.round((info.width * scale) / 2) * 2 + ':-2' : '';
-  const wanted = frames.filter((f) => f >= 0 && f < info.frames);
+  const wanted = [...new Set(frames.filter((f) => Number.isInteger(f) && f >= 0 && f < info.frames))].sort((a, b) => a - b);
   if (!wanted.length) return { samples: [], step: o.step, total: info.frames, fps: info.fps, whole: 0, strips: 0 };
   return withTempDir(rt, 'popost-video-frames-', async (root) => {
     o.onStage?.('taking ' + wanted.length + ' frames out');
-    const select = "select='" + wanted.map((n) => 'eq(n,' + n + ')').join('+') + "'";
+    const select = "select='" + pickExpression(wanted) + "'";
     await runFfmpegOk(rt, ['-y', '-i', video, '-vf', select + size, '-fps_mode', 'passthrough', '-q:v', '2', rt.path.join(root, 'r%06d.jpg')]);
     // ffmpeg numbers its output from 1, in the order of the frames.
     const files = (await rt.fs.readdir(root)).filter((f) => f.startsWith('r') && f.endsWith('.jpg')).sort();
+    if (files.length !== wanted.length)
+      throw new ToolError('readback: extracted ' + files.length + ' of ' + wanted.length + ' requested frames. Check the video decoder and frame count; an incomplete reading cannot verify the captions.');
     const listed = files.slice(0, wanted.length).map((f, k) => ({ frame: wanted[k] as number, file: rt.path.join(root, f) }));
     o.onStage?.('the reader is reading ' + listed.length + ' frames');
     const samples = (await reader.read(listed)).sort((a, b) => a.frame - b.frame);

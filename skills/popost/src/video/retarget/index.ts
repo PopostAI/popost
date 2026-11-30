@@ -15,7 +15,7 @@ import type { KindRange } from '../describe/speech-kind';
 import { gapsOf } from '../sound/breaks';
 import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
-import { projectFps } from './fps';
+import { targetFps } from './fps';
 import { footageAudioProblems, itemTracks, shotItemProblems, type ShotItem } from './items';
 import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
@@ -123,6 +123,8 @@ export const bedProblems = (beds: unknown, shots: number): Problem[] => {
 
 export interface RetargetInput {
   measure: Measure;
+  /** An explicit output rate; a filled template keeps its already chosen canvas rate. */
+  fps?: number;
   text?: TextTrack;
   /** The reference's speech: roles follow it, and speech that no caption covers gets beats of its own. */
   transcript?: Transcript;
@@ -329,8 +331,8 @@ export const reflow = (beats: { start: number; end: number }[], spoken: number[]
  * moved with its spoken line would count as wrong. Rhythm and the picture signature are tied to the old clock and
  * are left empty.
  */
-export const reflowMeasure = (m: Measure, map: (frame: number) => number, total: number): Measure => {
-  const fps = projectFps(m.source.fps);
+export const reflowMeasure = (m: Measure, map: (frame: number) => number, total: number, requestedFps?: number): Measure => {
+  const fps = targetFps(m.source.fps, requestedFps);
   const ratio = fps / m.source.fps;
   const at = (frame: number): number => map(Math.round(frame * ratio));
   return {
@@ -374,7 +376,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const problems = [...checkPlan(plan, m.shots.length, read.beats, places.map((p) => p.length)), ...barProblems(plan.bar, bar?.places.length ?? 0)];
   if (problems.some((p) => p.level === 'error')) return { problems, notes: [] };
   const notes: string[] = [];
-  const fps = projectFps(m.source.fps);
+  const fps = targetFps(m.source.fps, input.fps);
   const ratio = fps / m.source.fps;
   const toFrames = (n: number): number => Math.round(n * ratio);
   const refTotal = toFrames(m.source.frames);
@@ -503,7 +505,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     version: 1, canvas: { width: even(m.source.width), height: even(m.source.height), fps }, materials, segments, tracks,
     note: plan.note ?? 'retargeted from a measured reference: its shots, transitions and caption beats, with new content',
   };
-  if (Math.abs(m.source.fps - fps) > 1) notes.push('The reference runs at ' + Number(m.source.fps.toFixed(2)) + ' frames a second; the project is made at ' + fps + ', which halves the cost and keeps every cut, caption and word where it is in time.');
+  if (Math.abs(m.source.fps - fps) > 1) notes.push('The reference runs at ' + Number(m.source.fps.toFixed(2)) + ' frames a second; the project is made at ' + fps + ', keeping every cut, caption and word where it is in time.');
   if (flow) notes.push('Time was re-flowed to the spoken lines: ' + refTotal + ' frames in the reference, ' + total + ' now.');
   return { project, problems, notes, ...(flow ? { timing: { starts: flow.starts, total, map: flow.map, slots, reference: refTotal } } : {}) };
 };

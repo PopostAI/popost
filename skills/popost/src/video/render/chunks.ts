@@ -1,6 +1,6 @@
 /**
- * Renders that draw only what changed. A whole render is encoded in chunks, a shot (segment) each, joined to the next
- * while shorter than a second, and every chunk is kept in the project's .cache/render-chunks/ by a key of everything
+ * Renders that draw only what changed. A whole render is encoded in chunks: short shots are joined, long shots split
+ * at four seconds. Every chunk is kept in the project's .cache/render-chunks/ by a key of everything
  * its frames show: the page's state of each frame (the stage's markup and the scenes on screen with their time), the
  * bytes of every picture that markup names, of each scene's file and of the files the page and the scenes load, the
  * fonts, and the render's settings (size, picture format, quality, frame rate, browser, page code). A render after a
@@ -15,8 +15,10 @@ import type { ImageFormat, Session } from './session';
 
 export const CHUNK_DIR = '.cache/render-chunks';
 const VERSION = 1;
+/** Bound a long single scene so a local timeline edit need not invalidate the entire video. */
+export const MAX_CHUNK_SECONDS = 4;
 
-/** The frames of each chunk: one per segment, one shorter than a second joined to the next (the last to the one before). */
+/** The frames of each chunk: per segment, split at four seconds; one shorter than a second joined to the next (the last to the one before). */
 export const chunkRanges = (r: Resolved): [number, number][] => {
   const shortest = Math.max(1, Math.round(r.canvas.fps));
   const bounds = [...new Set([0, ...r.segments.map((s) => s.start).filter((f) => f > 0 && f < r.frames), r.frames])].sort((a, b) => a - b);
@@ -25,7 +27,12 @@ export const chunkRanges = (r: Resolved): [number, number][] => {
     return last && last[1] - last[0] < shortest ? [...out.slice(0, -1), [last[0], end]] : [...out, [bounds[i] as number, end]];
   }, []);
   const tail = joined[joined.length - 1], before = joined[joined.length - 2];
-  return tail && before && tail[1] - tail[0] < shortest ? [...joined.slice(0, -2), [before[0], tail[1]]] : joined;
+  const ranges = tail && before && tail[1] - tail[0] < shortest ? [...joined.slice(0, -2), [before[0], tail[1]] as [number, number]] : joined;
+  const longest = Math.max(shortest, Math.round(r.canvas.fps * MAX_CHUNK_SECONDS));
+  return ranges.flatMap(([from, to]) => {
+    const count = Math.ceil((to - from) / longest);
+    return Array.from({ length: count }, (_, k): [number, number] => [from + Math.round((to - from) * k / count), from + Math.round((to - from) * (k + 1) / count)]);
+  });
 };
 
 /** Folders whose files a scene loads by convention (scene check's fixes name them), hashed even before a scene asks. */

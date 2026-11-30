@@ -299,3 +299,7 @@ Check the first seconds densely enough to distinguish a static sentence from typ
 Keep `artifactReady`, `requirementsMet` and quality status distinct. A playable file can still need review or iteration. Unknown source facts or unresolved native failures must stay visible. Do not declare a style/acting requirement met because a geometrical substitute has equal runtime. Deliver the editable project and the actual comparison, content and limitations required by the user; preserve the checkpoint for precise later repairs.
 
 Existing projects without the new sidecars keep their previous behavior. Do not silently migrate, rewrite, add speech to, regenerate, or invalidate unrelated projects when using this workflow for an approved repair set.
+
+## Speech-retimed event clocks
+
+A strict spoken template fill writes `replication.timing.json` with a lossless source-to-target frame map, bound to the source-reading revision and compiled segment clock. Keep this generated file with the editable project; do not edit it by hand. `replication timeline project` reports source and target spans for every required event. Bind the implementation and actual scene motion to those target spans. A source or timeline change invalidates the map and requires a refill. Without a map, checks retain the original source-clock rule. Duration, real artifact evidence, medium, sound and event coverage still have to pass independently; retiming never establishes a quality pass.

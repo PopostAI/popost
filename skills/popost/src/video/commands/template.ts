@@ -26,6 +26,7 @@ import { captionSizeProblems } from '../template/project';
 import { notSaidBy, projectReadingProblems, projectSceneSources, readingOfTemplate } from '../elements/findings';
 import { FACTS_FILE } from '../template/facts';
 import { fillPackage, STRUCTURE_FILE } from '../template/fill';
+import { RETIMING_FILE } from '../replication/retiming';
 import { fillReplicationProblems } from '../replication/production';
 import { loadTemplate, saveTemplate } from '../template/save';
 import { splitLongShots } from '../template/split';
@@ -102,6 +103,7 @@ const save = command(
       { flag: '--out', required: true, metavar: 'DIR', help: 'the template directory to write' },
       { flag: '--name', required: true, help: 'the template\'s name' },
       { flag: '--label', help: 'where it came from, for people (never a file name of a private data set); default: the name' },
+      { flag: '--fps', kind: 'number', help: 'target frame rate from 1 to 120; choose before filling (default: half a source rate above 40, otherwise rounded)' },
       { flag: '--max-shot', kind: 'number', help: 'cut a longer shot into equal parts of at most this many seconds (for clips a generator makes)' },
     ],
   },
@@ -133,7 +135,7 @@ const save = command(
       return 2;
     }
     const r = await saveTemplate(rt, {
-      measure: split.measure, ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(inset ? { inset } : {}), name: args.req('name'), ...(label ? { label } : {}), outDir: out, referenceDir: ref,
+      measure: split.measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(inset ? { inset } : {}), name: args.req('name'), ...(label ? { label } : {}), outDir: out, referenceDir: ref,
       ...(reading ? { reading: { elements: reading.elements, dir: ref, measure: read } } : {}),
       unrecovered: await unrecoveredIn(rt, ref, reading?.elements ?? { shots: [] }),
       ...(speech ? { speech } : {}),
@@ -237,6 +239,7 @@ const fill = command(
       ASSETS,
       { flag: '--speak', kind: 'flag', help: 'speak the captions in the fill\'s voice and re-flow every beat to its spoken line; a popost.ai voice is priced first (without --confirm the price is printed with exit code 3)' },
       { flag: '--keep-length', kind: 'flag', help: 'with --speak: a beat keeps its reference length when its line is shorter (a take of the narration is then cut wherever the reference waits longer than the voice); without it the picture follows the voice' },
+      { flag: '--keep-pauses', kind: 'flag', help: 'with --speak: retain long silent reference holds between phrases; otherwise the take runs continuously' },
       FIT_TEMPO,
       PACE,
       VOICE_ASKED,
@@ -262,12 +265,12 @@ const fill = command(
     if (errorsIn(before).length) return refused(rt, 'The fill has ' + errorsIn(before).length + ' error(s); nothing was written. Correct them and run it again.', before);
     // The lines a popost.ai voice speaks are priced before anything is written: without --confirm the price is all there is.
     const wallet = speak ? await walletFor(rt, args, await spokenPrice(rt, plan, await dialogueOf(rt, pkg, plan, assetsDir ?? outDir, voiceAsked))) : undefined;
-    const r = await fillPackage(rt, pkg, { fill: plan, outDir, speak, ...(args.flag('keep-length') ? { hold: true } : {}), ...(fitTempo ? { fitTempo } : {}), ...(assetsDir ? { assetsDir } : {}), ...(wallet ? { wallet } : {}), ...(voiceAsked ? { voiceAsked } : {}) });
+    const r = await fillPackage(rt, pkg, { fill: plan, outDir, speak, ...(args.flag('keep-length') ? { hold: true } : {}), ...(args.flag('keep-pauses') ? { keepPauses: true } : {}), ...(fitTempo ? { fitTempo } : {}), ...(assetsDir ? { assetsDir } : {}), ...(wallet ? { wallet } : {}), ...(voiceAsked ? { voiceAsked } : {}) });
     if (!r.project) return refused(rt, 'The fill has ' + errorsIn(r.problems).length + ' error(s); nothing was written. Correct them and run it again.', r.problems);
     const wantsVoice = voiceWanted(plan, { speak }).length > 0;
     const askedFor = voiceAsked && wantsVoice && pkg.template.speech && !pkg.template.speech.kinds.includes('narration') ? voiceAsked : undefined;
     if (askedFor) await recordVoiceAsked(rt, outDir, askedFor);
-    const written = ['video.json', STRUCTURE_FILE, FACTS_FILE, ...(r.spoken ? [VOICE_FILE, WORDS_FILE, 'assets/voice/'] : []), ...(askedFor ? ['voice-asked.json'] : [])];
+    const written = ['video.json', STRUCTURE_FILE, FACTS_FILE, ...(await rt.fs.stat(rt.path.join(outDir, RETIMING_FILE)) ? [RETIMING_FILE] : []), ...(r.spoken ? [VOICE_FILE, WORDS_FILE, 'assets/voice/'] : []), ...(askedFor ? ['voice-asked.json'] : [])];
     printJson(rt, {
       ok: true, dir: outDir, project: rt.path.join(outDir, 'video.json'), written,
       segments: r.project.segments.length, tracks: r.project.tracks.length, frames: r.project.segments.reduce((n, s) => n + (s.frames ?? 0), 0),

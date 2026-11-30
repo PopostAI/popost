@@ -14,7 +14,7 @@ import type { Transcriber, Transcript } from '../speech/types';
 import { speechPrice } from '../voice/hosted';
 import { mixLines, mixPieces, speakLines, speaksHosted, type Speaker, type SpokenTime, type VoiceLine, type VoicePiece } from '../voice/index';
 import type { PriceItem } from '../wallet';
-import { projectFps } from './fps';
+import { targetFps } from './fps';
 import { retarget, spokenForm, type RetargetInput, type RetargetOutput, type RetargetPlan } from './index';
 import { overrunNotes } from './pace';
 import { unmark } from './marks';
@@ -61,6 +61,8 @@ export interface SpeakOptions {
   language?: string;
   /** A beat keeps its reference length when its line is shorter (RetargetInput.spoken.hold). */
   hold?: boolean;
+  /** Preserve long silent reference holds between phrases; otherwise a take stays continuous. */
+  keepPauses?: boolean;
   /** A line that would run over its beat is sped up by at most this much (1.12: hardly heard); undefined: never. */
   fitTempo?: number;
 }
@@ -120,13 +122,13 @@ const layTakes = (takes: readonly SpokenTake[], timing: RetargetTiming, fps: num
 
 /**
  * The narration spoken in takes and the picture re-flowed to it (takes.ts): one call a take, the lines found in it by
- * the speaker's word times, each beat as long as its line in the take, a take cut only where the reference holds the
- * picture between two lines (or --keep-length keeps a beat).
+ * the speaker's word times, each beat as long as its line in the take. A take stays continuous across the reference's
+ * pauses unless asked to preserve a hold, or --keep-length holds a beat.
  */
 const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarget> => {
   const { measure, plan } = o.input;
   const notes: string[] = [];
-  const fps = projectFps(measure.source.fps);
+  const fps = targetFps(measure.source.fps, o.input.fps);
   const captions = (plan.captions ?? []).map((l) => unmark(l).text);
   const spoken = spokenLinesOf(plan, o.input.dialogue);
   // The reference's clock: nothing spoken, every beat as long as it was.
@@ -145,7 +147,7 @@ const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarge
     const { spans, matched } = lineSpans(lines, words);
     if (matched < 0.6) notes.push('Only ' + Math.round(matched * 100) + '% of the words of the take of captions[' + take.lines[0] + '..' + take.lines[take.lines.length - 1] + '] were said as written: its lines are placed by the words around them.');
     const fitted = o.fitTempo ? await fitTake(rt, { take, clip, words, spans, pieces: [] }, ref, o.fitTempo, fps, notes) : { take, clip, words, spans, pieces: [] };
-    said.push({ ...fitted, pieces: piecesOf(take, fitted.spans, ref, fps, o.hold === true) });
+    said.push({ ...fitted, pieces: piecesOf(take, fitted.spans, ref, fps, o.hold === true, o.keepPauses === true) });
   }
   const spanOf = (i: number): Span => { const t = said.find((s) => s.take.lines.includes(i)) as SpokenTake; return t.spans[t.take.lines.indexOf(i)] as Span; };
   const flow = flowOf(said.flatMap((t) => t.pieces), spanOf, fps, spoken.length);
@@ -169,7 +171,7 @@ export const speakRetarget = async (rt: Runtime, o: SpeakOptions): Promise<Spoke
   // A speaker that times its words reads the narration in takes; one that does not says each line on its own.
   if (o.speaker.timed?.(plan.voice) && spokenLinesOf(plan, o.input.dialogue).some((l) => l.trim())) return speakInTakes(rt, o);
   const notes: string[] = [];
-  const fps = projectFps(measure.source.fps);
+  const fps = targetFps(measure.source.fps, o.input.fps);
   // What is said and timed is the line without its marks (marks.ts); retarget draws the marks.
   const captions = (plan.captions ?? []).map((l) => unmark(l).text);
   const said = await speakLines(rt, {

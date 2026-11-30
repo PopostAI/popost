@@ -1,7 +1,7 @@
 /**
  * The voice-over in takes (retarget/takes.ts): the narration's consecutive lines are spoken in one call, the lines are
  * found in it by the speaker's word times, and the picture follows the voice. A take is cut only between two lines
- * where the reference holds the picture, or --keep-length keeps a beat. A fake speaker that times its words writes
+ * when a reference hold is requested, or --keep-length keeps a beat. A fake speaker that times its words writes
  * tones of known lengths; the parts that cut and mix audio need ffmpeg.
  */
 import { readFile, writeFile } from 'node:fs/promises';
@@ -41,9 +41,10 @@ describe('takes of a narration', () => {
     const spans = [{ start: 0, end: 0.5 }, { start: 0.8, end: 1.3 }, { start: 1.6, end: 2.1 }];
     // Beats 0 and 1 touch; 45 frames (1.5 s) lie between beats 1 and 2.
     const ref = { starts: [0, 60, 195], slots: [60, 90, 60] };
-    expect(piecesOf(take, spans, ref, 30, false)).toEqual([{ lines: [0, 1], from: 0, to: 1.45, why: 'the reference holds the picture 1.5 s before the next line' }, { lines: [2], from: 1.45 }]);
+    expect(piecesOf(take, spans, ref, 30, false, true)).toEqual([{ lines: [0, 1], from: 0, to: 1.45, why: 'the reference holds the picture 1.5 s before the next line' }, { lines: [2], from: 1.45 }]);
     expect(piecesOf(take, spans, ref, 30, true).map((p) => p.lines)).toEqual([[0], [1], [2]]);
-    const flow = flowOf(piecesOf(take, spans, ref, 30, false), (i) => spans[i] as { start: number; end: number }, 30, 3);
+    expect(piecesOf(take, spans, ref, 30, false)).toEqual([{ lines: [0, 1, 2], from: 0 }]);
+    const flow = flowOf(piecesOf(take, spans, ref, 30, false, true), (i) => spans[i] as { start: number; end: number }, 30, 3);
     expect(flow).toEqual({ frames: [15, 15, 15], next: [24, undefined, undefined] });
   });
 

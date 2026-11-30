@@ -11,6 +11,7 @@ import { checkPairs, PAIRS_FILE, type PairUse } from '../replication/pairs';
 import { MOTION_BUNDLE } from '../replication/motion-bundle';
 import { preserveReferenceSound } from '../replication/audio-provenance';
 import { sourceRevision } from '../replication/revision';
+import { eventClock } from '../replication/retiming';
 import { observeNativeSpeech } from '../replication/speech-observed';
 import { inspectSourceClock } from '../replication/source-clock';
 import { prefillAudio, readingIn } from '../replication/prefill';
@@ -101,9 +102,17 @@ const timeline = command('show actual compiled target frames, scene offsets, sou
   const built = await buildPage(rt, userPath(rt, args.req('dir')));
   if (!built.resolved) return report(rt, built.problems);
   const r = built.resolved;
-  const data = { canvas: r.canvas, frames: r.frames, segments: r.segments, items: r.items, audio: r.audio, speech: r.speech, footage: r.footage, words: r.words ?? [] };
+  const dir = userPath(rt, args.req('dir'));
+  const source = await readReplication(rt, dir);
+  const clock = source.contract ? await eventClock(rt, dir, source.contract, r) : { map: undefined, problems: [] };
+  const c = source.contract;
+  const events = c && !clock.problems.length ? c.events.map(event => ({
+    id: event.id, source: event.span,
+    target: event.span.map(frame => clock.map ? clock.map(frame) : Math.round((frame - (c.scope?.span[0] ?? 0)) / c.source.fps * r.canvas.fps)),
+  })) : undefined;
+  const data = { ...(events ? { events } : {}), canvas: r.canvas, frames: r.frames, segments: r.segments, items: r.items, audio: r.audio, speech: r.speech, footage: r.footage, words: r.words ?? [] };
   if (args.string('out')) await writeJson(rt, userPath(rt, args.req('out')), data);
-  return report(rt, built.problems, { timeline: data });
+  return report(rt, [...built.problems, ...source.problems, ...clock.problems], { timeline: data });
 });
 
 const observe = command('import actual native-clip ASR and optional inspected words/articulation evidence, independently of requested line slots', {

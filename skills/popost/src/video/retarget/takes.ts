@@ -82,11 +82,10 @@ export interface BeatClock { starts: readonly number[]; slots: readonly number[]
 export interface TakePiece { lines: number[]; from: number; to?: number; why?: string }
 
 /**
- * The pieces of a take: whole, unless the reference holds the picture between two of its lines for more than
- * HELD_GAP_SECONDS (a shot without words), or with hold a beat is longer in the reference than the voice needs; there
- * it is cut in the middle of the pause between the two lines.
+ * A take stays whole unless keepPauses preserves a reference hold longer than HELD_GAP_SECONDS, or hold keeps a
+ * beat longer than the voice needs. Then cut in the middle of the pause between the two lines.
  */
-export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps: number, hold: boolean): TakePiece[] => {
+export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps: number, hold: boolean, keepPauses = false): TakePiece[] => {
   const pieces: TakePiece[] = [];
   let lines = [take.lines[0] as number], from = 0;
   for (let j = 1; j < take.lines.length; j++) {
@@ -94,7 +93,7 @@ export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps
     const sa = spans[j - 1] as Span, sb = spans[j] as Span;
     const gap = (ref.starts[b] ?? 0) - ((ref.starts[a] ?? 0) + (ref.slots[a] ?? 0));
     const held = (ref.starts[b] ?? 0) - (ref.starts[a] ?? 0) > (sb.start - sa.start) * fps;
-    const why = gap > HELD_GAP_SECONDS * fps ? 'the reference holds the picture ' + (gap / fps).toFixed(1) + ' s before the next line' : hold && held ? 'the beat keeps its reference length (--keep-length)' : undefined;
+    const why = (keepPauses || hold) && gap > HELD_GAP_SECONDS * fps ? 'the reference holds the picture ' + (gap / fps).toFixed(1) + ' s before the next line' : hold && held ? 'the beat keeps its reference length (--keep-length)' : undefined;
     if (!why) { lines.push(b); continue; }
     const cut = Math.round(((sa.end + sb.start) / 2) * 1000) / 1000;
     pieces.push({ lines, from, to: cut, why });

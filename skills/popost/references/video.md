@@ -71,11 +71,12 @@ them even when a filename and timestamp stay the same. An unreadable or invalid 
 The cache contains measurements, not a quality verdict. Every changed final render still needs its own review.
 Lines spoken by popost.ai are kept the same way under `.popost/video-cache/voice/`, by voice, words and speed: a line
 asked for again is taken from there, priced at nothing and not sent (`POPOST_VIDEO_CACHE=off` turns this off too).
-A whole `render` keeps each shot it encoded in the project's `.cache/render-chunks/`, keyed by everything the shot
-shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
+A whole `render` keeps each shot it encoded (split into chunks of at most four seconds) in the project's
+`.cache/render-chunks/`, keyed by everything the shot shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
 video again: only the shots the fix touched are drawn, the others are copied, and `chunks` in the answer says how
-many were reused. A scene may load any file of `assets/`, so changing one re-draws the shots with scenes. The result
-is the same picture as a full redraw; `--no-reuse` (or `POPOST_VIDEO_CACHE=off`) draws everything again.
+many were reused. A scene may load any file of `assets/`, so changing one re-draws the shots with scenes.
+A change to a shared scene file invalidates every chunk that uses it; split independently edited scenes into
+separate files. Cache-key calculation does not render the scenes. The result is the same picture as a full redraw; `--no-reuse` (or `POPOST_VIDEO_CACHE=off`) draws everything again.
 
 Visually confirmed caption roles remain authoritative when a template later checks them against speech. Page text
 that a reading excluded cannot become a subtitle again merely because the narrator mentions similar words. Keep
@@ -93,6 +94,14 @@ artifact may overlap when the host has capacity. In a batch, allocate the availa
 commands, including commands from other agents; separate `POPOST_CPUS` limits do not reserve processors globally.
 Submit remote work within its authorization, preserve its request key, and advance independent local work while
 waiting. Keep source/target event coverage, caption and sound checks, and editable delivery unchanged.
+
+For a repair, run `preflight` once on each changed project state: it already includes project, layout, scene and
+strict-replication pre-render checks. Do not repeat those component checks on the same unchanged state unless
+locating a reported problem. Batch the requested preview frames and inspect the existing review sheets together
+where their resolution permits; retain every required event and audio finding. Read command help once when a form
+is unknown rather than guessing subcommands. `sheet --files a.jpg b.jpg` takes separate paths, not one comma-joined
+path. A quote's exit code 3 is expected confirmation flow, not a generation failure; carry existing authorization
+forward and distinguish quotes, cache hits, genuine failures and diagnosis time in the production record.
 
 ## 0. What the machine has
 
@@ -648,6 +657,15 @@ that does not hide its overflow). Correct the scene where they differ.
 
 Done when: `scene check` prints `"ok": true` with no warning about a scene, and each scene looks like its shot.
 
+When the output frame rate is specified, set it when saving the template (`template save ... --fps 60`, for example);
+fill preserves that rate. Do not manually convert the filled project later. A default save keeps the existing
+economical rate policy.
+
+A spoken strict fill writes `replication.timing.json`, bound to the source revision and compiled target timeline.
+`replication timeline project` lists each event's source and expected target span. Refresh scene timing and
+implementation bindings from that clock after a refill; never copy old source-frame numbers into the retimed plan.
+A changed timeline invalidates the old map.
+
 ## 6. Build with the voice, and check
 
 ```bash
@@ -666,8 +684,9 @@ after every change and before every render.
 the consecutive caption lines of the narration are spoken in one call (a take; a line a person says on camera is
 left to its clip and ends a take), the speaker's word times say where each line begins, and each beat lasts from its
 line's first word to the next line's: the shots move with their beats and the video is as long as the reading. A take
-is cut, in the pause between two lines, only where the reference holds the picture for more than a second (a shot
-without words). `--fit-tempo 1.12` speeds a take that runs past the reference's beats up as a whole, at most 12%
+stays continuous by default. Add `--keep-pauses` to retain long silent reference holds between lines; `--keep-length`
+also cuts it wherever a beat must wait for its reference duration. `--fit-tempo 1.12` speeds a take that runs past the
+reference's beats up as a whole, at most 12%
 (hardly heard; the pitch stays). A take already spoken in the same words, voice and speed is taken from this machine,
 neither sent nor paid again; a changed line speaks its take again. Its `notes` say how many takes there were and
 where one was cut. `--keep-length` keeps each beat at least as long as in the reference (the take is then cut
@@ -693,7 +712,7 @@ effect you delete or change by hand in `video.json` stays only until the next fi
 Before the render, look at the composed video where a render most often needs another round, in one call: the first
 frame of each caption line, the resolved state of each required event (what a cursor or a highlight points at, a
 reveal at its end), the frames either side of each transition and the last frame:
-`popost video frame project --frames <f1,f2,...> --out project/check-frames` (seconds; a render takes minutes).
+`popost video frame project --frames <f1,f2,...> --out project/check-frames` (frame numbers starting at 0; convert seconds using the target FPS).
 Correct what they show, then render.
 
 Done when: all five print `"ok": true`, with no warning about the size of the captions or about an effect.

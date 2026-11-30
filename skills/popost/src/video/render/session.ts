@@ -281,8 +281,7 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
         kept = undefined;
         return browserStep('reading frame ' + n, () => page.evaluate((f) => {
           const v = window.__popostVideo;
-          v?.applyFrame(f);
-          return v?.state() ?? { markup: '', scenes: [] };
+          return v?.state(f) ?? { markup: '', scenes: [] };
         }, n));
       });
       queue = next.catch(() => undefined);

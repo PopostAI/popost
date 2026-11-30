@@ -130,7 +130,10 @@ const start = (): void => {
     settle: () => pictures.settle(),
     layout: () => layoutOf(nodes, r, data.scale),
     scenes: (segment?: number) => sceneFacts(nodes, segment),
-    state: () => ({ markup: drawnMarkup(nodes.stage), scenes: nodes.shown.map((s) => ({ ...s })) }),
+    state: (n) => {
+      if (n !== undefined) pictures.set(applyFrame(nodes, r, n, true, false));
+      return { markup: drawnMarkup(nodes.stage), scenes: nodes.shown.map((s) => ({ ...s })) };
+    },
     changed: () => {
       const now = nodes.stage.innerHTML;
       const same = now === markup;
