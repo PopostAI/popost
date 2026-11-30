@@ -159,6 +159,12 @@ export interface RetargetInput {
      * rhythm. false (default): a beat takes the length of its spoken line, shorter or longer.
      */
     hold?: boolean;
+    /**
+     * next[i]: line i+1 follows line i in the same take of the voice (takes.ts), this many frames after line i starts.
+     * Beat i then lasts exactly that long and the next beat begins where its line does: the pause between them is
+     * the speaker's, not the reference's, and the picture follows the voice.
+     */
+    next?: readonly (number | undefined)[];
   };
   /** The words file of the plan's sound, relative to the project: the sound material names it and captions may follow it. */
   wordsFile?: string;
@@ -287,21 +293,24 @@ export const LINE_TAIL = 4;
  * end of every caption beat; before the first beat and after the last, time passes as in the reference. With hold,
  * a beat is at least as long as it was.
  */
-export const reflow = (beats: { start: number; end: number }[], spoken: number[], total: number, hold = false): { map: (frame: number) => number; starts: number[]; ends: number[]; total: number } => {
+export const reflow = (beats: { start: number; end: number }[], spoken: number[], total: number, hold = false, next: readonly (number | undefined)[] = []): { map: (frame: number) => number; starts: number[]; ends: number[]; total: number } => {
   const knots: [number, number][] = [[0, 0]];
   const starts: number[] = [], ends: number[] = [];
   let shift = 0;
   beats.forEach((b, i) => {
     const was = b.end - b.start;
-    const length = spoken[i] ? Math.max(hold ? was : 0, (spoken[i] as number) + LINE_TAIL) : was;
+    const tied = beats[i + 1] ? next[i] : undefined;
+    const length = tied !== undefined ? Math.max(1, tied) : spoken[i] ? Math.max(hold ? was : 0, (spoken[i] as number) + LINE_TAIL) : was;
     const start = b.start + shift;
     starts.push(start);
     ends.push(start + length);
     knots.push([b.start, start], [b.end, start + length]);
     shift += length - (b.end - b.start);
     // The next beat may begin before this one's new end only if the reference let them touch: keep at least no overlap.
-    const next = beats[i + 1];
-    if (next && next.start + shift < start + length) shift = start + length - next.start;
+    const after = beats[i + 1];
+    // A line that follows in the same take starts where the voice says it: the reference's pause gives way.
+    if (after && tied !== undefined) shift = start + length - after.start;
+    else if (after && after.start + shift < start + length) shift = start + length - after.start;
   });
   knots.push([total, total + shift]);
   const map = (frame: number): number => {
@@ -372,7 +381,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const beats = read.beats.map((b) => ({ start: toFrames(b.start), end: Math.min(toFrames(b.end), refTotal), shown: b.shown }));
   const slots = beats.map((b) => b.end - b.start);
   if (!input.spoken) problems.push(...paceWarnings(plan.captions ?? [], slots, fps, input.pace ?? paceOf(input.transcript)));
-  const flow = input.spoken ? reflow(beats, input.spoken.frames, refTotal, input.spoken.hold === true) : undefined;
+  const flow = input.spoken ? reflow(beats, input.spoken.frames, refTotal, input.spoken.hold === true, input.spoken.next) : undefined;
   const at = (frame: number): number => (flow ? flow.map(frame) : frame);
   const total = flow ? flow.total : refTotal;
   const starts = m.shots.map((s) => at(toFrames(s.start)));

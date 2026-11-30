@@ -208,7 +208,7 @@ const retargetCommand = command(
       { flag: '--out', required: true, metavar: 'DIR', help: 'the project directory to write' },
       { flag: '--speak', kind: 'flag', help: 'speak the captions and re-flow the timing to them' },
       VOICE_ASKED,
-      { flag: '--keep-length', kind: 'flag', help: 'with --speak: a beat keeps its reference length when its line is shorter' },
+      { flag: '--keep-length', kind: 'flag', help: 'with --speak: a beat keeps its reference length when its line is shorter (a take of the narration is then cut wherever the reference waits longer than the voice); without it the picture follows the voice' },
       FIT_TEMPO,
       { flag: '--language', help: 'what the voice speaks, such as zh, for the transcriber that times its words when the voice gives no word times' },
       ...CREDIT_OPTIONS,

@@ -135,6 +135,7 @@ export const hostedSpeaker = (rt: Runtime, wallet: Wallet): Speaker => {
   };
   return {
     remote: () => true,
+    timed: () => true,
     speak: async (text, out, options = {}) => {
       await hostedSpeech(rt, await voiceOf(options.voice), text, out, wallet, options.speed ?? 1);
     },

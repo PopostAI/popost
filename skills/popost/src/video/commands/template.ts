@@ -236,7 +236,7 @@ const fill = command(
       { flag: '--out', required: true, metavar: 'DIR', help: 'the project directory' },
       ASSETS,
       { flag: '--speak', kind: 'flag', help: 'speak the captions in the fill\'s voice and re-flow every beat to its spoken line; a popost.ai voice is priced first (without --confirm the price is printed with exit code 3)' },
-      { flag: '--keep-length', kind: 'flag', help: 'with --speak: a beat keeps its reference length when its line is shorter' },
+      { flag: '--keep-length', kind: 'flag', help: 'with --speak: a beat keeps its reference length when its line is shorter (a take of the narration is then cut wherever the reference waits longer than the voice); without it the picture follows the voice' },
       FIT_TEMPO,
       PACE,
       VOICE_ASKED,

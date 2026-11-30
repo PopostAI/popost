@@ -26,7 +26,7 @@ export const tempoFor = (spoken: number, slot: number, max: number): number => {
 };
 
 /** The clip of a line at a tempo, written over the clip and measured again; the speaker's word times are scaled with it. */
-const speedUp = async (rt: Runtime, line: VoiceLine, tempo: number, fps: number): Promise<VoiceLine> => {
+export const speedUp = async (rt: Runtime, line: VoiceLine, tempo: number, fps: number): Promise<VoiceLine> => {
   if (!line.file || tempo === 1) return line;
   const faster = line.file.replace(/\.wav$/, '') + '.tempo.wav';
   await runFfmpegOk(rt, ['-y', '-i', line.file, '-af', 'atempo=' + tempo, '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', faster]);

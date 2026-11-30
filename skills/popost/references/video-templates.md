@@ -147,7 +147,7 @@ What is measured of the source's caption letters, and what follows from it:
 ```bash
 popost video template show template                                   # TEMPLATE.md and the slots
 popost video template check template --fill fill.json [--assets project] [--pace P [--fit-tempo T]] [--voice-asked "<words>"]   # problems, each with a fix
-popost video template fill template --fill fill.json --out project [--speak --keep-length --fit-tempo T] [--pace P] [--voice-asked "<words>"]
+popost video template fill template --fill fill.json --out project [--speak [--fit-tempo T] [--keep-length]] [--pace P] [--voice-asked "<words>"]
 ```
 
 `template check` looks at the files only with `--assets` (the directory the fill's paths are relative to), the
@@ -157,11 +157,15 @@ smaller or larger than the reference's captions is a warning with both sizes in 
 fill` checks the fill, then writes `video.json`, `reference.measure.json` and `reference.facts.json` (the record the checks
 compare the project with, `video-project.md`) into `--out`; it reads the fill's files
 from `--out` itself (or copies them in from `--assets`) and never changes the files you put there, so it can run
-again and again. `--speak` speaks the lines of the narration beats (`POPOST_TTS_CMD`; a line a person says on camera is left to its clip) and re-flows every beat to its spoken line: the
-pauses between beats stay and each shot moves with the beat it falls in. `--keep-length` keeps a beat at least as
-long as in the reference. `--fit-tempo T` (1 to 1.5; 1.12 is hardly heard) first speeds a line that would run over
-its beat up as far as it needs, at most T times, pitch kept; only the rest re-flows, and a note per line says what
-was done. With `--pace P`, `--fit-tempo T` lets each line hold T times as many characters. A line far shorter than
+again and again. `--speak` speaks the lines of the narration beats (a line a person says on camera is left to its clip). A speaker
+that times its words (popost.ai) reads consecutive lines in one call, a take, and the picture follows the voice: each
+beat lasts from its line's first word to the next line's, each shot moves with the beat it falls in, and a take is cut
+between two lines only where the reference holds the picture for more than a second. Another speaker (`POPOST_TTS_CMD`)
+says each line on its own and every beat is re-flowed to its line, the pauses between beats kept. `--keep-length`
+keeps a beat at least as long as in the reference (a take is cut wherever the reference waits longer than the
+voice). `--fit-tempo T` (1 to 1.5; 1.12 is hardly heard) speeds a take that runs past the reference's beats up as a
+whole (a line on its own: one that would run over its beat), at most T times, pitch kept; only the rest re-flows, and
+a note says what was done. With `--pace P`, `--fit-tempo T` lets each line hold T times as many characters. A line far shorter than
 the reference's text of its beat is a warning: it is usually a cut that no longer says anything whole. A refused fill
 prints `problems` and `repair` (the same list as one message).
 

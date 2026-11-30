@@ -651,7 +651,7 @@ Done when: `scene check` prints `"ok": true` with no warning about a scene, and 
 ## 6. Build with the voice, and check
 
 ```bash
-popost video template fill template --fill fill.json --out project --speak --keep-length --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>
+popost video template fill template --fill fill.json --out project --speak --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>
 popost video sfx place project
 popost video preflight project
 popost video template check template --fill fill.json --assets project --pace <budgets.pace> --fit-tempo 1.12
@@ -662,15 +662,19 @@ popost video template check template --fill fill.json --assets project --pace <b
 `replication.audio.json`): it prints every problem at once, so correct them all and run it once more. Run it again
 after every change and before every render.
 
-`--speak` speaks every caption line of a narration beat into `project/assets/voice.m4a` (a line a person says on
-camera is left to its clip; with popost.ai four lines at a time; a line already spoken in the same words, voice and
-speed is taken from this machine, neither sent nor paid again, so running it again after a change of `--fit-tempo`
-or of a few lines costs only the changed lines and takes seconds) and
-re-flows each beat to its spoken line; `--keep-length` keeps each beat at least as long as in the reference, so the
-cuts keep its rhythm; `--fit-tempo 1.12` speeds a line that would run over its beat up as far as it needs, at most
-12% (hardly heard; the pitch stays), and only the rest makes the beat longer. Its `notes` say which lines were sped
-up and give the new length. How a caption line comes on screen is measured (`text.json`, `captionLook.reveal`; REFERENCE.md and TEMPLATE.md say it): a source whose lines appear whole at once gets whole lines, and `template check` warns about a `"captionReveal": "words"` it did not have; a source whose lines build word by word gets that by default with a voice. Only where nothing was measured and the reading says the words appear one by one, add `"captionReveal": "words"` to the fill (`template check` warns when it is missing). From now on run `template fill` only with these options, or the voice is dropped.
-Without a speaker, or for a video without a voice (step 4: no narration in the reference), leave out `--speak --keep-length --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>`; `template fill` refuses them there. The last command
+`--speak` reads the narration like a narrator reads a script and lets the picture follow the voice. With popost.ai
+the consecutive caption lines of the narration are spoken in one call (a take; a line a person says on camera is
+left to its clip and ends a take), the speaker's word times say where each line begins, and each beat lasts from its
+line's first word to the next line's: the shots move with their beats and the video is as long as the reading. A take
+is cut, in the pause between two lines, only where the reference holds the picture for more than a second (a shot
+without words). `--fit-tempo 1.12` speeds a take that runs past the reference's beats up as a whole, at most 12%
+(hardly heard; the pitch stays). A take already spoken in the same words, voice and speed is taken from this machine,
+neither sent nor paid again; a changed line speaks its take again. Its `notes` say how many takes there were and
+where one was cut. `--keep-length` keeps each beat at least as long as in the reference (the take is then cut
+wherever the reference waits longer than the voice); leave it out unless the cuts must keep the reference's rhythm.
+A speaker of your own (`POPOST_TTS_CMD`) that writes no word times speaks each line on its own, and each beat is
+re-flowed to its line. How a caption line comes on screen is measured (`text.json`, `captionLook.reveal`; REFERENCE.md and TEMPLATE.md say it): a source whose lines appear whole at once gets whole lines, and `template check` warns about a `"captionReveal": "words"` it did not have; a source whose lines build word by word gets that by default with a voice. Only where nothing was measured and the reading says the words appear one by one, add `"captionReveal": "words"` to the fill (`template check` warns when it is missing). From now on run `template fill` only with these options, or the voice is dropped.
+Without a speaker, or for a video without a voice (step 4: no narration in the reference), leave out `--speak --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>`; `template fill` refuses them there. The last command
 looks at the files of the fill and at `project/video.json`: run it again after every hand edit of `video.json`; it
 warns when the captions are much smaller or larger than the reference's, with both sizes in pixels (`video check` does
 too). `scene check` also warns when a scene is far emptier than its reference shot (draw what the shot holds, as
