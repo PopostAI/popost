@@ -10,18 +10,23 @@
 
 <p align="center"><strong>Higgsfield、Canva 与剪映的开源最佳平替</strong><br>200+ 爆款模板开箱即用</p>
 
-<p align="center"><sub><a href="#quick-start">安装 Skill</a> &nbsp;·&nbsp; <a href="#video-examples">看视频复刻</a> &nbsp;·&nbsp; <a href="#carousel-examples">看图文复刻</a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a> &nbsp;·&nbsp; <a href="./README.md">English</a></sub></p>
+<p align="center"><strong><a href="#quick-start">安装 Skill</a> &nbsp;·&nbsp; <a href="#video-examples">看视频复刻</a> &nbsp;·&nbsp; <a href="#carousel-examples">看图文复刻</a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a> &nbsp;·&nbsp; <a href="./README.md">English</a></strong></p>
 
 <p align="center">
-  <a href="https://github.com/PopostAI/popost/stargazers"><img src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Star%20Popost" alt="GitHub Stars" height="18"></a>
-  <a href="https://www.npmjs.com/package/popost"><img src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm" alt="npm version" height="18"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js ^20.19 or >=22.12" height="18"></a>
-  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9" height="18"></a><br>
-  <a href="./skills/popost/templates/"><img src="https://img.shields.io/badge/templates-200%2B-ef476f?style=flat-square" alt="200+ templates" height="18"></a>
-  <a href="./skills/popost/references/post-bundle.md"><img src="https://img.shields.io/badge/link%20platforms-6-6d5bd0?style=flat-square" alt="Six supported social link platforms" height="18"></a>
-  <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" height="18"></a>
-  <a href="https://popost.ai"><img src="https://img.shields.io/badge/website-popost.ai-1f2328?style=flat-square" alt="Popost website" height="18"></a>
+  <a href="https://github.com/PopostAI/popost/stargazers"><img src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Stars&color=facc15" alt="GitHub Stars" width="88" height="24"></a>
+  <a href="https://www.npmjs.com/package/popost"><img src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm" alt="npm version" width="116" height="24"></a>
+  <a href="./package.json"><img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js ^20.19 or >=22.12" width="224" height="24"></a>
+  <a href="./package.json"><img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.9" width="136" height="24"></a>
 </p>
+
+<p align="center">
+  <a href="./skills/popost/templates/"><img src="https://img.shields.io/badge/Templates-200%2B-ef476f?style=flat-square" alt="200+ templates" width="127" height="24"></a>
+  <a href="./skills/popost/references/post-bundle.md"><img src="https://img.shields.io/badge/Platforms-6-6d5bd0?style=flat-square" alt="Six supported social link platforms" width="96" height="24"></a>
+  <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/Remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" width="190" height="24"></a>
+  <a href="https://popost.ai"><img src="https://img.shields.io/badge/Website-popost.ai-1f2328?style=flat-square" alt="Popost website" width="137" height="24"></a>
+</p>
+
+<p align="center"><em>⭐ 点个 <a href="https://github.com/PopostAI/popost"><strong>Star</strong></a>，让更多人发现 Popost，一起把社媒创作变得更简单。</em></p>
 
 ## 先看 10 秒：把咖啡店主角换成爷爷
 
