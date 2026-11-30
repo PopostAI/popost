@@ -89,7 +89,8 @@ library that sized its threads that way froze a machine twice). One number, the 
   the budget (1 to 4, Chrome's range; `chromiumArgs` in `src/render/browser.ts`). A tool gets `POPOST_TOOL_THREADS`, the
   budget but at most four, unless the user set it, and `POPOST_OCR_JOBS` copies times threads stay within the
   budget. Describe's three parts and readback's two run side by side from four processors and one after another
-  below (the same bytes either way). Batches of ffmpeg runs (draft pictures, synth pictures, footage probes, the two
+  below (the same bytes either way); a transcriber that works elsewhere (`Transcriber.remote`, popost.ai's) and
+  describe's sound analysis take no processor and start at once at any budget, beside the local parts. Batches of ffmpeg runs (draft pictures, synth pictures, footage probes, the two
   decodes of a measurement) run one per two processors (`heavyJobs`, `mapLimit`).
 - **Priority**: ffmpeg and the tools start through `nice -n 10` on Linux and macOS (lowering a running process
   reaches only its first thread on Linux) and at BELOW_NORMAL on Windows (`os.setPriority`). Chrome is started by

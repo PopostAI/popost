@@ -176,6 +176,26 @@ describe.skipIf(!ok)('readback on a render', () => {
     expect(lines[1]).toBe('readback: 8 frames spread over the video hold about 50 lines of text each (a frame of captions holds 3 or 4), so reading takes longer: expect about 80 s in all.');
   }, 60_000);
 
+  it('hears with a remote transcriber while the reader reads, at budget 1 too', async () => {
+    const spans: Record<string, [number, number]> = {};
+    const slow = async <T>(name: string, value: T): Promise<T> => {
+      const start = Date.now();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      spans[name] = [start, Date.now()];
+      return value;
+    };
+    const reader: TextReader = { read: (frames) => slow('reader', frames.map((f) => ({ frame: f.frame, lines: [{ text: '第一句', confidence: 0.95, box: [0.2, 0.8, 0.6, 0.08] as [number, number, number, number] }] }))) };
+    const transcriber: Transcriber = { remote: true, transcribe: () => slow('transcriber', { language: 'zh', words: [{ text: '第一句', start: 0.1, end: 0.9, confidence: 0.9 }] }) };
+    const lines: string[] = [];
+    await rt.fs.mkdir(rt.path.join(rt.dir, 'remote'));
+    const r = await runReadback({ ...rt, env: { ...rt.env, POPOST_CPUS: '1' } }, { dir: rt.path.join(rt.dir, 'remote'), video: rt.path.join(rt.dir, 'b.mp4'), resolved: resolved([text('captions#0', '第一句', 0, 60)]),
+      reader, transcriber, language: 'zh', write: (l) => lines.push(l) });
+    expect(r.transcript?.words.map((w) => w.text)).toEqual(['第一句']);
+    const [a, b] = [spans.reader, spans.transcriber];
+    expect(a && b && b[0] < a[1]).toBe(true);
+    expect(lines[0]).toContain('and the transcriber hears the sound, side by side;');
+  }, 60_000);
+
   it('hears nothing in a render without sound, and keeps no transcript', async () => {
     const tools = counting();
     const r = await run('2', 'silent.mp4', tools, 'quiet');

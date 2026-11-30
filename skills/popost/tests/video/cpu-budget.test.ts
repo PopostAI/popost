@@ -230,6 +230,34 @@ writeFileSync(out, JSON.stringify({ language: language || 'en', words: [{ text: 
     expect(lines.some((l) => /text: the reader is reading \d+ frames .*; speech: waiting its turn/.test(l))).toBe(true);
   }, 30_000);
 
+  it('hears with a remote transcriber while the reader reads, below 4 processors too', async () => {
+    const spans: Record<string, [number, number]> = {};
+    const slow = async <T>(name: string, value: T): Promise<T> => {
+      const start = Date.now();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      spans[name] = [start, Date.now()];
+      return value;
+    };
+    const reader: TextReader = { read: (frames) => slow('reader', frames.map((f) => ({ frame: f.frame, lines: [] }))) };
+    const transcriber: Transcriber = { remote: true, transcribe: () => slow('transcriber', { language: 'en', words: [{ text: 'hello', start: 0.1, end: 0.5, confidence: 0.9 }] }) };
+    const lines: string[] = [];
+    const small = { ...rt, env: { ...rt.env, POPOST_CPUS: '2' } };
+    const r = await readReference(small, rt.path.join(rt.dir, 'two.mp4'), { reader, transcriber, progress: { write: (l) => lines.push(l), everyMs: 100 } });
+    expect(r.transcript?.words.map((w) => w.text)).toEqual(['hello']);
+    const [a, b] = [spans.reader, spans.transcriber];
+    // The transcriber started before the reader ended: they overlapped.
+    expect(a && b && b[0] < a[1]).toBe(true);
+    expect(lines.every((l) => l.startsWith('describe (one part at a time, CPU budget 2; the speech is heard elsewhere meanwhile), '))).toBe(true);
+    expect(lines.some((l) => /speech: waiting its turn/.test(l))).toBe(false);
+  }, 30_000);
+
+  it('throws the failure of a remote transcriber where the reading waits for it, and leaves nothing unhandled', async () => {
+    const reader: TextReader = { read: async (frames) => { await new Promise((resolve) => setTimeout(resolve, 300)); return frames.map((f) => ({ frame: f.frame, lines: [] })); } };
+    const transcriber: Transcriber = { remote: true, transcribe: () => Promise.reject(new Error('refused by the platform')) };
+    const small = { ...rt, env: { ...rt.env, POPOST_CPUS: '2' } };
+    await expect(readReference(small, rt.path.join(rt.dir, 'two.mp4'), { reader, transcriber })).rejects.toThrow('refused by the platform');
+  }, 30_000);
+
   it('doctor prints the budget and where it came from', async () => {
     expect((await runCli({ ...rt, env: { ...rt.env, POPOST_CPUS: '3' } }, ['video', 'doctor'])).code).toBeLessThanOrEqual(2);
     expect(rt.json().cpus).toEqual({ budget: 3, from: 'POPOST_CPUS' });

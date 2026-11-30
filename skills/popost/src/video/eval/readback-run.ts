@@ -112,10 +112,13 @@ export const runReadback = async (rt: Runtime, o: { dir: string; video: string; 
   const chosen = readbackFrames(o.resolved, info.frames);
   const frames = chosen.length;
   const together = partsSideBySide(rt);
+  // A remote transcriber (popost.ai's) takes none of the budget: it hears the sound while the reader reads, at any budget.
+  const aside = !together && o.transcriber?.remote === true;
+  const overlap = together || aside;
   const cpus = cpuBudgetOf(rt).cpus;
-  const expected = readbackEstimate({ frames, soundSeconds: o.transcriber && info.hasAudio ? info.duration : 0, cpus, together });
+  const expected = readbackEstimate({ frames, soundSeconds: o.transcriber && info.hasAudio ? info.duration : 0, cpus, together: overlap });
   o.write?.('readback: the text reader reads ' + frames + ' frames of ' + info.duration.toFixed(1) + ' s' + (o.transcriber && info.hasAudio ? ' and the transcriber hears the sound' : '') +
-    (together ? ', side by side' : ', one after the other (CPU budget ' + cpus + ')') + '; expect about ' + expected + ' s (up to twice that on a slower machine).');
+    (overlap ? ', side by side' : ', one after the other (CPU budget ' + cpus + ')') + '; expect about ' + expected + ' s (up to twice that on a slower machine).');
   const progress: Progress | undefined = o.write ? watchProgress(o.write, { label: 'readback', everyMs: o.everyMs ?? 15_000 }) : undefined;
   const timed = async <T>(name: string, work: (onStage?: OnStage) => Promise<T>): Promise<{ value: T; seconds: number }> => {
     const t0 = Date.now();
@@ -129,19 +132,22 @@ export const runReadback = async (rt: Runtime, o: { dir: string; video: string; 
   // When frames spread over the video hold much more (or less) text than captions do, the estimate is said again.
   const soundSeconds = o.transcriber && info.hasAudio ? info.duration : 0;
   const reader = lookingFirst(o.reader, (lines) => {
-    const again = readbackEstimate({ frames, soundSeconds, cpus, together, text: textFactor(lines) });
+    const again = readbackEstimate({ frames, soundSeconds, cpus, together: overlap, text: textFactor(lines) });
     if (Math.abs(again - expected) >= Math.max(20, 0.3 * expected))
       o.write?.('readback: ' + FIRST_LOOK + ' frames spread over the video hold about ' + Math.round(lines) + ' lines of text each (a frame of captions holds 3 or 4), so reading takes ' + (again > expected ? 'longer' : 'less') + ': expect about ' + again + ' s in all.');
   });
   const readIt = () => timed('text', (onStage) => readFrames(rt, o.video, reader, chosen, { step, ...(onStage ? { onStage } : {}) }).then(cuesOf));
   const { transcriber } = o;
   const hearIt = () => (transcriber ? timed('speech', (onStage) => hear(rt, { video: o.video, cacheFile: rt.path.join(o.dir, TRANSCRIPT_CACHE), transcriber, ...(o.language ? { language: o.language } : {}), ...(onStage ? { onStage } : {}) })) : Promise.resolve(undefined));
+  // The remote transcriber starts first, before the contrast is measured; its failure is thrown where it is awaited.
+  const early = aside ? hearIt() : undefined;
+  early?.catch(() => undefined);
   const t0 = Date.now();
   const contrast = await measureContrast(rt, o.video, o.resolved);
   const contrastSeconds = Math.round((Date.now() - t0) / 100) / 10;
   try {
-    if (!together) { progress?.wait('text'); if (transcriber) progress?.wait('speech'); }
-    const [read, heard] = together ? await Promise.all([readIt(), hearIt()]) : [await readIt(), await hearIt()] as const;
+    if (!together) { progress?.wait('text'); if (transcriber && !aside) progress?.wait('speech'); }
+    const [read, heard] = together ? await Promise.all([readIt(), hearIt()]) : [await readIt(), await (early ?? hearIt())] as const;
     return {
       text: read.value, ...(heard?.value.transcript ? { transcript: heard.value.transcript } : {}), contrast,
       took: { frames, step, ...(heard ? { transcriptReused: heard.value.reused } : {}), seconds: { text: read.seconds, ...(heard ? { speech: heard.seconds } : {}), contrast: contrastSeconds }, expected },
