@@ -588,6 +588,9 @@ The rules (the whole contract: `<skill>/references/video-scenes.md`):
    pop, a draw-on, a morph, particles, a glitch, a counter, lit 3D: the motion helper
    (`popost video scene library project --name motion`), three.js (`--name three`) or an entry of the effects
    catalogue, as `video-motion.md` shows; never one element dropping on a CSS keyframe where the reference bounces.
+   With a voice, bring each thing on at the line or word that says it (`popost-times.js`: "On the voice" in
+   `video-scenes.md`); a list said point by point and pages shown one by one are the `list-cards` and `page-flip`
+   examples (`popost video scene example list-cards --set items=... --out project/scenes/shot-NN.html`).
 3. Never: `setTimeout`, `setInterval`, `requestAnimationFrame`, `Date.now()`, `performance.now()`,
    `Math.random()`, CSS `transition`, `<video>`, `<audio>`, `<iframe>`, `fetch`.
 4. Use the actual filled shot's clock. Match the reference entrance, dwell, exit and handoff; do not move every
