@@ -34,9 +34,14 @@ describe.skipIf(!chrome)('interactive Studio work stays bounded', () => {
       await page.waitForSelector('body[data-ready="1"][data-applied="0"]');
       await page.locator('[data-panel="elements"]').click();
       await page.getByRole('button', { name: 'Scene 0', exact: true }).waitFor();
+      await page.locator('[data-panel="media"]').click();
+      const search=page.locator('#studio-content input[type="text"]').first();
+      await search.fill('shot');
       await page.locator('#jump').fill('65');
       await page.locator('#jump').press('Enter');
       await page.waitForSelector('body[data-applied="65"]');
+      expect(await search.inputValue()).toBe('shot');
+      await page.locator('[data-panel="elements"]').click();
       await page.getByRole('button', { name: 'Scene 1', exact: true }).waitFor();
       const stage = page.frames().find(frame => new URL(frame.url()).pathname === '/page')!;
       await stage.evaluate(`window.scanCalls=0;const apply=window.__popostVideo.applyFrame;window.__popostVideo.applyFrame=n=>{window.scanCalls++;return apply(n)}`);

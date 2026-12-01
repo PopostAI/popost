@@ -85,7 +85,7 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
   if (v.pinned !== prev.pinned) content.querySelectorAll<HTMLElement>('[data-selection]').forEach(el => { const selected = el.dataset.selection === JSON.stringify(v.pinned); el.classList.toggle('selected', selected); if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', String(selected)); if (selected) el.scrollIntoView({block:'nearest'}); });
  });
  document.addEventListener('studio:page-ready',draw);
- document.addEventListener('studio:scene-ready',draw);
+ document.addEventListener('studio:scene-ready',()=>{if(active==='elements')draw();});
  update(); draw();
  return { refresh, choose, content, panel: () => active };
 };
