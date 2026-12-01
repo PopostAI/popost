@@ -110,6 +110,8 @@ describe('inspiration add', () => {
     ['x', 'https://x.com/creator/status/7347295908340460830'],
     ['xiaohongshu', 'https://www.xiaohongshu.com/explore/64f11e6e0000000034028ed6'],
     ['instagram', 'https://www.instagram.com/p/C1AbCdEfG12/'],
+    ['threads', 'https://www.threads.com/@creator/post/DPVUglOjOUu'],
+    ['weibo', 'https://weibo.com/5819018196/OCT5GxFOU'],
   ] as const;
 
   it.each(supported)('saves a %s post without creating local files or exposing signed picture URLs', async (platform, url) => {
@@ -239,6 +241,18 @@ describe('link parse', () => {
     const plan = await cli(t.rt, 'inspiration', 'import', '--file', `${OUT}/postbundle.json`, '--dry-run');
     expect(plan.code, JSON.stringify(plan.data)).toBe(0);
     expect(plan.data.request.body).toMatchObject({ platform: 'youtube', sourceUrl: youtube });
+  });
+
+  it('parses a post of a link-only platform (Threads) into a bundle the rest of the Skill accepts', async () => {
+    const threads = 'https://www.threads.com/@someone/post/DPVUglOjOUu';
+    const post = postOf(['pic1.png', 'pic2.webp'], { platform: 'threads', sourceUrl: threads, title: '' });
+    const t = await linkScene({ post });
+    const { code, data } = await t.run('parse', threads);
+    expect(code, JSON.stringify(data)).toBe(0);
+    expect(data).toMatchObject({ ok: true, post: { platform: 'threads', sourceUrl: threads, imageCount: 2 } });
+    const bundle = JSON.parse(await t.rt.fs.readText(`${OUT}/postbundle.json`));
+    expect(validateBundle(bundle)).toEqual([true, []]);
+    expect(bundle).toMatchObject({ platform: 'threads', sourceURL: threads, parseStatus: 'ready', pageOrder: [1, 2] });
   });
 
   it('sends the note, and falls back to the link the user gave when the post names no source', async () => {

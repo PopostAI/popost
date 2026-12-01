@@ -234,7 +234,8 @@ describe('quote and run on the official channel', () => {
     t.stub.set('GET', '/models', err(401, 'UNAUTHORIZED', 'bad key'));
     let r = await t.image('quote');
     expect(r.code).toBe(1);
-    expect(r.data.error).toContain('POPOST_API_KEY');
+    expect(r.data.error).toContain('auth login --no-wait --no-open');
+    expect(r.data.error).toContain('API Key step 2');
     expect((await t.job()).status).toBe('prepared');
     const noKey = await setup();
     await noKey.image('prepare', '--prompt-file', '/work/prompt.txt');

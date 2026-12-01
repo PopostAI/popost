@@ -1,6 +1,6 @@
 /** The runtime of the npm CLI: the real disk, the network, a local Chrome, and detached processes for the editor. */
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -289,7 +289,24 @@ export const createNodeRuntime = (profile?: string): Runtime => {
   const matchingManual = !site || site === manualSite;
   const env = { ...applyStoredCredentials(raw, grant || !matchingManual ? null : manual) };
   env.POPOST_BASE_URL ||= grant?.baseUrl || (site && site + '/api/open/v1');
+  const access = grant ? deviceTokenProvider(grant, globalThis.fetch) : undefined;
+  const accountFile = (file: string | undefined): string | null => {
+    try { return readOptional(file); } catch { return null; }
+  };
+  const signature = () => [accountFile(deviceLocation(location)), accountFile(credentialsFile(location))].join('\n');
+  let lastSignature = signature();
+  const credentialScope = createHash('sha256').update(grant ? grant.baseUrl + '\n' + grant.publicKey : env.POPOST_API_KEY ?? 'anonymous').digest('hex');
+  let account = { env, deviceAccess: access, credentialScope } as Pick<Runtime, 'env' | 'deviceAccess' | 'credentialScope'>;
   return {
+    refreshAccount: () => {
+      const next = signature();
+      if (next !== lastSignature) {
+        const fresh = createNodeRuntime(profile);
+        account = { env: fresh.env, deviceAccess: fresh.deviceAccess, credentialScope: fresh.credentialScope };
+        lastSignature = next;
+      }
+      return account;
+    },
     fs: nodeFileSystem,
     path,
     cwd,
@@ -298,7 +315,8 @@ export const createNodeRuntime = (profile?: string): Runtime => {
       .replace(/[^\p{L}\p{N}._-]/gu, '-')
       .slice(0, 38),
     explicitApiKey: Boolean(raw.POPOST_API_KEY?.trim()),
-    deviceAccess: grant ? deviceTokenProvider(grant, globalThis.fetch) : undefined,
+    deviceAccess: access,
+    credentialScope,
     openExternal,
     homeDir,
     platform: platform(),

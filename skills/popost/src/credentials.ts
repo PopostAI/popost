@@ -127,6 +127,6 @@ export const keyPageUrl = (baseUrl?: string): string => {
 /** The one-line next step shown wherever a key is missing; `keyEnv` is the variable the channel reads. */
 export const keyGuidance = (page: string, keyEnv: string): string =>
   msg(
-    `Run popost auth login and send the user the verification link and the device code. Once connected, check the account with popost account. Manage connections: ${page}. Developers can also set ${keyEnv} in the host, or run popost auth set --prompt in their own terminal`,
-    `运行 popost auth login，把验证链接和设备码发给用户。连接后用 popost account 核对账户。管理连接：${page}。开发者也可通过宿主设置 ${keyEnv}，或在自己的终端使用 popost auth set --prompt`,
+    `Browser authorization is the default: run popost auth login --no-wait --no-open and show its verification link and device code. After approval, rerun the same command to resume, then verify with popost account. Manage connections: ${page}. Only if the user chooses API Key connection, create a Key and copy the one-time command from API Key step 2 into the Agent chat. It connects the newest active Key automatically; the code expires in 5 minutes and works once, and the long-lived Key stays out of chat. Scripts may also configure ${keyEnv}`,
+    `默认使用浏览器授权：运行 popost auth login --no-wait --no-open，展示验证链接和设备码；批准后再次运行同一命令续接，再用 popost account 核对账户。管理连接：${page}。仅当用户选择 API Key 连接时，引导创建 Key，然后在 API Key 的第 2 步复制指令并发送到 Agent 聊天框，自动连接最新的有效 API Key，无需替换。连接码 5 分钟有效、仅可使用一次，长期 Key 不会出现在聊天中。脚本环境也可配置 ${keyEnv}`,
   );

@@ -9,6 +9,7 @@ import type { DraftNote } from '../draft/build';
 import { scoreMeasures } from '../score/index';
 import type { Measure, Problem, Resolved } from '../types';
 import { errorPageHtml } from './html';
+import { referenceDescriptor } from './reference';
 import type { MeasureFile, PreviewState } from './protocol';
 
 export interface SourceOptions {
@@ -174,7 +175,7 @@ export const loadAll = async (rt: Runtime, o: SourceOptions, generation: number)
     referenceMeasure,
     score,
     notes,
-    reference: o.reference ? { name: rt.path.basename(o.reference) } : null,
+    reference: o.reference ? referenceDescriptor(rt, dir, o.reference) : null,
     messages,
     ...(o.edit ? { source: raw.value ?? null } : {}),
   };

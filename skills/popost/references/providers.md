@@ -8,7 +8,7 @@ Installation, service selection and spending authorization follow [onboarding.md
 
 official 通道由 popost CLI 自身直接调用 popost.ai 平台 OpenAPI（HTTPS，不依赖外部 CLI）。
 
-- **Credentials:** use browser sign-in with `popost auth login` for the selected Agent. Keep the process running and show its device code. Developer environments may use a private `POPOST_API_KEY` or `auth set --prompt`. Never request a raw key in chat.
+- **Credentials:** use browser authorization by default with `popost auth login --no-wait --no-open` for the selected Agent. Show its device code and rerun the same command after approval to resume the saved request. If the user chooses API Key connection, guide them to create a Key and copy step 2’s one-time connection command into the Agent chat; it connects the newest active Key automatically, expires in 5 minutes and works once. The long-lived Key stays out of chat. Developer environments that explicitly choose secret configuration may still use `POPOST_API_KEY` or `auth set --prompt`.
 - **地址**：默认 `https://popost.ai/api/open/v1`；私有配置 `popost.baseUrl`、环境变量 `POPOST_BASE_URL` 或 `popost auth set --base-url` 保存的值覆盖（优先级依次从高到低为配置、环境变量、已保存的值），只接受 https。
 - **模型**：不写死。私有配置 `popost.defaultModel` 优先；否则用平台 `GET /models` 标记的默认模型；都没有时不传 model，由平台选择并绑定进报价。默认已知时，换成其他模型须在 `providerOverrides` 显式加入 `{"provider": "popost", "model": "…"}`，报价与提交同一规则。模型声明的画幅（aspectRatios）、参考图上限（maxReferenceImages）与单次张数（maxImagesPerRequest）在发请求前校验；平台单次 1–8 张、参考图 ≤10 张。
 - **报价**：`POST /images/quote` 免费，返回单价、合计与余额；余额不足在报价阶段即停止。单请求默认最高 200 积分，`maxCreditsPerRequest` 只能调小。

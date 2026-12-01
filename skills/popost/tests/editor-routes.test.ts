@@ -19,7 +19,7 @@ describe('GET routes', () => {
     expect(bodyJson(response)).toMatchObject({
       ok: true,
       schema: 'popost-editor-info.v1',
-      version: '4.1.2',
+      version: '4.1.3',
       projectId: project.manifest.projectId,
       projectIdentity: sha256(project.root),
     });

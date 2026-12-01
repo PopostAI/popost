@@ -392,10 +392,11 @@ html.dark .cm-s-default .cm-bracket { color: #aaa; }
 .color-inputs label, .color-inputs span { display: flex; gap: 5px; padding: 5px 7px; border-radius: 6px; background: var(--pc-surface-2); color: var(--pc-muted); }
 .color-inputs input { width: 82px; border: 0; background: transparent; color: var(--pc-text); font-family: monospace; }
 
-#pop-export.export-panel { width: min(492px, calc(100vw - 24px)); min-width: 0; padding: 12px; border-radius: 17px; max-height: calc(100vh - 72px); overflow: auto; }
-.export-panel fieldset { min-width: 0; padding: 0; margin: 0; border: 0; display: grid; gap: 9px; }
+#pop-export.export-panel { position: fixed; right: auto; width: min(492px, calc(100vw - 24px)); min-width: 0; padding: 12px; border-radius: 17px; max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+.export-panel fieldset { min-width: 0; padding: 0; margin: 0; border: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
 .export-section { background: var(--pc-surface-2); border-radius: 12px; padding: 10px; }
 .export-section-head, .export-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.export-section-head { flex-wrap: wrap; }
 .export-section-head label { display: flex; align-items: center; gap: 5px; }
 .export-section-head input { accent-color: var(--pc-text); }
 .export-pages { display: flex; gap: 10px; overflow: auto; margin-top: 11px; padding-bottom: 4px; }
@@ -406,7 +407,7 @@ html.dark .cm-s-default .cm-bracket { color: #aaa; }
 .export-thumb iframe { transform-origin: top left; border: 0; display: block; pointer-events: none; }
 .export-thumb i { position: absolute; display: grid; place-items: center; top: 3px; right: 3px; width: 19px; height: 19px; border-radius: 50%; background: var(--pc-text); color: var(--pc-surface); }
 .export-settings { padding: 2px 10px; }
-.export-row { min-height: 44px; position: relative; }
+.export-row { min-height: 44px; position: relative; flex-wrap: wrap; padding-block: 4px; }
 .export-row + .export-row { border-top: 1px solid var(--pc-border); }
 .export-row .btn { display: flex; align-items: center; gap: 6px; }
 .export-row .export-name, .export-name-editor { min-width: 0; max-width: 72%; }
@@ -437,9 +438,6 @@ html.dark .cm-s-default .cm-bracket { color: #aaa; }
 .export-start span { position: relative; }
 
 @media (max-width: 610px) {
-  #pop-export.export-panel { position: fixed; left: 12px; right: 12px; top: 45px; width: auto; }
-  /* a long file name must not widen the single grid column past the panel */
-  .export-panel fieldset { grid-template-columns: minmax(0, 1fr); }
   .page-design-pop { position: fixed; left: 12px; top: 45px; }
 }
 

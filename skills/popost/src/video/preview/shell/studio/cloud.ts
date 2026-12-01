@@ -26,7 +26,7 @@ export const mountCloud = (root: HTMLElement, store: Store, saveLocal: () => Pro
  const refresh=async():Promise<void>=>{
   try{current=await request<CloudStatus>('/api/cloud/status');}catch{/* Actions report failures; status polling can recover. */}
   if(!alive)return;draw();clearTimeout(timer);
-  if(!current||busy||current?.state==='waiting'||current?.state==='uploading'||(current?.mode==='keyed'&&current.state==='idle'&&current.dirty))timer=setTimeout(()=>void refresh(),2000);
+  timer=setTimeout(()=>void refresh(),busy||current?.state==='waiting'||current?.state==='uploading'?2000:5000);
  };
  const start=async():Promise<void>=>{
   if(busy)return;const win=window.open('about:blank','_blank');lastAction='start';failure=undefined;copied=false;busy='start';draw();
@@ -65,7 +65,8 @@ export const mountCloud = (root: HTMLElement, store: Store, saveLocal: () => Pro
   else if(state==='conflict'){
    area.append(status(text('网页端已有修改','Edited on the web'),true),...open());
    if(current?.mode==='keyed'){const overwrite=iconButton(text('覆盖','Overwrite'),'cloud',()=>void push(true));overwrite.title=text('用本地版本替换网页端的版本','Replace the web copy with this local version');area.append(overwrite);}
-  }else{
+  }else if(!current)area.append(status(text('正在检查账号…','Checking account…')));
+  else{
    const b=iconButton(current?.mode==='keyed'?text('立即同步','Sync now'):current?.webUrl&&current.dirty?text('本地改动未上传','Local changes not uploaded'):text('保存到云端','Save to Cloud'),'cloud',()=>{if(current?.mode==='keyed')void push();else void start();});
    b.id='studio-cloud-save';b.disabled=!current;b.title=text('在 popost 网页端管理你的所有资产','Manage all your assets on the Popost website');area.append(b);
   }

@@ -89,6 +89,14 @@ describe.skipIf(!chrome)('preview shell in edit mode (Chrome)', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it('reports a missing reference instead of toggling an empty comparison', async () => {
+    await page.locator('#studio-compare').click();
+    await page.locator('#studio-message.visible').waitFor();
+    expect(await page.locator('#studio-message').textContent()).toContain('No reference video');
+    expect(await page.locator('#studio-compare').getAttribute('aria-pressed')).toBe('false');
+    expect(await page.locator('#reference-view').count()).toBe(0);
+  });
+
   it('types a new text in the panel and the page shows it at that frame', async () => {
     await jump(10);
     await selectLane('title');

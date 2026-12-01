@@ -66,7 +66,7 @@ export function CloudView({ mode, status, link, copied, busy, onStart, onPush, o
       </>
     );
   if (mode === 'keyed')
-    return <button type="button" className="tb-btn outlined cloud-btn" onClick={() => onPush(false)}><Icon name="cloud" />{label('cloud.syncNow')}</button>;
+    return <button type="button" className="tb-btn outlined cloud-btn" title={t('cloud.syncNow')} aria-label={t('cloud.syncNow')} onClick={() => onPush(false)}><Icon name="cloud" />{label('cloud.syncNow')}</button>;
   const pendingChanges = Boolean(status?.webUrl && status.dirty);
   return (
     <button type="button" className="tb-btn outlined cloud-btn" title={t('cloud.tooltip')} aria-label={t('cloud.save')} onClick={onStart}>

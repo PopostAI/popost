@@ -23,6 +23,12 @@ describe('video cloud serialization',()=>{
   const adapter:CloudProjectAdapter={info:async()=>({projectId:'project-video-01',title:'Video',pages:1}),record:async()=>record,revision:async()=>revision,push:async()=>{pushes++;record={projectId:'project-video-01',assets:{},deckId:'deck',webUrl:'https://popost.ai/zh/workspace/projects/deck',fingerprint:revision};}};
   const service=new CloudService(rt,()=>'/work/P',{project:adapter,debounceMs:1});service.autoStart();await settled(()=>pushes===1);expect((await service.status()).dirty).toBe(false);revision='two';service.scheduleAutoPush();await new Promise(r=>setTimeout(r,10));await settled(()=>pushes===2);expect((await service.status()).state).toBe('saved');service.dispose();
  });
+ it('automatically syncs when a running editor observes a newly authorized device account',async()=>{
+  const base=createTestRuntime();let connected=false,pushes=0,record:CloudRecord|null=null;
+  const rt={...base,refreshAccount:()=>({env:base.env,deviceAccess:connected?async()=> 'pat_device_'+ 'a'.repeat(43):undefined})};
+  const adapter:CloudProjectAdapter={info:async()=>({projectId:'project-video-01',title:'Video',pages:0}),record:async()=>record,revision:async()=>'one',push:async client=>{expect(client.hasKey()).toBe(true);pushes++;record={projectId:'project-video-01',assets:{},deckId:'deck',webUrl:'https://popost.ai/project',fingerprint:'one'};}};
+  const cloud=new CloudService(rt,()=>'/work/P',{project:adapter});cloud.autoStart();expect((await cloud.status()).mode).toBe('anonymous');expect(pushes).toBe(0);connected=true;expect((await cloud.status()).mode).toBe('keyed');await settled(()=>pushes===1);expect((await cloud.status()).state).toBe('saved');cloud.dispose();
+ });
  it('does not upload anonymous projects before authorization',async()=>{
   const rt=createTestRuntime();let pushes=0;const adapter:CloudProjectAdapter={info:async()=>({projectId:'project-video-01',title:'Video',pages:1}),record:async()=>null,revision:async()=>'one',push:async()=>{pushes++;}};
   const service=new CloudService(rt,()=>'/work/P',{project:adapter});service.autoStart();service.scheduleAutoPush();expect((await service.status()).mode).toBe('anonymous');const flow=await service.start('zh',4317);expect(new URL(flow.authorizeUrl).searchParams.get('project')).toBe('project-video-01');expect(pushes).toBe(0);expect(service.callback('wrong','wrong').ok).toBe(false);service.dispose();

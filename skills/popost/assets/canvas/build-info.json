@@ -1,14 +1,14 @@
 {
   "name": "popost-canvas-editor",
-  "version": "4.1.2",
+  "version": "4.1.3",
   "files": {
     "THIRD_PARTY_LICENSES.txt": "e8ce43dcfb49481444e6bbb92c6c5cfed7bd5ee1adfcae3d7cfe6daa135d575e",
-    "assets/dist-BmD8AP0A.js": "8248d4ba7d3395ed55b1e4666881d4e396269c85c1e7af64c8ddf1d0e27dcc53",
-    "assets/es-CC29Cabv.js": "d61bb206c56a424ec7c2f22340740cd8d4c0070dee50b04e6d4b17e2a348a72f",
+    "assets/dist-CX2mxpwq.js": "8f922b5195343a6b3da92519909f3594fe58dbb41cff615e13fdac2f9ce8a506",
+    "assets/es-BFnFFu6P.js": "4161beeb88297d0ea8c59021ec78bc443f860c7abf57edb14ecc7f1117834f2e",
     "assets/es-C_Ha8SM2.js": "e0cb5a04d9d1333b81d46388c7385553e994735cc75d0d532cc8c1d42b8ed448",
-    "assets/index-DS6BKqT0.css": "ae4cb6325d9cdcfc9bf30bfd0a7ad23e81243c8fe1f2beabbba139c5e4026c84",
-    "assets/index-DhwyFpu2.js": "6e7edb3567e57a4d17934615066c24c4a708c36a232cc1087f4446a816c12a7d",
-    "assets/jszip.min-Bwf_yCrF.js": "a5a551099b73b7b26b824ad94c2b9da74efeda30b5f10a0f0d5deeda531eb701",
-    "index.html": "f53a43d7890ee3750374f776163aa798bf6772b2ea01c8797f85067799500075"
+    "assets/index-C5rz5H21.css": "a209d66a7a6c70fd4083c930c1b9938054f6de5e5456d5206fa7400eac8c29ca",
+    "assets/index-CwqBT_rk.js": "980f1f171bb5d7e16cd46df612973c3daf5d409918ec4c92a69cbc555b084d45",
+    "assets/jszip.min-DqfCBLrH.js": "6614d74afd7aed998a478c8abf787f0c7ed59fe1ee67496ba75870a77c5e4c5b",
+    "index.html": "576b338980f2ebb7784ef8115c76d8ea14c2c9c91e5a610f853800f7f1a511c9"
   }
 }

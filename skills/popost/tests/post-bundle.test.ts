@@ -35,7 +35,7 @@ describe('pending ticket', () => {
     expect((ticket.errors as string[])[0]).toContain('parse service pending');
     expect(ticket.missing).toEqual(['title', 'body', 'resources']);
     expect(ticket.createdAt).toBe('2026-11-05T00:00:00+00:00');
-    expect(() => bundles.makePendingTicket(rt, 'https://x.com', 'wechat')).toThrow("platform must be one of tiktok/xiaohongshu/instagram/douyin/x/youtube, got 'wechat'");
+    expect(() => bundles.makePendingTicket(rt, 'https://x.com', 'myspace')).toThrow("platform must be one of tiktok/xiaohongshu/instagram/douyin/x/youtube/threads/linkedin/reddit/bilibili/lemon8/kuaishou/wechat/weibo, got 'myspace'");
     expect(() => bundles.makePendingTicket(rt, '  ', 'x')).toThrow('sourceURL must not be empty');
   });
 
@@ -60,6 +60,22 @@ describe('pending ticket', () => {
       ['https://www.youtube.com/watch?v=AbCdEfGhIj0', 'youtube'],
       ['https://youtu.be/AbCdEfGhIj0', 'youtube'],
       ['https://m.youtube.com/shorts/AbCdEfGhIj0', 'youtube'],
+      ['https://www.threads.com/@a/post/DPVUglOjOUu', 'threads'],
+      ['https://www.threads.net/@a/post/DPVUglOjOUu', 'threads'],
+      ['https://www.linkedin.com/posts/a_b-activity-7180537307521769472-oSYN', 'linkedin'],
+      ['https://lnkd.in/abc', 'linkedin'],
+      ['https://www.reddit.com/r/a/comments/1y99q4v/b/', 'reddit'],
+      ['https://redd.it/1y99q4v', 'reddit'],
+      ['https://www.bilibili.com/video/BV1M1421t7hT', 'bilibili'],
+      ['https://b23.tv/AbCdEf1', 'bilibili'],
+      ['https://www.lemon8-app.com/@a/7581476112027484686', 'lemon8'],
+      ['https://www.kuaishou.com/short-video/3xvkh7sx8ci4yx4', 'kuaishou'],
+      ['https://v.kuaishou.com/cNYP0Z', 'kuaishou'],
+      ['https://mp.weixin.qq.com/s/TSNQKkRpN1qbKsT7BvzqIw', 'wechat'],
+      ['https://weixin.qq.com/sph/AH3sCoIPhH', 'wechat'],
+      ['https://weibo.com/5819018196/OCT5GxFOU', 'weibo'],
+      ['https://m.weibo.cn/detail/5092682368025584', 'weibo'],
+      ['https://t.cn/AAbcd123', 'weibo'],
     ];
     for (const [url, platform] of links) expect(bundles.makePendingTicket(rt, url, platform).platform).toBe(platform);
     expect(() => bundles.makePendingTicket(rt, 'https://www.tiktok.com/@a/video/1', 'douyin')).toThrow(
@@ -73,9 +89,9 @@ describe('pending ticket', () => {
     expect((await runCli(rt, ['ticket', '--url', 'https://example.com/x', '--platform', 'tiktok'])).code).toBe(2);
   });
 
-  it('exits 2 on a platform outside the five, a blank URL or missing flags', async () => {
+  it('exits 2 on a platform outside the supported platforms, a blank URL or missing flags', async () => {
     const rt = await newRuntime();
-    expect((await runCli(rt, ['ticket', '--url', 'u', '--platform', 'wechat'])).code).toBe(2);
+    expect((await runCli(rt, ['ticket', '--url', 'u', '--platform', 'myspace'])).code).toBe(2);
     expect((await runCli(rt, ['ticket', '--x'])).code).toBe(2);
     expect((await runCli(rt, ['ticket'])).stderr).toContain('--url, --platform');
     expect((await runCli(rt, ['ticket', '--url', ' ', '--platform', 'x'])).code).toBe(2);
@@ -94,7 +110,7 @@ describe('validate', () => {
 
   it('checks every field the way the Python module did', () => {
     const bad = readyBundle({
-      platform: 'wechat',
+      platform: 'myspace',
       sourceURL: ' ',
       parseStatus: 'weird',
       title: 1,
@@ -108,7 +124,7 @@ describe('validate', () => {
       missing: [1],
     });
     expect(bundles.validateBundle(bad)[1]).toEqual([
-      "platform must be one of tiktok/xiaohongshu/instagram/douyin/x/youtube, got 'wechat'",
+      "platform must be one of tiktok/xiaohongshu/instagram/douyin/x/youtube/threads/linkedin/reddit/bilibili/lemon8/kuaishou/wechat/weibo, got 'myspace'",
       'sourceURL must be a non-empty string',
       'parseStatus must be one of pending/ready/auth_failed/missing_resources/error',
       'title must be a string',

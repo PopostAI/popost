@@ -26,7 +26,7 @@ export interface PreviewState {
   /** draft-notes.json of the project directory, when present. */
   notes: DraftNote[] | null;
   /** The reference video, when one was given. The shell loads it from /reference. */
-  reference: { name: string } | null;
+  reference: { name: string; url?: string } | null;
   /** Why something the shell could show is missing: an unreadable measure file, a scorer that failed. */
   messages: string[];
   /** Edit mode only: video.json as written (null when it is not valid JSON), which the page's form edits. */

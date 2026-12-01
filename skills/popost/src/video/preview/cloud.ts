@@ -6,6 +6,7 @@ import type { Runtime } from '../../runtime';
 import { resolveInside } from './files';
 import { fromReference } from '../sfx/extract';
 import type { PreviewState } from './protocol';
+import { REFERENCE_INFO, savedReference } from './reference';
 
 interface Saved { scope?: string; projectId: string; record?: CloudRecord; uploads?: Record<string,string> }
 interface File { path: string; hash: string; bytes: number; absolute: string }
@@ -16,6 +17,8 @@ const MAX_FILE=250*1024*1024;
 /** Only dependencies named by video.json and its scene documents are uploaded. Cache, logs and credentials stay local. */
 export const projectFiles = async (rt: Runtime, dir: string, source: unknown): Promise<File[]> => {
  const pending=[...rows(object(source).materials).flatMap(m=>[m.file,m.words].filter((v):v is string=>typeof v==='string')),...rows(object(source).segments).flatMap(s=>typeof object(s.base).scene==='string'?[String(object(s.base).scene)]:[])];
+ const reference=await savedReference(rt,dir);
+ if(reference)pending.push(REFERENCE_INFO,rt.path.relative(dir,reference));
  const seen=new Set<string>(), files:File[]=[];
  while(pending.length){
   const path=pending.shift()!;const absolute=await resolveInside(rt,dir,path);
@@ -37,7 +40,7 @@ export const projectFiles = async (rt: Runtime, dir: string, source: unknown): P
 };
 export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<PreviewState>, enabled=true): CloudService => {
  const path=rt.path.join(dir,'.studio','cloud.json');let queue=Promise.resolve();
- const scope=():string=>sha256(new PopostClient(rt).baseUrl+'|'+(rt.env.POPOST_API_KEY??'browser-or-device'));
+ const scope=():string=>{const current=rt.refreshAccount?{...rt,...rt.refreshAccount()}:rt;return sha256(new PopostClient(current).baseUrl+'|'+(current.credentialScope??current.env.POPOST_API_KEY??'browser-or-device'));};
  const read=async():Promise<Saved>=>{try{return JSON.parse(await rt.fs.readText(path)) as Saved;}catch{return {projectId:rt.randomUUID()};}};
  const write=async(value:Saved):Promise<void>=>{const temp=path+'.tmp';await rt.fs.writeFile(temp,JSON.stringify(value,null,2));await rt.fs.rename(temp,path);};
  const saved=async():Promise<Saved>=>{let value:Saved|undefined;queue=queue.then(async()=>{value=await read();if(!await rt.fs.stat(path))await write(value);});await queue;return value!;};

@@ -1,5 +1,5 @@
 /**
- * Unified PostBundle for the source platforms (the five creation platforms plus YouTube), `postbundle.v1` (port of `post_bundle.py`). Pure local, no network:
+ * Unified PostBundle for the source platforms (the five creation platforms plus the link-only ones: YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat, Weibo), `postbundle.v1` (port of `post_bundle.py`). Pure local, no network:
  * - a pending ticket only records the source URL and platform; nothing is fetched or parsed, and a bundle stays at
  *   `parseStatus=pending` until a real parser fills it in. It is never faked into `ready`;
  * - `validateBundle` checks the structure of a bundle the user supplies;
@@ -13,7 +13,7 @@ import { fromCwd } from './io';
 import { ValueError } from './errors';
 
 export const SCHEMA = 'postbundle.v1';
-export const PLATFORMS = ['tiktok', 'xiaohongshu', 'instagram', 'douyin', 'x', 'youtube'] as const;
+export const PLATFORMS = ['tiktok', 'xiaohongshu', 'instagram', 'douyin', 'x', 'youtube', 'threads', 'linkedin', 'reddit', 'bilibili', 'lemon8', 'kuaishou', 'wechat', 'weibo'] as const;
 export const PARSE_STATUSES = ['pending', 'ready', 'auth_failed', 'missing_resources', 'error'] as const;
 export const RESOURCE_KINDS = ['image', 'video', 'music'] as const;
 
@@ -45,6 +45,39 @@ export const PLATFORM_HOSTS: Readonly<Record<Platform, readonly string[]>> = {
   instagram: ['instagram.com'],
   x: ['x.com', 'twitter.com'],
   youtube: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'],
+  threads: ['threads.com', 'threads.net'],
+  linkedin: ['linkedin.com', 'lnkd.in'],
+  reddit: ['reddit.com', 'redd.it'],
+  bilibili: ['bilibili.com', 'b23.tv'],
+  lemon8: ['lemon8-app.com'],
+  kuaishou: ['kuaishou.com', 'kuaishou.cn', 'chenzhongtech.com', 'gifshow.com'],
+  wechat: ['weixin.qq.com'],
+  weibo: ['weibo.com', 'weibo.cn', 't.cn'],
+};
+
+/** Each platform's name in English and Chinese, for messages that list the platforms. */
+export const PLATFORM_NAMES: Readonly<Record<Platform, { readonly en: string; readonly zh: string }>> = {
+  tiktok: { en: 'TikTok', zh: 'TikTok' },
+  douyin: { en: 'Douyin', zh: '抖音' },
+  xiaohongshu: { en: 'Xiaohongshu', zh: '小红书' },
+  instagram: { en: 'Instagram', zh: 'Instagram' },
+  x: { en: 'X', zh: 'X' },
+  youtube: { en: 'YouTube', zh: 'YouTube' },
+  threads: { en: 'Threads', zh: 'Threads' },
+  linkedin: { en: 'LinkedIn', zh: 'LinkedIn' },
+  reddit: { en: 'Reddit', zh: 'Reddit' },
+  bilibili: { en: 'Bilibili', zh: '哔哩哔哩' },
+  lemon8: { en: 'Lemon8', zh: 'Lemon8' },
+  kuaishou: { en: 'Kuaishou', zh: '快手' },
+  wechat: { en: 'WeChat', zh: '微信' },
+  weibo: { en: 'Weibo', zh: '微博' },
+};
+
+/** "TikTok, Douyin, … or Weibo" / "TikTok、抖音……或微博": every platform's name in the current message language. */
+export const platformNameList = (conjunction: 'and' | 'or'): string => {
+  const en = PLATFORMS.map((p) => PLATFORM_NAMES[p].en);
+  const zh = PLATFORMS.map((p) => PLATFORM_NAMES[p].zh);
+  return msg(`${en.slice(0, -1).join(', ')} ${conjunction} ${en.at(-1)}`, `${zh.slice(0, -1).join('、')}${conjunction === 'or' ? '或' : '和'}${zh.at(-1)}`);
 };
 
 const hostOf = (url: string): string | null => {

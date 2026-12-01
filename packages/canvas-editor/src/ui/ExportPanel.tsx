@@ -35,6 +35,39 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
   const [upgrade, setUpgrade] = useState<Format | number | null>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const anchor = document.getElementById('btn-export');
+    if (!panel || !anchor) return;
+    const place = () => {
+      const viewport = window.visualViewport;
+      const edge = 12;
+      const left = (viewport?.offsetLeft ?? 0) + edge;
+      const top = (viewport?.offsetTop ?? 0) + edge;
+      const width = Math.max(0, (viewport?.width ?? window.innerWidth) - edge * 2);
+      const height = Math.max(0, (viewport?.height ?? window.innerHeight) - edge * 2);
+      const bounds = anchor.getBoundingClientRect();
+      panel.style.width = `${Math.min(492, width)}px`;
+      panel.style.left = `${Math.max(left, Math.min(bounds.right - panel.offsetWidth, left + width - panel.offsetWidth))}px`;
+      const y = Math.max(top, Math.min(bounds.bottom + 6, top + height - Math.min(panel.scrollHeight + 2, height)));
+      panel.style.top = `${y}px`;
+      panel.style.maxHeight = `${Math.max(0, top + height - y)}px`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(panel);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    window.visualViewport?.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('scroll', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      window.visualViewport?.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('scroll', place);
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState({ completed: 0, total: 0, fraction: 0 });
   const pages = snap.pages.filter((page) => !excluded.includes(page.id));
@@ -172,7 +205,7 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
     </div>
   );
 
-  return (
+  return createPortal(
     <div id="pop-export" ref={panelRef} className="popover export-panel" role="dialog" aria-label={t('topbar.export')}>
       <fieldset disabled={busy}>
         <section className="export-section">
@@ -266,6 +299,6 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
         </div>,
         document.body,
       )}
-    </div>
+    </div>, document.body
   );
 }

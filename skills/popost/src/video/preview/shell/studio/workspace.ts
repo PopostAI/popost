@@ -2,7 +2,7 @@ import type { Store, Actions } from '../app';
 import type { EditActions } from '../edit/controller';
 import { h, icon, type IconName } from '../dom';
 import { copy, type CopyKey } from './copy';
-import { iconButton, title } from './ui';
+import { iconButton, title, notify } from './ui';
 import { checksPanel, elementsPanel, loadMetadata, mediaPanel, scriptPanel, shotPanel, versionsPanel, type Panel, type Sidebar } from './sidebar';
 import { createCodeEditor } from './code';
 import { mountCloud } from './cloud';
@@ -47,7 +47,12 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
  const brand = h('strong', { class: 'studio-brand', text: 'popost' });
  const project = h('span', { class: 'studio-project' }); const saved = h('span', { class: 'studio-save' });
  const toolbar = h('span', { class: 'studio-global-actions' });
- const compare = iconButton(copy(store, 'compare'), 'compare', () => { if (store.get().edit.playRender) edit.togglePlayRender(); store.set({ compare: !store.get().compare }); });
+ const compare = iconButton(copy(store, 'compare'), 'compare', () => {
+  if (!store.get().state?.reference) { notify(store, copy(store, 'noReference')); return; }
+  if (store.get().edit.playRender) edit.togglePlayRender();
+  store.set({ compare: !store.get().compare });
+ });
+ compare.id='studio-compare';
  const layout = iconButton(copy(store, 'layout'), 'layout', () => { const focused = document.body.classList.toggle('focus-preview'); layout.setAttribute('aria-pressed', String(focused)); }); layout.setAttribute('aria-pressed', 'false');
  const theme = iconButton(copy(store, 'theme'), 'theme', () => { const dark = document.documentElement.classList.toggle('dark'); theme.setAttribute('aria-pressed', String(dark)); localStorage.setItem('popost-studio-theme', dark ? 'dark' : 'light'); }); theme.setAttribute('aria-pressed', String(localStorage.getItem('popost-studio-theme') === 'dark'));
  const lang = iconButton(store.get().lang === 'zh' ? 'English' : '中文', 'language', () => { const next = store.get().lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('popost-studio-language', next); actions.setLang(next); location.reload(); }); lang.id = 'lang-toggle';
