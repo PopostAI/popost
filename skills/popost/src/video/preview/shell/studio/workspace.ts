@@ -20,7 +20,7 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
  const ctx: Sidebar = { store, actions, edit, meta: { hash: '', slots: [], versions: [], comments: [] }, refresh: () => undefined };
  const draw = (): void => {
   const frame=document.querySelector<HTMLIFrameElement>('#page');
-  const valid=new Map((store.get().state?.resolved?.segments??[]).map(s=>[s.id,sceneSlotFrames(frame,store,s.id)]));
+  const valid=new Map([...new Set(ctx.meta.slots.map(s=>s.segment))].map(id=>[id,sceneSlotFrames(frame,store,id)]));
   const slots=ctx.meta.slots.filter(s=>valid.get(s.segment)?.has(s.name));
   if(JSON.stringify(slots)!==JSON.stringify(store.get().slots))store.set({slots});
   rail.querySelectorAll<HTMLButtonElement>('button').forEach(b => { b.classList.toggle('active', b.dataset.panel === active); b.setAttribute('aria-pressed', String(b.dataset.panel === active)); });
@@ -85,6 +85,7 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
   if (v.pinned !== prev.pinned) content.querySelectorAll<HTMLElement>('[data-selection]').forEach(el => { const selected = el.dataset.selection === JSON.stringify(v.pinned); el.classList.toggle('selected', selected); if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', String(selected)); if (selected) el.scrollIntoView({block:'nearest'}); });
  });
  document.addEventListener('studio:page-ready',draw);
+ document.addEventListener('studio:scene-ready',draw);
  update(); draw();
  return { refresh, choose, content, panel: () => active };
 };

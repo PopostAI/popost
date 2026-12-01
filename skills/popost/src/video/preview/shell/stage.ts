@@ -8,7 +8,7 @@ import type { Measure } from '../../types';
 import type { Actions, Store, View } from './app';
 import { h, placeBox } from './dom';
 import { t } from './i18n';
-import { eventLabel, eventsAt, itemsAt, safeArea, timelineFps } from './model';
+import { eventLabel, eventsAt, itemsAt, safeArea, segmentAt, timelineFps } from './model';
 import { nativeFootage } from './footage';
 
 interface Viewer { root: HTMLElement; caption: HTMLElement; note: HTMLElement; box: HTMLElement; overlay: HTMLElement }
@@ -117,6 +117,7 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
   let token = 0;
   let applied = 0;
   let footage: ReturnType<typeof nativeFootage> | undefined;
+  let announced: string | undefined;
   const apply = (): void => {
     const target = page;
     if (!target) return;
@@ -133,12 +134,16 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
       if (error !== null && error !== store.get().pageError) store.set({ pageError: error });
       document.body.dataset.applied = String(n);
       iframe.dispatchEvent(new Event('frameapplied'));
+      const resolved=store.get().state?.resolved;
+      const segment=resolved?segmentAt(resolved,n)?.id:undefined;
+      if(error===null&&segment!==announced){announced=segment;document.dispatchEvent(new Event('studio:scene-ready'));}
     });
   };
   iframe.addEventListener('load', () => {
     const mine = ++token;
     const p = iframe.contentWindow?.__popostVideo;
     page = undefined;
+    announced = undefined;
     if (!p) {
       // No __popostVideo: /page sent the list of problems instead of the video.
       document.body.dataset.ready = 'error';

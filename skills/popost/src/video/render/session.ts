@@ -168,6 +168,8 @@ export interface SessionOptions {
   scale?: number;
   /** false: take a screenshot of every frame, also when the page says the picture did not change. */
   reuse?: boolean;
+  /** Interactive thumbnails prepare only their requested scene; exports still validate and prepare every scene. */
+  lazyScenes?: boolean;
 }
 
 /** projectDir: as the user typed it, against rt.cwd. The caller closes the session. */
@@ -203,7 +205,7 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
     const started = await browserStep('starting the video runtime', () => page.evaluate(() => window.__popostVideo !== undefined));
     if (!started) throw new Error('The video page did not start: ' + (errors.join(' | ') || 'no error was reported') + '.');
     // A scene that did not load is the project's problem, said at its segment; anything else is thrown as it is.
-    const failures = await browserStep('preparing the scenes, fonts and images', () => page.evaluate(async () => {
+    const failures = opts.lazyScenes ? [] : await browserStep('preparing the scenes, fonts and images', () => page.evaluate(async () => {
       try {
         await window.__popostVideo?.prepare();
         return [];
@@ -223,12 +225,13 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
     const counts = { taken: 0, reused: 0 };
     const capture = async (n: number, format: ImageFormat, quality: number): Promise<Buffer> => {
       // applyFrame, then settle: the screenshot waits until every video picture of frame n is decoded.
-      const changed = await browserStep('setting frame ' + n, () => page.evaluate(async (f) => {
+      const changed = await browserStep('setting frame ' + n, () => page.evaluate(async ({f,lazy}) => {
         const v = window.__popostVideo;
+        if(lazy)await v?.preparePreview?.(f);
         v?.applyFrame(f);
         await v?.settle();
         return v?.changed() ?? true;
-      }, n));
+      }, {f:n,lazy:opts.lazyScenes===true}));
       const key = format + ':' + quality;
       if (reuse && !changed && kept?.key === key) {
         counts.reused++;

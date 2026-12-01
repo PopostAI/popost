@@ -28,12 +28,19 @@ export const visibleSlots = (iframe: HTMLIFrameElement, store: Store, frame = st
  }
  return out;
 };
-const slotCache = new WeakMap<HTMLIFrameElement,{key:string;frames:Map<string,number>}>();
+interface SlotCache { generation: number; page: Document; segments: Map<string,{ scene: Document; frames: Map<string,number> }> }
+const slotCache = new WeakMap<HTMLIFrameElement,SlotCache>();
 /** Ignore dormant markup: shared scene files can contain phases that never run in this shot. */
 export const sceneSlotFrames = (iframe: HTMLIFrameElement | null, store: Store, id: string): Map<string,number> | undefined => {
  const v=store.get(), segment=v.state?.resolved?.segments.find(x=>x.id===id),page=iframe?.contentWindow?.__popostVideo;
  if(!iframe||!segment||!page||document.body.dataset.ready!=='1'||new URL(iframe.src).searchParams.get('g')!==String(v.state?.generation))return undefined;
- const key=String(v.state?.generation)+':'+id, cached=slotCache.get(iframe);if(cached?.key===key)return cached.frames;
+ if(segment.base.kind!=='scene')return undefined;
+ const doc=iframe.contentDocument, scene=doc?.querySelector<HTMLIFrameElement>('[data-segment="'+CSS.escape(id)+'"] > iframe')?.contentDocument;
+ // A lazy scene's initial about:blank document must never become a cached empty result.
+ if(!doc||!scene||scene.URL==='about:blank'||scene.readyState!=='complete')return undefined;
+ let cached=slotCache.get(iframe);
+ if(!cached||cached.generation!==v.state!.generation||cached.page!==doc){cached={generation:v.state!.generation,page:doc,segments:new Map()};slotCache.set(iframe,cached);}
+ const known=cached.segments.get(id);if(known?.scene===scene)return known.frames;
  const frames=new Map<string,number>();
  try{
   for(let i=0;i<=32;i++){
@@ -41,7 +48,7 @@ export const sceneSlotFrames = (iframe: HTMLIFrameElement | null, store: Store, 
    page.applyFrame(frame);for(const slot of visibleSlots(iframe,store,frame))if(!frames.has(slot.selection.name))frames.set(slot.selection.name,frame);
   }
  }finally{page.applyFrame(v.frame);}
- slotCache.set(iframe,{key,frames});return frames;
+ cached.segments.set(id,{scene,frames});return frames;
 };
 export const slotFrame = (iframe: HTMLIFrameElement | null, store: Store, selection: Extract<Selection,{kind:'slot'}>): number | undefined => {
  if(iframe&&visibleSlots(iframe,store).some(x=>x.selection.id===selection.id&&x.selection.name===selection.name))return store.get().frame;
