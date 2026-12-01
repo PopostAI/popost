@@ -23,6 +23,7 @@ import { CHANNELS, area, clamp, grow, inside, labMedian, labOf, median, medianRg
 import { coreOf, farEnd, weightOf } from './core';
 import { highlightOf } from './highlight';
 import { candidatesOf, lettersOf, pictureAround, SURE, type Letters } from './letters';
+import { pickExpression } from '../media/selection';
 import { measureReveal } from './reveal';
 import { shadowOf } from './shadow';
 import type { CaptionHighlight, CaptionLook, TextCue, TextTrack } from './types';
@@ -251,9 +252,10 @@ export const captionFrames = async (rt: Runtime, video: string, track: TextTrack
   const top = Math.max(0, Math.floor(Math.min(...picked.map((p) => p.cue.box[1])) * H - 2.5 * size));
   const bottom = Math.min(H, Math.ceil(Math.max(...picked.map((p) => p.cue.box[1] + p.cue.box[3])) * H + 2.5 * size));
   const h = bottom - top;
-  const frames = [...new Set(picked.map((p) => p.frame))];
+  // In frame order: ffmpeg gives the selected frames in that order, and they are read back by position.
+  const frames = [...new Set(picked.map((p) => p.frame))].sort((a, b) => a - b);
   const colour = await readColour(rt, video, info);
-  const select = "select='" + frames.map((n) => 'eq(n,' + n + ')').join('+') + "'";
+  const select = "select='" + pickExpression(frames) + "'";
   const r = await runFfmpegOk(rt, ['-loglevel', 'error', '-i', video, '-map', '0:v:0', '-vf', select + ',scale=' + W + ':' + H + ':in_color_matrix=' + colour.matrix + ':in_range=' + colour.range + ':flags=accurate_rnd,format=rgb24,crop=' + W + ':' + h + ':0:' + top, '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']);
   const bytes = W * h * 3;
   const decoded = new Map(frames.map((n, k) => [n, r.stdout.subarray(k * bytes, (k + 1) * bytes)] as const));
