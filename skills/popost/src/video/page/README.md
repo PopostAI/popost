@@ -145,6 +145,16 @@ What this costs:
 - The scale and the box take no room: a scale near 1.3 or a large padding can overlap the neighbours (the spoken word is
   drawn over them, its box under them), and `checkLayout` does not count them.
 
+## Scene times: the voice in a scene
+
+A scene's frame is loaded from its file with the times of what is said during its segment in the address
+(`scenes/x.html#popost-times=<JSON>`, `times.ts`): the voice's lines that start in the segment (the caption lines of a
+video without a voice) and the speaker's words, in seconds of the scene's clock, a line that starts up to 0.2 s before
+the cut counted as the shot's. A scene reads them while its script runs (`assets/video/times.js`, `popostTimes`), so
+a timeline built at load can place tweens on them. The address is part of the stage's markup, so a render's chunk key
+changes when the times do; reports (`scenes()`, load failures) name the file without them. A segment in which nothing
+is said has a plain address.
+
 ## Adding a motion preset, a loop or a transition
 
 1. Add the name to `MOTION_PRESETS` or `TRANSITION_KINDS` in `src/types.ts` (a contract change: both halves).

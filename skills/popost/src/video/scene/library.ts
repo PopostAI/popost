@@ -59,6 +59,13 @@ export const LIBRARIES: Readonly<Record<string, SceneLibrary>> = {
     use: "var M = popostMotion; M.bounce('#ball', { at: 0.2, for: 1.6, from: [640, 120], floor: 560, bounces: 3, trail: 4, shadow: true }); M.slam('#title', { at: 1.9 });  // times in seconds of the shot; every effect is a function of the time and adds its sound cues to window.__popostScene.cues (references/video-motion.md)",
     licence: 'Part of the popost Skill (CLIPCAT AI LTD), under the Skill\'s licence.',
   },
+  times: {
+    from: { skillFile: 'assets/video/times.js' },
+    file: 'lib/popost-times.js',
+    tag: '<script src="../lib/popost-times.js"></script>',
+    use: "var T = popostTimes; tl.from('.row-2', { opacity: 0, y: 24, duration: 0.4 }, T.line(2, 1.2) - 0.1);  // seconds where the shot's 2nd spoken line starts (1.2 without a voice); T.word('price', 2) where a word is said (references/video-scenes.md, \"On the voice\")",
+    licence: 'Part of the popost Skill (CLIPCAT AI LTD), under the Skill\'s licence.',
+  },
   three: {
     from: { package: 'three', source: 'build/three.min.js' },
     file: 'lib/three.min.js',
