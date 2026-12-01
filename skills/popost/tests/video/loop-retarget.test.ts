@@ -158,7 +158,9 @@ describe('retarget', () => {
   });
 
   it('makes a reference at 50 or 60 frames a second at half its rate, and keeps where things are in time', () => {
-    expect([24, 25, 29.97, 30, 50, 58.65, 59.94, 60].map(projectFps)).toEqual([24, 25, 30, 30, 25, 29, 30, 30]);
+    expect([24, 25, 29.97, 30, 50, 58.65, 59.94, 60].map(projectFps)).toEqual([24, 25, 30, 30, 25, 30, 30, 30]);
+    // A variable-rate source measured at 56 a second, a 23.976 film, an odd 12 and 15: standard rates where near.
+    expect([56, 55.64, 23.976, 12, 15, 20].map(projectFps)).toEqual([30, 30, 24, 12, 15, 20]);
     const double = (n: number): number => n * 2;
     const fast: Measure = {
       ...measure, source: { ...measure.source, fps: 60, frames: 600 },
