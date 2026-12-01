@@ -2,7 +2,7 @@
 name: popost
 metadata:
   version: "4.6.7"
-description: Reproduce reference videos with new content; create, reproduce and edit social image posts; save supported social links to My Inspirations. Use for video remakes, single-image posts, carousels, editable canvas/Studio projects and inspiration saving from TikTok, Instagram, X, Xiaohongshu, Douyin or YouTube links, local media and written briefs. Retrieve only the source content supported by the selected link service.
+description: Reproduce reference videos with new content; create, reproduce and edit social image posts; save supported social links to My Inspirations. Use for video remakes, single-image posts, carousels, editable canvas/Studio projects and inspiration saving from TikTok, Instagram, X, Xiaohongshu, Douyin, YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat or Weibo links, local media and written briefs. Retrieve only the source content supported by the selected link service.
 ---
 
 # popost
@@ -41,7 +41,7 @@ Prepare only what the next operation needs: an inspiration save needs no rendere
 - **Edit an image post.** Read [editor-contract.md](references/editor-contract.md); use [image-workflow.md](references/image-workflow.md) for project commands and review. Preserve design outside the change and reuse accepted images.
 - **Use a named scene Skill.** Read its instructions/resources and [scene-templates.md](references/scene-templates.md). It supplies content/design direction; Popost owns execution and delivery for the selected image/video operation.
 
-For a production reference link, read [post-bundle.md](references/post-bundle.md), quote the selected service, and parse only under fee authorization. Reuse a successful parse: it already saves the inspiration. Retrieve only the actual available content; a YouTube parse currently gives cover/title/description, not video bytes. Obtain a readable video before analyzing its shots or motion. Missing source content is a concrete input/service gap; thumbnails do not stand in for an unseen video. Local videos, images, screenshots and supplied text need no link parsing.
+For a production reference link, read [post-bundle.md](references/post-bundle.md), quote the selected service, and parse only under fee authorization. Reuse a successful parse: it already saves the inspiration. Retrieve only the actual available content; a YouTube or Bilibili parse currently gives cover/title/description, not video bytes. Obtain a readable video before analyzing its shots or motion. Missing source content is a concrete input/service gap; thumbnails do not stand in for an unseen video. Local videos, images, screenshots and supplied text need no link parsing.
 
 ## Services and spending
 
