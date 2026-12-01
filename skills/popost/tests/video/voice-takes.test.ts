@@ -127,9 +127,29 @@ describe.skipIf(!ffmpeg)('a narration spoken in takes (ffmpeg)', () => {
     expect(words.tokens.filter((t) => t.text === '丙' || t.text === '戊').map((t) => t.start)).toEqual([60, 150]);
   });
 
-  it('with --fit-tempo speeds up a take that runs past the reference\'s beats, as a whole', async () => {
-    const { r } = await run('fit', { each: 1.5, fitTempo: 1.12 });
-    expect(r.notes.find((n) => n.startsWith('fit-tempo'))).toMatch(/^fit-tempo 1\.12: the take of captions\[0\.\.2\] ran 9\.6 s for 7\.0 s of the reference's beats: sped up 1\.12 as a whole/);
-    expect(r.lines[0]?.frames).toBe(Math.round((3 / 1.12) * 30));
+  it('keeps the reference\'s length: a narration a little too long is sped up as a whole, just enough', async () => {
+    const { r, said } = await run('fit', { each: 1 });
+    expect(said).toEqual(['甲乙，丙丁，戊己', '庚辛']);
+    const note = r.notes.find((n) => n.startsWith('The narration gave')) ?? '';
+    expect(note).toMatch(/^The narration gave 10\.9 s against the reference's 10\.0 s: every take sped up 1\.1\d\d? \(pitch kept\), so the video is (9\.\d|10\.0) s\.$/);
+    const total = r.result.timing?.total ?? 0;
+    expect(total).toBeLessThanOrEqual(300);
+    expect(total).toBeGreaterThanOrEqual(294);
+    // The words move with the voice: the second line still starts where its beat does.
+    const words = JSON.parse(await readFile(path.join(rt.dir, 'fit', 'assets', 'voice.words.json'), 'utf8')) as { tokens: { text: string; start: number }[] };
+    expect(words.tokens.find((t) => t.text === '丙')?.start).toBe(r.result.timing?.starts[1]);
+  });
+
+  it('speeds up at most 1.25 times (or as --fit-tempo allows), says how much is still over, and never with --fit-tempo 1', async () => {
+    const long = await run('long', { each: 1.5 });
+    expect(long.r.notes.find((n) => n.startsWith('The narration gave'))).toMatch(/every take sped up 1\.25 \(pitch kept\), so the video is [\d.]+ s\. That is the most \(1\.25\); it is still [\d.]+ s longer: shorten the lines by about \d+% of their words/);
+    expect(long.r.lines[0]?.frames).toBe(Math.round((3 / 1.25) * 30));
+    const more = await run('more', { each: 1.5, fitTempo: 1.5 });
+    expect(more.r.notes.find((n) => n.startsWith('The narration gave'))).toContain('sped up 1.5');
+    const never = await run('never', { each: 1, fitTempo: 1 });
+    expect(never.r.notes.some((n) => n.startsWith('The narration gave'))).toBe(false);
+    expect(never.r.result.timing?.total).toBeGreaterThan(300);
+    const short = await run('short');
+    expect(short.r.notes.find((n) => n.startsWith('The narration gives'))).toMatch(/: the video is that much shorter \(the picture follows the voice\)\.$/);
   });
 });

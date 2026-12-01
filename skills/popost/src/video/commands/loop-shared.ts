@@ -12,7 +12,7 @@ import { VideoCommandError, type Body } from './shared';
 /** --fit-tempo of the spoken commands: retarget --speak, plan, template fill --speak and template check. */
 export const FIT_TEMPO: OptionSpec = {
   flag: '--fit-tempo', kind: 'number', metavar: 'MAX',
-  help: 'with a voice: a line that would run over its beat is sped up, pitch kept, by at most this much (1.12 is hardly heard); what is still over re-flows',
+  help: 'with a voice: the most it is sped up, pitch kept. A narration in takes (popost.ai) is sped up as a whole, at most max(MAX, 1.25), when the video it gives is longer than the reference (1: never); a line said on its own is sped up when it would run over its beat (1.12 is hardly heard). What is still over re-flows',
 };
 
 /** The cap --fit-tempo gives, or undefined when it is not given or is 1; a cap out of range is refused. */

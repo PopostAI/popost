@@ -9,6 +9,7 @@
 import type { SceneCue, SceneFact, SceneSpill, Side } from './contract';
 import type { StageNodes } from './dom';
 import { sceneTexts } from './texts';
+import { sceneFileOf } from './times';
 
 /** A CSS pixel: layout rounds to fractions of one, and a glyph touching the edge is drawn whole. */
 const SLACK = 1;
@@ -140,7 +141,7 @@ export const sceneFacts = (nodes: StageNodes, segment?: number): SceneFact[] =>
     const root = doc.documentElement;
     return [{
       segment: s.scene.segment,
-      src: s.scene.frame.getAttribute('src') ?? '',
+      src: sceneFileOf(s.scene.frame.getAttribute('src') ?? ''),
       width: Math.max(root.scrollWidth, doc.body?.scrollWidth ?? 0),
       height: Math.max(root.scrollHeight, doc.body?.scrollHeight ?? 0),
       ...spills(doc),

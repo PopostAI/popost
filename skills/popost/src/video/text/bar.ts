@@ -14,6 +14,7 @@ import type { Runtime } from '../../runtime';
 import { deltaE, toLab } from '../measure/colour';
 import { probe, runFfmpegOk } from '../media/ffmpeg';
 import { readColour } from '../media/decode';
+import { pickExpression } from '../media/selection';
 import { changedShare, smallOf, type Small } from './change';
 import type { Lab } from './frame';
 import type { TextCue, TextTrack } from './types';
@@ -187,10 +188,13 @@ type Info = Awaited<ReturnType<typeof probe>>;
 const grab = async (rt: Runtime, video: string, info: Info, frames: number[]): Promise<{ rgb: Uint8Array[]; w: number; h: number }> => {
   const w = Math.min(640, Math.round(info.width / 2) * 2), h = Math.round((info.height * w) / info.width / 2) * 2;
   const colour = await readColour(rt, video, info);
-  const select = "select='" + frames.map((n) => 'eq(n,' + n + ')').join('+') + "'";
+  // ffmpeg gives each selected frame once, in frame order: read them back by position, then in the order asked.
+  const order = [...new Set(frames)].sort((a, b) => a - b);
+  const select = "select='" + pickExpression(order) + "'";
   const r = await runFfmpegOk(rt, ['-loglevel', 'error', '-i', video, '-map', '0:v:0', '-vf', select + ',scale=' + w + ':' + h + ':in_color_matrix=' + colour.matrix + ':in_range=' + colour.range + ',format=rgb24', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']);
   const bytes = w * h * 3;
-  return { rgb: frames.map((_f, k) => r.stdout.subarray(k * bytes, (k + 1) * bytes)).filter((b) => b.length === bytes), w, h };
+  const at = new Map(order.map((n, k) => [n, r.stdout.subarray(k * bytes, (k + 1) * bytes)] as const));
+  return { rgb: frames.map((f) => at.get(f) ?? new Uint8Array()).filter((b) => b.length === bytes), w, h };
 };
 
 /**

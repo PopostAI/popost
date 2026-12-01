@@ -12,6 +12,7 @@ import type { Runtime } from '../../runtime';
 import { clipMusicExceptions, effectRecorded, readMusicPlan, recordedMusicSeconds, SOUND_FIX, soundSource } from '../music/provenance';
 import { breaksSaid, type MusicBreak } from '../sound/breaks';
 import { overlapOf } from '../timeline/mix';
+import { materialSrc, type FootageTable } from '../timeline/resolve';
 import type { Problem, Project, Resolved } from '../types';
 import { audioSeconds } from '../voice/index';
 import { error, warning } from './check-common';
@@ -112,6 +113,62 @@ export const speakingCuts = (r: Resolved): Problem[] => {
     const hit = dialogue.flatMap((d) => d.spans.map((span) => overlap(span, during))).find((x) => x !== undefined);
     return hit ? [error('segments.' + s.id + '.in', 'The ' + t.kind + ' into "' + s.id + '" (' + seconds(during[0], r.canvas.fps) + ' to ' + seconds(during[1], r.canvas.fps) + ') lies over words a person says on camera.', 'Join speaking clips by a hard cut ("transition": "cut"), or cut where nobody speaks. The sound of a line may run on under the next picture instead: an audio track with "bed": true over that span (video-sound.md, "Sound that runs past its picture").')] : [];
   });
+};
+
+interface SpeechUse {
+  id: string;
+  start: number;
+  end: number;
+  sourceStart: number;
+  sourceEnd: number;
+}
+
+/** Check what the mix actually plays, including native audio that runs under another picture as a bed. */
+export const nativeSpeechSplices = (r: Resolved, project: Project, footage: FootageTable): Problem[] => {
+  const dialogue = new Set(r.speech?.dialogue.map((d) => d.id));
+  const fps = r.canvas.fps;
+  const bySource = new Map<string, SpeechUse[]>();
+  for (const a of r.audio) {
+    if (!dialogue.has(a.id)) continue;
+    const sourceStart = a.from ? a.from.frame / a.from.fps : 0;
+    const end = Math.min(a.end ?? r.frames, r.frames);
+    const use = { id: a.id, start: a.start, end, sourceStart, sourceEnd: sourceStart + (end - a.start) / fps * (a.speed ?? 1) };
+    const uses = bySource.get(a.src);
+    if (uses) uses.push(use);
+    else bySource.set(a.src, [use]);
+  }
+  const observations = new Map(project.materials.flatMap((m) => {
+    const f = footage[m.id];
+    return m.kind === 'video' && m.file && f && !('error' in f) && f.speechObserved && f.speech?.length
+      ? [[materialSrc(m), { fps: f.fps, spans: f.speech }] as const]
+      : [];
+  }));
+  return [...bySource].flatMap(([src, uses]) => {
+    const observed = observations.get(src);
+    return observed ? uses.flatMap((use) => speechSpliceProblems(r, src, use, uses, observed)) : [];
+  });
+};
+
+const speechSpliceProblems = (r: Resolved, src: string, use: SpeechUse, uses: SpeechUse[],
+  observed: { fps: number; spans: readonly [number, number][] }): Problem[] => {
+  // A visual split can round its source offset to the nearest frame without changing the recording.
+  const tolerance = 1 / observed.fps + 1e-6;
+  const id = use.id.replace(/\.audio$/, '');
+  const at = (r.segments.some((s) => s.id === id) ? 'segments.' : 'tracks.') + id;
+  const problem = (edge: 'starts' | 'ends', frame: number, source: number, span: [number, number]): Problem =>
+    warning(at, 'Native audio ' + edge + ' inside observed speech at ' + seconds(frame, r.canvas.fps) +
+      ' ("' + src + '", ' + source.toFixed(2) + ' s in the source, within ' + span[0].toFixed(2) +
+      '–' + span[1].toFixed(2) + ' s).',
+    'Move the audio cut into a pause, keep this take audible across the picture cut, or fit the spoken take to the window and retime its captions.');
+  const within = (time: number) => observed.spans.find(([s, e]) => time > s + 1e-6 && time < e - 1e-6);
+  const before = uses.some((u) => u.end === use.start && Math.abs(u.sourceEnd - use.sourceStart) <= tolerance);
+  const after = uses.some((u) => u.start === use.end && Math.abs(u.sourceStart - use.sourceEnd) <= tolerance);
+  const start = before ? undefined : within(use.sourceStart);
+  const end = after ? undefined : within(use.sourceEnd);
+  return [
+    ...(start ? [problem('starts', use.start, use.sourceStart, start)] : []),
+    ...(end ? [problem('ends', use.end, use.sourceEnd, end)] : []),
+  ];
 };
 
 /** Every audio track of a project made from a reference names a sound with a record; dir: the project directory. */

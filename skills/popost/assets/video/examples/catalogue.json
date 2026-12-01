@@ -15450,6 +15450,65 @@
    ]
   },
   {
+   "name": "list-cards",
+   "file": "assets/video/examples/list-cards.html",
+   "class": "card",
+   "about": "A title and a list of cards (numbered points, steps, tools, reasons) that come on one by one as the narration says them: at the spoken lines of the shot or when each label is said, the newest card marked until the next. Without a voice they come on at even steps.",
+   "seconds": 4,
+   "libraries": [],
+   "params": [
+    "title",
+    "items",
+    "columns",
+    "numbered",
+    "highlight",
+    "follow",
+    "firstLine",
+    "lead",
+    "stagger",
+    "delay",
+    "ground",
+    "card",
+    "ink",
+    "accent"
+   ],
+   "cues": [
+    {
+     "at": 0.7,
+     "cue": "pop",
+     "gain": 0.45
+    },
+    {
+     "at": 1.5,
+     "cue": "pop",
+     "gain": 0.45
+    },
+    {
+     "at": 2.3,
+     "cue": "pop",
+     "gain": 0.45
+    },
+    {
+     "at": 3.1,
+     "cue": "pop",
+     "gain": 0.45
+    }
+   ],
+   "tags": [
+    "list",
+    "checklist",
+    "steps",
+    "ranking",
+    "points",
+    "tools",
+    "cards",
+    "voice",
+    "narration",
+    "explainer",
+    "content"
+   ]
+  },
+  {
    "name": "motion-blur-streak",
    "file": "assets/video/examples/motion-blur-streak.html",
    "class": "motion",
@@ -15509,6 +15568,61 @@
     "ease"
    ],
    "cues": []
+  },
+  {
+   "name": "page-flip",
+   "file": "assets/video/examples/page-flip.html",
+   "class": "card",
+   "about": "Pages that turn as the narration goes on: a stack of pictures or drawn pages (screenshots, slides, a catalogue, before and after) whose top page turns away like a book page, slides off the stack or is pushed aside at each spoken line of the shot, or when its label is said. Without a voice the pages turn at even steps.",
+   "seconds": 4,
+   "libraries": [],
+   "params": [
+    "pages",
+    "labels",
+    "style",
+    "fit",
+    "width",
+    "height",
+    "y",
+    "radius",
+    "turn",
+    "follow",
+    "firstLine",
+    "lead",
+    "stagger",
+    "delay",
+    "ground",
+    "paper",
+    "ink",
+    "accent",
+    "shadow"
+   ],
+   "cues": [
+    {
+     "at": 1.3,
+     "cue": "whoosh",
+     "gain": 0.4
+    },
+    {
+     "at": 2.5,
+     "cue": "whoosh",
+     "gain": 0.4
+    }
+   ],
+   "tags": [
+    "page",
+    "pages",
+    "flip",
+    "turn",
+    "book",
+    "slides",
+    "gallery",
+    "screenshots",
+    "stack",
+    "voice",
+    "narration",
+    "content"
+   ]
   },
   {
    "name": "parallax-layers",

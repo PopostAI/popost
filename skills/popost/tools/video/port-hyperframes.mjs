@@ -564,7 +564,7 @@ const readPage = async (browser, file) => {
 // The catalogue and its page.
 // ---------------------------------------------------------------------------------------------------------------------
 const CLASS_TITLES = {
-  text: 'Text and kinetic type', caption: 'Captions and lower thirds', transition: 'Transitions', particles: 'Particles and VFX', '3d': '3D', background: 'Backgrounds and light',
+  card: 'Content on the voice', text: 'Text and kinetic type', caption: 'Captions and lower thirds', transition: 'Transitions', particles: 'Particles and VFX', '3d': '3D', background: 'Backgrounds and light',
   chart: 'Charts, numbers and maps', ui: 'UI mock-ups', logo: 'Logos, intros and closings', overlay: 'Overlays and annotations', audio: 'Audio-reactive', camera: 'Camera moves', shape: 'Shapes, paths and morphs',
   cursor: 'Cursors and touches', motion: 'Motion primitives',
 };

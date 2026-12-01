@@ -25,6 +25,7 @@
  */
 import type { Runtime } from '../../runtime';
 import { readColour } from '../media/decode';
+import { pickExpression } from '../media/selection';
 import { probe, runFfmpegOk } from '../media/ffmpeg';
 import type { Problem, Resolved, ResolvedItem } from '../types';
 
@@ -227,7 +228,7 @@ export const measureContrast = async (rt: Runtime, video: string, resolved: Reso
   if (h <= 0) return [];
   const frames = [...new Set(plans.map((p) => p.frame))].sort((a, b) => a - b);
   const colour = await readColour(rt, video, info);
-  const select = "select='" + frames.map((n) => 'eq(n,' + n + ')').join('+') + "'";
+  const select = "select='" + pickExpression(frames) + "'";
   const out = await runFfmpegOk(rt, ['-loglevel', 'error', '-i', video, '-map', '0:v:0', '-vf', select + ',scale=' + W + ':' + H + ':in_color_matrix=' + colour.matrix + ':in_range=' + colour.range + ':flags=accurate_rnd,format=rgb24,crop=' + W + ':' + h + ':0:' + top, '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']);
   const bytes = W * h * 3;
   const at = new Map(frames.map((n, k) => [n, out.stdout.subarray(k * bytes, (k + 1) * bytes)] as const));
