@@ -37,8 +37,8 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
   switch (code) {
     case 'UNAUTHORIZED':
       return msg(
-        `The account connection is no longer valid. Run popost auth login to reconnect; connections are managed at ${DEFAULT_KEY_PAGE}. Developers who use ${keyEnv}: update the key in the host, or run popost auth set --prompt in your own terminal`,
-        `账户连接已失效。请运行 popost auth login 重新连接，可在 ${DEFAULT_KEY_PAGE} 管理连接。使用 ${keyEnv} 的开发者请更新宿主密钥或在自己的终端运行 popost auth set --prompt`,
+        `The account connection is no longer valid. Run popost auth login --no-wait --no-open to reconnect; connections are managed at ${DEFAULT_KEY_PAGE}. If you choose API Key connection, create a Key and copy the one-time command from API Key step 2 into the Agent chat (5-minute expiry, one use; no long-lived Key in chat). Script environments may also configure ${keyEnv}.`,
+        `账户连接已失效。请运行 popost auth login --no-wait --no-open 重新连接，可在 ${DEFAULT_KEY_PAGE} 管理连接。如选择 API Key 连接，请创建 Key 后复制 API Key 第 2 步的一次性指令到 Agent 聊天框（5 分钟有效、仅一次，长期 Key 不出现在聊天中）。脚本环境也可配置 ${keyEnv}。`,
       );
     case 'FORBIDDEN':
       return msg('popost.ai refused access: this account is not allowed to do that', 'popost.ai 拒绝访问：当前账户无权执行该操作');

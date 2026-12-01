@@ -179,7 +179,7 @@ describe('present with the local editor service', () => {
       reusedService: false,
       requiresHostAction: true,
       opened: false,
-      version: '4.1.2',
+      version: '4.1.3',
     });
     expect(printed.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/editor\.html$/);
     expect(printed.open).toEqual({ kind: 'web-url', url: printed.url, preferredPlacement: 'side-panel' });
@@ -191,7 +191,7 @@ describe('present with the local editor service', () => {
     expect(spawns[0]!.slice(1, 5)).toEqual(['serve', '--dir', '/work/P', '--port']);
     expect(JSON.parse(await rt.fs.readText('/work/P/editor-handoff.json'))).toEqual(printed);
     const state = JSON.parse(await rt.fs.readText('/work/P/.popost-editor/service.json')) as Record<string, unknown>;
-    expect(state).toMatchObject({ pid: 4242, version: '4.1.2', url: printed.url.replace('/editor.html', '') });
+    expect(state).toMatchObject({ pid: 4242, version: '4.1.3', url: printed.url.replace('/editor.html', '') });
     const info = await (await fetch(`${state.url}/api/editor-info`)).json();
     expect(info).toMatchObject({ ok: true, projectIdentity: printed.projectIdentity });
   });
@@ -212,7 +212,7 @@ describe('present with the local editor service', () => {
     await runCli(rt, ['present', '--dir', 'P']);
     const state = '/work/P/.popost-editor/service.json';
     for (const url of ['http://127.0.0.1:1', 'http://evil.test', 'http://127.0.0.1:9/x?y=1', 'file:///etc']) {
-      await rt.fs.writeFile(state, JSON.stringify({ url, pid: 1, version: '4.1.2' }));
+      await rt.fs.writeFile(state, JSON.stringify({ url, pid: 1, version: '4.1.3' }));
       await runCli(rt, ['present', '--dir', 'P']);
       expect(rt.json().reusedService, url).toBe(false);
     }

@@ -26,6 +26,7 @@ import { studioMetadata } from './studio-data';
 import { studioAction } from './studio-actions';
 import { cloudDone } from '../../editor/routes-cloud';
 import { createVideoCloud } from './cloud';
+import { prepareReference, savedReference } from './reference';
 import { createThumbnails } from './thumbnails';
 
 export interface PreviewOptions extends SourceOptions {
@@ -245,7 +246,8 @@ export const startPreview = async (rt: Runtime, opts: PreviewOptions): Promise<P
   const host = opts.host ?? '127.0.0.1';
   if (opts.edit && !LOOPBACK.has(host))
     throw new PreviewInputError('preview: edit mode is offered on the loopback address only (127.0.0.1); "' + host + '" would let other machines change the project. Leave out --host, or leave out --edit.');
-  const sources: SourceOptions = { ...opts, projectDir, ...(opts.reference ? { reference: rt.path.resolve(rt.cwd, opts.reference) } : {}) };
+  const reference = opts.edit ? await prepareReference(rt, projectDir, opts.reference) : opts.reference ? rt.path.resolve(rt.cwd, opts.reference) : await savedReference(rt, projectDir);
+  const sources: SourceOptions = { ...opts, projectDir, ...(reference ? { reference } : {}) };
   const loader = createLoader(rt, sources);
   await loader.load();
   const hub = createEventHub();

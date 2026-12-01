@@ -23,7 +23,8 @@ const description = (): string =>
   msg(
     `Connect your Agent to your Popost account in the browser. For scripts you can also store a manual API key:
 
-  popost auth login           connect this Agent in your browser with a one-time device code
+  popost auth login --no-wait connect this Agent in your browser with a one-time device code
+  popost auth set --connect CODE  connect using the one-time command from API Key step 2
   popost auth set --prompt    paste the key privately in your own terminal (hidden input)
   popost auth set --stdin     read the key from standard input (keeps it off the command line and out of shell history)
   popost auth set --key KEY   the same with the key as an argument
@@ -33,7 +34,8 @@ const description = (): string =>
 The key is stored in <home>/.popost/credentials.json (directory: POPOST_HOME), readable by the current user only. Environment variables POPOST_API_KEY and POPOST_BASE_URL take precedence over the file. --base-url selects the full API URL for the intended environment (https; plain http only for localhost).`,
     `在浏览器里把你的 Agent 连接到 Popost 账号。脚本场景也可以手动保存一个 API Key：
 
-  popost auth login           用一次性设备码在浏览器里连接这个 Agent
+  popost auth login --no-wait 用一次性设备码在浏览器里连接这个 Agent
+  popost auth set --connect CODE  使用 API Key 第 2 步复制的一次性连接指令
   popost auth set --prompt    在你自己的终端里私密粘贴 Key（输入不回显）
   popost auth set --stdin     从标准输入读取 Key（不出现在命令行和 shell 历史里）
   popost auth set --key KEY   同上，Key 作为参数传入
@@ -54,6 +56,7 @@ const spec = (): CommandSpec => ({
     },
   ],
   options: [
+    { flag: '--no-wait', kind: 'flag', help: msg('login: check once and save the request for the next invocation', 'login：只检查一次，保存请求以便下次续接') },
     { flag: '--no-open', kind: 'flag', help: msg('login: print the verification link without opening a browser', 'login：只打印验证链接，不打开浏览器') },
     { flag: '--connect', help: msg('set: redeem a single-use connection code copied from the API Keys page', 'set：兑换从 API Keys 页面复制的一次性连接码') },
     { flag: '--key', help: msg('set: the API key', 'set：API Key') },
@@ -168,8 +171,8 @@ const text = {
     ),
   noKey: () =>
     msg(
-      'No key is configured. Run popost auth login. Show the user its verification link and device code, keep the login running, and wait for browser approval. Verify with popost account; local auth status does not validate access.',
-      '还没有配置 Key。请运行 popost auth login，把它给出的验证链接和设备码展示给用户，保持登录命令运行，等待用户在浏览器里批准。之后用 popost account 验证；本地的 auth status 不会校验访问权限。',
+      'No key is configured. Run popost auth login --no-wait --no-open. Show the verification link and device code; after browser approval, rerun the same command to resume the saved request. Verify with popost account; local auth status does not validate access.',
+      '还没有配置 Key。请运行 popost auth login --no-wait --no-open，展示验证链接和设备码；浏览器批准后，再运行同一命令续接已保存的请求。之后用 popost account 验证；本地的 auth status 不会校验访问权限。',
     ),
   disconnected: () =>
     msg('Local connection removed. Manage other connections on your account page.', '已移除本机连接。其他连接请在账号页面管理。'),
@@ -199,6 +202,7 @@ const set = async (rt: Runtime, args: ParsedArgs): Promise<number> => {
   const envKey = envValue(rt, DEFAULT_KEY_ENV);
   await writeStoredCredentials(rt, file, { apiKey: checked.key, baseUrl: baseUrl || undefined });
   const device = deviceLocation(rt);
+  if (device) await rt.fs.rm(device + '.pending');
   if (device) await rt.fs.rm(device);
   const shadowed = envKey !== '' && envKey !== previous && envKey !== checked.key;
   printJson(
@@ -249,6 +253,7 @@ const status = async (rt: Runtime): Promise<number> => {
 
 const clear = async (rt: Runtime): Promise<number> => {
   const device = deviceLocation(rt);
+  if (device) await rt.fs.rm(device + '.pending');
   if (device && await rt.fs.stat(device)) {
     await rt.fs.rm(device);
     printJson(rt, { ok: true, action: 'clear', removed: true, next: text.disconnected() }, true);
@@ -278,7 +283,7 @@ export const main: CommandMain = (argv, rt) =>
   withArgs(argv, spec(), rt, async (args) => {
     try {
       const action = args.req('action');
-      if (action === 'login') return await login(rt, args.string('base-url'), args.flag('no-open'));
+      if (action === 'login') return await login(rt, args.string('base-url'), args.flag('no-open'), args.flag('no-wait'));
       return action === 'set' ? await set(rt, args) : action === 'status' ? await status(rt) : await clear(rt);
     } catch (error) {
       if (!(error instanceof UsageError)) throw error;

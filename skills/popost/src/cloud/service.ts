@@ -117,6 +117,10 @@ export class CloudService {
   private ticket: Ticket | undefined;
   private tail: Promise<unknown> = Promise.resolve();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private lastMode?: CloudMode;
+  private get runtime(): Runtime {
+    return this.rt.refreshAccount ? { ...this.rt, ...this.rt.refreshAccount() } : this.rt;
+  }
   private lang: CloudLang = 'en';
 
   constructor(
@@ -129,7 +133,7 @@ export class CloudService {
     return this.known ?? this.rootOf();
   }
 
-  mode = (): CloudMode => resolveCloudMode(this.rt, this.options.enabled !== false, this.options.loginOnly);
+  mode = (): CloudMode => resolveCloudMode(this.runtime, this.options.enabled !== false, this.options.loginOnly);
 
   /** A different project is being served (`import-project`): nothing of the old one carries over. */
   private sync(): void {
@@ -160,6 +164,9 @@ export class CloudService {
     this.sync();
     this.purgePending();
     const mode = this.mode();
+    const connected = this.lastMode === 'anonymous' && mode === 'keyed';
+    this.lastMode = mode;
+    if (connected) queueMicrotask(() => this.autoStart());
     if (this.phase === 'waiting' && this.pending.size === 0) this.phase = 'idle';
     const project = this.options.project ? undefined : await Project.load(this.rt, this.root);
     const record = this.options.project ? await this.options.project.record() : await readCloudRecord(project!);
@@ -181,7 +188,7 @@ export class CloudService {
   /** Begin the browser login on the service's `port`; returns the URL to open on popost.ai. */
   async start(lang: CloudLang, port: number): Promise<{ authorizeUrl: string; expiresAt: string }> {
     this.sync();
-    const client = new PopostClient(this.rt);
+    const client = new PopostClient(this.runtime);
     const metadata = this.options.project ? await this.options.project.info() : await Project.load(this.rt, this.root).then(p => ({ projectId: p.manifest.projectId, title: String(p.manifest.brief ?? '') || 'Popost', pages: p.manifest.pages.length }));
     const projectId = metadata.projectId;
     if (!/^[A-Za-z0-9-]{8,64}$/.test(projectId ?? ''))
@@ -235,9 +242,9 @@ export class CloudService {
   }
 
   private clientFor(mode: CloudMode): PopostClient | null {
-    if (mode === 'keyed') return new PopostClient(this.rt);
+    if (mode === 'keyed') return new PopostClient(this.runtime);
     const ticket = this.liveTicket();
-    return ticket ? new PopostClient(this.rt, { bearer: ticket.bearer }) : null;
+    return ticket ? new PopostClient(this.runtime, { bearer: ticket.bearer }) : null;
   }
 
   private async runPush(force: boolean): Promise<void> {
@@ -252,7 +259,7 @@ export class CloudService {
     this.error = undefined;
     try {
       if (this.options.project) await this.options.project.push(client, force, this.lang);
-      else await pushProject(this.rt, { dir: this.root, client, force, locale: this.lang, session: this.options.session });
+      else await pushProject(this.runtime, { dir: this.root, client, force, locale: this.lang, session: this.options.session });
       this.phase = 'saved';
       if (mode === 'anonymous') this.ticket = undefined; // the platform revokes it on success
     } catch (error) {

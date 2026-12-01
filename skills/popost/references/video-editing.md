@@ -41,3 +41,7 @@ a flattened MP4 for every local text edit.
 Export is a compact settings dialog for MP4 or an editable desktop draft. Selecting 4K shows the paid-resolution guidance
 and pricing link when the account has no entitlement; the server verifies the entitlement before rendering. Completed
 exports remain in the project folder.
+
+## Reference comparison and account synchronization
+
+Open a remake with `popost video preview P --edit --reference <original-video>`. The Studio preserves this reference inside the project and includes it in cloud synchronization, so reopening locally or in hosted Studio retains the side-by-side comparison. The reference appears on the left and the current editable video on the right, driven by the same timeline. A project without reference footage shows a clear message when Compare is clicked; a cover image is not reference footage. Keep default cloud synchronization enabled. Authorized accounts sync automatically at startup and after edits, including when authorization completes after Studio opened. Without an account, Save to Cloud opens the same browser authorization flow as the image canvas.

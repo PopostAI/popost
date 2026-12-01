@@ -6,6 +6,56 @@ import { createTestRuntime } from '../src/testing/memory';
 const base = 'https://example.test/api/open/v1';
 const response = (data: unknown) => Response.json({ success: true, data });
 describe('browser login', () => {
+  it('resumes the same browser approval across short-lived Agent commands, even after code expiry', async () => {
+    let starts = 0;
+    let approved = false;
+    const rt = createTestRuntime({ homeDir: '/test', fetchHandler: async (request) => {
+      if (request.url.endsWith('/start')) {
+        starts++;
+        return response({ userCode: 'BBBB-2222', deviceCode: 'device-id', expiresIn: 600, interval: 1 });
+      }
+      if (request.url.endsWith('/access')) return approved
+        ? response({ accessToken: 'pat_device_' + 'a'.repeat(43), expiresIn: 900 })
+        : Response.json({ success: false }, { status: 401 });
+      if (request.url.endsWith('/poll')) return response({ status: 'pending' });
+      return response({ user: { name: 'Recovered account' } });
+    } });
+    await login(rt, base, true, true);
+    const file = deviceLocation(rt)!;
+    const pending = JSON.parse(await rt.fs.readText(file + '.pending'));
+    expect(await rt.fs.stat(file)).toBeNull();
+    await login(rt, base, true, true);
+    expect(starts).toBe(1);
+    approved = true;
+    await rt.fs.writeFile(file + '.pending', JSON.stringify({ ...pending, expiresAt: Date.now() - 1 }));
+    await login(rt, base, true, true);
+    expect(starts).toBe(1);
+    expect(parseDeviceGrant(await rt.fs.readText(file)).publicKey).toBe(pending.publicKey);
+    expect(await rt.fs.stat(file + '.pending')).toBeNull();
+    for (const secret of [pending.privateKey, pending.deviceCode]) expect(rt.stdoutText()).not.toContain(secret);
+  });
+
+  it('retains the signing key after a network failure and refuses to send it to another site', async () => {
+    const rt = createTestRuntime({ homeDir: '/test', fetchHandler: async (request) => {
+      if (request.url.endsWith('/start')) return response({ userCode: 'BBBB-2222', deviceCode: 'device-id', expiresIn: 600, interval: 1 });
+      throw new TypeError('fetch failed');
+    } });
+    await expect(login(rt, base, true, true)).rejects.toThrow('request is saved');
+    expect(await rt.fs.stat(deviceLocation(rt)! + '.pending')).not.toBeNull();
+    await expect(login(rt, 'https://other.test/api/open/v1', true, true)).rejects.toThrow('another site');
+  });
+
+  it('continues polling after a transient service failure', async () => {
+    let polls = 0;
+    const rt = createTestRuntime({ homeDir: '/test', sleep: async () => {}, fetchHandler: async (request) => {
+      if (request.url.endsWith('/start')) return response({ userCode: 'BBBB-2222', deviceCode: 'device-id', expiresIn: 600, interval: 1 });
+      if (request.url.endsWith('/poll')) return ++polls === 1 ? new Response('', { status: 503 }) : response({ status: 'approved' });
+      if (request.url.endsWith('/access')) return response({ accessToken: 'pat_device_' + 'a'.repeat(43), expiresIn: 900 });
+      return response({ user: { name: 'Test account' } });
+    } });
+    await login(rt, base, true);
+    expect(polls).toBe(2);
+  });
   it('stores only a verified grant, signs renewals and keeps credentials out of agent output', async () => {
     let key = '';
     let issued = 0;

@@ -37,7 +37,7 @@
 - 配置了 Popost API Key 的用户会在「我的资产 → 我的项目」看到同步后的作品。复刻作品带有本地排版参考时，`open.url` 保留本地画布以展示复刻对比，`cloud.webUrl` 仍可查看已同步资产；其他作品直接打开 `open.url`。如果侧栏出现登录页，用户用 Key 所属的账号登录后会回到这个作品。网页编辑保存在该账号的项目中。
 - 没有 Key 时，打开本地画布。`cloud.mode` 是 `anonymous`。右上角「保存到云端」的悬停提示为「在popost网页端管理你的所有资产」。点击后先保存当前编辑，再打开 popost.ai。用户登录并确认后，网站将一次性上传凭证通过回调交给本地服务，上传完成后可打开云端项目。弹窗被拦截时，按钮旁会提供可复制的登录链接。
 - Key 校验或同步失败时，打开本地画布。`cloud.error` 提供失败原因。默认通过本地画布的「保存到云端」重新登录并上传。网页上有更新且本地也有新改动时，先确认要保留哪一版。只有用户明确选择覆盖网页修改时，才运行 `popost cloud push --dir P --force`。
-- `--cloud off` 只打开本地画布。`serve` 是显式启动本地服务的命令，默认按原有 Key 或登录方式保存到云端，也可用 `--cloud login` 只启用浏览器登录。
+- 默认保留右上角「保存到云端 / 同步」入口，使用 `--cloud auto`。本地 Agent、内嵌侧栏、未登录或云同步失败都不是关闭该入口的理由；失败时使用默认本地回退和浏览器登录。只有用户明确要求关闭云保存时才使用 `--cloud off`，它会隐藏云同步入口，只打开本地画布。`serve` 是显式启动本地服务的命令，默认按原有 Key 或登录方式保存到云端，也可用 `--cloud login` 只启用浏览器登录。
 
 同一个 `projectId` 在同一个账号下复用云端项目。网页修改后再次打开时，已在同一账号同步过、且本地导出内容未变的作品会直接打开网页版本。网页保存会更新云端项目；本地工程和离线导出仍基于本地文件。不要在聊天里向用户索要 Key、拼接登录地址或转发上传凭证。`.popost-editor/cloud.json` 仅记录同步结果、账号标识的哈希、内容指纹及上传索引，不进入工程 ZIP。网页版 Agent 沙箱使用宿主自带的画布。本机浏览器才能接收本地授权回调。远程宿主可用配置 Key 的方式打开和同步项目。
 
@@ -45,7 +45,7 @@
 
 本地画布通过同源 HTTP `/_preview/<临时标识>.html` 加载，不依赖 Blob iframe 导航。临时预览只保存在服务内存中，限制数量和有效期；保留 CSP、来源校验和原始文稿脚本隔离。窄侧栏默认收起图层面板，工具按需覆盖展开，作品尺寸不变。
 
-`GET /api/editor-info` 用于验证作品身份、版本和编辑能力；其中 `version` 是画布编辑器版本（当前 4.1.2，与 `packages/canvas-editor/src/version.ts` 同步，不是 Skill 版本），版本不一致的旧服务视为失效。`/_editor/` 提供的静态文件来自 `<skill>/assets/canvas/`。服务状态位于 `.popost-editor/`，ZIP 不携带进程信息或本机地址。恢复 ZIP 用 `popost unpack --file project.popost.zip --dir 新目录`，再 `popost present --dir 新目录 --host <宿主>` 获得同一交付协议。同一工程的失效旧服务不会被当成另一个作品复用。
+`GET /api/editor-info` 用于验证作品身份、版本和编辑能力；其中 `version` 是画布编辑器版本（当前 4.1.3，与 `packages/canvas-editor/src/version.ts` 同步，不是 Skill 版本），版本不一致的旧服务视为失效。`/_editor/` 提供的静态文件来自 `<skill>/assets/canvas/`。服务状态位于 `.popost-editor/`，ZIP 不携带进程信息或本机地址。恢复 ZIP 用 `popost unpack --file project.popost.zip --dir 新目录`，再 `popost present --dir 新目录 --host <宿主>` 获得同一交付协议。同一工程的失效旧服务不会被当成另一个作品复用。
 
 ### Local canvas tools
 

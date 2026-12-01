@@ -161,6 +161,10 @@ export interface Runtime {
   readonly homeDir?: string;
   readonly deviceName?: string;
   readonly explicitApiKey?: boolean;
+  /** Re-read desktop credentials when an editor outlives a browser authorization. */
+  readonly refreshAccount?: () => Pick<Runtime, 'env' | 'deviceAccess' | 'credentialScope'>;
+  /** Opaque local credential identity for account-isolated cloud caches. */
+  readonly credentialScope?: string;
   readonly deviceAccess?: (baseUrl: string) => Promise<string>;
   readonly openExternal?: (url: string) => Promise<void>;
   /** Desktop-only: reads all of standard input (`auth set --stdin`). Omitted by hosts without a stdin. */

@@ -15,7 +15,7 @@ import type { Runtime } from '../runtime';
 import { STATE_DIR } from './canvas-state';
 
 /** The editor build's version (`packages/canvas-editor/src/version.ts`); a service of another version is not reused. */
-export const EDITOR_VERSION = '4.1.2';
+export const EDITOR_VERSION = '4.1.3';
 
 export const editorInfo = (project: Project) => {
   const identity = sha256(project.rt.path.resolve(project.root));

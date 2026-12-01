@@ -28,8 +28,10 @@ const fitScale = (w: number, hgt: number, aw: number, ah: number): number => Mat
 
 const fit = (p: Parts, v: View): void => {
   const withReference = p.reference.root.isConnected;
-  const aw = (p.root.clientWidth - 24 - (withReference ? 16 : 0)) / (withReference ? 2 : 1);
-  const ah = p.root.clientHeight - 16 - p.render.caption.offsetHeight - p.render.note.offsetHeight - 8;
+  const style = getComputedStyle(p.root);
+  const comparing = p.root.classList.contains('comparing');
+  const aw = (p.root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (withReference ? parseFloat(style.gap) || 16 : 0)) / (withReference ? 2 : 1) - (comparing ? 18 : 0);
+  const ah = p.root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - p.render.caption.offsetHeight - p.render.note.offsetHeight - (comparing ? 32 : 8);
   const c = v.state?.resolved?.canvas;
   // The page of problems is a document to read and scroll; the video page only ever receives applyFrame.
   p.render.box.classList.toggle('problems', !c);
@@ -74,7 +76,7 @@ const drawOverlays = (p: Parts, v: View, actions: Actions): void => {
 const captions = (p: Parts, v: View): void => {
   const c = v.state?.resolved?.canvas;
   const broken = Boolean(v.state && !v.state.resolved);
-  p.render.caption.textContent = t(v.lang, 'render') + (c ? '  ' + c.width + 'x' + c.height + ', ' + c.fps + ' fps' : '');
+  p.render.caption.textContent = t(v.lang, v.state?.edit ? 'currentVideo' : 'render') + (c ? '  ' + c.width + 'x' + c.height + ', ' + c.fps + ' fps' : '');
   p.render.note.textContent = broken ? t(v.lang, 'errorsOnStage') : v.pageError ? t(v.lang, 'imageFailed') + ': ' + v.pageError : '';
   p.render.note.classList.toggle('error', broken || Boolean(v.pageError));
   const render = v.edit.playRender && v.edit.render?.state === 'done' ? v.edit.render : undefined;
@@ -176,7 +178,7 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
 const videoSource = (v: View): string => {
   const r = v.edit.render;
   if (v.edit.playRender && r?.state === 'done') return r.url;
-  return v.compare !== false && v.state?.reference ? '/reference' : '';
+  return v.compare !== false && v.state?.reference ? v.state.reference.url ?? '/reference' : '';
 };
 
 /** The parts edit mode draws on: the box of the render's picture and the page in it. */
@@ -204,6 +206,9 @@ export const mountStage = (root: HTMLElement, store: Store, actions: Actions): S
       if (!wanted) p.reference.root.remove();
       if (wanted) video.src = wanted;
       else video.removeAttribute('src');
+      const comparing = Boolean(wanted && !v.edit.playRender);
+      root.classList.toggle('comparing', comparing);
+      p.reference.root.style.order = comparing ? '-1' : '';
     }
     if (v.state && v.state.generation !== driver.loaded()) driver.load(v.state.generation);
     if (v.frame !== prev.frame || v.playing !== prev.playing || v.speed !== prev.speed) driver.apply();
