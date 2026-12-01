@@ -1,5 +1,5 @@
 /** The runtime of the npm CLI: the real disk, the network, a local Chrome, and detached processes for the editor. */
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { availableParallelism, constants as osConstants, homedir, hostname, platform, setPriority, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { countCpuList, cpuBudget, type CpuBudget } from './cpu-budget';
 import { applyStoredCredentials, credentialsFile, parseCredentials } from './credentials';
 import { deviceLocation, deviceTokenProvider, parseDeviceGrant } from './device-login';
@@ -14,6 +15,7 @@ import { launchChromium } from './render/browser';
 import { readTerminalSecret } from './node-secret';
 import type { FileSystem, LocalPrograms, ProgramOptions, ProgramResult, Runtime } from './runtime';
 import { msg } from './i18n';
+import { macDefaultBrowser, openSystemBrowser, type BrowserHost } from './system-browser';
 
 const missing = (error: unknown) => (error as NodeJS.ErrnoException)?.code === 'ENOENT';
 
@@ -241,13 +243,30 @@ const readOptional = (file: string | undefined) => {
   }
 };
 
-const openExternal = async (url: string) => {
-  const os = platform();
-  const command = os === 'darwin' ? 'open' : os === 'win32' ? 'rundll32.exe' : 'xdg-open';
-  const args = os === 'win32' ? ['url.dll,FileProtocolHandler', url] : [url];
-  const child = spawn(command, args, { stdio: 'ignore', detached: true });
-  child.on('error', () => {}); // The printed verification URL also works on remote hosts.
-  child.unref();
+const browserExec = promisify(execFile);
+const readBrowserPreference = async (command: string, args: string[]): Promise<string> => {
+  try { return (await browserExec(command, args, { timeout: 3000, maxBuffer: 65536 })).stdout; }
+  catch { return ''; }
+};
+const preferredSystemBrowser = async (): Promise<string> => {
+  if (platform() === 'darwin') return macDefaultBrowser(await readBrowserPreference('/usr/bin/defaults', ['read', 'com.apple.LaunchServices/com.apple.launchservices.secure', 'LSHandlers']));
+  if (platform() === 'win32') return readBrowserPreference('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice', '/v', 'ProgId']);
+  return (await readBrowserPreference('/usr/bin/xdg-settings', ['get', 'default-web-browser'])).trim();
+};
+const launchSystemBrowser: BrowserHost['launch'] = async ({ command, args, wait }) => {
+  if (wait) {
+    try { await browserExec(command, args, { timeout: 5000, maxBuffer: 65536 }); return true; }
+    catch { return false; }
+  }
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { stdio: 'ignore', detached: true, env: { ...process.env, BROWSER: undefined } });
+    child.once('error', () => resolve(false));
+    child.once('spawn', () => { child.unref(); resolve(true); });
+  });
+};
+const systemBrowserHost: BrowserHost = {
+  os: platform(), env: process.env, preferred: preferredSystemBrowser, launch: launchSystemBrowser,
+  available: async (command) => executable(command),
 };
 
 export const createNodeRuntime = (profile?: string): Runtime => {
@@ -317,7 +336,7 @@ export const createNodeRuntime = (profile?: string): Runtime => {
     explicitApiKey: Boolean(raw.POPOST_API_KEY?.trim()),
     deviceAccess: access,
     credentialScope,
-    openExternal,
+    openExternal: (url) => openSystemBrowser(url, systemBrowserHost),
     homeDir,
     platform: platform(),
     stdin: readStdin,

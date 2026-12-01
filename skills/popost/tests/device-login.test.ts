@@ -1,11 +1,47 @@
 import { createPublicKey, verify } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { deviceLocation, deviceTokenProvider, login, parseDeviceGrant } from '../src/device-login';
 import { createTestRuntime } from '../src/testing/memory';
 
 const base = 'https://example.test/api/open/v1';
 const response = (data: unknown) => Response.json({ success: true, data });
 describe('browser login', () => {
+  it('opens the desktop browser once and keeps the same code on resume', async () => {
+    const rt = createTestRuntime({ homeDir: '/test', fetchHandler: async (request) => {
+      if (request.url.endsWith('/start')) return response({ userCode: 'BBBB-2222', deviceCode: 'device-id', expiresIn: 600, interval: 1 });
+      if (request.url.endsWith('/access')) return new Response('', { status: 401 });
+      return response({ status: 'pending' });
+    } });
+    const openExternal = vi.fn(async () => true);
+    await login({ ...rt, openExternal }, base, false, true);
+    await login({ ...rt, openExternal }, base, false, true);
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://example.test/workspace/device');
+    expect(rt.stdoutText()).toContain('"opened": true');
+    expect(rt.stdoutText()).toContain('Do not open it in the Agent sidebar');
+  });
+  it('can recover a failed browser launch without creating another device request', async () => {
+    let starts = 0;
+    const rt = createTestRuntime({ homeDir: '/test', fetchHandler: async (request) => {
+      if (request.url.endsWith('/start')) { starts++; return response({ userCode: 'BBBB-2222', deviceCode: 'device-id', expiresIn: 600, interval: 1 }); }
+      if (request.url.endsWith('/access')) return new Response('', { status: 401 });
+      return response({ status: 'pending' });
+    } });
+    const openExternal = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await login({ ...rt, openExternal }, base, false, true);
+    await login({ ...rt, openExternal }, base, false, true);
+    expect(starts).toBe(1);
+    expect(openExternal).toHaveBeenCalledTimes(2);
+    expect(rt.stdoutText()).toContain('"opened": false');
+    expect(rt.stdoutText()).toContain('"opened": true');
+  });
+  it('respects explicit no-open without marking the browser as opened', async () => {
+    const rt = createTestRuntime({ homeDir: '/test', fetchHandler: async (request) => response(request.url.endsWith('/start')
+      ? { userCode: 'BBBB-2222', deviceCode: 'device-id', expiresIn: 600, interval: 1 } : { status: 'pending' }) });
+    const openExternal = vi.fn(async () => true);
+    await login({ ...rt, openExternal }, base, true, true);
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(rt.stdoutText()).toContain('"automatic": false');
+  });
   it('resumes the same browser approval across short-lived Agent commands, even after code expiry', async () => {
     let starts = 0;
     let approved = false;

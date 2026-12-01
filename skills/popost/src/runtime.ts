@@ -166,7 +166,7 @@ export interface Runtime {
   /** Opaque local credential identity for account-isolated cloud caches. */
   readonly credentialScope?: string;
   readonly deviceAccess?: (baseUrl: string) => Promise<string>;
-  readonly openExternal?: (url: string) => Promise<void>;
+  readonly openExternal?: (url: string) => Promise<boolean | void>;
   /** Desktop-only: reads all of standard input (`auth set --stdin`). Omitted by hosts without a stdin. */
   readonly stdin?: () => Promise<string>;
   /** Desktop-only, interactive terminal input without echo. Never falls back to visible input. */

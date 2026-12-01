@@ -171,8 +171,8 @@ const text = {
     ),
   noKey: () =>
     msg(
-      'No key is configured. Run popost auth login --no-wait --no-open. Show the verification link and device code; after browser approval, rerun the same command to resume the saved request. Verify with popost account; local auth status does not validate access.',
-      '还没有配置 Key。请运行 popost auth login --no-wait --no-open，展示验证链接和设备码；浏览器批准后，再运行同一命令续接已保存的请求。之后用 popost account 验证；本地的 auth status 不会校验访问权限。',
+      'No key is configured. Run popost auth login --no-wait. Let the CLI open the desktop browser and show the device code; do not use an Agent sidebar or browser tool for sign-in; after browser approval, rerun the same command to resume the saved request. Verify with popost account; local auth status does not validate access.',
+      '还没有配置 Key。请运行 popost auth login --no-wait，由 CLI 打开独立桌面浏览器并展示设备码，不要在 Agent 侧边栏或浏览器工具中登录；浏览器批准后，再运行同一命令续接已保存的请求。之后用 popost account 验证；本地的 auth status 不会校验访问权限。',
     ),
   disconnected: () =>
     msg('Local connection removed. Manage other connections on your account page.', '已移除本机连接。其他连接请在账号页面管理。'),
