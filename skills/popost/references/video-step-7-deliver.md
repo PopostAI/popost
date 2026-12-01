@@ -1,0 +1,92 @@
+# Step 7. Render, compare, deliver
+
+Step 7 of [making a video](video.md), whose rules for every step hold here; before it: [step 6, Build with the voice, and check](video-step-6-voice.md).
+
+For a new replication, rendering reports `artifactReady: true`, `requirementsMet: null` until the exact output is
+reviewed. Numeric similarity and a successful `compare` are measurements, not a fidelity pass. Follow
+[strict replication review](video-replication.md): inspect the opening, active motion and resolved state of every
+required event, not only 25/50/75% scene samples. Check real pair identity/stage, style/performer archetype, all
+audible roles and duration. Keep `replication.plan.json` mapped to the compiled project. Then
+`popost video replication review project --artifact final.mp4` binds the review to this very file and writes sheets of
+the frames each finding needs (every event's lead-in, middle and resolved frame from the plan); open them, listen to
+the video, give the verdicts with `replication review project --artifact final.mp4 --passed <names> --failed <names>`,
+and run `popost video replication check project --reference reference.mp4 --artifact final.mp4`. After a new render
+run `replication review` again: it binds the new file and sets every finding back to pending.
+Only `qualityStatus: "accepted"` establishes a completed strict replication. Missing or failed requirements remain
+pending/failed even when the file renders. An upstream failure is a checkpoint, not permission to substitute a
+simpler visual medium. Ordinary comparison warnings still guide iteration; they are not all made fatal globally.
+
+```bash
+popost video render project --out final.mp4
+popost video compare reference.mp4 final.mp4
+```
+
+`compare` scores the whole video per dimension from 0 to 1 (1 is the same), then prints `shots` (each shot of the
+reference against the matching part of yours), `motionAmount` (how much the picture moves in both videos; `less` and
+`more` list the shots that move less than half or more than twice as much as the reference's, and its `note` says what
+to do: fix them like a shot of `worst`), `paths` (each path measured in the reference against yours at the same moment:
+`differs` names what is not alike, the reference's number first: the path angle, the size, the duration, the shape of
+the edge; set the scene from the reference's numbers), `notRecovered` (what the reading of the reference did not
+recover and what you added: it goes into the delivery notes) and `worst`: the shots that differ most, each with `by` (the dimension
+that makes it so: `picture`, `colour`, `motion`, `text` or `transition`), its seconds in both videos and a `look` command; `stillShots` names every shot
+of yours that stands still for more than 40% of its length while the reference shot moves throughout: each is in `worst` with a `problem`
+(its `message` and its `fix`), and each is fixed (the scene re-written so that it moves to its last frame, `video-motion.md`), never only noted. With a
+text reader, run `popost video text final.mp4 --out final.text.json` first and add
+`--reference-text ref/text.json --other-text final.text.json`: the shots are then compared on their text too. A round:
+
+1. Run `compare`. For each entry of `worst`, run its `look` command and open the picture it writes
+   (`review/shot-NN/at-01.jpg`, full size): A is yours, B the reference. Name what differs: layout, a size, a colour,
+   how dense, when something moves.
+   An entry with `by: "transition"` is the change into that shot (every change that is not a cut in the reference is
+   scored on the curve of how much of the picture changes across it, its kind and how plain it is); its `look` shows 6 moments across the change. Fix it in the scene that draws it
+   (`custom`, video-elements.md) or with the preset whose line in video-elements.md matches the reference's frames; open
+   its look picture first.
+2. Fix it: a scene (edit its HTML, run `popost video scene check project`), or the fill (edit fill.json, run step 6 again).
+3. Render again; its `next` names the compare to run.
+
+A round is finished when every shot of `worst` is fixed or written into the delivery notes with the reason it stays (a
+source that does not have it, a missing tool or material). `compare` counts the rounds: `round` is how many states of
+the project have been compared, this one included (rendering again without a change is the same state), and `next`
+says what the round asks. At least two rounds means: deliver only a render whose compare printed `"round": 2` or
+more; after a fix, render and compare again; at most four. `stillWorst` names the shots that stayed among the worst
+with a similar score since an earlier round: fix them or write down why they stay. When `render` prints a `warning`,
+the render before it was never compared: compare before changing more. When it prints `problems`, the music ends
+before the video does: fix it as their `fix` says (video-tools.md, "Generated music") before delivering. To see the effects as the reference shows
+them, `popost video look final.mp4 --shots-like ref --out review/frames` draws the pictures of `ref/` again from your
+render, at the same share of its length and under the same names: open `review/frames/transitions/NN.jpg` beside
+`ref/transitions/NN.jpg` for every effect, and `review/frames/shots/NN-frames.jpg` beside `ref/shots/NN-frames.jpg`.
+An overview (`popost video look final.mp4 --against reference.mp4 --out review`, one sheet per shot) is fine too; neither
+replaces opening the single shots of `worst`. With a text reader, `popost video readback project final.mp4 --confirm --max-credits <left>` says whether every
+caption is legible (and heard, with a transcriber; popost.ai transcription of the voice is paid, `--no-speech` leaves it out: write it for a video with music and no voice), and warns for each shot whose text stays on screen smaller than
+1.8% of the height (`textSizes`: the smallest and median per shot): zoom in, take the still at `--scale 2`, or show
+fewer words. It also warns for each shot whose captions do not stand out from what is behind them
+(`captionContrast`: white letters on a light page, dark ones over the page's own text): put them on a plate,
+outline them, change their colour, or move the band to a calm part of the frame. It reads every caption and every
+shot twice, at most two frames a second, and its first line says how long that takes (a second line when the frames
+hold much more text than captions). It keeps the transcript and the text it read beside the project, so a readback after
+a fix that left the sound alone does not listen again, and reads only the frames the fix changed.
+
+With effects, run the `look` command `sfx place` printed, on the render, and open its frames (`review/sfx/`): where each
+effect meets its picture something moves or lands, or the effect goes (a sound ahead of its picture is worse than one a
+frame late). Effects are not in `compare`'s scores.
+
+Open the editable Studio with the existing preview editor (selection, timeline operations and cloud saving: [video-editing.md](video-editing.md)):
+
+```bash
+popost video preview project --edit --reference reference.mp4
+```
+
+Start this with the host's background-process tool and keep the service alive after delivery. Wait for its real JSON
+output and use its `url`; do not guess a port. Fetch `api/state` under that URL and confirm it has `source` and
+`edit`, then open the URL with the host's browser or side-panel tool. Check that the timeline and project load, a
+text edit saves, undo restores it, a reload keeps the saved state, and the editor can render. Use the same project
+that produced the delivered video. The URL is a local editor on this computer while that service runs.
+
+When a template deliberately drops trailing platform shots, `compare` reports the retained reference interval and `omittedShots` after checking its sampled visual fingerprint. An unrelated reference or an older project without that provenance is compared in full; do not read the omitted endcard as a failure of the new closing.
+
+Deliver `final.mp4`, its editable Studio URL, the `project/` directory and the delivery notes (`NOTES.md`): what is as in
+the reference, what differs and why (no voice, a missing tool, a source that did not have something), each shot of
+the last `worst` that was not fixed, with its reason, and under "Not recovered" every entry of `compare`'s
+`notRecovered` (the reading's list and what you added to `elements.json`): what was not recovered and what the video
+does instead. Never leave an entry out because the result looks fine: the user decides whether the assumption holds. Say what the video's sound is (the voice-over, people who speak in clips, the user's file, the clips' own sound, or none), its effects (how many, from the catalogue or the reference's own sounds; none, and why: the reading heard none), the reference's speech kind and what followed from it (a voice-over the user asked for is quoted with their words; `unknown`: not transcribed, so no voice-over), and that the user
+can add or swap music in the Studio or when they post. Say the Studio is open only after it has actually loaded.

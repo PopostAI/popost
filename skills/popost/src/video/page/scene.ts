@@ -10,6 +10,7 @@
  * a scene brings its own as a script file of the project.
  */
 import type { SceneFailure } from './contract';
+import { sceneFileOf } from './times';
 
 export interface SceneNode {
   frame: HTMLIFrameElement;
@@ -93,7 +94,7 @@ const failedPictures = async (scene: SceneNode, doc: Document, src: string): Pro
  */
 const loadScene = async (scene: SceneNode): Promise<void> => {
   const { frame } = scene;
-  const src = scene.source ?? frame.getAttribute('src') ?? '';
+  const src = sceneFileOf(scene.source ?? frame.getAttribute('src') ?? '');
   const shown = layOut(frame);
   try { await loadLaidOut(scene, src); } finally { shown(); }
 };

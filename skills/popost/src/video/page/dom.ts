@@ -7,6 +7,7 @@ import { gradientCss } from '../presets/fill';
 import { DEFAULT_LINE_HEIGHT, textParts, type TextPart } from '../presets/text-styles';
 import { backgroundCss, element, n4, px, spanCss } from './css';
 import type { SceneNode } from './scene';
+import { sceneAddress } from './times';
 import { buildWords, type WordNodes } from './words';
 
 export interface SegmentNode {
@@ -85,7 +86,7 @@ const buildSegment = (doc: Document, r: Resolved, seg: ResolvedSegment, parent: 
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
     frame.setAttribute('scrolling', 'no');
     frame.setAttribute('tabindex', '-1');
-    return { layer, layerCss, imgCss: '', smear, filterId, scene: { frame, source: seg.base.src, segment: seg.index, animations: [], ...(seg.base.slots ? { slots: seg.base.slots } : {}) } };
+    return { layer, layerCss, imgCss: '', smear, filterId, scene: { frame, source: sceneAddress(r, seg, seg.base.src), segment: seg.index, animations: [], ...(seg.base.slots ? { slots: seg.base.slots } : {}) } };
   }
   const imgCss = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform-origin:50% 50%;object-fit:' + seg.base.fit + ';';
   const img = element(doc, 'img', imgCss, layer);

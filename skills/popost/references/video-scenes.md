@@ -76,11 +76,60 @@ popost video scene library project        # writes project/lib/gsap.min.js; a sc
 
 Items in a template fill may specify `span: [0.15, 1]` to appear from fifteen percent of the shot until its end. The interval follows the shot when speech changes its length. `enter` and `exit` use native motions, for example `{ "preset": "fade", "frames": 9 }`; the clip starts at `in` when its visible interval starts. `audio: 0` preserves its source sound; omitted audio is silent.
 
+## On the voice
+
+With a voice the picture moves with what is said: a card comes on when its line starts, a page turns when the
+narration gets to it. Every scene is given the times of the lines and the words spoken while its shot is on screen, in
+seconds of the shot, before its script runs. They change when the narration is spoken again (another voice, a changed
+line, the tempo that keeps the reference's length), and whatever was placed on them moves with it.
+
+```bash
+popost video scene library project --name times    # lib/popost-times.js
+```
+
+```html
+<script src="../lib/popost-times.js"></script>
+<script>
+  var T = popostTimes;
+  tl.from('.row-2', { opacity: 0, y: 24, duration: 0.4 }, T.line(2, 1.0) - 0.15);  // the shot's 2nd line; 1.0 s without a voice
+  tl.from('.price', { scale: 0.6, duration: 0.3 }, T.word('39', 2.4));              // when "39" is said
+  M.slam('#total', { at: T.line(3, 2.2) });                                          // the at of any helper
+</script>
+```
+
+- `T.line(n, otherwise)` is where the n-th line that starts in this shot begins (`T.lineEnd(n, otherwise)` where it
+  ends); `T.word(text, otherwise, after)` where the first spoken word that begins `text` starts, not before `after`
+  (case, spaces and punctuation do not count; a word may run over several of the speaker's tokens). `T.lines`,
+  `T.words` and `T.seconds` (the length of the shot) are the lists themselves.
+- Always give `otherwise`: a sheet (`scene example --sheet`), a check without a voice and a shot in which nothing is
+  said get no times. A video without a voice gives the times of its caption lines.
+- Lines are counted in the shot: a shot that starts with its beat has its line 1 at 0 s.
+- The screen helper takes them as the `at` of its steps (`{ at: T.line(2, 1.3), zoom: [...] }`): the camera moves
+  to what a line names as it is said.
+
+Two examples of the catalogue are built on it. Use them for a list said point by point and for pages shown one by
+one, instead of writing those by hand:
+
+| Example | What it draws | Its main parameters |
+|---|---|---|
+| `list-cards` | a title and cards (numbered points, steps, tools, reasons) that come on one by one as they are said, the newest marked | `title`, `items` (each `label` or `label :: note`, separated by `\|`), `columns`, `follow`, `firstLine`, `lead`, colours |
+| `page-flip` | pictures or drawn pages; at each line the top one turns away (`book`), lifts off (`stack`) or is pushed aside (`slide`) | `pages` (picture paths from the scene file, separated by `\|`), `labels`, `style`, `fit`, `follow`, `firstLine`, `turn`, size, colours |
+
+```bash
+popost video scene example list-cards --set "title=Four tools worth saving" \
+  --set "items=Find ideas :: what sells and why|Remake :: the structure, your content" --size 1080x1920 --out project/scenes/shot-02.html
+```
+
+`follow=lines` (the default) brings item k on at line `firstLine + k - 1` of the shot, `follow=words` when its label
+is said (write the label as the line says it); where the voice gives fewer times, the rest follow by `stagger`. Their
+sound cues follow the same times. A fill can still change their texts and pictures by slot (`title`, `item-1`,
+`note-1`, `page-1`, `label-1`).
+
 ## The motion helper, three.js and the effects catalogue
 
 Before drawing an effect by hand, look for it. The rules of motion, each effect as a function of time and the cue
-contract are in `video-motion.md`: **read it before writing the scene of any shot that moves throughout** (step 5 of
-`video.md` makes this mandatory), and whenever the reference is motion graphics.
+contract are in `video-motion.md`: **read it before writing the scene of any shot that moves throughout** (step 5,
+`video-step-5-scenes.md`, makes this mandatory), and whenever the reference is motion graphics.
 
 ```bash
 popost video scene library project --name motion    # lib/popost-motion.js: easings, springs, seeded randomness, effects, sound cues

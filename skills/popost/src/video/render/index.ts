@@ -169,8 +169,8 @@ export interface Renderer {
 }
 
 /** Keeps one page open for many frames. Every frame is a screenshot of its own unless opts.reuse is true. */
-export const openRenderer = async (rt: Runtime, projectDir: string, opts: { scale?: number; reuse?: boolean } = {}): Promise<Renderer> => {
-  const session = await openSession(rt, projectDir, { scale: opts.scale, reuse: opts.reuse === true });
+export const openRenderer = async (rt: Runtime, projectDir: string, opts: { scale?: number; reuse?: boolean; lazyScenes?: boolean } = {}): Promise<Renderer> => {
+  const session = await openSession(rt, projectDir, { scale: opts.scale, reuse: opts.reuse === true, lazyScenes: opts.lazyScenes });
   return { width: session.width, height: session.height, frames: session.resolved.frames, frame: (n) => session.frame(n, 'png'), close: () => session.close() };
 };
 

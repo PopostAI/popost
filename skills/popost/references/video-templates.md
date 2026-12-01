@@ -19,7 +19,7 @@ by position. The program keeps every length, cut, transition and caption time; a
 Use `template save ... --fps <1..120>` when the deliverable has a fixed frame rate. The saved template and every fill keep that rate; the default still halves source rates above 40 fps. Choose it before authoring frame-based motion.
 
 `--max-shot <seconds>` cuts longer shots into equal parts (for clips a generator makes). `template save` refuses a
-reference whose speech kind is unconfirmed (`popost video speech-kind confirm`, video.md step 1): the beats follow the
+reference whose speech kind is unconfirmed (`popost video speech-kind confirm`, video-step-1-read.md): the beats follow the
 kinds. Sung words and fragments are no beats; a beat a person said on camera is marked.
 
 A fill has a `voice` only when the kinds include `narration`. Otherwise `template check` and `template fill` refuse
@@ -166,9 +166,10 @@ continuous unless `--keep-pauses` preserves a long silent reference hold or `--k
 Another speaker (`POPOST_TTS_CMD`)
 says each line on its own and every beat is re-flowed to its line, the pauses between beats kept. `--keep-length`
 keeps a beat at least as long as in the reference (a take is cut wherever the reference waits longer than the
-voice). `--fit-tempo T` (1 to 1.5; 1.12 is hardly heard) speeds a take that runs past the reference's beats up as a
-whole (a line on its own: one that would run over its beat), at most T times, pitch kept; only the rest re-flows, and
-a note says what was done. With `--pace P`, `--fit-tempo T` lets each line hold T times as many characters. A line far shorter than
+voice). A reading in takes that is longer than the reference is sped up as a whole, one tempo for every take and the
+pitch kept, until the video is as long as the reference: at most 1.25 times, or `--fit-tempo T` when T is higher (1 to
+1.5; `--fit-tempo 1` never). A line said on its own is sped up when it would run over its beat, at most T times (1.12
+is hardly heard); only the rest re-flows, and a note says what was done. With `--pace P`, `--fit-tempo T` lets each line hold T times as many characters. A line far shorter than
 the reference's text of its beat is a warning: it is usually a cut that no longer says anything whole. A refused fill
 prints `problems` and `repair` (the same list as one message).
 

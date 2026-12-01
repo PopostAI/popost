@@ -13,6 +13,31 @@ import type { SpokenTime } from '../voice/index';
 
 /** The most characters a take holds; a longer narration is spoken in several, cut between lines. */
 export const TAKE_MAX = 1000;
+/**
+ * The most a narration in takes is sped up as a whole, by default, to keep the reference's length (pitch kept): the
+ * way a narrator reads a little faster to fit the cut. --fit-tempo may allow more (at most 1.5); --fit-tempo 1: never.
+ */
+export const LENGTH_TEMPO = 1.25;
+
+/** The cap of the length fit: max(--fit-tempo, LENGTH_TEMPO), or 1 when --fit-tempo 1 forbids any change of tempo. */
+export const lengthCap = (fitTempo?: number): number => (fitTempo === 1 ? 1 : Math.max(fitTempo ?? 1, LENGTH_TEMPO));
+
+/**
+ * The one tempo that brings the narrated video within `target` frames: 1 when it fits as spoken, the least that fits
+ * up to `max`, else `max`. total(t): the video's frames with every take sped up t times (shorter as t grows).
+ */
+export const lengthTempo = (total: (t: number) => number, target: number, max: number): number => {
+  if (max <= 1 || total(1) <= target) return 1;
+  if (total(max) > target) return max;
+  let lo = 1, hi = max;
+  for (let k = 0; k < 14; k++) {
+    const mid = (lo + hi) / 2;
+    if (total(mid) <= target) hi = mid;
+    else lo = mid;
+  }
+  return Math.ceil(hi * 1000) / 1000;
+};
+
 /** A pause of the reference between two lines longer than this (seconds) is kept: the take is cut there. */
 export const HELD_GAP_SECONDS = 1;
 

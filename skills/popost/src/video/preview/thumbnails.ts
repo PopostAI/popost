@@ -11,7 +11,7 @@ export const createThumbnails = (rt: Runtime, dir: string) => {
     const next = queue.then(async () => {
       if (current !== generation) { await close(); generation = current; }
       if (idle) clearTimeout(idle);
-      if (!renderer) renderer = openRenderer(rt, dir, { scale: 0.2 });
+      if (!renderer) renderer = openRenderer(rt, dir, { scale: 0.2, lazyScenes: true });
       try {
         const r = await renderer;
         const png = await r.frame(Math.max(0, Math.min(r.frames - 1, frame)));

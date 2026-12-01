@@ -10,7 +10,7 @@ import { createDiskRuntime } from '../../src/testing/disk';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { EFFECT_RECEIPT, writeEffectRecord, writeMusicPlan } from '../../src/video/music/provenance';
 import { checkProject } from '../../src/video/project/check';
-import { clipMusicRecords, musicOverlap, soundRecords, speakingCuts } from '../../src/video/project/check-sound';
+import { clipMusicRecords, musicOverlap, nativeSpeechSplices, soundRecords, speakingCuts } from '../../src/video/project/check-sound';
 import { parseProject } from '../../src/video/project/schema';
 import { duckFilter, encodeArgs } from '../../src/video/render/encode';
 import { DUCK_DB, duckAt, duckOf, GIVE_WAY_DB, givingWay, SFX_DUCK_DB } from '../../src/video/timeline/mix';
@@ -31,6 +31,45 @@ const project = (o: { second?: Record<string, unknown>; tracks?: Project['tracks
   tracks: o.tracks ?? [{ id: 'sound', type: 'audio', material: 'voice', role: 'voice', lines: [[150, 210]] }, { id: 'music', type: 'audio', material: 'music', role: 'music', ...(o.music ?? {}) }],
 });
 const by = (r: Resolved): Record<string, ResolvedAudio> => Object.fromEntries(r.audio.map((a) => [a.id, a]));
+
+describe('native speech at a splice', () => {
+  const observed = { ...clip, fps: 24, frames: 192, speechObserved: true as const, speech: [[3.5, 4.5]] as [number, number][] };
+  const footage = { talk: observed, show: clip };
+  const check = (p: Project, facts: Readonly<Record<string, FootageFacts>> = footage) => nativeSpeechSplices(resolve(p, facts), p, facts);
+
+  it('warns when a talking clip gives way to different footage mid-speech', () => {
+    expect(check(project({ tracks: [] }))).toMatchObject([
+      { at: 'segments.shot-01', level: 'warning', message: expect.stringContaining('ends inside observed speech at 4.00 s') },
+    ]);
+  });
+
+  it('checks cuts using the source frame rate and the clip playback rate', () => {
+    const p = project({ second: { material: 'talk', in: 96, speed: 0.75 }, tracks: [] });
+    p.segments[0] = { id: 'shot-01', frames: 120, base: { color: '#000000' } };
+    expect(check(p)).toMatchObject([
+      { at: 'segments.shot-02', message: expect.stringContaining('starts inside observed speech at 4.00 s') },
+    ]);
+    p.segments[0] = { id: 'shot-01', frames: 120, base: { material: 'talk', in: 12, speed: 0.9 } };
+    p.segments[1] = { id: 'shot-02', frames: 120, base: { material: 'show' } };
+    expect(check(p)).toMatchObject([
+      { at: 'segments.shot-01', message: expect.stringContaining('4.10 s in the source') },
+    ]);
+  });
+
+  it('accepts an uninterrupted recording through a framing cut and flags a discontinuity', () => {
+    expect(check(project({ second: { material: 'talk', in: 96 }, tracks: [] }))).toEqual([]);
+    expect(check(project({ second: { material: 'talk', in: 110 }, tracks: [] }))).toHaveLength(1);
+  });
+
+  it('accepts a continuous native bed and skips footage that is muted or lacks observations', () => {
+    const carried = project({ tracks: [{ id: 'dialogue', type: 'audio', material: 'talk', bed: true }] });
+    expect(check(carried)).toEqual([]);
+    const p = project({ tracks: [] });
+    expect(check(p, { talk: { ...clip, speech: observed.speech }, show: clip })).toEqual([]);
+    p.segments[0] = { id: 'shot-01', frames: 120, base: { material: 'talk', audio: false } };
+    expect(check(p)).toEqual([]);
+  });
+});
 
 describe('the modes of a clip\'s sound in the mix', () => {
   it('an exhibit is lowered under the voice-over and the bed gives way altogether for it', () => {
