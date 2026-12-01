@@ -20,7 +20,7 @@ const KEEP = 40;
 export const SIMILAR = 0.05;
 /** Hex digits kept of a hash: enough to tell a project's renders apart, short enough to keep the record small. */
 const HASH = 16;
-/** Rounds the review asks for at least, and at most (references/video.md, step 7). */
+/** Rounds the review asks for at least, and at most (references/video-step-7-deliver.md). */
 export const ROUNDS = { least: 2, most: 4 } as const;
 /** Sound only: a voice spoken again rewrites these and changes nothing in the picture. */
 const SOUND = /\.(m4a|mp3|wav|aac|ogg|oga|opus|flac)$/i;
@@ -128,7 +128,7 @@ const clock = (iso: string): string => {
 
 /** The compare to run on a render: with the reference (and text files) the last compare of the project used. */
 const compareCommand = async (rt: Runtime, out: string, last: CompareEntry | undefined): Promise<string> => {
-  // Before the first compare: the name references/video.md gives the reference in step 1, when it is there.
+  // Before the first compare: the name references/video-step-1-read.md gives the reference, when it is there.
   const fallback = rt.path.join(rt.cwd, 'reference.mp4');
   const reference = last && (await isFile(rt, last.reference)) ? shown(rt, last.reference) : (await isFile(rt, fallback)) ? 'reference.mp4' : '<reference video>';
   const compare = 'popost video compare ' + reference + ' ' + out;

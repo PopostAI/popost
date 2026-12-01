@@ -69,7 +69,7 @@ remake to offer.
 
 ## The music plan
 
-Agree the music with the user in the cost overview of `video.md` (the end of step 1), where they agree the budget,
+Agree the music with the user in the cost overview at the end of step 1 (`video-step-1-read.md`), where they agree the budget,
 before any clip is made: say which music the video will have and that a file of their own replaces it. Then record it:
 
 ```bash

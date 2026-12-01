@@ -4,7 +4,7 @@
  * left out), a fill that holds the effect without a script, and the checks of a fill and of a project that use it.
  * Synthetic measurements and hand-written readings only: no real video's words.
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDiskRuntime } from '../../src/testing/disk';
@@ -186,9 +186,11 @@ describe('the page and the questions say the same', () => {
     expect(TRANSITION_KINDS.filter((k) => !reader.includes('- `' + k + '`: '))).toEqual([]);
   });
 
-  it('video.md writes and checks the reading before the template, keeps each layout, draws an effect in one scene, and marks the strongest point', async () => {
-    const page = (await readFile(path.join(rt.skillRoot, 'references', 'video.md'), 'utf8')).replace(/\s+/g, ' ');
-    const step = (n: number): string => page.split('## ' + n + '.')[1]?.split('## ' + (n + 1) + '.')[0] ?? '';
+  it('the steps of video.md write and check the reading before the template, keep each layout, draw an effect in one scene, and mark the strongest point', async () => {
+    const dir = path.join(rt.skillRoot, 'references');
+    const steps = await Promise.all((await readdir(dir)).filter((f) => /^video-step-\d-/.test(f)).sort().map((f) => readFile(path.join(dir, f), 'utf8')));
+    const page = [await readFile(path.join(dir, 'video.md'), 'utf8'), ...steps].join('\n').replace(/\s+/g, ' ');
+    const step = (n: number): string => (steps[n] ?? '').replace(/\s+/g, ' ');
     expect(step(1)).toContain('Write `ref/elements.json`');
     expect(step(1)).toContain('popost video elements check ref');
     expect(step(1)).not.toContain('ref/notes.md');

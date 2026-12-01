@@ -19,7 +19,7 @@ by position. The program keeps every length, cut, transition and caption time; a
 Use `template save ... --fps <1..120>` when the deliverable has a fixed frame rate. The saved template and every fill keep that rate; the default still halves source rates above 40 fps. Choose it before authoring frame-based motion.
 
 `--max-shot <seconds>` cuts longer shots into equal parts (for clips a generator makes). `template save` refuses a
-reference whose speech kind is unconfirmed (`popost video speech-kind confirm`, video.md step 1): the beats follow the
+reference whose speech kind is unconfirmed (`popost video speech-kind confirm`, video-step-1-read.md): the beats follow the
 kinds. Sung words and fragments are no beats; a beat a person said on camera is marked.
 
 A fill has a `voice` only when the kinds include `narration`. Otherwise `template check` and `template fill` refuse

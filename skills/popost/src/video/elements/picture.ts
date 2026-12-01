@@ -156,7 +156,7 @@ export const sizeProjectProblems = (rf: ReadingFacts, project: Project, scenes: 
 // ---------------------------------------------------------------------------------------------------------------------
 // (3) motion in a recording
 
-const STILL_FIX = 'Record the new subject directed: popost video capture <url> --plan <plan.json> with scroll, zoom, point and click steps (video.md, step 3), or give a scene the screen helper\'s steps (video-scenes.md, "The screen helper").';
+const STILL_FIX = 'Record the new subject directed: popost video capture <url> --plan <plan.json> with scroll, zoom, point and click steps (video-step-3-content.md), or give a scene the screen helper\'s steps (video-scenes.md, "The screen helper").';
 
 const motionProblem = (at: string, k: number, s: ShotReadingFacts, built: string): Problem[] =>
   s.motion ? [warning(at, 'Shot ' + (k + 1) + ' was read with motion inside its picture: ' + quote(s.motion, 160) + '; it is built from ' + built + ', where nothing scrolls, zooms, changes page or moves a pointer.', STILL_FIX)] : [];

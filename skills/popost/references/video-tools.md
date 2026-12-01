@@ -188,7 +188,7 @@ account, the bed can be generated on popost.ai from a description and paid in cr
 second: 15 s about 27, 30 s about 54); the quote is the price, and `music make` is one more paid command of the
 money rule (`--confirm --max-credits <left>`).
 
-In the cost overview of video.md (the end of step 1), run `popost video music plan --project project --reading ref`:
+In the cost overview at the end of step 1 (video-step-1-read.md), run `popost video music plan --project project --reading ref`:
 it proposes the plan from the reading, with the quote's price for a generated bed, and prints `show`, the lines to
 put in front of the user with the other items. Record what they agree to before any clip is made:
 
@@ -530,11 +530,11 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `doctor`: `ffmpeg was not found` | Install ffmpeg or set `POPOST_FFMPEG` to its path. |
 | `doctor`: a browser message | Install Chrome or Chromium, or set `POPOST_CHROME` to it. |
 | `describe`: `leftOut` lists on-screen text or speech | The reader or transcriber is not set up (no account connected and no tool of the user's own), `--no-speech` was given, or the transcription failed (`because` says which): the template has no caption or spoken beats, and the speech kind is `unknown`, so the video gets no voice-over. A failed transcription: run the same command again. Otherwise go on; look at the pictures. `toAdd` says how to add it (`popost auth login` first). |
-| `template save`: the speech kind is unconfirmed | `popost video speech-kind show ref`, open the pictures, then `popost video speech-kind confirm ref` with a kind for every phrase (video.md, step 1). |
+| `template save`: the speech kind is unconfirmed | `popost video speech-kind show ref`, open the pictures, then `popost video speech-kind confirm ref` with a kind for every phrase (video-step-1-read.md). |
 | `template check` or `template fill`: the reference has no narration | Leave the voice out, as the fix says. `--voice-asked "<the user's words>"` only when the user asked for a narration. |
 | `"sound"` or an audio track has no record of where it came from | A sound is a file the user gave (`popost video music own`) or generated music the user agreed to; an effect comes from `sfx get` or `sfx place`. Remove anything else; never mix a narration by hand or take sound from the reference. |
 | `sfx place`: `Nothing placed: the reading of the reference says it has no sound effects` (or nobody listened) | That is the rule (R5): deliver without effects and say so in the notes. `--asked "<the user's words>"` only when the user asked for effects. `no reading of its sound was found`: add `--reading ref`. |
-| `check`: an effect is heard over a spoken line, jumps out of the video, or `effects start between` | Write the `"gain"` the fix names, or delete the effect; `sfx place --density low` thins them all. After a fill, `sfx place` again (video.md, step 6). |
+| `check`: an effect is heard over a spoken line, jumps out of the video, or `effects start between` | Write the `"gain"` the fix names, or delete the effect; `sfx place --density low` thins them all. After a fill, `sfx place` again (video-step-6-voice.md). |
 | `render`: `The effect "..." could not be downloaded` | No network and the sound was never fetched on this machine: connect and render again, or delete its `sfx` tracks and say so in the notes. |
 | An on-camera beat is said by no clip | Make the clip of that shot with `speech.lines` naming the beat ("Lines a person says"). When it costs more than is left, stop and tell the user the price. |
 | A paid command ends with exit code 3 and `confirm` | Nothing was made or charged. Within what is left of the agreed budget: run it again with `--confirm --max-credits <left>`. Above it, or the scope changed: show the user `confirm` and ask. `"reason": "unplanned"`: "The built-in generator". |

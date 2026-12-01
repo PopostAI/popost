@@ -147,11 +147,12 @@ describe.skipIf(!ready)('the record of renders and reviews', () => {
   });
 });
 
-describe('references/video.md', () => {
-  const doc = readFile(path.join(PACKAGE_ROOT, 'references', 'video.md'), 'utf8');
+describe('references/video.md and its step pages', () => {
+  const dir = path.join(PACKAGE_ROOT, 'references');
+  const doc = readdir(dir).then((files) => Promise.all(['video.md', ...files.filter((f) => /^video-step-\d-/.test(f)).sort()].map((f) => readFile(path.join(dir, f), 'utf8')))).then((t) => t.join('\n'));
 
   it('step 7 says that compare counts the rounds, and what "at least two" means in that count', async () => {
-    const step7 = (await doc).split('## 7.')[1] ?? '';
+    const step7 = await readFile(path.join(dir, 'video-step-7-deliver.md'), 'utf8');
     for (const word of ['`round`', '"round": 2', '`stillWorst`', '`warning`']) expect(step7, word).toContain(word);
   });
 

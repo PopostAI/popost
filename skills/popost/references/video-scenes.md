@@ -128,8 +128,8 @@ sound cues follow the same times. A fill can still change their texts and pictur
 ## The motion helper, three.js and the effects catalogue
 
 Before drawing an effect by hand, look for it. The rules of motion, each effect as a function of time and the cue
-contract are in `video-motion.md`: **read it before writing the scene of any shot that moves throughout** (step 5 of
-`video.md` makes this mandatory), and whenever the reference is motion graphics.
+contract are in `video-motion.md`: **read it before writing the scene of any shot that moves throughout** (step 5,
+`video-step-5-scenes.md`, makes this mandatory), and whenever the reference is motion graphics.
 
 ```bash
 popost video scene library project --name motion    # lib/popost-motion.js: easings, springs, seeded randomness, effects, sound cues

@@ -51,7 +51,7 @@ popost video sfx place project --density low       # thinner: each shot's main m
 ```
 
 - **When**: after the scenes and the timeline are final (scene cues, transitions, captions) and before the last
-  render; again after every `template fill`, which writes `video.json` anew and drops them (video.md, step 6). It reads the cues the scenes declare (`popost video scene cues`), the transitions no cue marks (a slide,
+  render; again after every `template fill`, which writes `video.json` anew and drops them (video-step-6-voice.md). It reads the cues the scenes declare (`popost video scene cues`), the transitions no cue marks (a slide,
   wipe, whip, zoom or spin takes a whoosh, a glitch a glitch, a flash or shake an impact; a fade, dissolve or blur
   none) and, when the reading says the reference sounds them, captions that type (`type`) or pop in (`pop`);
   `--captions` sounds them when the user asks.
