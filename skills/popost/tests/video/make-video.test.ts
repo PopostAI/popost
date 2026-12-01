@@ -215,11 +215,12 @@ describe.skipIf(!ready)('video footage: build and render (Chrome + ffmpeg)', () 
     expect(Math.max(...window(2.05, 4.3))).toBeLessThan(-60);
   });
 
-  it('serves the cached frames in the preview, and refuses a cache that links out of the project', async () => {
+  it('previews native footage, serves existing frame caches, and refuses a cache that links out of the project', async () => {
     const preview = await startPreview(rt, { projectDir: dir });
     try {
-      const state = (await (await fetch(preview.url + 'api/state')).json()) as { resolved: { footage: Record<string, { dir: string }> } };
-      const frame = await fetch(preview.url + 'project/' + state.resolved.footage.c30?.dir + '/000000.png');
+      const state = (await (await fetch(preview.url + 'api/state')).json()) as { resolved: { footage: Record<string, { dir?: string; src: string }> } };
+      expect(state.resolved.footage.c30?.dir).toBeUndefined();
+      const frame = await fetch(preview.url + 'project/' + first.resolved?.footage?.c30?.dir + '/000000.png');
       expect([frame.status, frame.headers.get('content-type')]).toEqual([200, 'image/png']);
     } finally {
       await preview.close();

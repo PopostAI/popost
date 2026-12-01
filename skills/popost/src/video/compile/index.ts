@@ -31,6 +31,8 @@ export interface BuiltPage {
 }
 
 export interface BuildOptions {
+  /** Interactive Studio decodes source video directly; exports still extract deterministic frame pictures. */
+  nativeFootage?: boolean;
   /** Render scale: the page's size, and the size video frames are extracted at. Default 1. */
   scale?: number;
   /** An immutable JSON snapshot, supplied by Studio exports. Assets still resolve against projectDir. */
@@ -72,6 +74,7 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   problems.push(...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));
   if (problems.some(p => p.level === 'error')) return { problems, project };
   const shows = Object.keys(plain.footage ?? {}).length > 0;
-  const { resolved, stats } = shows ? await extractFootage(rt, plain, projectDir, probed, { scale: opts.scale }) : { resolved: plain, stats: undefined };
+  const native = opts.nativeFootage && Object.keys(plain.footage ?? {}).every(id => probed.native?.[id] === true);
+  const { resolved, stats } = shows && !native ? await extractFootage(rt, plain, projectDir, probed, { scale: opts.scale }) : { resolved: plain, stats: undefined };
   return { html: await compilePage(resolved, opts), resolved, project, problems, ...(stats ? { footage: stats } : {}) };
 };

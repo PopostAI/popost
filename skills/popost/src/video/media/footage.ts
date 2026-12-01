@@ -32,7 +32,7 @@ export const colourOf = (stderr: string, width: number, height: number): Footage
 };
 
 /** Size, rate, exact frame count, sound and colour of a video file. Throws an FfmpegError when it is not a video ffmpeg reads. */
-export const readFootage = async (rt: Runtime, file: string, options: { strictSpeechRoot?: string } = {}): Promise<{ facts: FootageFacts; colour: FootageColour }> => {
+export const readFootage = async (rt: Runtime, file: string, options: { strictSpeechRoot?: string } = {}): Promise<{ facts: FootageFacts; colour: FootageColour; native: boolean }> => {
   const [p, header] = await Promise.all([probe(rt, file), runFfmpeg(rt, ['-i', file])]);
   if (!(p.frames > 0) || !(p.fps > 0)) throw new Error('no video frames were found in ' + rt.path.basename(file));
   let speech = p.hasAudio ? await speechSpans(rt, file, p.frames / p.fps) : undefined;
@@ -46,7 +46,7 @@ export const readFootage = async (rt: Runtime, file: string, options: { strictSp
   }
   // The role the clip's sound was made for, and the recorded basis of music inside it (sound/modes.ts).
   const mode = await readModeReceipt(rt, file);
-  return { facts: { width: p.width, height: p.height, fps: p.fps, frames: p.frames, hasAudio: p.hasAudio, ...(speech ? { speech } : {}), ...(speechObserved ? { speechObserved } : {}), ...(mode ? { sound: mode.sound } : {}), ...(mode?.clipMusic ? { clipMusic: mode.clipMusic } : {}) }, colour: colourOf(header.stderr, p.width, p.height) };
+  return { native: /Video: (?:h264|vp8|vp9|av1)\b/.test(header.stderr) && /\byuv420p(?:[,( ]|$)/.test(header.stderr), facts: { width: p.width, height: p.height, fps: p.fps, frames: p.frames, hasAudio: p.hasAudio, ...(speech ? { speech } : {}), ...(speechObserved ? { speechObserved } : {}), ...(mode ? { sound: mode.sound } : {}), ...(mode?.clipMusic ? { clipMusic: mode.clipMusic } : {}) }, colour: colourOf(header.stderr, p.width, p.height) };
 };
 
 /**

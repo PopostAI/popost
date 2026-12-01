@@ -127,7 +127,7 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
     const ready = target.preparePreview?.(n) ?? Promise.resolve();
     void ready.then(async () => {
       if (mine !== applied) return;
-      if (v.playing && target.previewFrame && footage) target.previewFrame(n);
+      if (v.playing && target.previewFrame && footage && !footage.needsPictures()) target.previewFrame(n);
       else target.applyFrame(n);
       footage?.sync(n, v.playing, v.speed);
       await target.settle();
