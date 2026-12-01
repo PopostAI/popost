@@ -697,9 +697,10 @@ the consecutive caption lines of the narration are spoken in one call (a take; a
 left to its clip and ends a take), the speaker's word times say where each line begins, and each beat lasts from its
 line's first word to the next line's: the shots move with their beats and the video is as long as the reading. A take
 stays continuous by default. Add `--keep-pauses` to retain long silent reference holds between lines; `--keep-length`
-also cuts it wherever a beat must wait for its reference duration. `--fit-tempo 1.12` speeds a take that runs past the
-reference's beats up as a whole, at most 12%
-(hardly heard; the pitch stays). A take already spoken in the same words, voice and speed is taken from this machine,
+also cuts it wherever a beat must wait for its reference duration. When the reading is longer than the reference,
+every take is sped up by one tempo, the pitch kept, until the video is as long as the reference: at most 1.25 times,
+or the `--fit-tempo` given when it is higher (at most 1.5; `--fit-tempo 1` never). The note gives the tempo and, when
+the lines are still too long, by how much to shorten them; a reading shorter than the reference makes a shorter video. A take already spoken in the same words, voice and speed is taken from this machine,
 neither sent nor paid again; a changed line speaks its take again. Its `notes` say how many takes there were and
 where one was cut. `--keep-length` keeps each beat at least as long as in the reference (the take is then cut
 wherever the reference waits longer than the voice); leave it out unless the cuts must keep the reference's rhythm.

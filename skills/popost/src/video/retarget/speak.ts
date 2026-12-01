@@ -18,8 +18,8 @@ import { targetFps } from './fps';
 import { retarget, spokenForm, type RetargetInput, type RetargetOutput, type RetargetPlan } from './index';
 import { overrunNotes } from './pace';
 import { unmark } from './marks';
-import { fitTempo, speedUp, tempoFor } from './tempo';
-import { flowOf, lineSpans, piecesOf, spreadWords, takesOf, type Span, type Take, type TakePiece } from './takes';
+import { fitTempo, speedUp } from './tempo';
+import { flowOf, lengthCap, lengthTempo, lineSpans, piecesOf, spreadWords, takesOf, type Span, type Take, type TakePiece } from './takes';
 import type { RetargetTiming } from './index';
 import type { SpokenWord } from '../speech/types';
 import { voiceWords, type VoiceWords } from './words';
@@ -90,15 +90,45 @@ const takeWords = async (rt: Runtime, o: SpeakOptions, clip: VoiceLine, lines: s
   return { words: spreadWords(lines, clip.frames / fps), own: false };
 };
 
-/** Speeds a take up as a whole (--fit-tempo, at most max) when it runs past the reference's beats of its lines. */
-const fitTake = async (rt: Runtime, t: SpokenTake, ref: RetargetTiming, max: number, fps: number, notes: string[]): Promise<SpokenTake> => {
-  const first = t.take.lines[0] as number, last = t.take.lines[t.take.lines.length - 1] as number;
-  const room = (ref.starts[last] ?? 0) + (ref.slots[last] ?? 0) - (ref.starts[first] ?? 0);
-  const tempo = tempoFor(Math.ceil((t.spans[t.spans.length - 1]?.end ?? 0) * fps), room, max);
-  if (tempo <= 1) return t;
-  const clip = await speedUp(rt, { ...t.clip, words: t.words }, tempo, fps);
-  notes.push('fit-tempo ' + max + ': the take of captions[' + first + '..' + last + '] ran ' + ((t.spans[t.spans.length - 1]?.end ?? 0)).toFixed(1) + ' s for ' + (room / fps).toFixed(1) + ' s of the reference\'s beats: sped up ' + tempo.toFixed(2) + ' as a whole, its pitch kept.');
-  return { ...t, clip, words: clip.words ?? t.words, spans: t.spans.map((s) => ({ start: s.start / tempo, end: s.end / tempo })) };
+/** The takes at a tempo, as the re-flow sees them: their lines' places t times sooner, cut again where the reference holds. */
+const atTempo = (said: readonly SpokenTake[], t: number, ref: RetargetTiming, fps: number, o: SpeakOptions): SpokenTake[] =>
+  said.map((s) => {
+    const spans = t === 1 ? s.spans : s.spans.map((x) => ({ start: x.start / t, end: x.end / t }));
+    return { ...s, spans, pieces: piecesOf(s.take, spans, ref, fps, o.hold === true, o.keepPauses === true) };
+  });
+
+/** What the re-flow needs from the takes (takes.ts, flowOf). */
+const flowOfTakes = (said: readonly SpokenTake[], fps: number, count: number) => {
+  const spanOf = (i: number): Span => { const t = said.find((s) => s.take.lines.includes(i)) as SpokenTake; return t.spans[t.take.lines.indexOf(i)] as Span; };
+  return flowOf(said.flatMap((t) => t.pieces), spanOf, fps, count);
+};
+
+/**
+ * Keeps the reference's length with one tempo for the whole reading: when the video the voice gives runs longer than
+ * the reference, every take is sped up by one tempo (pitch kept), the least that fits, at most lengthCap(--fit-tempo).
+ */
+const fitLength = async (rt: Runtime, said: SpokenTake[], ref: RetargetTiming, fps: number, o: SpeakOptions, notes: string[]): Promise<SpokenTake[]> => {
+  const count = spokenLinesOf(o.input.plan, o.input.dialogue).length;
+  const total = (t: number): number => {
+    const flow = flowOfTakes(atTempo(said, t, ref, fps, o), fps, count);
+    return retarget({ ...o.input, spoken: { frames: flow.frames, next: flow.next, ...(o.hold ? { hold: true } : {}) } }).timing?.total ?? Infinity;
+  };
+  const cap = lengthCap(o.fitTempo), natural = total(1);
+  const tempo = lengthTempo(total, ref.total, cap);
+  const s = (frames: number): string => (frames / fps).toFixed(1) + ' s';
+  if (tempo <= 1) {
+    if (natural < ref.total * 0.95) notes.push('The narration gives ' + s(natural) + ' against the reference\'s ' + s(ref.total) + ': the video is that much shorter (the picture follows the voice).');
+    return said;
+  }
+  const faster: SpokenTake[] = [];
+  for (const t of said) {
+    const clip = await speedUp(rt, { ...t.clip, words: t.words }, tempo, fps);
+    faster.push({ ...t, clip, words: clip.words ?? t.words.map((w) => ({ ...w, start: w.start / tempo, end: w.end / tempo })) });
+  }
+  const after = total(tempo), over = after - ref.total;
+  notes.push('The narration gave ' + s(natural) + ' against the reference\'s ' + s(ref.total) + ': every take sped up ' + tempo.toFixed(2) + ' (pitch kept), so the video is ' + s(after) + '.' +
+    (over > 0 ? ' That is the most (' + cap + '); it is still ' + s(over) + ' longer: shorten the lines by about ' + Math.round((over / after) * 100) + '% of their words, or allow more with --fit-tempo (at most 1.5).' : ''));
+  return atTempo(faster, tempo, ref, fps, o);
 };
 
 /** The pieces of the takes laid where their first lines' beats begin, and their words on the project's clock. */
@@ -146,17 +176,18 @@ const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarge
     own = own && got.own;
     const { spans, matched } = lineSpans(lines, words);
     if (matched < 0.6) notes.push('Only ' + Math.round(matched * 100) + '% of the words of the take of captions[' + take.lines[0] + '..' + take.lines[take.lines.length - 1] + '] were said as written: its lines are placed by the words around them.');
-    const fitted = o.fitTempo ? await fitTake(rt, { take, clip, words, spans, pieces: [] }, ref, o.fitTempo, fps, notes) : { take, clip, words, spans, pieces: [] };
-    said.push({ ...fitted, pieces: piecesOf(take, fitted.spans, ref, fps, o.hold === true, o.keepPauses === true) });
+    said.push({ take, clip, words, spans, pieces: piecesOf(take, spans, ref, fps, o.hold === true, o.keepPauses === true) });
   }
-  const spanOf = (i: number): Span => { const t = said.find((s) => s.take.lines.includes(i)) as SpokenTake; return t.spans[t.take.lines.indexOf(i)] as Span; };
-  const flow = flowOf(said.flatMap((t) => t.pieces), spanOf, fps, spoken.length);
+  const lengthNotes: string[] = [];
+  const fitted = await fitLength(rt, said, ref, fps, o, lengthNotes);
+  said.splice(0, said.length, ...fitted);
+  const flow = flowOfTakes(said, fps, spoken.length);
   const result = retarget({ ...o.input, plan: { ...plan, sound: VOICE_FILE }, ...(plan.sound ? { music: plan.sound } : {}), spoken: { frames: flow.frames, next: flow.next, ...(o.hold ? { hold: true } : {}) }, wordsFile: WORDS_FILE });
   const fileOf = (i: number): string | undefined => said.find((s) => s.take.lines.includes(i))?.clip.file;
   const lines: VoiceLine[] = spoken.map((text, i) => (flow.frames[i] ? { text, file: fileOf(i) as string, frames: flow.frames[i] as number } : { text, frames: 0 }));
   if (!result.project || !result.timing) return { result, lines, notes };
   const cuts = said.flatMap((t) => t.pieces.filter((p) => p.why).map((p) => 'after captions[' + p.lines[p.lines.length - 1] + '] (' + p.why + ')'));
-  notes.push(lines.filter((l) => l.file).length + ' line(s) spoken in ' + takes.length + ' take(s), one call each; the picture follows the voice: each beat lasts from its line\'s first word to the next line\'s' + (cuts.length ? '. A take is cut ' + cuts.join('; ') + '.' : '.'));
+  notes.push(lines.filter((l) => l.file).length + ' line(s) spoken in ' + takes.length + ' take(s), one call each; the picture follows the voice: each beat lasts from its line\'s first word to the next line\'s' + (cuts.length ? '. A take is cut ' + cuts.join('; ') + '.' : '.'), ...lengthNotes);
   const laid = layTakes(said, result.timing, fps, notes);
   await mixPieces(rt, { pieces: laid.pieces, seconds: result.timing.total / fps, out: rt.path.join(o.outDir, VOICE_FILE) });
   await writeVoiceReceipt(rt, rt.path.join(o.outDir, VOICE_FILE), lines.filter((l) => l.file).length);
