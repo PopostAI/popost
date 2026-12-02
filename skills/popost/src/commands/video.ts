@@ -10,6 +10,7 @@ import type { CommandMain } from '../runtime';
 import { cleanCommands } from '../video/commands/clean';
 import { clipCommands } from '../video/commands/clips';
 import { castCommands, speechCommands } from '../video/commands/cast';
+import { productCommands } from '../video/commands/product';
 import { voiceProfileCommands } from '../video/commands/voice-profile';
 import { elementsCommands } from '../video/commands/elements';
 import { generateCommands } from '../video/commands/generate';
@@ -28,7 +29,7 @@ import { runSubcommand, type Subcommand } from '../workflow/subcommands';
 
 const PROG = 'popost video';
 const COMMANDS: Commands = { ...mediaCommands, ...cleanCommands, ...makeCommands, ...readCommands, ...loopCommands, ...generateCommands, ...sourceCommands, ...clipCommands, ...speechCommands, 'speech-check': speechCheck };
-const GROUPS: Readonly<Record<string, Commands>> = { ...makeGroups, ...readGroups, ...loopGroups, elements: elementsCommands, cast: castCommands, voice: voiceProfileCommands, music: musicCommands, sfx: sfxCommands, 'speech-kind': speechKindCommands, replication: replicationCommands };
+const GROUPS: Readonly<Record<string, Commands>> = { ...makeGroups, ...readGroups, ...loopGroups, elements: elementsCommands, cast: castCommands, product: productCommands, voice: voiceProfileCommands, music: musicCommands, sfx: sfxCommands, 'speech-kind': speechKindCommands, replication: replicationCommands };
 
 /** The groups appear in the command list (help, usage errors) as commands that take a command of their own. */
 const groupEntry = (commands: Commands): Subcommand => ({
