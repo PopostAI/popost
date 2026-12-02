@@ -22,3 +22,23 @@ export const queryLinkPrice = async (client: PopostClient): Promise<JsonRecord> 
     );
   return { creditsPerRequest: link.creditsPerRequest, balance: body.balance, sufficient: body.balance >= Number(link.creditsPerRequest), unit: 'credits', source: `${client.baseUrl}/pricing` };
 };
+
+export interface LinkPlatform {
+  readonly id: string;
+  readonly name: string;
+  /** false: a video post gives its cover and text only, not the video file */
+  readonly video: boolean;
+}
+
+/**
+ * The platforms whose links popost.ai parses now, from popost.ai itself: platforms are added and taken off there, so a
+ * list kept in the Skill goes out of date. Public: works before an account is connected and never charges.
+ */
+export const queryLinkPlatforms = async (client: PopostClient): Promise<readonly LinkPlatform[]> => {
+  const body = await client.request('GET', '/links/platforms', { anonymous: true });
+  const list = isRecord(body) && Array.isArray(body.platforms) ? body.platforms : null;
+  const valid = (p: unknown): p is LinkPlatform => isRecord(p) && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.video === 'boolean';
+  if (!list || !list.length || !list.every(valid))
+    throw new PopostApiError(msg('popost.ai answered the platform list in an unexpected form', 'popost.ai 返回的平台列表格式不对'), { code: 'BAD_RESPONSE' });
+  return list.map(({ id, name, video }) => ({ id, name, video }));
+};

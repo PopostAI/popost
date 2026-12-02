@@ -223,6 +223,61 @@ describe('present with the local editor service', () => {
     expect(spawns).toHaveLength(6);
   });
 
+  it('asks WorkBuddy to run the service as its own background task, then finds and reuses that service', async () => {
+    const { rt, spawns } = await harness();
+    const asked = await runCli(rt, ['present', '--dir', 'P', '--host', 'workbuddy']);
+    expect(asked.code).toBe(2);
+    const { startService } = rt.json() as { startService: { argv: string[]; command: string; background: boolean } };
+    expect(rt.json()).toMatchObject({ ok: false, code: 'START_SERVICE', host: 'workbuddy', next: expect.stringContaining('background task') });
+    expect(startService).toEqual({ argv: ['popost-test', 'serve', '--dir', '/work/P', '--port', '0', '--cloud', 'auto'], command: 'popost-test serve --dir /work/P --port 0 --cloud auto', background: true });
+    expect(spawns).toEqual([]); // a service started inside the command would stop answering when it ends
+
+    // The Agent starts it as the host's background task: `serve` records where it listens.
+    const controller = new AbortController();
+    let log = '';
+    const child = createTestRuntime({ fs: rt.fs, processes: rt.processes, signal: controller.signal, stdout: (text) => void (log += text) });
+    const done = run(startService.argv.slice(1), child);
+    stops.push(async () => {
+      controller.abort();
+      await done;
+    });
+    await waitFor(() => log.includes('listening'), 'the background service');
+    const listening = (JSON.parse(log.split('\n')[0]!) as { listening: string }).listening;
+
+    expect((await runCli(rt, ['present', '--dir', 'P', '--host', 'workbuddy'])).code).toBe(0);
+    expect(rt.json()).toMatchObject({ ok: true, reusedService: true, url: `${listening}/editor.html` });
+    expect(spawns).toEqual([]);
+  });
+
+  it('does not reuse a service that answers its info but fails the editor page', async () => {
+    const { rt, spawns } = await harness();
+    await runCli(rt, ['present', '--dir', 'P']);
+    const { projectIdentity } = rt.json() as Handoff;
+    const zombie = createServer((req, res) => {
+      const info = req.url === '/api/editor-info';
+      res.writeHead(info ? 200 : 500, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(info ? { ok: true, projectIdentity, version: '4.1.3' } : { ok: false, error: 'execution attempt closed' }));
+    });
+    await new Promise<void>((resolve) => zombie.listen(0, '127.0.0.1', resolve));
+    stops.push(() => new Promise<void>((resolve) => zombie.close(() => resolve())));
+    const url = `http://127.0.0.1:${(zombie.address() as { port: number }).port}`;
+    await rt.fs.writeFile('/work/P/.popost-editor/service.json', JSON.stringify({ url, version: '4.1.3' }));
+    expect((await runCli(rt, ['present', '--dir', 'P'])).code).toBe(0);
+    expect(rt.json()).toMatchObject({ reusedService: false });
+    expect(rt.json().url).not.toContain(url);
+    expect(spawns).toHaveLength(2);
+  });
+
+  it('answers HEAD for the editor page like GET, without the body', async () => {
+    const { rt } = await harness();
+    await runCli(rt, ['present', '--dir', 'P']);
+    const page = (rt.json() as Handoff).url;
+    const [head, get] = [await fetch(page, { method: 'HEAD' }), await fetch(page)];
+    expect([head.status, get.status]).toEqual([200, 200]);
+    expect(head.headers.get('content-type')).toBe(get.headers.get('content-type'));
+    expect(await head.text()).toBe('');
+  });
+
   it('picks the host from the environment for --host auto, and invents no host API for unknown hosts', async () => {
     const { rt } = await harness({ env: { CODEX_THREAD_ID: 't1' } });
     await runCli(rt, ['present', '--dir', 'P']);

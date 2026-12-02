@@ -146,6 +146,8 @@ export interface RequestOptions {
   timeoutSec?: number;
   ambiguous?: boolean;
   hint?: string;
+  /** A public endpoint: sent without a credential, so it works before an account is connected. */
+  anonymous?: boolean;
 }
 
 /** The popost.ai OpenAPI client. Construction does not touch the network or read the key. */
@@ -216,12 +218,12 @@ export class PopostClient {
   // ---------- sending ----------
   /** Returns the envelope's `data`. See the file header for what throws `AmbiguousSubmitError`. */
   async request(method: string, path: string, options: RequestOptions = {}): Promise<unknown> {
-    const { body, query, ambiguous = false, hint = '' } = options;
-    const device = !this.bearer && this.keyEnv === DEFAULT_KEY_ENV && this.rt.deviceAccess;
-    const key = device ? await device(this.baseUrl) : this.key();
+    const { body, query, ambiguous = false, hint = '', anonymous = false } = options;
+    const device = !anonymous && !this.bearer && this.keyEnv === DEFAULT_KEY_ENV && this.rt.deviceAccess;
+    const key = anonymous ? null : device ? await device(this.baseUrl) : this.key();
     const wait = Number(options.timeoutSec || this.timeoutSec);
     const headers = { ...this.headers(body !== undefined), ...(await taskHeaders(this.rt)) };
-    headers.Authorization = `Bearer ${key}`;
+    if (key) headers.Authorization = `Bearer ${key}`;
     const signal = timeoutSignal(this.rt, wait * 1000);
     const url = this.url(path, query);
     try {

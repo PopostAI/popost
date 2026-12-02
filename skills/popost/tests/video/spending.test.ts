@@ -67,7 +67,7 @@ describe('popost video materials --confirm --max-credits', () => {
     expect(asked.code).toBe(3);
     expect(asked.data).toMatchObject({
       ok: false, made: 0, chargedCredits: 0, next: expect.stringContaining('--confirm --max-credits'),
-      confirm: { credits: 50, balance: 500, items: [{ kind: 'video', what: 'assets/a.mp4', credits: 25 }, { kind: 'video', what: 'assets/b.mp4', credits: 25 }] },
+      confirm: { credits: 50, balance: 500, items: [{ kind: 'video', what: 'assets/a.mp4', credits: 25, model: 'video-a', resolution: '480p', seconds: 5, aspectRatio: '16:9' }, { kind: 'video', what: 'assets/b.mp4', credits: 25, model: 'video-a', resolution: '480p', seconds: 5 }] },
     });
     expect([api.balance, stub.calls('POST', '/videos/generations').length, await rt.fs.stat(RECORD)]).toEqual([500, 0, null]);
     const made = await materials(rt, '--confirm', '--max-credits', '50');

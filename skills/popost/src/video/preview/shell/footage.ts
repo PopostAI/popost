@@ -4,7 +4,8 @@ import { sourceFrame } from '../../timeline/footage';
 interface Clip { img: HTMLImageElement; play: ResolvedPlay; video?: HTMLVideoElement; active: boolean; time?: number; playing?: boolean }
 
 /** Native decoding belongs to the interactive preview; export still uses deterministic extracted frames. */
-export const nativeFootage = (doc: Document, r: Resolved) => {
+/** onFailed(file): a native-only source (no frame pictures to fall back on) could not be loaded or decoded. */
+export const nativeFootage = (doc: Document, r: Resolved, onFailed: (file: string) => void = () => undefined) => {
   const clips: Clip[] = [];
   const add = (selector: string, play: ResolvedPlay): void => {
     const img = doc.querySelector<HTMLImageElement>(selector + ' > img');
@@ -31,6 +32,8 @@ export const nativeFootage = (doc: Document, r: Resolved) => {
       video.hidden = false; video.style.visibility = ''; clip.img.style.visibility = 'hidden';
     };
     video.addEventListener('loadeddata', reveal);
+    // Without frame pictures this element is the layer's only picture: a failure must be said, not shown as black.
+    video.addEventListener('error', () => { if (source.dir === undefined && video.isConnected) onFailed(source.src.replace(/^project\//, '').split('/').map(decodeURIComponent).join('/')); });
     video.addEventListener('seeked', () => {
       if (!clip.playing && clip.active && clip.time !== undefined && Math.abs(video.currentTime - clip.time) > .5 / source.fps) {
         video.currentTime = clip.time;

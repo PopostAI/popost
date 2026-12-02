@@ -112,7 +112,7 @@ XXX
 <details>
 <summary>运行环境与其他 Agent 的安装方式</summary>
 
-需要 Node.js <code>^20.19.0 || >=22.12.0</code>。视频制作还需要 FFmpeg 与 Chrome/Chromium，Agent 会先检查环境。安装命令会自动识别 Codex 和 Claude Code；DSH、WorkBuddy 等其他支持 Skill 的 Agent 可用 <code>popost install --dir &lt;skills 目录&gt;</code> 指定安装位置。
+需要 Node.js <code>^20.19.0 || >=22.12.0</code>。视频制作还需要 FFmpeg 与 Chrome/Chromium，Agent 会先检查环境。安装命令会自动识别本机的 Agent：Codex、Claude Code、WorkBuddy、DSH、Gemini CLI、Cursor、OpenCode、Qwen Code、Kimi Code、Copilot CLI、Kiro、Trae、Qoder、Antigravity、Hermes 等。一个都没识别到时，也会装到多数 Agent 都读取的共享目录 <code>~/.agents/skills</code>；把 skills 放在别处的 Agent 可用 <code>popost install --dir &lt;skills 目录&gt;</code> 指定安装位置。
 
 完整流程见 [Skill 说明](./skills/popost/SKILL.md)，也可以直接使用 [popost.ai 网页版](https://popost.ai)。
 
@@ -292,11 +292,11 @@ XXX
 
 **支持哪些 Agent？**
 
-支持包括 Codex、Claude Code（CC）、DSH、WorkBuddy 在内的 20+ AI Agent。Agent 需要能够读取 Skill、运行命令行工具；Codex 和 Claude Code 可自动识别安装，其他 Agent 使用 <code>popost install --dir &lt;skills 目录&gt;</code>。继续使用你熟悉的对话和素材即可。
+支持包括 Codex、Claude Code（CC）、DSH、WorkBuddy 在内的 20+ AI Agent。Agent 需要能够读取 Skill、运行命令行工具；安装命令会自动识别本机受支持的 Agent，识别不到时装到共享目录 <code>~/.agents/skills</code>；把 skills 放在别处的 Agent 使用 <code>popost install --dir &lt;skills 目录&gt;</code>。继续使用你熟悉的对话和素材即可。
 
 **六个平台的链接都支持吗？**
 
-支持 Instagram、YouTube、TikTok、X、小红书、抖音链接。可提取的内容取决于帖子公开性与平台解析能力。本地视频、图片与截图也可作为参考。
+支持 TikTok、抖音、小红书、Instagram、X、YouTube、Threads、LinkedIn、Reddit、哔哩哔哩、Lemon8、快手、微信和微博的链接；平台会陆续增加，`popost link platforms` 可查看当前列表。可提取的内容取决于帖子公开性与平台解析能力。本地视频、图片与截图也可作为参考。
 
 **生成之后，所有内容都能直接改吗？**
 

@@ -1,7 +1,7 @@
 ---
 name: popost
 metadata:
-  version: "4.6.9"
+  version: "4.6.10"
 description: Reproduce reference videos with new content; create, reproduce and edit social image posts; save supported social links to My Inspirations. Use for video remakes, single-image posts, carousels, editable canvas/Studio projects and inspiration saving from TikTok, Instagram, X, Xiaohongshu, Douyin, YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat or Weibo links, local media and written briefs. Retrieve only the source content supported by the selected link service.
 ---
 
@@ -41,6 +41,8 @@ Prepare only what the next operation needs: an inspiration save needs no rendere
 - **Edit an image post.** Read [editor-contract.md](references/editor-contract.md); use [image-workflow.md](references/image-workflow.md) for project commands and review. Preserve design outside the change and reuse accepted images.
 - **Use a named scene Skill.** Read its instructions/resources and [scene-templates.md](references/scene-templates.md). It supplies content/design direction; Popost owns execution and delivery for the selected image/video operation.
 
+Whenever you tell the user which social platforms' links work (introducing popost, a first inspiration save, a link that was refused), run `popost link platforms` and name exactly the platforms it lists, with its `coverOnly` note: popost.ai adds and removes platforms, so a list from memory, this page or a README goes out of date. It is free and needs no account.
+
 For a production reference link, read [post-bundle.md](references/post-bundle.md), quote the selected service, and parse only under fee authorization. Reuse a successful parse: it already saves the inspiration. Retrieve only the actual available content; a YouTube or Bilibili parse currently gives cover/title/description, not video bytes. Obtain a readable video before analyzing its shots or motion. Missing source content is a concrete input/service gap; thumbnails do not stand in for an unseen video. Local videos, images, screenshots and supplied text need no link parsing.
 
 ## Services and spending
@@ -59,6 +61,6 @@ Preserve request keys, receipts and accepted outputs. Reconcile pending/ambiguou
 
 ## Review and deliver
 
-Image posts retain editable text, images and layout, reviewed PNGs and a complete project archive; open the actual canvas using the existing host/editor contract. Videos retain the reviewed MP4, editable Studio/project and requested Jianying/CapCut export. Inspiration saving returns its real saved ID/link. For local canvas delivery, retain the top-right Save to Cloud / sync control and use the default `--cloud auto`. Use `--cloud off` only when the user explicitly requests disabling cloud saving; local or embedded editing alone is not that request. Keep existing cloud synchronization behavior; never claim an editor or result is open before it has loaded.
+Image posts retain editable text, images and layout, reviewed PNGs and a complete project archive; open the actual canvas using the existing host/editor contract. The canvas is part of every image-post delivery: open it in the host's panel yourself, confirm it loaded (an error page is not the canvas), and put its link (`open.url`) in the final message with the PNGs and archive. In WorkBuddy the editor service runs as a background task ([host-editor.md](references/host-editor.md#workbuddy)). Videos retain the reviewed MP4, editable Studio/project and requested Jianying/CapCut export. Inspiration saving returns its real saved ID/link. For local canvas delivery, retain the top-right Save to Cloud / sync control and use the default `--cloud auto`. Use `--cloud off` only when the user explicitly requests disabling cloud saving; local or embedded editing alone is not that request. Keep existing cloud synchronization behavior; never claim an editor or result is open before it has loaded.
 
 Check the real output against the brief and reference; a technical pass alone does not establish visual or audio quality. Report actual charges and unresolved jobs/refunds or material limitations. Preserve completed work when a service is unavailable. Creation, account connection and inspiration saving do not authorize social posting.

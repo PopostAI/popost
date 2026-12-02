@@ -1,6 +1,6 @@
 # 在当前 Agent 的侧栏交付画布
 
-`present --dir P --host codex|claude-code|workbuddy|doubao|generic` 输出 `popost-editor-handoff.v1` 并保存 `editor-handoff.json`。同步成功时地址指向 Popost 网页工作台（`transport: web-http`）。使用本地画布时，命令启动或复用本机服务并返回回环地址（`transport: loopback-http`）。宿主拿到 `open.url` 后打开侧栏。宿主运行在远端时，访问回环地址需要使用该宿主的端口转发能力。
+`present --dir P --host codex|claude-code|workbuddy|doubao|generic` 输出 `popost-editor-handoff.v1` 并保存 `editor-handoff.json`。图文交付必须包含画布：由 Agent 主动打开，确认加载，并在最终回复里写出 `open.url` 链接。同步成功时地址指向 Popost 网页工作台（`transport: web-http`）。使用本地画布时，命令启动或复用本机服务并返回回环地址（`transport: loopback-http`）。宿主拿到 `open.url` 后打开侧栏。宿主运行在远端时，访问回环地址需要使用该宿主的端口转发能力。
 
 ## Codex
 
@@ -12,7 +12,17 @@
 
 工具名若在宿主中带不同命名空间，按描述发现对应工具。随后用内嵌浏览器读取当前页，确认六类证据中适用者：当前作品文字/图片、画布、图层或文本入口、保存入口、页序、无持续加载遮罩。工具返回成功仅证明侧栏打开，不能替代画布已加载的核实。
 
-## Claude Code、WorkBuddy、豆包工作及其他宿主
+## WorkBuddy
+
+WorkBuddy 会在一次普通命令调用结束后切断它启动的进程对工程的访问：进程仍在监听，但页面返回 `{"ok":false,"error":"execution attempt 不存在或已关闭"}`。因此编辑器服务必须是 WorkBuddy 的后台任务（调用结束后继续运行的那种）：
+
+1. 运行 `popost present --dir P --host workbuddy`。还没有可用服务时，它返回 `ok:false`、`code: START_SERVICE` 和 `startService.command`，不会自己启动一个随后失效的服务。
+2. 用 WorkBuddy 的后台任务能力运行 `startService.command`（`popost serve --dir P --port 0 …`），等它输出 `{"ok":true,"listening":…}`。
+3. 再运行同一条 `present`：它找到这个服务（`reusedService: true`）并给出 `open.url`。
+4. 单独调用一次预览工具，只传 `open.url`，把画布打开在侧栏；PNG、ZIP 等文件放在另一次调用里，先交文件、最后打开画布，侧栏停在画布上。同一次调用混合网址和文件时，侧栏会停在文件卡片上。
+5. 读取侧栏页面，确认画布、作品文字/图片和编辑入口已加载；看到上面的报错说明服务不是后台任务，回到第 1 步。
+
+## Claude Code、豆包工作及其他宿主
 
 交付前必须先搜索当前宿主的可用工具（按 browser、preview、panel、artifact、open URL 等能力描述发现），不能因工具名字与 Codex 不同就直接交付浏览器链接。发现工具后实际调用并读取页面确认加载；若工具是延迟加载的，先完成工具发现。它们共用同一套交付协议；不为每家复制编辑器，也不猜测不存在的私有 API。查找当前环境提供的“打开 URL 到预览/侧栏/内嵌浏览器”工具并传 `open.url`，优先 `open.preferredPlacement`。接入方可以只读取以下字段：
 

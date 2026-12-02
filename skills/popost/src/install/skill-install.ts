@@ -24,6 +24,18 @@ const installedVersion = async (rt: Runtime, skillDir: string): Promise<string |
   }
 };
 
+/**
+ * The sign-in profile an installed copy tells its agent to use. A replaced install keeps it: the account connection is
+ * stored under that name, and a new name would leave the agent signed out.
+ */
+const installedProfile = async (rt: Runtime, skillDir: string): Promise<string | null> => {
+  try {
+    return /popost --profile ([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(await rt.fs.readText(rt.path.join(skillDir, 'SKILL.md')))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+};
+
 const decide = (exists: boolean, previous: string | null, manifest: PackageManifest, force: boolean, dryRun: boolean): InstallStatus => {
   const same = exists && previous === manifest.version;
   if (same && !force) return 'up-to-date';
@@ -74,9 +86,10 @@ export const installSkill = async (
   try {
     await stage(rt, root, files, staging);
     const entry = rt.path.join(staging, 'SKILL.md');
-    const profile = options.agent && options.agent !== 'custom'
-      ? options.agent
-      : 'agent-' + createHash('sha256').update(skillsDir).digest('hex').slice(0, 10);
+    const profile = (stat ? await installedProfile(rt, skillDir) : null)
+      ?? (options.agent && options.agent !== 'custom'
+        ? options.agent
+        : 'agent-' + createHash('sha256').update(skillsDir).digest('hex').slice(0, 10));
     const instructions = await rt.fs.readText(entry);
     await rt.fs.writeFile(entry, instructions.replace('<!-- installed-profile -->',
       `For every CLI command in this Agent, use the prefix \`popost --profile ${profile}\` (or pass \`--profile ${profile}\` directly after the pinned CLI executable). Keep this profile across new chats.`));

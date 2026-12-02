@@ -5,6 +5,7 @@ import { credentialsDir, type CredentialsLocation } from './credentials';
 import { checkUrl, DEFAULT_BASE_URL } from './providers/api';
 import { printJson } from './core/util';
 import { msg } from './i18n';
+import { agentLabel } from './install/agents';
 import { PROFILE_NAME, profileNameHint } from './profile';
 import type { Runtime } from './runtime';
 
@@ -158,7 +159,7 @@ export const login = async (rt: Runtime, requestedBase?: string, noOpen = false,
   if (!pending || pending.expiresAt <= Date.now()) {
     const pair = generateKeyPairSync('ed25519');
     const publicKey = pair.publicKey.export({ format: 'jwk' }).x!;
-    const agent = ({ codex: 'Codex', 'claude-code': 'Claude Code', terminal: 'CLI' } as Record<string, string>)[profile] || profile;
+    const agent = profile === 'terminal' ? 'CLI' : agentLabel(profile);
     const label = [agent, rt.deviceName].filter(Boolean).join(' · ').slice(0, 80);
     const start = await deviceApi<{ userCode: string; deviceCode: string; expiresIn: number; interval: number }>(rt.fetch, baseUrl, 'start', { label, publicKey });
     pending = {

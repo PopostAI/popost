@@ -17,6 +17,15 @@ import { STATE_DIR } from './canvas-state';
 /** The editor build's version (`packages/canvas-editor/src/version.ts`); a service of another version is not reused. */
 export const EDITOR_VERSION = '4.1.3';
 
+/** Where a project's running service says where it listens; `present` reuses that service while it still answers. */
+const serviceState = (rt: Runtime, root: string): string => rt.path.join(root, STATE_DIR, 'service.json');
+
+/** Written by `serve` itself (so a service the host started is found) and again by `present` with the pid it spawned. */
+export const recordService = async (rt: Runtime, root: string, url: string, pid?: number): Promise<void> => {
+  await rt.fs.mkdir(rt.path.join(root, STATE_DIR));
+  await writeJson(rt, serviceState(rt, root), { url, ...(pid !== undefined ? { pid } : {}), version: EDITOR_VERSION });
+};
+
 export const editorInfo = (project: Project) => {
   const identity = sha256(project.rt.path.resolve(project.root));
   return {
@@ -94,7 +103,10 @@ const probe = async (rt: Runtime, url: string, expected: Record<string, unknown>
   try {
     const response = await rt.fetch(`${url}/api/editor-info`, { signal: AbortSignal.timeout(700) });
     const info = (await response.json()) as Record<string, unknown>;
-    return info.projectIdentity === expected.projectIdentity && info.version === EDITOR_VERSION;
+    if (info.projectIdentity !== expected.projectIdentity || info.version !== EDITOR_VERSION) return false;
+    // The page the user opens, too: a service can answer its info and still fail every page that reads the project
+    // (a host that cut it off when the command that started it ended answers 500 there).
+    return (await rt.fetch(`${url}/editor.html`, { method: 'HEAD', signal: AbortSignal.timeout(2000) })).ok;
   } catch {
     return false;
   }
@@ -170,6 +182,27 @@ const reportedCloud = async (rt: Runtime, url: string): Promise<CloudHandoff> =>
   }
 };
 
+/**
+ * Hosts that cut a process off from the project when the command that started it ends: it keeps listening, but every
+ * page that reads the project answers 500 ("execution attempt … closed" in WorkBuddy). The service has to be one of the
+ * host's own background tasks, which the Agent starts; `present` then finds it through service.json.
+ */
+const BACKGROUND_TASK_HOSTS: ReadonlySet<string> = new Set(['workbuddy']);
+
+const shellWord = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`);
+
+const startInBackground = (rt: Runtime, host: string, argv: readonly string[]): Record<string, unknown> => ({
+  ok: false,
+  code: 'START_SERVICE',
+  host: resolveHost(rt, host),
+  // --port as present got it: 0 (the default) lets the service pick a free port, which a stale service may still hold.
+  startService: { argv, command: argv.map(shellWord).join(' '), background: true },
+  next: msg(
+    'This host stops a service started inside an ordinary command once that command ends. Run startService.command as a background task of the host (one that keeps running after this call), wait for its {"listening": …} line, then run this same present command again: it finds that service and prints open.url.',
+    '这个宿主会在普通命令结束后切断它启动的服务。请把 startService.command 作为宿主的后台任务运行（调用结束后仍持续运行），等它输出 {"listening": …} 这一行，再运行同一条 present 命令：它会找到这个服务并给出 open.url。',
+  ),
+});
+
 /** Reuse this project's running editor service or start a detached one, and describe how to open it. */
 export const presentLocal = async (
   rt: Runtime,
@@ -184,8 +217,7 @@ export const presentLocal = async (
   const info = editorInfo(project);
   const dir = rt.path.join(project.root, STATE_DIR);
   await rt.fs.mkdir(dir);
-  const state = rt.path.join(dir, 'service.json');
-  const running = await reusable(rt, state, info, port);
+  const running = await reusable(rt, serviceState(rt, project.root), info, port);
   const mode = resolveCloudMode(rt, cloud, Boolean(fallback));
   const localHandoff = (url: string, reused: boolean, status: CloudHandoff) =>
     saveHandoff(rt, project, handoff(rt, project, url, host, reused, { ...status, ...(fallback ? { error: fallback } : {}) }));
@@ -194,17 +226,18 @@ export const presentLocal = async (
     if (mode === status.mode) return localHandoff(running, true, status);
   }
 
-  // stdout goes to a durable log, so the service outlives this command and its address can be read back
-  const log = rt.path.join(dir, `server-${rt.now().getTime()}.log`);
   const cloudArg = !cloud ? 'off' : fallback ? 'login' : 'auto';
   const argv = [...processes.selfCommand, 'serve', '--dir', project.root, '--port', String(port), '--cloud', cloudArg];
+  if (BACKGROUND_TASK_HOSTS.has(resolveHost(rt, host))) return startInBackground(rt, host, argv);
+  // stdout goes to a durable log, so the service outlives this command and its address can be read back
+  const log = rt.path.join(dir, `server-${rt.now().getTime()}.log`);
   const { pid } = await processes.spawnDetached(argv, { cwd: rt.cwd, logFile: log });
   const deadline = rt.now().getTime() + READY_TIMEOUT_MS;
   while (rt.now().getTime() < deadline) {
     const { url, error } = await readLog(rt, log, info);
     if (error) throw new Error(msg(`editor service did not start: ${error}; inspect ${log}`, `编辑器服务没有启动：${error}；请查看 ${log}`));
     if (url) {
-      await writeJson(rt, state, { url, pid, version: EDITOR_VERSION });
+      await recordService(rt, project.root, url, pid);
       return localHandoff(url, false, await reportedCloud(rt, url));
     }
     await sleep(50);
