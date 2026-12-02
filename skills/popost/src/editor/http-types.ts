@@ -38,7 +38,7 @@ export interface ServiceState {
   root: string;
   /** `/_preview/<id>.html` -> sanitized document, kept in memory for a few minutes. */
   readonly previews: Map<string, Preview>;
-  /** Cloud save: login flows, the upload credential, the button's phase and the background pushes. */
+  /** Cloud sync: the account connection being approved, the button's phase and the background pushes. */
   readonly cloud: CloudService;
 }
 

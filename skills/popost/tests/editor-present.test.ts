@@ -312,9 +312,9 @@ describe('present and cloud save', () => {
     const started = await fetch(`${new URL(printed.url).origin}/api/cloud/start`, {
       method: 'POST', headers: { origin: new URL(printed.url).origin }, body: JSON.stringify({ lang: 'zh' }),
     });
-    expect(started.status).toBe(200);
-    const { authorizeUrl } = await started.json();
-    expect(new URL(authorizeUrl).pathname).toBe('/zh/workspace/cloud-save');
+    // the button connects the account; this test host has no user storage to keep a connection in, and says so
+    expect(started.status).toBe(400);
+    expect(String((await started.json()).error)).toContain('persistent user storage');
   });
 
   it('falls back to a local editor with browser login when the key is rejected', async () => {
@@ -329,8 +329,8 @@ describe('present and cloud save', () => {
     expect(platform.calls('POST', '/projects/sync')).toHaveLength(0);
     const origin = new URL(printed.url).origin;
     const response = await fetch(`${origin}/api/cloud/start`, { method: 'POST', headers: { origin } });
-    expect(response.status).toBe(200);
-    expect(new URL((await response.json()).authorizeUrl).origin).toBe(CLOUD_ORIGIN);
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(await response.json())).not.toContain(KEY);
   });
 
   it.skipIf(!findChromium(process.env))('syncs the editable project and opens its cloud URL, including after a web edit', async () => {

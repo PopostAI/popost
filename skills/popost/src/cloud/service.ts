@@ -1,17 +1,18 @@
 /**
- * The cloud-save state of one running editor service. It owns what a request cannot: the login flows that were started
- * and are waiting for their callback, the upload credential a finished login produced (memory only, until it is used up
- * or expires), the phase the editor button shows, and the debounced, serialized pushes after local saves.
+ * The cloud-sync state of one running editor service. It owns what a request cannot: the account connection that was
+ * started from the editor and is waiting for the user's approval, the phase the editor button shows, and the debounced,
+ * serialized pushes after local saves.
  *
- * - keyed (a popost key is configured): saves are synced in the background, 3 s after the last save, and once at start.
- * - anonymous (no key): nothing is sent until the user logs in on popost.ai; the login ends in `/api/cloud/callback`, which
- *   trades the one-time code for an upload credential and pushes this project once. A later local save only marks the
- *   project as having local changes.
- * - paused (a key is configured, but the account's cloud-sync switch on popost.ai is off): nothing is sent; the button
- *   links to the page where the user turns it on. The switch is read from `GET /me`, at most every 30 s.
+ * - keyed (an account is connected: a popost key or a device connection): saves are synced in the background, 3 s after
+ *   the last save, and once at start.
+ * - paused (connected, but the account's cloud-sync switch on popost.ai is off): nothing is sent; the button links to the
+ *   page where the user turns it on. The switch is read from `GET /me`, at most every 30 s.
+ * - anonymous (no account): nothing is sent. The button starts the same device authorization as `popost auth login`
+ *   (`device-login.ts`): the user approves the code on popost.ai, the service polls for it, saves the grant where the CLI
+ *   keeps it, and is keyed from then on. Approving turns the account's switch on.
  * - off (`--cloud off`): no button, no routes that do anything.
  *
- * Nothing here ever fails or delays a local save.
+ * Nothing here ever fails or delays a local save. Neither the grant nor a token is ever returned, printed or logged.
  */
 import { Project } from '../core/project';
 import { errorText } from '../core/util';
@@ -21,18 +22,19 @@ import { PopostClient } from '../providers/api';
 import { PopostApiError } from '../providers/errors';
 import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
+import { UsageError } from '../args';
 import {
-  authorizeTitle,
-  buildAuthorizeUrl,
-  challengeOf,
-  newSecret,
-  PENDING_TTL_MS,
-  safeEqual,
-  SECRET_PATTERN,
-  TICKET_TTL_MS,
-  ticketBearer,
-  type RandomBytes,
-} from './auth-flow';
+  deviceTarget,
+  deviceVerificationUrl,
+  finishDevice,
+  isTransientDeviceError,
+  pollDevice,
+  readDevicePending,
+  startDevice,
+  DeviceRequestError,
+  type DeviceTarget,
+} from '../device-login';
+import type { PendingLogin } from '../device-pending';
 import { CLOUD_SYNC_OFF, cloudSyncOffText, manageUrlOf, readAccount } from './account';
 import { CloudError } from './errors';
 import { pushProject } from './push';
@@ -53,8 +55,21 @@ export interface CloudStatus {
   readonly syncedAt?: string;
   /** Keyed and paused: the page on popost.ai where the account's cloud-sync switch is. */
   readonly manageUrl?: string;
+  /** Waiting: the account connection the user has to approve on popost.ai. Never a credential. */
+  readonly connect?: CloudConnect;
   readonly error?: { readonly code: string; readonly message: string };
 }
+
+export interface CloudConnect {
+  /** The approval page with the code filled in. */
+  readonly authorizeUrl: string;
+  /** The code the page shows, for the user to compare. */
+  readonly userCode: string;
+  readonly expiresAt: string;
+}
+
+/** What `start` answers: the connection to approve, or that an approval given earlier was found and the account is connected. */
+export type CloudStart = ({ readonly connected: false } & CloudConnect) | { readonly connected: true };
 
 export interface CloudProjectAdapter {
   info(): Promise<{ projectId: string; title: string; pages: number }>;
@@ -69,7 +84,6 @@ export interface CloudOptions {
   /** Allow browser login only, even when the CLI has a key. */
   readonly loginOnly?: boolean;
   readonly session?: DeckSession;
-  readonly randomBytes?: RandomBytes;
   /** Quiet time after the last local save before a keyed push. */
   readonly debounceMs?: number;
 }
@@ -79,26 +93,19 @@ export const AUTO_PUSH_DELAY_MS = 3000;
 export const SWITCH_TTL_MS = 30_000;
 /** A status poll waits this long for the switch; a slower answer is used by the next poll. */
 const SWITCH_WAIT_MS = 400;
-const MAX_PENDING = 4;
 const LOGIN_REQUIRED = 'LOGIN_REQUIRED';
 const loginRequired = () => ({
   code: LOGIN_REQUIRED,
-  message: msg('log in on popost.ai to save this project to the cloud', '请先在 popost.ai 登录，才能把这个工程保存到云端'),
+  message: msg('connect your popost.ai account to save this project to the cloud', '请先连接 popost.ai 账号，才能把这个工程保存到云端'),
 });
+const connectDenied = () => ({ code: 'CONNECT_DENIED', message: msg('The connection was declined on popost.ai.', '连接已在 popost.ai 被拒绝。') });
+const connectExpired = () => ({ code: 'CONNECT_EXPIRED', message: msg('The code expired before it was approved. Start again.', '验证码在批准前已过期，请重新开始。') });
 
-interface Pending {
-  readonly verifier: string;
-  readonly expiresAt: number;
-  readonly lang: CloudLang;
+/** One account connection waiting for approval: only the loop holding the current one may change the service. */
+interface Connecting {
+  readonly target: DeviceTarget;
+  readonly pending: PendingLogin;
 }
-
-interface Ticket {
-  readonly bearer: string;
-  readonly expiresAt: number;
-  readonly lang: CloudLang;
-}
-
-export type CallbackResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
 
 /** The mode a runtime is in: keyed when a popost key is configured, anonymous otherwise, off when disabled or unusable. */
 export const resolveCloudMode = (rt: Runtime, enabled = true, loginOnly = false): CloudMode => {
@@ -122,8 +129,9 @@ export class CloudService {
   private known: string | undefined;
   private phase: CloudPhase = 'idle';
   private error: { code: string; message: string } | undefined;
-  private readonly pending = new Map<string, Pending>();
-  private ticket: Ticket | undefined;
+  private connecting: Connecting | undefined;
+  /** An account was connected from this service: `--cloud login` no longer holds the service in anonymous mode. */
+  private connectedHere = false;
   private tail: Promise<unknown> = Promise.resolve();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lastMode?: CloudMode;
@@ -149,7 +157,7 @@ export class CloudService {
 
   /** The mode by the credential alone: the account's switch is not looked at. */
   private credentialMode(): CloudMode {
-    return resolveCloudMode(this.runtime, this.options.enabled !== false, this.options.loginOnly);
+    return resolveCloudMode(this.runtime, this.options.enabled !== false, this.options.loginOnly && !this.connectedHere);
   }
 
   /** Synchronous: `paused` comes from the switch as last read (`refreshSwitch` reads it). */
@@ -217,28 +225,17 @@ export class CloudService {
     const before = this.known;
     this.known = root;
     if (before === undefined || root === before) return;
-    this.phase = 'idle';
+    // The account connection belongs to the user, not to a project: a wait for its approval goes on.
+    this.phase = this.connecting ? 'waiting' : 'idle';
     this.error = undefined;
-    this.pending.clear();
-    this.ticket = undefined;
     clearTimeout(this.timer);
   }
 
   private now = (): number => this.rt.now().getTime();
 
-  private liveTicket(): Ticket | undefined {
-    if (this.ticket && this.ticket.expiresAt <= this.now()) this.ticket = undefined;
-    return this.ticket;
-  }
-
-  private purgePending(): void {
-    for (const [state, entry] of this.pending) if (entry.expiresAt <= this.now()) this.pending.delete(state);
-  }
-
   // ---------- status ----------
   async status(): Promise<CloudStatus> {
     this.sync();
-    this.purgePending();
     await this.switchSoon();
     const mode = this.mode();
     const connected = this.lastMode === 'anonymous' && mode === 'keyed';
@@ -246,7 +243,7 @@ export class CloudService {
     this.lastMode = mode;
     if (connected || resumed) queueMicrotask(() => this.autoStart());
     const linked = mode === 'keyed' || mode === 'paused';
-    if (this.phase === 'waiting' && this.pending.size === 0) this.phase = 'idle';
+    if (this.phase === 'waiting' && !this.connecting) this.phase = 'idle';
     const project = this.options.project ? undefined : await Project.load(this.rt, this.root);
     const record = this.options.project ? await this.options.project.record() : await readCloudRecord(project!);
     const synced = mode !== 'off' && isSynced(record) && (linked || !record.accountScope);
@@ -262,58 +259,99 @@ export class CloudService {
       dirty,
       ...(synced ? { deckId: record.deckId, webUrl: record.webUrl, ...(record.syncedAt ? { syncedAt: record.syncedAt } : {}) } : {}),
       ...(linked ? { manageUrl: manageUrlOf(new PopostClient(this.runtime)) } : {}),
+      ...(state === 'waiting' && this.connecting ? { connect: this.connectOf(this.connecting) } : {}),
       ...(state === 'failed' || state === 'conflict' ? { error: this.error } : {}),
     };
   }
 
-  // ---------- login ----------
-  /** Begin the browser login on the service's `port`; returns the URL to open on popost.ai. */
-  async start(lang: CloudLang, port: number): Promise<{ authorizeUrl: string; expiresAt: string }> {
-    this.sync();
-    const client = new PopostClient(this.runtime);
-    const metadata = this.options.project ? await this.options.project.info() : await Project.load(this.rt, this.root).then(p => ({ projectId: p.manifest.projectId, title: String(p.manifest.brief ?? '') || 'Popost', pages: p.manifest.pages.length }));
-    const projectId = metadata.projectId;
-    if (!/^[A-Za-z0-9-]{8,64}$/.test(projectId ?? ''))
-      throw new CloudError('NO_PROJECT_ID', msg('the project has no stable id, so it cannot be saved to the cloud', '工程没有稳定的 id，无法保存到云端'));
-    const state = newSecret(this.options.randomBytes);
-    const verifier = newSecret(this.options.randomBytes);
-    const authorizeUrl = buildAuthorizeUrl({
-      site: new URL(client.baseUrl).origin,
-      lang,
-      port,
-      state,
-      challenge: challengeOf(verifier),
-      projectId,
-      title: authorizeTitle(metadata.title),
-      pages: metadata.pages,
-    });
-    this.purgePending();
-    while (this.pending.size >= MAX_PENDING) this.pending.delete(this.pending.keys().next().value!);
-    const expiresAt = this.now() + PENDING_TTL_MS;
-    this.pending.set(state, { verifier, expiresAt, lang });
-    this.phase = 'waiting';
+  // ---------- connecting the account ----------
+  private connectOf({ target, pending }: Connecting): CloudConnect {
+    return { authorizeUrl: deviceVerificationUrl(target, pending.userCode), userCode: pending.userCode, expiresAt: new Date(pending.expiresAt).toISOString() };
+  }
+
+  private pause(ms: number): Promise<void> {
+    if (this.rt.sleep) return this.rt.sleep(ms);
+    return new Promise((resolve) => setTimeout(resolve, ms).unref?.());
+  }
+
+  /** The account is connected: the service is keyed from here on, and the project is synced once. */
+  private connected(lang: CloudLang): void {
+    this.connecting = undefined;
+    this.connectedHere = true;
+    this.lang = lang;
+    this.phase = 'idle';
     this.error = undefined;
-    return { authorizeUrl, expiresAt: new Date(expiresAt).toISOString() };
+    this.lastMode = this.mode();
+    this.autoStart();
   }
 
   /**
-   * The site sends the browser back here with a one-time code. The state must be one this service started, unexpired and
-   * unused; the code must have the issued shape. Then the credential is formed and this project is pushed in the background.
+   * Anonymous mode: start the device authorization of `popost auth login`, or resume the request that command or another
+   * editor left in the same `.pending` file, and poll for the user's approval in the background. Returns the approval page
+   * and the code; when an earlier request turns out to be approved already, the account is connected at once. Refused
+   * (`CONNECT_UNAVAILABLE`) where no connection can be kept: a host without persistent user storage, or an explicit
+   * `POPOST_API_KEY`, which selects the account.
    */
-  callback(code: string | null, state: string | null): CallbackResult {
+  async start(lang: CloudLang): Promise<CloudStart> {
     this.sync();
-    this.purgePending();
-    if (!code || !state || !SECRET_PATTERN.test(code) || !SECRET_PATTERN.test(state)) return { ok: false, error: msg('bad callback', '回调参数无效') };
-    const key = [...this.pending.keys()].find((known) => safeEqual(known, state));
-    const entry = key === undefined ? undefined : this.pending.get(key);
-    if (key === undefined || !entry) return { ok: false, error: msg('unknown or expired login', '登录未知或已过期') };
-    this.pending.delete(key);
-    this.ticket = { bearer: ticketBearer(code, entry.verifier), expiresAt: this.now() + TICKET_TTL_MS, lang: entry.lang };
-    this.lang = entry.lang;
-    this.phase = 'uploading';
+    const rt = this.runtime;
+    let target: DeviceTarget;
+    let previous: PendingLogin | null;
+    try {
+      target = deviceTarget(rt);
+      previous = await readDevicePending(rt, target);
+    } catch (error) {
+      if (error instanceof UsageError) throw new CloudError('CONNECT_UNAVAILABLE', error.message);
+      throw error;
+    }
+    if (previous) {
+      // An approval outlives its code: the grant of a request approved earlier is recovered instead of asking again.
+      try {
+        await finishDevice(rt, target, previous);
+        this.connected(lang);
+        return { connected: true };
+      } catch (error) {
+        const refused = error instanceof DeviceRequestError && !error.retryable;
+        if (!refused && previous.expiresAt <= Date.now())
+          throw new CloudError('NETWORK', msg('The saved browser authorization could not be checked. Try again in a moment.', '暂时无法检查已保存的浏览器授权，请稍后重试。'));
+      }
+    }
+    const connecting: Connecting = { target, pending: await startDevice(rt, target, previous) };
+    this.connecting = connecting;
+    this.lang = lang;
+    this.phase = 'waiting';
     this.error = undefined;
-    void this.enqueue(() => this.runPush(false));
-    return { ok: true };
+    void this.awaitApproval(connecting, lang);
+    return { connected: false, ...this.connectOf(connecting) };
+  }
+
+  /** Poll at the site's interval until the request is approved, declined or expired, or another request replaced it. */
+  private async awaitApproval(connecting: Connecting, lang: CloudLang): Promise<void> {
+    const { target, pending } = connecting;
+    const current = (): boolean => this.connecting === connecting;
+    const end = (error: { code: string; message: string }): void => {
+      if (!current()) return;
+      this.connecting = undefined;
+      this.phase = 'failed';
+      this.error = error;
+    };
+    while (current()) {
+      if (Date.now() >= pending.expiresAt) return end(connectExpired());
+      await this.pause(pending.interval * 1000);
+      if (!current()) return;
+      try {
+        const status = await pollDevice(this.runtime, target, pending);
+        if (status === 'denied') return end(connectDenied());
+        if (status === 'expired') return end(connectExpired());
+        if (status !== 'approved') continue;
+        await finishDevice(this.runtime, target, pending);
+        if (current()) this.connected(lang);
+        return;
+      } catch (error) {
+        if (isTransientDeviceError(error)) continue;
+        return end(failureOf(error));
+      }
+    }
   }
 
   // ---------- pushing ----------
@@ -324,10 +362,7 @@ export class CloudService {
   }
 
   private clientFor(mode: CloudMode): PopostClient | null {
-    if (mode === 'paused') return null;
-    if (mode === 'keyed') return new PopostClient(this.runtime);
-    const ticket = this.liveTicket();
-    return ticket ? new PopostClient(this.runtime, { bearer: ticket.bearer }) : null;
+    return mode === 'keyed' ? new PopostClient(this.runtime) : null;
   }
 
   private async runPush(force: boolean): Promise<void> {
@@ -349,7 +384,6 @@ export class CloudService {
       if (this.options.project) await this.options.project.push(client, force, this.lang);
       else await pushProject(this.runtime, { dir: this.root, client, force, locale: this.lang, session: this.options.session });
       this.phase = 'saved';
-      if (mode === 'anonymous') this.ticket = undefined; // the platform revokes it on success
     } catch (error) {
       const failure = failureOf(error);
       if (failure.code === CLOUD_SYNC_OFF && mode === 'keyed') {
@@ -361,26 +395,22 @@ export class CloudService {
       }
       this.phase = failure.code === 'DECK_CONFLICT' ? 'conflict' : 'failed';
       this.error = failure;
-      if (failure.code === 'UNAUTHORIZED') this.ticket = undefined;
     }
   }
 
   /**
    * Push now and wait for the outcome. Paused answers `ok: false` with `CLOUD_SYNC_OFF` and sends nothing. Anonymous mode
-   * needs a live upload credential: without one the login must run first.
+   * answers `LOGIN_REQUIRED`: the account must be connected first (`start`).
    */
   async push(options: { force?: boolean; lang?: CloudLang }): Promise<CloudStatus> {
     this.sync();
     if (options.lang) this.lang = options.lang;
     await this.refreshSwitch();
     if (this.mode() === 'paused') return { ...(await this.status()), ok: false, error: this.pausedError() };
-    if (this.mode() === 'anonymous' && !this.liveTicket()) {
-      return { ...(await this.status()), ok: false, error: loginRequired() };
-    }
+    if (this.mode() === 'anonymous') return { ...(await this.status()), ok: false, error: loginRequired() };
     clearTimeout(this.timer);
     this.phase = 'uploading';
-    // The platform refuses `force` under an upload credential: only a key may overwrite edits made on the web.
-    await this.enqueue(() => this.runPush(options.force === true && this.mode() === 'keyed'));
+    await this.enqueue(() => this.runPush(options.force === true));
     const status = await this.status();
     return status.mode === 'paused' ? { ...status, ok: false, error: this.pausedError() } : status;
   }
@@ -414,8 +444,9 @@ export class CloudService {
     }
   }
 
-  /** Stops the pending debounce (the service is closing). */
+  /** Stops the pending debounce and the wait for an approval (the service is closing); the request stays resumable. */
   dispose(): void {
     clearTimeout(this.timer);
+    this.connecting = undefined;
   }
 }

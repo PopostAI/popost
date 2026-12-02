@@ -2,7 +2,6 @@
  * Test doubles for the image / provider / inspiration tests (not a test file itself): a fake popost.ai OpenAPI behind
  * `rt.fetch` (port of tests/popost_stub.py), a host-style restricted fetch, and a runtime wired to them.
  */
-import { createHash } from 'node:crypto';
 import { deflateSync, crc32 } from 'node:zlib';
 import { walkFiles } from '../src/core/util';
 import { createTestRuntime, mountPackageFiles, runCli, type FetchHandler, type TestRuntime } from '../src/testing/memory';
@@ -86,8 +85,6 @@ export interface StubDeck {
   html: string;
 }
 
-const b64urlSha = (text: string): string => createHash('sha256').update(text, 'utf8').digest('base64url');
-
 /** An image task of the stub (POST /images/tasks): charged when it starts, refunded when it fails unless `held`. */
 export interface StubImageTask {
   readonly id: string;
@@ -103,10 +100,9 @@ export interface StubImageTask {
 
 export class PopostStub {
   readonly requests: Recorded[] = [];
-  /** Cloud save: decks by project id, the pictures whose bytes arrived, and the upload credentials a login issued. */
+  /** Cloud save: decks by project id and the pictures whose bytes arrived. */
   readonly decks = new Map<string, StubDeck>();
   readonly completed = new Set<string>();
-  private readonly logins = new Map<string, { challenge: string; projectId: string; used: boolean }>();
   readonly overrides = new Map<string, Handler>();
   readonly delays = new Map<string, number>();
   readonly uploads = new Map<string, Uint8Array>();
@@ -143,10 +139,6 @@ export class PopostStub {
     return this.requests.filter((r) => r.method === method && (r.path === API + path || r.path === path));
   }
 
-  /** A login on the site finished with `code`: only the verifier whose hash is `challenge` can use the credential. */
-  expectLogin(code: string, challenge: string, projectId: string): void {
-    this.logins.set(code, { challenge, projectId, used: false });
-  }
   /** Someone edits the deck on the web: its version moves on without a sync. */
   editOnWeb(projectId: string): void {
     this.decks.get(projectId)!.version += 1;
@@ -177,8 +169,6 @@ export class PopostStub {
   };
 
   private dispatch(req: Recorded): Reply {
-    const refused = this.checkTicket(req);
-    if (refused) return refused;
     const override = this.overrides.get(`${req.method} ${req.path}`);
     if (override) return typeof override === 'function' ? override(req) : override;
     const { method: m, path: p } = req;
@@ -209,28 +199,10 @@ export class PopostStub {
     return err(404, 'NOT_FOUND', 'no route');
   }
 
-  /** `Bearer pat_push_<code>.<verifier>`: one project, `POST /uploads` and `POST /projects/sync` only, until a sync succeeds. */
-  private ticketOf(req: Recorded): { code: string; verifier: string } | null {
-    const match = /^Bearer pat_push_([^.]+)\.(.+)$/.exec(req.headers.authorization ?? '');
-    return match ? { code: match[1]!, verifier: match[2]! } : null;
-  }
-
-  private checkTicket(req: Recorded): Reply | null {
-    if (!req.path.startsWith(API)) return null;
-    const ticket = this.ticketOf(req);
-    if (!ticket) return null;
-    const login = this.logins.get(ticket.code);
-    if (!login || login.used || b64urlSha(ticket.verifier) !== login.challenge) return err(401, 'UNAUTHORIZED', 'ticket expired or used');
-    const allowed = (req.method === 'POST' && req.path === `${API}/uploads`) || (req.method === 'POST' && req.path === `${API}/projects/sync`);
-    if (!allowed) return err(403, 'FORBIDDEN', 'not allowed for an upload ticket');
-    if (req.path === `${API}/projects/sync` && req.json?.projectId !== login.projectId) return err(403, 'FORBIDDEN', 'ticket is for another project');
-    return null;
-  }
-
   private syncProject(req: Recorded): Reply {
     const body = req.json ?? {};
-    // As the platform: a key or a device connection is refused while the switch is off; an upload ticket is not.
-    if (this.me?.cloudSync?.enabled === false && !this.ticketOf(req)) return err(409, 'CLOUD_SYNC_OFF', 'cloud sync is off');
+    // As the platform: a key or a device connection is refused while the account's switch is off.
+    if (this.me?.cloudSync?.enabled === false) return err(409, 'CLOUD_SYNC_OFF', 'cloud sync is off');
     if (typeof body.projectId !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(body.projectId) || typeof body.html !== 'string' || !Array.isArray(body.assets))
       return err(400, 'INVALID_REQUEST', 'bad body', { issues: [{ path: ['projectId'], message: 'invalid' }] });
     const listed = new Set<string>(body.assets.map((a: Json) => a.url));
@@ -247,8 +219,6 @@ export class PopostStub {
     deck.lastSynced = deck.version;
     deck.html = body.html;
     this.decks.set(body.projectId, deck);
-    const ticket = this.ticketOf(req);
-    if (ticket) this.logins.get(ticket.code)!.used = true;
     const locale = body.locale === 'zh' ? 'zh' : 'en';
     return ok({
       deckId: deck.deckId,

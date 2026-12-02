@@ -7,9 +7,8 @@ import { Project } from '../src/core/project';
 import type { DeckSession } from '../src/deck/types';
 import { PopostClient } from '../src/providers/api';
 import { PopostApiError } from '../src/providers/errors';
-import { challengeOf } from '../src/cloud/auth-flow';
 import { cloudScene, deckDocument, withSleep } from './cloud-helpers';
-import { cli, err, everythingWritten, KEY, type Json } from './image-helpers';
+import { cli, err, KEY, type Json } from './image-helpers';
 
 /** The error a promise rejects with; fails the test when it resolves. */
 const failure = async (promise: Promise<unknown>): Promise<Error> => {
@@ -186,28 +185,6 @@ describe('pushProject', () => {
     await expect(pushProject(scene.rt, { dir: 'P', client: new PopostClient(scene.rt), session })).rejects.toBeInstanceOf(CloudError);
     expect(exports).toBe(0);
     expect(scene.stub.requests).toHaveLength(0);
-  });
-
-  it('works with an upload ticket as the only credential, and never leaks it', async () => {
-    const scene = await cloudScene({ env: { POPOST_API_KEY: '' } });
-    const verifier = 'v'.repeat(43);
-    const bearer = `pat_push_${'c'.repeat(43)}.${verifier}`;
-    scene.stub.expectLogin('c'.repeat(43), challengeOf(verifier), scene.project.manifest.projectId);
-    const client = new PopostClient(scene.rt, { bearer });
-    expect(client.hasKey()).toBe(true);
-    const result = await pushProject(scene.rt, { dir: 'P', client, session: scene.session });
-    expect(result.created).toBe(true);
-    for (const request of scene.stub.requests.filter((r) => r.path.startsWith('/api/open/v1')))
-      expect(request.headers.authorization).toBe(`Bearer ${bearer}`);
-    expect(scene.stub.requests.filter((r) => r.method === 'PUT').every((r) => r.headers.authorization === undefined)).toBe(true);
-    // the ticket is used up: the same credential now fails, and its text never shows
-    const second = await failure(pushProject(scene.rt, { dir: 'P', client, session: scene.session }));
-    expect(second).toMatchObject({ code: 'UNAUTHORIZED' });
-    for (const written of await everythingWritten(scene.rt)) {
-      expect(written).not.toContain(bearer);
-      expect(written).not.toContain(verifier);
-    }
-    expect(second.message).not.toContain(verifier);
   });
 });
 

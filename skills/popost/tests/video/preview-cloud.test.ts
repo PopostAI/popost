@@ -31,7 +31,7 @@ describe('video cloud serialization',()=>{
  });
  it('does not upload anonymous projects before authorization',async()=>{
   const rt=createTestRuntime();let pushes=0;const adapter:CloudProjectAdapter={info:async()=>({projectId:'project-video-01',title:'Video',pages:1}),record:async()=>null,revision:async()=>'one',push:async()=>{pushes++;}};
-  const service=new CloudService(rt,()=>'/work/P',{project:adapter});service.autoStart();service.scheduleAutoPush();expect((await service.status()).mode).toBe('anonymous');const flow=await service.start('zh',4317);expect(new URL(flow.authorizeUrl).searchParams.get('project')).toBe('project-video-01');expect(pushes).toBe(0);expect(service.callback('wrong','wrong').ok).toBe(false);service.dispose();
+  const service=new CloudService(rt,()=>'/work/P',{project:adapter});service.autoStart();service.scheduleAutoPush();expect((await service.status()).mode).toBe('anonymous');await expect(service.start('zh')).rejects.toMatchObject({code:'CONNECT_UNAVAILABLE'});expect((await service.push({lang:'zh'})).error?.code).toBe('LOGIN_REQUIRED');expect(pushes).toBe(0);service.dispose();
  });
  it('syncs the real video adapter, preserves source and reuses media after a text edit without persisting credentials',async()=>{
   const syncs:Record<string,unknown>[]=[],uploads:Record<string,unknown>[]=[];let puts=0;

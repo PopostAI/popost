@@ -24,7 +24,6 @@ import { watchSources } from './watch';
 import { exportAccess } from './export-settings';
 import { studioMetadata } from './studio-data';
 import { studioAction } from './studio-actions';
-import { cloudDone } from '../../editor/routes-cloud';
 import { createVideoCloud } from './cloud';
 import { prepareReference, savedReference } from './reference';
 import { createThumbnails } from './thumbnails';
@@ -103,8 +102,6 @@ const route = async (ctx: Context, req: IncomingMessage, res: ServerResponse): P
     return;
   }
   if (pathname === '/api/cloud/status' && ctx.cloud) { res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(await ctx.cloud.status())); return; }
-  if (pathname === '/api/cloud/callback' && ctx.cloud) { const url=new URL(req.url??'', 'http://localhost'); const result=ctx.cloud.callback(url.searchParams.get('code'),url.searchParams.get('state')); res.writeHead(result.ok?303:400,{'location':'/cloud-done.html','cache-control':'no-store','referrer-policy':'no-referrer'}).end(result.ok?'':result.error);return; }
-  if (pathname === '/cloud-done.html' && ctx.cloud) { const answer=cloudDone();res.writeHead(answer.status,answer.headers).end(answer.body);return; }
   if (pathname === '/api/export-options' && ctx.edit) {
     const access = await exportAccess(ctx.rt);
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(access)); return;
@@ -205,7 +202,7 @@ const editContext = async (ctx: Context, hosts: ReadonlySet<string>): Promise<Ed
   editor: await createEditor(ctx.rt, ctx.projectDir),
   exportAccess: () => exportAccess(ctx.rt),
   studio: async (path, body) => {
-    if(path==='/api/studio/cloud/start' && ctx.cloud){if(ctx.cloud.mode()!=='anonymous')throw new Error('Browser authorization is only needed when no key is configured.');return ctx.cloud.start(body.lang==='en'?'en':'zh',Number([...ctx.hosts!][0]!.split(':').pop()));}
+    if(path==='/api/studio/cloud/start' && ctx.cloud){if(ctx.cloud.mode()!=='anonymous')throw new Error('The account is already connected.');return ctx.cloud.start(body.lang==='en'?'en':'zh');}
     if(path==='/api/studio/cloud/push' && ctx.cloud){if(ctx.cloud.mode()==='off')throw new Error('Cloud save is disabled.');return ctx.cloud.push({lang:body.lang==='en'?'en':'zh',force:body.force===true});}
     const { state } = await ctx.loader.load();
     if (!ctx.edit) throw new Error('Studio is read-only.');

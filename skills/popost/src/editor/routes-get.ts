@@ -6,7 +6,7 @@ import { mimeType } from '../render/mime';
 import { readProjectFile } from '../render/offline';
 import { canvasInitial, canvasNotes, canvasPayload, editorHtml, payloadRevision } from './canvas-state';
 import { editorInfo } from './handoff';
-import { CLOUD_DONE_PATH, cloudCallback, cloudDone, cloudStatus } from './routes-cloud';
+import { cloudStatus } from './routes-cloud';
 import { errorMessage, fileResponse, jsonResponse, noStoreResponse, type ApiResponse, type Ctx } from './http-types';
 import { localProjectAssets, localReferenceImage, localReferenceImages } from './project-tools';
 import { hostAllowed } from './request-security';
@@ -82,8 +82,6 @@ const EXACT: Record<string, (ctx: Ctx) => Promise<ApiResponse> | ApiResponse> = 
   '/api/font-palette': async (ctx) => jsonResponse(ctx.req, 200, { ok: true, roles: await listRoles(ctx.rt) }),
   '/api/project-bundle': projectBundle,
   '/api/cloud/status': cloudStatus,
-  '/api/cloud/callback': cloudCallback,
-  [CLOUD_DONE_PATH]: cloudDone,
   '/': editorPage,
   '/editor.html': editorPage,
   '/index.html': editorPage,
