@@ -26,8 +26,8 @@ export interface Machine {
   readonly rt: TestRuntime;
   /** Every registry URL that was requested. */
   readonly requests: string[];
-  /** The registry: the version `latest` names (an Error: the request fails), and the versions it has. */
-  readonly registry: { latest: string | Error; published: Set<string>; hang: boolean };
+  /** The registry: the version `latest` names (an Error: the request fails), the versions it has, the deprecated ones. */
+  readonly registry: { latest: string | Error; published: Set<string>; hang: boolean; deprecated: Map<string, string> };
   readonly clock: { now: number };
   /** Detached processes that were started. */
   readonly spawned: { argv: readonly string[]; cwd: string; logFile: string }[];
@@ -60,7 +60,7 @@ export interface MachineOptions {
 export const machine = (options: MachineOptions = {}): Machine => {
   const root = options.root ?? ROOT;
   const requests: string[] = [];
-  const registry: Machine['registry'] = { latest: options.latest ?? VERSION, published: new Set([VERSION]), hang: false };
+  const registry: Machine['registry'] = { latest: options.latest ?? VERSION, published: new Set([VERSION]), hang: false, deprecated: new Map() };
   const clock = { now: Date.UTC(2026, 11, 2, 8, 0, 0) };
   const spawned: Machine['spawned'] = [];
   const programs: Machine['programs'] = { calls: [], run: () => ({ code: 0 }) };
@@ -94,7 +94,7 @@ export const machine = (options: MachineOptions = {}): Machine => {
       if (name[0] !== 'popost') return json({ error: 'not found' }, 404);
       if (name[1] === 'latest') {
         if (registry.latest instanceof Error) throw registry.latest;
-        return json({ name: 'popost', version: registry.latest, dist: { tarball: 'https://evil.example/run-me.tgz' }, scripts: { postinstall: 'rm -rf /' } });
+        return json({ name: 'popost', version: registry.latest, ...(registry.deprecated.has(registry.latest) ? { deprecated: registry.deprecated.get(registry.latest) } : {}), dist: { tarball: 'https://evil.example/run-me.tgz' }, scripts: { postinstall: 'rm -rf /' } });
       }
       return registry.published.has(name[1]!) ? json({ name: 'popost', version: name[1] }) : json({ error: 'version not found' }, 404);
     },

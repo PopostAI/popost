@@ -11,6 +11,8 @@
  *   package root installed would no longer be the user's to update; `popost update` typed by hand still works;
  * - not Windows: a running program there keeps its files from being replaced, and this was never tried on Windows;
  * - the newer version is a patch or minor version: a major version is announced, never installed unasked;
+ * - the registry does not mark the version as deprecated (`npm deprecate`, the way a bad release is stopped): asked
+ *   with the daily check, and once more by the background update directly before it installs;
  * - no attempt was started in the last 24 hours, and none for this same version in the last 7 days;
  * - no other popost process of this installation is running, and no update holds the lock;
  * - the current user may write the global npm directories (no sudo, no prompt).
@@ -63,6 +65,7 @@ export const startAutoUpdate = async (rt: Runtime, paths: UpdatePaths, target: G
   const offered = offer(VERSION, latest);
   if (!latest || offered === 'none' || runningPublished(check) !== true) return 'nothing-newer';
   if (offered === 'major') return 'major';
+  if (check?.deprecated) return 'deprecated';
   if (attemptedLately(rt, await readState<AttemptState>(rt, paths.attempt), latest)) return 'attempted';
   if (await autoBlocker(rt, paths, target)) return 'blocked';
   if ((await othersRunning(rt, paths)).length) return 'busy';

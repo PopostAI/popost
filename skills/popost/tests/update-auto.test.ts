@@ -108,6 +108,21 @@ describe('never starting', () => {
     expect(m.programs.calls).toEqual([]); // no sudo, no prompt, nothing run
   });
 
+  it('for a version the registry marks as deprecated, until the mark is taken away; the notice stays', async () => {
+    const m = machine({ latest: NEWER_PATCH });
+    m.registry.deprecated.set(NEWER_PATCH, 'broken release, use the next one');
+    await held(m);
+    expect(await m.state('check.json')).toMatchObject({ latest: NEWER_PATCH, deprecated: true });
+    expect((await held(m)).stderr).toContain(`popost ${NEWER_PATCH} is available`);
+    await m.cli('update', '--check');
+    expect(m.rt.json()).toMatchObject({ latest: NEWER_PATCH, updateAvailable: true, deprecated: true });
+    m.registry.deprecated.set(NEWER_PATCH, ''); // npm deprecate popost@x "" takes the mark away
+    m.clock.now += DAY + HOUR;
+    await m.cli(...ANY);
+    expect(await m.state('check.json')).not.toHaveProperty('deprecated');
+    expect(m.spawned).toHaveLength(1);
+  });
+
   it('as root (a container, sudo popost …): the notice stays, and popost update by hand still works', async () => {
     const m = machine({ latest: NEWER_PATCH, uid: 0 });
     await held(m);

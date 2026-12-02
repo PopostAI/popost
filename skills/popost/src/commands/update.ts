@@ -10,7 +10,7 @@ import { errorText, fail, printJson } from '../core/util';
 import { msg } from '../i18n';
 import type { CommandMain, Runtime } from '../runtime';
 import { autoBlocker } from '../update/auto';
-import { fetchLatest, fetchPublished, registryUrl, runningPublished } from '../update/check';
+import { fetchLatestRelease, fetchPublished, registryUrl, runningPublished } from '../update/check';
 import { REFRESH_COMMAND, installKind, type InstallKind } from '../update/install-kind';
 import { MANUAL_COMMAND, performUpdate, restartHint, skillFailedMessage, updatePlan, type GlobalInstall } from '../update/perform';
 import { offer } from '../update/semver';
@@ -18,7 +18,7 @@ import { lockHolder, othersRunning, readState, releaseLock, takeLock, updatePath
 import { VERSION } from '../version';
 
 const OUTPUT = `output: {"ok": true, "previous", "version", "updated": true|false, "install": what popost install --existing reported ({"installed": [{"agent", "skillDir", "status"}], "note" when no Skill copy was found}), "next"}
---check: {"ok": true, "current", "latest", "updateAvailable", "major" (a new major version), "install": "global|managed|source|pinned|local|host", "canUpdate", "reason" (why not), "auto": {"enabled", "reason" (why not)}}
+--check: {"ok": true, "current", "latest", "updateAvailable", "major" (a new major version), "deprecated" (the registry marks it as deprecated: never installed automatically), "install": "global|managed|source|pinned|local|host", "canUpdate", "reason" (why not), "auto": {"enabled", "reason" (why not)}}
 --auto on|off: {"ok": true, "auto": "on|off"}
 --dry-run: {"ok": true, "dryRun": true, "current", "latest", "wouldRun": [{"step", "command" or "from"/"to"}]}
 failure: {"ok": false, "error", "manual": the commands to run by hand} exit 1; the installed copy is unchanged unless "version" says otherwise`;
@@ -46,9 +46,10 @@ const spec = (): CommandSpec => ({
 });
 
 /** The published version, or the reason it could not be learnt. */
-const latestNow = async (rt: Runtime): Promise<{ latest?: string; error?: string }> => {
+const latestNow = async (rt: Runtime): Promise<{ latest?: string; deprecated?: boolean; error?: string }> => {
   try {
-    return { latest: await fetchLatest(rt) };
+    const { version, deprecated } = await fetchLatestRelease(rt);
+    return { latest: version, deprecated };
   } catch (error) {
     return { error: msg(`the npm registry (${await registryUrl(rt)}) could not be asked: ${errorText(error)}`, `无法询问 npm registry（${await registryUrl(rt)}）：${errorText(error)}`) };
   }
@@ -84,7 +85,7 @@ const updatable = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<{
 };
 
 const check = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<number> => {
-  const { latest, error } = await latestNow(rt);
+  const { latest, deprecated, error } = await latestNow(rt);
   if (!latest) return fail(rt, error ?? '', 1, { current: VERSION });
   const { kind, reason, target, command } = await updatable(rt, paths);
   const offered = offer(VERSION, latest);
@@ -94,6 +95,7 @@ const check = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<numbe
     latest,
     updateAvailable: offered !== 'none',
     ...(offered === 'major' ? { major: true } : {}),
+    ...(deprecated ? { deprecated: true } : {}),
     install: kind,
     canUpdate: kind === 'global',
     ...(reason ? { reason } : {}),

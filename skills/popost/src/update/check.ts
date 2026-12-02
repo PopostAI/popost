@@ -1,8 +1,10 @@
 /**
  * Asking the npm registry which version is published. This is the only network request the update mechanism makes
  * itself: `GET <registry>/popost/latest`, and, when that names a newer version, `GET <registry>/popost/<running version>`
- * to see that the running build is a published one. Only the `name` and `version` strings of the answer are read, and a
- * version must be plain semver; nothing else the registry says is used, and nothing it names is ever run.
+ * to see that the running build is a published one. Only the `name` and `version` strings of the answer and whether it
+ * carries a `deprecated` text are read, and a version must be plain semver; nothing else the registry says is used, and
+ * nothing it names is ever run. A deprecated version is announced and never installed automatically: `npm deprecate` is
+ * how a bad release is stopped.
  */
 import type { Runtime } from '../runtime';
 import { VERSION } from '../version';
@@ -61,14 +63,26 @@ const get = async (rt: Runtime, url: string, signal?: AbortSignal): Promise<Resp
   }
 };
 
-/** The version the `latest` tag names. Throws when the registry cannot be reached or answers with anything else. */
-export const fetchLatest = async (rt: Runtime, signal?: AbortSignal): Promise<string> => {
+export interface Published {
+  readonly version: string;
+  /** The registry marks the version as deprecated (`npm deprecate`): it is never installed automatically. */
+  readonly deprecated: boolean;
+}
+
+/** `deprecated` in a registry answer: any text but the empty one (`npm deprecate popost@x ""` takes the mark away). */
+export const isDeprecated = (value: unknown): boolean => (typeof value === 'string' ? value.trim() !== '' : value === true);
+
+/** What the `latest` tag names. Throws when the registry cannot be reached or answers with anything else. */
+export const fetchLatestRelease = async (rt: Runtime, signal?: AbortSignal): Promise<Published> => {
   const response = await get(rt, `${await registryUrl(rt)}/${PACKAGE_NAME}/latest`, signal);
   if (!response.ok) throw new Error(`registry answered ${response.status}`);
-  const data = (await response.json()) as { name?: unknown; version?: unknown };
+  const data = (await response.json()) as { name?: unknown; version?: unknown; deprecated?: unknown };
   if (data?.name !== PACKAGE_NAME || !parseVersion(data.version)) throw new Error('registry answer is not a popost version');
-  return data.version as string;
+  return { version: data.version as string, deprecated: isDeprecated(data.deprecated) };
 };
+
+/** The version the `latest` tag names. */
+export const fetchLatest = async (rt: Runtime, signal?: AbortSignal): Promise<string> => (await fetchLatestRelease(rt, signal)).version;
 
 /** Whether the registry has `version`: false only on a clear "no such version" (404). Throws when it cannot tell. */
 export const fetchPublished = async (rt: Runtime, version: string, signal?: AbortSignal): Promise<boolean> => {
@@ -96,11 +110,12 @@ export const refreshCheck = async (rt: Runtime, paths: UpdatePaths, signal?: Abo
   // A home that cannot be written remembers no request, so none is made: otherwise every command would ask the registry.
   if (!(await writeState(rt, paths.check, { ...((await readState<CheckState>(rt, paths.check)) ?? {}), triedAt }))) return null;
   try {
-    const latest = await fetchLatest(rt, signal);
+    const { version: latest, deprecated } = await fetchLatestRelease(rt, signal);
     const before = (await readState<CheckState>(rt, paths.check)) ?? {};
     let running = before.running?.version === VERSION ? before.running : undefined;
     if (!running && offer(VERSION, latest) !== 'none') running = { version: VERSION, published: await fetchPublished(rt, VERSION, signal) };
-    const next: CheckState = { ...before, latest, checkedAt: rt.now().toISOString(), triedAt, ...(running ? { running } : {}) };
+    const { deprecated: _was, ...kept } = before;
+    const next: CheckState = { ...kept, latest, ...(deprecated ? { deprecated: true } : {}), checkedAt: rt.now().toISOString(), triedAt, ...(running ? { running } : {}) };
     await writeState(rt, paths.check, next);
     return next;
   } catch {

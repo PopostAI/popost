@@ -23,6 +23,8 @@ export const STALE_MS = 30 * 60_000;
 export interface CheckState {
   /** The version the registry's `latest` tag named. */
   readonly latest?: string;
+  /** The registry marks `latest` as deprecated: it is announced, and never installed automatically. */
+  readonly deprecated?: boolean;
   /** ISO time of the last answer. */
   readonly checkedAt?: string;
   /** ISO time of the last request, answered or not: a failed one is retried after an hour, not on every command. */
