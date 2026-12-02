@@ -1,3 +1,4 @@
+import { deliverToCloud, type CloudDelivery } from '../../cloud/deliver';
 import { CloudService, type CloudProjectAdapter } from '../../cloud/service';
 import type { CloudRecord } from '../../cloud/state';
 import { sha256 } from '../../core/util';
@@ -5,6 +6,7 @@ import { PopostClient } from '../../providers/api';
 import type { Runtime } from '../../runtime';
 import { resolveInside } from './files';
 import { fromReference } from '../sfx/extract';
+import { createLoader } from './project';
 import type { PreviewState } from './protocol';
 import { REFERENCE_INFO, savedReference } from './reference';
 
@@ -65,4 +67,13 @@ export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<Pr
  };
  const adapter:CloudProjectAdapter={info:async()=>{const local=await saved();const s=await state();return {projectId:local.projectId,title:String(object(s.source).title??s.project.name),pages:0};},record:async()=>{const local=await saved();return local.scope===scope()?local.record??null:null;},revision:async()=>(await snapshot()).fingerprint,push};
  return new CloudService(rt,()=>dir,{project:adapter,enabled});
+};
+/**
+ * Sync a video project once from a command, with no Studio open (`popost video render`): the Studio's own adapter, so the
+ * same files, the same uploads by content hash and the same `.studio/cloud.json`. `undefined` when no account is connected;
+ * never throws.
+ */
+export const syncVideoProject = async (rt: Runtime, projectDir: string, lang: 'zh' | 'en'): Promise<CloudDelivery | undefined> => {
+ const dir=rt.path.resolve(rt.cwd,projectDir);const loader=createLoader(rt,{projectDir:dir,edit:true});
+ return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state),lang);
 };
