@@ -1,9 +1,10 @@
-/** `popost link parse URL [--note …] [--out DIR] [--timeout SEC] [--no-download] [--no-video] [--dry-run]` and `popost link status TASK_ID`. */
+/** `popost link parse URL [--note …] [--out DIR] [--timeout SEC] [--no-download] [--no-video] [--dry-run]`, `popost link status TASK_ID` and `popost link platforms`. */
 import { main as pricingMain } from './pricing';
 import type { OptionSpec } from '../args';
 import { msg } from '../i18n';
 import { platformNameList } from '../workflow/post-bundle';
 import { linkStatus, parseLink } from '../providers/link';
+import { linkPlatforms } from './link-platforms';
 import { runSubcommand } from '../providers/cli-args';
 import { aroundPath } from '../providers/task';
 import type { CommandMain } from '../runtime';
@@ -46,6 +47,16 @@ export const main: CommandMain = (argv, rt) =>
   runSubcommand(
     'popost link',
     {
+      platforms: {
+        spec: {
+          description: msg(
+            'List the platforms whose links popost.ai parses now, read from popost.ai: name these when telling the user which links work. Free, no account needed.',
+            '列出 popost.ai 当前能解析链接的平台（从 popost.ai 实时读取）：告诉用户支持哪些链接时用这份列表。免费，不需要连接账户。',
+          ),
+          options: [config()],
+        },
+        run: (a) => linkPlatforms(rt, a.string('config')),
+      },
       quote: {
         spec: {
           description: msg('Read the live parsing tariff and balance without creating a task or charging.', '查询实时的链接解析价格和余额，不建任务、不扣积分。'),

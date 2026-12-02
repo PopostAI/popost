@@ -41,6 +41,8 @@ Prepare only what the next operation needs: an inspiration save needs no rendere
 - **Edit an image post.** Read [editor-contract.md](references/editor-contract.md); use [image-workflow.md](references/image-workflow.md) for project commands and review. Preserve design outside the change and reuse accepted images.
 - **Use a named scene Skill.** Read its instructions/resources and [scene-templates.md](references/scene-templates.md). It supplies content/design direction; Popost owns execution and delivery for the selected image/video operation.
 
+Whenever you tell the user which social platforms' links work (introducing popost, a first inspiration save, a link that was refused), run `popost link platforms` and name exactly the platforms it lists, with its `coverOnly` note: popost.ai adds and removes platforms, so a list from memory, this page or a README goes out of date. It is free and needs no account.
+
 For a production reference link, read [post-bundle.md](references/post-bundle.md), quote the selected service, and parse only under fee authorization. Reuse a successful parse: it already saves the inspiration. Retrieve only the actual available content; a YouTube or Bilibili parse currently gives cover/title/description, not video bytes. Obtain a readable video before analyzing its shots or motion. Missing source content is a concrete input/service gap; thumbnails do not stand in for an unseen video. Local videos, images, screenshots and supplied text need no link parsing.
 
 ## Services and spending

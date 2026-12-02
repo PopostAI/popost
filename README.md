@@ -296,7 +296,7 @@ The open-source Skill, local layout, canvas editing, and standard export are fre
 
 **Do all six platforms work as link references?**
 
-Instagram, YouTube, TikTok, X, Xiaohongshu, and Douyin links are supported. Available content depends on public access and the parser. Local videos, images, and screenshots also work.
+Links from TikTok, Douyin, Xiaohongshu, Instagram, X, YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat and Weibo are supported; platforms are added over time, and `popost link platforms` prints the current list. Available content depends on public access and the parser. Local videos, images, and screenshots also work.
 
 **Can everything be edited directly?**
 

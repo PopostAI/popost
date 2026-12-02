@@ -10,7 +10,7 @@
 
 ## 保存到 popost.ai 灵感库
 
-用户提供 TikTok、抖音、X、小红书或 Instagram 帖子链接，且只想存进账号的「我的灵感」时，用 `inspiration add`。它调用平台解析，成功后返回灵感 ID；无需下载图片或建立本地 PostBundle。先用 `inspiration quote` 读取实时价格和余额，再按用户已授权的费用上限提交。不要把当前价格写死在 Skill 中。
+用户提供社媒帖子链接，且只想存进账号的「我的灵感」时，用 `inspiration add`。支持哪些平台以 `popost link platforms` 的实时列表为准（免费、不需要账户）；向用户介绍或第一次收藏灵感时用这份列表，不要凭记忆列平台。它调用平台解析，成功后返回灵感 ID；无需下载图片或建立本地 PostBundle。先用 `inspiration quote` 读取实时价格和余额，再按用户已授权的费用上限提交。不要把当前价格写死在 Skill 中。
 
 ```text
 inspiration quote [--config PRIVATE_CONFIG]
@@ -36,7 +36,7 @@ inspiration import --file bundle.json [--note "为什么收藏"] [--dry-run] [--
 
 ## 解析帖子链接（link parse）
 
-`popost link parse <URL>` 让 popost.ai 把 X、Instagram、TikTok、抖音、小红书、YouTube、Threads、LinkedIn、Reddit、哔哩哔哩、Lemon8、快手、微信公众号文章、微信视频号、微博之一的帖子链接解析成图片和文字，等到结果，把图片下载到本地，并写出 PostBundle；视频帖还会取回原视频文件（`video.mp4`，不另扣积分），用于分镜、字幕和声音分析（YouTube、哔哩哔哩和微信视频号只有封面和帖子信息）。需要先连接账户（运行 `popost auth login`；开发者也可使用环境变量 `POPOST_API_KEY` 或 `popost auth set` 保存的 Key；凭据与地址同官方通道，见 [providers.md](providers.md)）；没有 Key 时仍走上面的 `ticket` 和本地参考。Before submission run `link quote` for the current tariff and show the stage ceiling. Obtain fee authorization, then pass `--confirm --max-credits N`. The server rechecks the actual deduction against N; saved/active results may cost less. `task.chargedCredits` is the current net actual charge, not an advance quote. If the pricing service is unavailable, do not guess a price or parse to find it; use local reference images.
+`popost link parse <URL>` 让 popost.ai 把支持平台（`popost link platforms` 列出的平台）的帖子链接解析成图片和文字，等到结果，把图片下载到本地，并写出 PostBundle；视频帖还会取回原视频文件（`video.mp4`，不另扣积分），用于分镜、字幕和声音分析（YouTube、哔哩哔哩和微信视频号只有封面和帖子信息）。需要先连接账户（运行 `popost auth login`；开发者也可使用环境变量 `POPOST_API_KEY` 或 `popost auth set` 保存的 Key；凭据与地址同官方通道，见 [providers.md](providers.md)）；没有 Key 时仍走上面的 `ticket` 和本地参考。Before submission run `link quote` for the current tariff and show the stage ceiling. Obtain fee authorization, then pass `--confirm --max-credits N`. The server rechecks the actual deduction against N; saved/active results may cost less. `task.chargedCredits` is the current net actual charge, not an advance quote. If the pricing service is unavailable, do not guess a price or parse to find it; use local reference images.
 
 ```text
 link quote [--config PRIVATE_CONFIG]

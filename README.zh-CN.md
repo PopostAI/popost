@@ -296,7 +296,7 @@ XXX
 
 **六个平台的链接都支持吗？**
 
-支持 Instagram、YouTube、TikTok、X、小红书、抖音链接。可提取的内容取决于帖子公开性与平台解析能力。本地视频、图片与截图也可作为参考。
+支持 TikTok、抖音、小红书、Instagram、X、YouTube、Threads、LinkedIn、Reddit、哔哩哔哩、Lemon8、快手、微信和微博的链接；平台会陆续增加，`popost link platforms` 可查看当前列表。可提取的内容取决于帖子公开性与平台解析能力。本地视频、图片与截图也可作为参考。
 
 **生成之后，所有内容都能直接改吗？**
 
