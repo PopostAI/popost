@@ -113,7 +113,7 @@ const scriptJson = (value: unknown): string =>
     .replace(/</g, '\\u003c');
 
 /** The editor's `index.html` with this project's settings injected; the editor's own HTML/CSS/JS stays shared. */
-export const editorHtml = (project: Project, source: string, query = '', cloud: 'keyed' | 'anonymous' | 'off' = 'off'): string => {
+export const editorHtml = (project: Project, source: string, query = '', cloud: 'keyed' | 'paused' | 'anonymous' | 'off' = 'off'): string => {
   const page = project.manifest.pages[0];
   if (!page) throw new Error(msg('project has no page', '工程没有页面'));
   const projectId = project.manifest.projectId || sha256(project.root).slice(0, 32);

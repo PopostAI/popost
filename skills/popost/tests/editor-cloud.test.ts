@@ -343,3 +343,88 @@ describe('keyed mode', () => {
     }
   });
 });
+
+describe('the account switch', () => {
+  const ME = { user: { id: 'u1', name: 'Tester' } };
+  const meCalls = (e: CloudEditor) => e.stub.calls('GET', '/me');
+  /** A clock the test moves: the 30 s of the switch cache are counted on it. */
+  const clocked = async (cloudSync?: { enabled: boolean }) => {
+    const clock = { at: Date.UTC(2026, 11, 2, 12) };
+    const e = await cloudEditor({ now: () => new Date(clock.at) });
+    e.stub.me = { ...ME, ...(cloudSync ? { cloudSync } : {}) };
+    return { e, clock };
+  };
+
+  it('off: the service is paused, says where to turn it on, and sends nothing on its own or on demand', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { e } = await clocked({ enabled: false });
+    expect(await status(e)).toEqual({ ok: true, mode: 'paused', state: 'idle', dirty: true, manageUrl: 'https://stub.popost.test/account/api-keys' });
+    e.state.cloud.autoStart();
+    expect((await save(e, '<div class="post">one</div>')).status).toBe(200);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const response = await post(e.rt, e.state, '/api/cloud/push', { force: true });
+    expect(response.status).toBe(409);
+    expect(bodyJson(response)).toMatchObject({ ok: false, mode: 'paused', state: 'idle', error: { code: 'CLOUD_SYNC_OFF' } });
+    expect(String((bodyJson(response) as Json).error.message)).toContain('https://stub.popost.test/account/api-keys');
+    expect(syncCalls(e)).toHaveLength(0);
+    expect(e.stub.calls('POST', '/uploads')).toHaveLength(0);
+    // the editor page is told, and a login is not what is missing
+    expect(bodyText(await get(e.rt, e.state, '/'))).toContain('"cloud":{"mode":"paused"}');
+    expect((await post(e.rt, e.state, '/api/cloud/start', {})).status).toBe(409);
+  });
+
+  it('a platform from before the switch (no field in /me), and one that cannot be reached, mean on', async () => {
+    const old = await clocked();
+    expect(await status(old.e)).toMatchObject({ mode: 'keyed', manageUrl: 'https://stub.popost.test/account/api-keys' });
+    expect(bodyJson(await post(old.e.rt, old.e.state, '/api/cloud/push', {}))).toMatchObject({ ok: true, mode: 'keyed', state: 'saved' });
+    const unreachable = await cloudEditor({
+      fetchHandler: (stub) => async (request) => {
+        if (new URL(request.url).pathname.endsWith('/me')) throw new TypeError('fetch failed');
+        return stub.fetch(request);
+      },
+    });
+    expect(await status(unreachable)).toMatchObject({ mode: 'keyed' });
+    expect(bodyJson(await post(unreachable.rt, unreachable.state, '/api/cloud/push', {}))).toMatchObject({ ok: true, state: 'saved' });
+  });
+
+  it('reads /me at most every 30 seconds, and keeps the last answer when a later read fails', async () => {
+    const { e, clock } = await clocked({ enabled: false });
+    for (let i = 0; i < 5; i++) expect((await status(e)).mode).toBe('paused');
+    expect(meCalls(e)).toHaveLength(1);
+    clock.at += 29_000;
+    await status(e);
+    expect(meCalls(e)).toHaveLength(1);
+    clock.at += 2_000;
+    e.stub.set('GET', '/me', err(500, 'INTERNAL_ERROR', 'boom'));
+    expect((await status(e)).mode).toBe('paused');
+    expect(meCalls(e)).toHaveLength(2);
+    e.stub.clear('GET', '/me');
+    await status(e);
+    expect(meCalls(e)).toHaveLength(2);
+  });
+
+  it('turned on again: the next read makes the service keyed and the waiting changes are synced', async () => {
+    const { e, clock } = await clocked({ enabled: false });
+    expect((await status(e)).mode).toBe('paused');
+    e.stub.me = { ...ME, cloudSync: { enabled: true } };
+    clock.at += 31_000;
+    expect((await status(e)).mode).toBe('keyed');
+    await settled(() => syncCalls(e).length === 1);
+    await untilPhase(e, 'saved');
+  });
+
+  it('turned off between two reads: the refused sync pauses the service without a failure', async () => {
+    const { e } = await clocked({ enabled: true });
+    expect((await status(e)).mode).toBe('keyed');
+    e.stub.me = { ...ME, cloudSync: { enabled: false } };
+    const response = await post(e.rt, e.state, '/api/cloud/push', {});
+    expect(response.status).toBe(409);
+    expect(bodyJson(response)).toMatchObject({ ok: false, mode: 'paused', state: 'idle', error: { code: 'CLOUD_SYNC_OFF' } });
+    expect(syncCalls(e)).toHaveLength(1);
+    expect(meCalls(e)).toHaveLength(1);
+    // the cache learned it from the refusal: nothing more is sent
+    await post(e.rt, e.state, '/api/cloud/push', {});
+    expect(syncCalls(e)).toHaveLength(1);
+    expect(await status(e)).not.toHaveProperty('error');
+  });
+});

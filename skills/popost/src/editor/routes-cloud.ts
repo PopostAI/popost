@@ -40,7 +40,11 @@ export const cloudStart = async (ctx: Ctx): Promise<ApiResponse> => {
     return refuse(
       ctx,
       409,
-      mode === 'off' ? cloudOff() : msg('a popost key is configured; the project syncs without a login', '已配置 popost Key；工程会自动同步，无需登录'),
+      mode === 'off'
+        ? cloudOff()
+        : mode === 'paused'
+          ? msg('the account is connected; cloud sync is turned off on popost.ai (Connections & API Key)', '账号已连接；云端同步已在 popost.ai（连接与 API Key）关闭')
+          : msg('a popost key is configured; the project syncs without a login', '已配置 popost Key；工程会自动同步，无需登录'),
     );
   try {
     const body = optionalBody(ctx);

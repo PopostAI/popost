@@ -230,6 +230,20 @@ describe('popost cloud push (CLI)', () => {
     vi.restoreAllMocks();
   });
 
+  it('says where to turn cloud sync on when the account has it off', async () => {
+    const scene = await cloudScene();
+    scene.stub.me = { user: { id: 'u1' }, cloudSync: { enabled: false } };
+    const { exportDeck } = await import('../src/deck/export-deck');
+    vi.spyOn(await import('../src/deck/export-deck'), 'exportDeck').mockImplementation((rt, dir, options) => exportDeck(rt, dir, { ...options, session: scene.session }));
+    const { code, data } = await cli(scene.rt, 'cloud', 'push', '--dir', 'P');
+    expect(code).toBe(2);
+    expect(data).toMatchObject({ ok: false, code: 'CLOUD_SYNC_OFF' });
+    expect(data.error).toContain('https://stub.popost.test/account/api-keys');
+    expect(data.error).toContain('Connections & API Key');
+    expect(scene.stub.decks.size).toBe(0);
+    vi.restoreAllMocks();
+  });
+
   it('fails with a code and no request when no key is configured', async () => {
     const scene = await cloudScene({ env: { POPOST_API_KEY: '' } });
     const { code, data } = await cli(scene.rt, 'cloud', 'push', '--dir', 'P');

@@ -114,6 +114,8 @@ export class PopostStub {
     ['gen-1.png', tinyPng([10, 120, 200])],
     ['gen-2.png', tinyPng([90, 30, 30])],
   ]);
+  /** `GET /me`: unset, the stub has no such route (as before the account tests); `cloudSync` is the account's switch. */
+  me: { user: { id: string; name?: string }; cloudSync?: { enabled: boolean } } | undefined;
   balance = 500;
   models: StubModel[] = [
     { id: 'stub-model-a', name: 'Stub model A', kind: 'image', vendor: 'SomeUpstreamVendor', creditsPerImage: 12, aspectRatios: ['1:1', '3:4', '9:16'], maxReferenceImages: 3, maxImagesPerRequest: 4, isDefault: true },
@@ -181,6 +183,7 @@ export class PopostStub {
     if (override) return typeof override === 'function' ? override(req) : override;
     const { method: m, path: p } = req;
     if (m === 'GET' && p === `${API}/models`) return ok({ models: this.models });
+    if (m === 'GET' && p === `${API}/me` && this.me) return ok(this.me);
     if (m === 'POST' && p === `${API}/images/quote`) return this.quote(req.json ?? {});
     if (m === 'POST' && p === `${API}/images/generations`) return this.generate(req.json ?? {});
     if (p === `${API}/images/tasks` || p.startsWith(`${API}/images/tasks/`)) {
@@ -226,6 +229,8 @@ export class PopostStub {
 
   private syncProject(req: Recorded): Reply {
     const body = req.json ?? {};
+    // As the platform: a key or a device connection is refused while the switch is off; an upload ticket is not.
+    if (this.me?.cloudSync?.enabled === false && !this.ticketOf(req)) return err(409, 'CLOUD_SYNC_OFF', 'cloud sync is off');
     if (typeof body.projectId !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(body.projectId) || typeof body.html !== 'string' || !Array.isArray(body.assets))
       return err(400, 'INVALID_REQUEST', 'bad body', { issues: [{ path: ['projectId'], message: 'invalid' }] });
     const listed = new Set<string>(body.assets.map((a: Json) => a.url));

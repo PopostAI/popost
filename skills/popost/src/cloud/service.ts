@@ -7,6 +7,8 @@
  * - anonymous (no key): nothing is sent until the user logs in on popost.ai; the login ends in `/api/cloud/callback`, which
  *   trades the one-time code for an upload credential and pushes this project once. A later local save only marks the
  *   project as having local changes.
+ * - paused (a key is configured, but the account's cloud-sync switch on popost.ai is off): nothing is sent; the button
+ *   links to the page where the user turns it on. The switch is read from `GET /me`, at most every 30 s.
  * - off (`--cloud off`): no button, no routes that do anything.
  *
  * Nothing here ever fails or delays a local save.
@@ -31,12 +33,13 @@ import {
   ticketBearer,
   type RandomBytes,
 } from './auth-flow';
+import { CLOUD_SYNC_OFF, cloudSyncOffText, manageUrlOf, readAccount } from './account';
 import { CloudError } from './errors';
 import { pushProject } from './push';
 import type { CloudRecord } from './state';
 import { isSynced, readCloudRecord } from './state';
 
-export type CloudMode = 'keyed' | 'anonymous' | 'off';
+export type CloudMode = 'keyed' | 'paused' | 'anonymous' | 'off';
 export type CloudPhase = 'idle' | 'waiting' | 'uploading' | 'saved' | 'failed' | 'conflict';
 export type CloudLang = 'en' | 'zh';
 
@@ -48,6 +51,8 @@ export interface CloudStatus {
   readonly deckId?: string;
   readonly webUrl?: string;
   readonly syncedAt?: string;
+  /** Keyed and paused: the page on popost.ai where the account's cloud-sync switch is. */
+  readonly manageUrl?: string;
   readonly error?: { readonly code: string; readonly message: string };
 }
 
@@ -70,6 +75,10 @@ export interface CloudOptions {
 }
 
 export const AUTO_PUSH_DELAY_MS = 3000;
+/** How long an answer of `GET /me` about the account's switch is trusted. */
+export const SWITCH_TTL_MS = 30_000;
+/** A status poll waits this long for the switch; a slower answer is used by the next poll. */
+const SWITCH_WAIT_MS = 400;
 const MAX_PENDING = 4;
 const LOGIN_REQUIRED = 'LOGIN_REQUIRED';
 const loginRequired = () => ({
@@ -122,6 +131,11 @@ export class CloudService {
     return this.rt.refreshAccount ? { ...this.rt, ...this.rt.refreshAccount() } : this.rt;
   }
   private lang: CloudLang = 'en';
+  /** The account's cloud-sync switch as last read; on until the platform says otherwise. */
+  private switchOn = true;
+  private switchAt: number | undefined;
+  private switchScope: string | undefined;
+  private switchRead: Promise<void> | undefined;
 
   constructor(
     private readonly rt: Runtime,
@@ -133,7 +147,69 @@ export class CloudService {
     return this.known ?? this.rootOf();
   }
 
-  mode = (): CloudMode => resolveCloudMode(this.runtime, this.options.enabled !== false, this.options.loginOnly);
+  /** The mode by the credential alone: the account's switch is not looked at. */
+  private credentialMode(): CloudMode {
+    return resolveCloudMode(this.runtime, this.options.enabled !== false, this.options.loginOnly);
+  }
+
+  /** Synchronous: `paused` comes from the switch as last read (`refreshSwitch` reads it). */
+  mode = (): CloudMode => {
+    const mode = this.credentialMode();
+    return mode === 'keyed' && !this.switchOn ? 'paused' : mode;
+  };
+
+  private pausedError(): { code: string; message: string } {
+    return { code: CLOUD_SYNC_OFF, message: `${cloudSyncOffText(manageUrlOf(new PopostClient(this.runtime)))} [${CLOUD_SYNC_OFF}]` };
+  }
+
+  /**
+   * Read the account's switch when the last answer is older than 30 s or belongs to another credential. A failure keeps
+   * the last known value (on, when there is none) and is not asked again before the 30 s are over.
+   */
+  private refreshSwitch(): Promise<void> {
+    if (this.credentialMode() !== 'keyed') return Promise.resolve();
+    const runtime = this.runtime;
+    const scope = runtime.credentialScope ?? runtime.env.POPOST_API_KEY ?? '';
+    if (scope !== this.switchScope) {
+      this.switchScope = scope;
+      this.switchOn = true;
+      this.switchAt = undefined;
+      this.switchRead = undefined;
+    }
+    if (this.switchRead) return this.switchRead;
+    if (this.switchAt !== undefined && this.now() - this.switchAt < SWITCH_TTL_MS) return Promise.resolve();
+    const read = readAccount(new PopostClient(runtime))
+      .then((account) => {
+        if (this.switchScope === scope) this.switchOn = account.cloudSync;
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.switchScope !== scope) return;
+        this.switchAt = this.now();
+        if (this.switchRead === read) this.switchRead = undefined;
+      });
+    this.switchRead = read;
+    return read;
+  }
+
+  /** For a status poll: the switch when it answers quickly, the last known value otherwise (the read goes on). */
+  private async switchSoon(): Promise<void> {
+    const read = this.refreshSwitch();
+    if (!this.switchRead) return read;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SWITCH_WAIT_MS);
+      timer.unref?.();
+    });
+    await Promise.race([read, late]);
+    clearTimeout(timer);
+  }
+
+  /** The platform refused a sync because the switch is off: the cache learns it without another request. */
+  private switchRefused(): void {
+    this.switchOn = false;
+    this.switchAt = this.now();
+  }
 
   /** A different project is being served (`import-project`): nothing of the old one carries over. */
   private sync(): void {
@@ -163,23 +239,29 @@ export class CloudService {
   async status(): Promise<CloudStatus> {
     this.sync();
     this.purgePending();
+    await this.switchSoon();
     const mode = this.mode();
     const connected = this.lastMode === 'anonymous' && mode === 'keyed';
+    const resumed = this.lastMode === 'paused' && mode === 'keyed';
     this.lastMode = mode;
-    if (connected) queueMicrotask(() => this.autoStart());
+    if (connected || resumed) queueMicrotask(() => this.autoStart());
+    const linked = mode === 'keyed' || mode === 'paused';
     if (this.phase === 'waiting' && this.pending.size === 0) this.phase = 'idle';
     const project = this.options.project ? undefined : await Project.load(this.rt, this.root);
     const record = this.options.project ? await this.options.project.record() : await readCloudRecord(project!);
-    const synced = mode !== 'off' && isSynced(record) && (mode === 'keyed' || !record.accountScope);
+    const synced = mode !== 'off' && isSynced(record) && (linked || !record.accountScope);
     const dirty = !synced || !record.fingerprint || record.fingerprint !== (this.options.project ? await this.options.project.revision() : await canvasRevision(project!));
     let state = this.phase;
     if (state === 'idle' || state === 'saved') state = synced && !dirty ? 'saved' : 'idle';
+    // Paused: nothing is in progress and nothing is promised; an upload still running when the switch went off shows itself.
+    if (mode === 'paused' && state !== 'uploading') state = 'idle';
     return {
       ok: true,
       mode,
       state,
       dirty,
       ...(synced ? { deckId: record.deckId, webUrl: record.webUrl, ...(record.syncedAt ? { syncedAt: record.syncedAt } : {}) } : {}),
+      ...(linked ? { manageUrl: manageUrlOf(new PopostClient(this.runtime)) } : {}),
       ...(state === 'failed' || state === 'conflict' ? { error: this.error } : {}),
     };
   }
@@ -242,6 +324,7 @@ export class CloudService {
   }
 
   private clientFor(mode: CloudMode): PopostClient | null {
+    if (mode === 'paused') return null;
     if (mode === 'keyed') return new PopostClient(this.runtime);
     const ticket = this.liveTicket();
     return ticket ? new PopostClient(this.runtime, { bearer: ticket.bearer }) : null;
@@ -249,6 +332,11 @@ export class CloudService {
 
   private async runPush(force: boolean): Promise<void> {
     const mode = this.mode();
+    if (mode === 'paused') {
+      this.phase = 'idle';
+      this.error = undefined;
+      return;
+    }
     const client = this.clientFor(mode);
     if (!client) {
       this.phase = 'failed';
@@ -264,16 +352,28 @@ export class CloudService {
       if (mode === 'anonymous') this.ticket = undefined; // the platform revokes it on success
     } catch (error) {
       const failure = failureOf(error);
+      if (failure.code === CLOUD_SYNC_OFF && mode === 'keyed') {
+        // The user turned the switch off on popost.ai since it was last read: this is the paused mode, not a failure.
+        this.switchRefused();
+        this.phase = 'idle';
+        this.error = undefined;
+        return;
+      }
       this.phase = failure.code === 'DECK_CONFLICT' ? 'conflict' : 'failed';
       this.error = failure;
       if (failure.code === 'UNAUTHORIZED') this.ticket = undefined;
     }
   }
 
-  /** Push now and wait for the outcome. Anonymous mode needs a live upload credential: without one the login must run first. */
+  /**
+   * Push now and wait for the outcome. Paused answers `ok: false` with `CLOUD_SYNC_OFF` and sends nothing. Anonymous mode
+   * needs a live upload credential: without one the login must run first.
+   */
   async push(options: { force?: boolean; lang?: CloudLang }): Promise<CloudStatus> {
     this.sync();
     if (options.lang) this.lang = options.lang;
+    await this.refreshSwitch();
+    if (this.mode() === 'paused') return { ...(await this.status()), ok: false, error: this.pausedError() };
     if (this.mode() === 'anonymous' && !this.liveTicket()) {
       return { ...(await this.status()), ok: false, error: loginRequired() };
     }
@@ -281,7 +381,8 @@ export class CloudService {
     this.phase = 'uploading';
     // The platform refuses `force` under an upload credential: only a key may overwrite edits made on the web.
     await this.enqueue(() => this.runPush(options.force === true && this.mode() === 'keyed'));
-    return this.status();
+    const status = await this.status();
+    return status.mode === 'paused' ? { ...status, ok: false, error: this.pausedError() } : status;
   }
 
   // ---------- background ----------
@@ -296,12 +397,13 @@ export class CloudService {
 
   /** Once at service start (keyed only): bring the web copy up to date when the project changed since the last sync. */
   autoStart(): void {
-    if (this.mode() !== 'keyed') return;
+    if (this.credentialMode() !== 'keyed') return;
     void this.enqueue(() => this.autoPush());
   }
 
   private async autoPush(): Promise<void> {
     try {
+      await this.refreshSwitch();
       if (this.mode() !== 'keyed' || this.phase === 'conflict') return;
       const status = await this.status();
       if (!status.dirty) return;
