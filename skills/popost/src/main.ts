@@ -5,6 +5,7 @@
 import type { CommandMain, Runtime } from './runtime';
 import { errorText, printJson } from './core/util';
 import { msg, resolveLang, withLang } from './i18n';
+import { openUpdateSession } from './update/session';
 import { VERSION } from './version';
 
 type Loader = () => Promise<CommandMain>;
@@ -102,14 +103,19 @@ const runCommand = async (argv: readonly string[], rt: Runtime): Promise<number>
     rt.stderr(`${msg(`popost: error: unknown command '${name}'`, `popost: error: 未知命令 '${name}'`)}\n${usage()}`);
     return 2;
   }
+  // What is known about a newer version is told with the command's own output; the registry is asked beside it (update/).
+  const updates = await openUpdateSession(rt, name);
+  const own = updates.rt;
   try {
     const main = await group.load();
     // A command pointed at a project (--dir) makes its popost.ai requests under the project's task (providers/task.ts).
     const { dirArg, inProject } = await import('./providers/task');
     const dir = dirArg(rest);
-    return await main(group.keepName ? argv : rest, dir ? inProject(rt, dir, 'found') : rt);
+    return await main(group.keepName ? argv : rest, dir ? inProject(own, dir, 'found') : own);
   } catch (error) {
-    printJson(rt, { ok: false, error: errorText(error) });
+    printJson(own, { ok: false, error: errorText(error) });
     return 1;
+  } finally {
+    await updates.close();
   }
 };

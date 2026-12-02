@@ -1,0 +1,148 @@
+/**
+ * A machine for the update tests: the published package installed globally with npm, a popost home, a registry that
+ * answers from a table, a clock the test moves, and programs and detached processes that only record what was started.
+ */
+import type { ProgramResult } from '../src/runtime';
+import { createTestRuntime, runCli, type TestRuntime } from '../src/testing/memory';
+import { VERSION } from '../src/version';
+
+export const HOME = '/home/u';
+export const PREFIX = '/usr/local';
+export const ROOT = `${PREFIX}/lib/node_modules/popost`;
+export const STATE = `${HOME}/.popost/update`;
+export const NODE = `${PREFIX}/bin/node`;
+export const NPM_CLI = `${PREFIX}/lib/node_modules/npm/bin/npm-cli.js`;
+export const HOUR = 3_600_000;
+export const DAY = 24 * HOUR;
+
+const [major, minor, patch] = VERSION.split('.').map(Number) as [number, number, number];
+/** Versions around the running one. */
+export const NEWER_PATCH = `${major}.${minor}.${patch + 1}`;
+export const NEWER_MINOR = `${major}.${minor + 1}.0`;
+export const NEWER_MAJOR = `${major + 1}.0.0`;
+export const OLDER = `${major}.${minor}.${Math.max(0, patch - 1)}`;
+
+export interface Machine {
+  readonly rt: TestRuntime;
+  /** Every registry URL that was requested. */
+  readonly requests: string[];
+  /** The registry: the version `latest` names (an Error: the request fails), and the versions it has. */
+  readonly registry: { latest: string | Error; published: Set<string>; hang: boolean };
+  readonly clock: { now: number };
+  /** Detached processes that were started. */
+  readonly spawned: { argv: readonly string[]; cwd: string; logFile: string }[];
+  /** Programs that were run, and how each ends (the test replaces `run`). */
+  readonly programs: { calls: (readonly string[])[]; run: (argv: readonly string[]) => Partial<ProgramResult> | Promise<Partial<ProgramResult>> };
+  /** Processes that are alive, and directories the user may not write. */
+  readonly alive: Set<number>;
+  readonly readOnly: Set<string>;
+  readonly aborted: { count: number };
+  cli(...argv: string[]): Promise<{ code: number; stdout: string; stderr: string }>;
+  state<T = Record<string, unknown>>(name: string): Promise<T | null>;
+  putState(name: string, value: unknown): Promise<void>;
+}
+
+export interface MachineOptions {
+  readonly env?: Record<string, string>;
+  readonly files?: Record<string, string>;
+  /** The package directory; the global one by default. */
+  readonly root?: string;
+  readonly homeDir?: string | undefined;
+  readonly platform?: string;
+  readonly host?: boolean;
+  readonly latest?: string | Error;
+}
+
+export const machine = (options: MachineOptions = {}): Machine => {
+  const root = options.root ?? ROOT;
+  const requests: string[] = [];
+  const registry: Machine['registry'] = { latest: options.latest ?? VERSION, published: new Set([VERSION]), hang: false };
+  const clock = { now: Date.UTC(2026, 11, 2, 8, 0, 0) };
+  const spawned: Machine['spawned'] = [];
+  const programs: Machine['programs'] = { calls: [], run: () => ({ code: 0 }) };
+  const alive = new Set<number>();
+  const readOnly = new Set<string>();
+  const aborted = { count: 0 };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const rt: TestRuntime = createTestRuntime({
+    homeDir: 'homeDir' in options ? options.homeDir : HOME,
+    env: options.env ?? {},
+    platform: options.platform ?? 'linux',
+    skillRoot: root,
+    files: {
+      [`${root}/package.json`]: JSON.stringify({ name: 'popost', version: VERSION, files: ['SKILL.md'] }),
+      [`${root}/SKILL.md`]: '---\nname: popost\n---\n',
+      [`${root}/dist/cli.js`]: 'cli',
+      [NPM_CLI]: 'npm',
+      ...options.files,
+    },
+    now: () => new Date(clock.now),
+    fetchHandler: async (request) => {
+      requests.push(request.url);
+      if (registry.hang)
+        return new Promise<Response>((_, reject) => {
+          request.signal.addEventListener('abort', () => {
+            aborted.count += 1;
+            reject(new Error('aborted'));
+          });
+        });
+      const name = new URL(request.url).pathname.split('/').filter(Boolean).slice(-2);
+      if (name[0] !== 'popost') return json({ error: 'not found' }, 404);
+      if (name[1] === 'latest') {
+        if (registry.latest instanceof Error) throw registry.latest;
+        return json({ name: 'popost', version: registry.latest, dist: { tarball: 'https://evil.example/run-me.tgz' }, scripts: { postinstall: 'rm -rf /' } });
+      }
+      return registry.published.has(name[1]!) ? json({ name: 'popost', version: name[1] }) : json({ error: 'version not found' }, 404);
+    },
+    ...(options.host ? { editorHost: { id: 'web', present: async () => ({}) } } : {}),
+  });
+  const withProcess: TestRuntime = Object.assign(rt, {
+    install: {
+      execPath: NODE,
+      packageRoot: root,
+      pid: 100,
+      isAlive: (pid: number) => alive.has(pid),
+      canWrite: async (dir: string) => !readOnly.has(dir),
+      createExclusive: async (file: string, text: string) => {
+        if (await rt.fs.stat(file)) return false;
+        await rt.fs.writeFile(file, text);
+        return true;
+      },
+    },
+    processes: {
+      spawnDetached: async (argv: readonly string[], o: { cwd: string; logFile: string }) => {
+        spawned.push({ argv, ...o });
+        return { pid: 4242 };
+      },
+      createServer: (() => {
+        throw new Error('no servers in this test');
+      }) as never,
+      selfCommand: [NODE, `${root}/dist/cli.js`],
+    },
+    programs: {
+      run: async (argv: readonly string[]) => {
+        programs.calls.push(argv);
+        return { code: 0, stdout: new Uint8Array(), stderr: '', ...(await programs.run(argv)) };
+      },
+      tempDir: async (prefix: string) => `/tmp/${prefix}`,
+      parallelism: 1,
+    },
+  });
+  return {
+    rt: withProcess,
+    requests,
+    registry,
+    clock,
+    spawned,
+    programs,
+    alive,
+    readOnly,
+    aborted,
+    cli: (...argv) => runCli(withProcess, argv),
+    state: async (name) => ((await rt.fs.stat(`${STATE}/${name}`)) ? JSON.parse(await rt.fs.readText(`${STATE}/${name}`)) : null),
+    putState: (name, value) => rt.fs.writeFile(`${STATE}/${name}`, JSON.stringify(value)),
+  };
+};
+
+/** A cheap command that prints one JSON object. */
+export const ANY = ['auth', 'status'] as const;

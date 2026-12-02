@@ -1,7 +1,7 @@
 /** The runtime of the npm CLI: the real disk, the network, a local Chrome, and detached processes for the editor. */
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync } from 'node:fs';
+import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism, constants as osConstants, homedir, hostname, platform, setPriority, tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { applyStoredCredentials, credentialsFile, parseCredentials } from './cre
 import { deviceLocation, deviceTokenProvider, parseDeviceGrant } from './device-login';
 import { launchChromium } from './render/browser';
 import { readTerminalSecret } from './node-secret';
-import type { FileSystem, LocalPrograms, ProgramOptions, ProgramResult, Runtime } from './runtime';
+import type { FileSystem, LocalPrograms, ProgramOptions, ProgramResult, Runtime, SelfInstall } from './runtime';
 import { msg } from './i18n';
 import { macDefaultBrowser, openSystemBrowser, type BrowserHost } from './system-browser';
 
@@ -206,6 +206,47 @@ export const nodePrograms: LocalPrograms = {
 /** The package directory: `dist/cli.js` (built) and `src/*.ts` (tests) both sit one level below it. */
 const packageRoot = () => path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+const resolved = (dir: string): string => {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return dir;
+  }
+};
+
+/** This installation and process, for the update check and `popost update` (update/). */
+const selfInstall = (): SelfInstall => ({
+  execPath: process.execPath,
+  packageRoot: resolved(packageRoot()),
+  pid: process.pid,
+  isAlive: (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException)?.code === 'EPERM'; // alive, and someone else's
+    }
+  },
+  canWrite: async (dir) => {
+    try {
+      await fsp.access(dir, fsConstants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  createExclusive: async (file, text) => {
+    await fsp.mkdir(path.dirname(file), { recursive: true });
+    try {
+      await fsp.writeFile(file, text, { flag: 'wx' });
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'EEXIST') return false;
+      throw error;
+    }
+  },
+});
+
 /** The user's home directory; `undefined` when the OS cannot tell (a service account without one). */
 const userHome = (): string | undefined => {
   try {
@@ -347,6 +388,7 @@ export const createNodeRuntime = (profile?: string): Runtime => {
     fetch: globalThis.fetch,
     launchBrowser: (browserProfile) => launchChromium(process.env, browserProfile, { rasterThreads: nodeCpuBudget().cpus }),
     programs: nodePrograms,
+    install: selfInstall(),
     now: () => new Date(),
     randomUUID,
     processes: {

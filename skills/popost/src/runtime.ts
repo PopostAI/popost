@@ -50,6 +50,24 @@ export interface LocalProcesses {
   selfCommand: readonly string[];
 }
 
+/**
+ * Desktop-only: what the CLI knows about its own installation and process, for `popost update` and the update check
+ * (update/). A host that runs the CLI in-process omits it and is never checked or updated.
+ */
+export interface SelfInstall {
+  /** The Node executable that runs this CLI. */
+  readonly execPath: string;
+  /** The package directory (`skillRoot`) with symbolic links resolved: where npm really put it. */
+  readonly packageRoot: string;
+  /** This process, and whether another one is still alive (the update lock, the list of running commands). */
+  readonly pid: number;
+  isAlive(pid: number): boolean;
+  /** True when the current user may add and replace entries in the directory. */
+  canWrite(dir: string): Promise<boolean>;
+  /** Creates the file only when nothing is at the path; false when something is. Parent directories are created. */
+  createExclusive(file: string, text: string): Promise<boolean>;
+}
+
 /** How a local program ended. */
 export interface ProgramResult {
   /** The exit code; -1 when a signal ended the program. */
@@ -172,6 +190,12 @@ export interface Runtime {
   /** Desktop-only, interactive terminal input without echo. Never falls back to visible input. */
   readonly readSecret?: () => Promise<string>;
   readonly editorHost?: EditorHost;
+  readonly install?: SelfInstall;
+  /**
+   * Set by the CLI for one command (update/session.ts): fields to add to the JSON object the command prints through
+   * `printJson`, e.g. `update`. It answers once; arrays and other non-object documents are never changed.
+   */
+  readonly jsonExtras?: () => Readonly<Record<string, unknown>> | undefined;
 }
 
 /** One CLI command group: parses its own argv, prints JSON to stdout, returns the exit code. */

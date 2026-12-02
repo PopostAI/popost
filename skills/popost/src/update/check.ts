@@ -1,0 +1,108 @@
+/**
+ * Asking the npm registry which version is published. This is the only network request the update mechanism makes
+ * itself: `GET <registry>/popost/latest`, and, when that names a newer version, `GET <registry>/popost/<running version>`
+ * to see that the running build is a published one. Only the `name` and `version` strings of the answer are read, and a
+ * version must be plain semver; nothing else the registry says is used, and nothing it names is ever run.
+ */
+import type { Runtime } from '../runtime';
+import { VERSION } from '../version';
+import { PACKAGE_NAME } from './install-kind';
+import { offer, parseVersion } from './semver';
+import { DAY_MS, HOUR_MS, readState, since, writeState, type CheckState, type UpdatePaths } from './state';
+
+export const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
+/** One request may take this long; a command never waits for it (update/session.ts). */
+export const REQUEST_TIMEOUT_MS = 2500;
+
+const httpUrl = (value: string | undefined): string | undefined => {
+  const text = (value ?? '').trim().replace(/^["']|["']$/g, '');
+  if (!/^https?:\/\//i.test(text) || text.includes('${')) return undefined;
+  try {
+    return new URL(text).href.replace(/\/+$/, '');
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The registry npm is set to use: `npm_config_registry` in the environment, then the `registry=` line of `~/.npmrc`,
+ * then the official one. A mirror people configure for npm so serves the check too, as it will serve the install.
+ */
+export const registryUrl = async (rt: Runtime): Promise<string> => {
+  const fromEnv = httpUrl(rt.env.npm_config_registry) ?? httpUrl(rt.env.NPM_CONFIG_REGISTRY);
+  if (fromEnv) return fromEnv;
+  if (rt.homeDir !== undefined) {
+    try {
+      const file = rt.path.join(rt.homeDir, '.npmrc');
+      if (await rt.fs.stat(file)) {
+        const line = /^\s*registry\s*=\s*(.+?)\s*$/m.exec(await rt.fs.readText(file))?.[1];
+        const fromFile = httpUrl(line);
+        if (fromFile) return fromFile;
+      }
+    } catch {
+      // an unreadable .npmrc: the official registry
+    }
+  }
+  return DEFAULT_REGISTRY;
+};
+
+/** The request with its own time limit, joined to the caller's abort signal. */
+const get = async (rt: Runtime, url: string, signal?: AbortSignal): Promise<Response> => {
+  const limit = new AbortController();
+  const stop = () => limit.abort();
+  const timer = setTimeout(stop, REQUEST_TIMEOUT_MS);
+  signal?.addEventListener('abort', stop, { once: true });
+  if (signal?.aborted) stop();
+  try {
+    return await rt.fetch(url, { headers: { accept: 'application/json' }, signal: limit.signal, redirect: 'follow' });
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
+};
+
+/** The version the `latest` tag names. Throws when the registry cannot be reached or answers with anything else. */
+export const fetchLatest = async (rt: Runtime, signal?: AbortSignal): Promise<string> => {
+  const response = await get(rt, `${await registryUrl(rt)}/${PACKAGE_NAME}/latest`, signal);
+  if (!response.ok) throw new Error(`registry answered ${response.status}`);
+  const data = (await response.json()) as { name?: unknown; version?: unknown };
+  if (data?.name !== PACKAGE_NAME || !parseVersion(data.version)) throw new Error('registry answer is not a popost version');
+  return data.version as string;
+};
+
+/** Whether the registry has `version`: false only on a clear "no such version" (404). Throws when it cannot tell. */
+export const fetchPublished = async (rt: Runtime, version: string, signal?: AbortSignal): Promise<boolean> => {
+  const response = await get(rt, `${await registryUrl(rt)}/${PACKAGE_NAME}/${encodeURIComponent(version)}`, signal);
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error(`registry answered ${response.status}`);
+  const data = (await response.json()) as { name?: unknown; version?: unknown };
+  return data?.name === PACKAGE_NAME && data.version === version;
+};
+
+/** No request is due: the last answer is under a day old, or the last failed request under an hour. */
+export const checkIsFresh = (rt: Runtime, state: CheckState | null): boolean =>
+  since(rt, state?.checkedAt) < DAY_MS || since(rt, state?.triedAt) < HOUR_MS;
+
+/** Whether the running version is a published one, from the cache (`undefined`: not asked yet for this version). */
+export const runningPublished = (state: CheckState | null): boolean | undefined =>
+  state?.running?.version === VERSION ? state.running.published : undefined;
+
+/**
+ * One check: asks the registry and stores the answer. Never throws; a failure only records that a request was tried.
+ * Returns the stored state, or null when nothing could be learnt.
+ */
+export const refreshCheck = async (rt: Runtime, paths: UpdatePaths, signal?: AbortSignal): Promise<CheckState | null> => {
+  const triedAt = rt.now().toISOString();
+  await writeState(rt, paths.check, { ...((await readState<CheckState>(rt, paths.check)) ?? {}), triedAt });
+  try {
+    const latest = await fetchLatest(rt, signal);
+    const before = (await readState<CheckState>(rt, paths.check)) ?? {};
+    let running = before.running?.version === VERSION ? before.running : undefined;
+    if (!running && offer(VERSION, latest) !== 'none') running = { version: VERSION, published: await fetchPublished(rt, VERSION, signal) };
+    const next: CheckState = { ...before, latest, checkedAt: rt.now().toISOString(), triedAt, ...(running ? { running } : {}) };
+    await writeState(rt, paths.check, next);
+    return next;
+  } catch {
+    return null;
+  }
+};
