@@ -34,6 +34,8 @@ import { scrub, secretValues } from './secrets';
 
 export const NOTE_MAX = 2000;
 export const TIMEOUT_MAX_SEC = 3600;
+/** The default wait: as long as the platform lets a parse run (15 minutes) before it fails the task. */
+export const TIMEOUT_DEFAULT_SEC = 900;
 /** Local problems (no request was made): exit 2 instead of 1. */
 const LOCAL_CODES = [...LOCAL_ERROR_CODES, 'BAD_ARGS'];
 

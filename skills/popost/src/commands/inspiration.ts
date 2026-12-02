@@ -4,7 +4,7 @@ import { platformNameList } from '../workflow/post-bundle';
 import { runSubcommand } from '../providers/cli-args';
 import { aroundPath } from '../providers/task';
 import { importInspiration } from '../providers/inspiration';
-import { linkStatus, parseLink } from '../providers/link';
+import { linkStatus, parseLink, TIMEOUT_DEFAULT_SEC } from '../providers/link';
 import { inspirationQuote } from './pricing';
 import type { CommandMain } from '../runtime';
 
@@ -35,8 +35,8 @@ export const main: CommandMain = (argv, rt) =>
             {
               flag: '--timeout',
               kind: 'int',
-              default: 600,
-              help: msg('Wait time in seconds (1–3600); use inspiration status if unfinished', '等待秒数（1–3600）；未完成时用 inspiration status 继续'),
+              default: TIMEOUT_DEFAULT_SEC,
+              help: msg('Wait time in seconds (1–3600, default 900); use inspiration status if unfinished', '等待秒数（1–3600，默认 900）；未完成时用 inspiration status 继续'),
             },
             { flag: '--dry-run', kind: 'flag', help: msg('Describe the request without network access or a charge', '只描述将发出的请求，不联网、不扣积分') },
             config(),
@@ -51,7 +51,7 @@ export const main: CommandMain = (argv, rt) =>
             '查询一个已存在的链接导入任务并报告它在「我的灵感」里的记录，不新建任务、不扣积分。',
           ),
           positionals: [{ name: 'task-id', help: msg('Task ID from inspiration add', 'inspiration add 输出的任务 id') }],
-          options: [{ flag: '--timeout', kind: 'int', default: 600, help: msg('Wait time in seconds (1–3600)', '等待秒数（1–3600）') }, config()],
+          options: [{ flag: '--timeout', kind: 'int', default: TIMEOUT_DEFAULT_SEC, help: msg('Wait time in seconds (1–3600, default 900)', '等待秒数（1–3600，默认 900）') }, config()],
         },
         run: (a) => linkStatus(rt, { taskId: a.req('task-id'), timeoutSec: a.number('timeout') as number, noDownload: true, libraryOnly: true, config: a.string('config') }),
       },

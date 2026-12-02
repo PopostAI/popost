@@ -415,6 +415,23 @@ describe('link parse', () => {
     expect(stuck.clock.sleeps).toEqual([2000, 60_000, 38_000]);
   });
 
+  it('waits 900 seconds by default, as long as the platform lets a parse run: parse, status and the inspiration commands', async () => {
+    for (const first of [['parse', LINK], ['status', TASK]]) {
+      const t = await linkScene({ polls: ['running'] });
+      const { code, data } = await t.run(...first);
+      expect([code, data.code]).toEqual([1, 'WAIT_TIMEOUT']);
+      expect(data.error).toContain('900 seconds');
+      expect(t.clock.sleeps.reduce((a, b) => a + b, 0)).toBe(900_000);
+    }
+    for (const first of [['add', LINK, '--confirm', '--max-credits', String(CHARGE)], ['status', TASK]]) {
+      const t = await linkScene({ polls: ['running'] });
+      const { code, data } = await cli(t.rt, 'inspiration', ...first);
+      expect([code, data.code]).toEqual([1, 'WAIT_TIMEOUT']);
+      expect(data.error).toContain('900 seconds');
+      expect(t.clock.sleeps.reduce((a, b) => a + b, 0)).toBe(900_000);
+    }
+  });
+
   it('stops at once on a poll answer that will not change, naming the task so it can be resumed', async () => {
     const t = await linkScene({ polls: [err(401, 'UNAUTHORIZED', 'revoked')] });
     const { code, data } = await t.run('parse', LINK);
