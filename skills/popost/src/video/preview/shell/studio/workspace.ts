@@ -5,6 +5,7 @@ import { copy, type CopyKey } from './copy';
 import { button, iconButton, title, notify } from './ui';
 import { checksPanel, elementsPanel, loadMetadata, mediaPanel, scriptPanel, shotPanel, versionsPanel, type Panel, type Sidebar } from './sidebar';
 import { createCodeEditor } from './code';
+import { rememberCompare } from './compare';
 import { mountCloud } from './cloud';
 import { targetOf } from '../edit/source';
 import { sceneSlotFrames } from './scene-selection';
@@ -87,7 +88,8 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
  const compare = iconButton(copy(store, 'compare'), 'compare', () => {
   if (!store.get().state?.reference) { notify(store, copy(store, 'noReference')); return; }
   if (store.get().edit.playRender) edit.togglePlayRender();
-  store.set({ compare: !store.get().compare });
+  const on = !store.get().compare; store.set({ compare: on });
+  const state = store.get().state; if (state) rememberCompare(state, on);
  });
  compare.id='studio-compare';
  const layout = iconButton(copy(store, 'layout'), 'layout', () => { const focused = document.body.classList.toggle('focus-preview'); layout.setAttribute('aria-pressed', String(focused)); }); layout.setAttribute('aria-pressed', 'false'); layout.id = 'studio-layout';

@@ -14,6 +14,7 @@ import { mountStage } from './stage';
 import { mountTransport } from './transport';
 import { mountWorkspace, mountTimelineTools, resizeHandle } from './studio/workspace';
 import { mountProjectAudio } from './studio/audio';
+import { initialCompare } from './studio/compare';
 import { bootReadonly } from './readonly';
 
 const boot = (): void => {
@@ -47,7 +48,8 @@ const boot = (): void => {
    const response = await fetch('/api/state', { cache: 'no-store' }); if (!response.ok) throw new Error();
    const state = await response.json() as PreviewState; const previous = store.get();
    if (previous.connected && previous.state && state.generation < previous.state.generation) return;
-   store.set({ state, frame: clampFrame(previous.frame, timelineFrames(state)), connected: true });
+   // The first state decides how the Studio opens: a replication with its reference beside it (studio/compare.ts).
+   store.set({ state, frame: clampFrame(previous.frame, timelineFrames(state)), connected: true, ...(previous.state ? {} : { compare: initialCompare(state) }) });
    if (state.edit && !editing) {
     editing = true; document.body.classList.add('editing');
     mountToolbar(document.getElementById('edit-slot')!, store, edit); mountStatus(panel, store, edit);

@@ -40,6 +40,7 @@ export const STUDIO_REFINEMENTS = `
 /* A narrow window (an agent's side panel, 360 to 820 px): the app never grows wider than the window, the side panel is
    a drawer over the stage that a rail button opens (workspace.ts), and below 640 px the properties are one too. */
 .studio-drawer-scrim,.studio-drawer-close,.studio-inspector-close,.studio .studio-inspector-toggle{display:none}
+.studio .stage-area.comparing.stacked{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
 @media(max-width:820px){
 .studio #app{grid-template-columns:minmax(0,1fr);grid-template-rows:52px minmax(0,1fr) min(var(--timeline-height),38dvh) 24px}.studio #app>*{min-width:0}
 .studio.focus-preview .main{grid-template-columns:48px 0 minmax(0,1fr) 0}
