@@ -254,7 +254,7 @@ const preview = command(
       { flag: '--measure', help: 'the measurement of the render (default: measure.json in the project)' },
       { flag: '--reference-measure', help: 'the measurement of the reference (default: reference.measure.json in the project)' },
       { flag: '--port', kind: 'int', help: 'default 4317, or any free port when it is taken; 0 for any free port' },
-      { flag: '--cloud', kind: 'string', help: 'auto (default): sync with a configured key or offer browser authorization; off: local saves only' },
+      { flag: '--cloud', kind: 'string', help: 'auto (default): sync with the connected account, or connect one from the Save to Cloud button; off: local saves only' },
       { flag: '--edit', kind: 'flag', help: 'select, move, retime and retype in the page; each edit is checked, then written to video.json' },
     ],
   },

@@ -27,10 +27,14 @@ span. Incoming transitions and ordered caption cues are adjusted when shots chan
 cross-shot spans retain their intent. Splitting a scene preserves its animation clock through `base.offset` (seconds).
 Ordinary audio uses `in` in project frames; video-backed audio beds use source frames.
 
-Cloud saving uses the same authorization service as image projects: a configured key syncs at startup and after a three
-second quiet period; without a key, Save to cloud opens the project-scoped browser authorization flow. A browser ticket
-permits one successful sync. Later anonymous edits stay local until another authorization. Conflicts never overwrite a
-newer cloud revision automatically. The controls mirror the image editor: waiting and uploading states, a copyable login link when popups are blocked, retained-credential retries, keyed conflict overwrite and an Open link after saving. Cloud actions first flush focused fields and pending JSON edits; an invalid local draft prevents upload. The editor's `.studio/cloud.json` stores the stable project id, file upload receipts
+Cloud saving works as in image projects: with a connected account (API Key or device connection) the project syncs at
+startup and after a three second quiet period, and `popost video render` syncs it too. Without an account, Save to Cloud
+starts the full account connection (the device authorization of `popost auth login`): the control shows the device code
+and a copyable link while it waits for the approval on popost.ai, then the account is connected, syncing starts and the
+control reads "Cloud sync is on" (hover: to turn it off, go to Connections & API Key on the platform). The account's
+cloud-sync switch lives on that page of popost.ai; while it is off nothing is synced and the control reads "Cloud sync
+is off", a link to the page. Conflicts never overwrite a newer cloud revision automatically. The controls mirror the
+image editor: waiting and uploading states, retries, conflict overwrite and an Open link after saving. Cloud actions first flush focused fields and pending JSON edits; an invalid local draft prevents upload. The editor's `.studio/cloud.json` stores the stable project id, file upload receipts
 and sync revision; it never stores credentials.
 
 Video sync preserves the source document, scene HTML/CSS/scripts and referenced media. Files upload directly to signed

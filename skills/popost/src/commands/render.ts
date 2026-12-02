@@ -139,8 +139,8 @@ const cloudOption = () =>
     default: 'auto',
     choices: ['auto', 'off'],
     help: msg(
-      'auto: open the cloud workbench with a key, or open the local editor with Save to Cloud; off: local only',
-      'auto：有 Key 时打开云端工作台，否则打开带“保存到云端”的本地编辑器；off：只用本地',
+      'auto: open the cloud workbench with a connected account (the local editor, paused, when its cloud sync is off), or the local editor whose Save to Cloud connects one; off: local only',
+      'auto：已连接账号时打开云端工作台（账号关了云端同步时打开本地编辑器，不同步），否则打开本地编辑器，用“保存到云端”连接账号；off：只用本地',
     ),
   }) as const;
 const serveCloudOption = () =>
@@ -148,8 +148,8 @@ const serveCloudOption = () =>
     ...cloudOption(),
     choices: ['auto', 'login', 'off'],
     help: msg(
-      'auto: sync with a key or browser login; login: browser login only; off: no cloud save',
-      'auto：用 Key 或浏览器登录同步；login：只用浏览器登录；off：不保存到云端',
+      'auto: sync with the connected account, or connect one from the editor button; login: ignore a configured key until an account is connected from the button; off: no cloud save',
+      'auto：用已连接的账号同步，或从编辑器按钮连接账号；login：先不用已配置的 Key，直到从按钮连接了账号；off：不保存到云端',
     ),
   }) as const;
 

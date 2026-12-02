@@ -70,6 +70,14 @@ With effects, run the `look` command `sfx place` printed, on the render, and ope
 effect meets its picture something moves or lands, or the effect goes (a sound ahead of its picture is worse than one a
 frame late). Effects are not in `compare`'s scores.
 
+With a connected account (API Key or device connection) whose cloud-sync switch is on, `render` also syncs the
+project (video.json and the files it names) to the user's popost.ai projects once the MP4 is written, whether or not
+the Studio is open: `cloud` in its output is `{"state":"saved","webUrl":…}`, `{"state":"failed","error":…}` (the MP4
+stands; deliver it and say what failed) or `{"state":"paused","manageUrl":…}` (the user turned cloud sync off on
+popost.ai, Connections & API Key: nothing was sent; say so once, with the address). Without an account there is no
+`cloud` field and nothing is sent. `--cloud off` renders without syncing; use it only when the user asked for no cloud
+saving.
+
 Open the editable Studio with the existing preview editor (selection, timeline operations and cloud saving: [video-editing.md](video-editing.md)):
 
 ```bash
