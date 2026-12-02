@@ -336,6 +336,55 @@ describe('popost update', () => {
     expect((await m.cli('update')).code).toBe(0);
   });
 
+  it('stands down when another update took the leftover lock first', async () => {
+    const m = machine({ latest: NEWER_PATCH });
+    working(m, NEWER_PATCH);
+    await m.putState('update.lock', { pid: 777, at: new Date(m.clock.now).toISOString() }); // process 777 is gone
+    // Between judging the lock a leftover and moving it away, process 888 replaced it with its own.
+    const rename = m.rt.fs.rename.bind(m.rt.fs);
+    m.rt.fs.rename = async (from, to) => {
+      if (from === `${STATE}/update.lock`) {
+        m.alive.add(888);
+        await m.putState('update.lock', { pid: 888, at: new Date(m.clock.now).toISOString() });
+      }
+      return rename(from, to);
+    };
+    expect((await m.cli('update')).code).toBe(1);
+    expect(m.rt.json().error).toContain('another popost update is running (process 888)');
+    expect(await m.state('update.lock')).toMatchObject({ pid: 888 }); // put back as it was
+    expect(m.programs.calls).toEqual([]);
+    expect((await m.rt.fs.readdir(STATE)).filter((name) => name.includes('stale'))).toEqual([]);
+  });
+
+  it('does not swap when the lock no longer names this process', async () => {
+    const m = machine({ latest: NEWER_PATCH });
+    working(m, NEWER_PATCH);
+    const inner = m.programs.run;
+    m.programs.run = async (argv) => {
+      if (stepOf(argv) === 'npm-install') await m.putState('update.lock', { pid: 888, at: new Date(m.clock.now).toISOString() });
+      return inner(argv);
+    };
+    expect((await m.cli('update')).code).toBe(1);
+    expect(m.rt.json().error).toContain('another popost update took over');
+    expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] });
+    expect(await m.state('update.lock')).toMatchObject({ pid: 888 }); // not this process's to remove
+  });
+
+  it('shows the end of what npm printed: short, without tokens and without the home directory', async () => {
+    const m = machine({ latest: NEWER_PATCH, env: { POPOST_API_KEY: 'pk_live_secret_value_1234' } });
+    const noise = 'npm http fetch GET 200 https://registry.npmjs.org/some-package 12ms (cache hit)\n'.repeat(40);
+    workingExcept(m, NEWER_PATCH, 'npm-install', () => ({
+      code: 1,
+      stderr: `${noise}npm ERR! code E401\nnpm ERR! Unable to authenticate, need: Bearer abcdefghijklmnop\nnpm ERR! //registry.npmjs.org/:_authToken=npm_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nnpm ERR! https://user:hunter2@mirror.example/popost key pk_live_secret_value_1234\nnpm ERR! A complete log of this run can be found in: ${HOME}/.npm/_logs/2026-12-02-debug-0.log\n`,
+    }));
+    expect((await m.cli('update')).code).toBe(1);
+    const error = m.rt.json().error as string;
+    expect(error).toContain('npm ended with code 1: …');
+    expect(error).toContain('~/.npm/_logs/2026-12-02-debug-0.log');
+    for (const secret of ['npm_AbCd', 'abcdefghijklmnop', 'hunter2', 'pk_live_secret_value_1234', HOME]) expect(error).not.toContain(secret);
+    expect(error.length).toBeLessThan(400);
+  });
+
   it.each([
     ['a source checkout', { root: '/home/u/code/popost/skills/popost' }, 'source', 'source checkout'],
     ['a supplied build', { files: { [`${ROOT}/dist/distribution.json`]: '{"origin":"https://example.test"}' } }, 'pinned', 'supplied build'],

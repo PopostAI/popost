@@ -1,10 +1,14 @@
 /**
- * Asking the npm registry which version is published. This is the only network request the update mechanism makes
- * itself: `GET <registry>/popost/latest`, and, when that names a newer version, `GET <registry>/popost/<running version>`
- * to see that the running build is a published one. Only the `name` and `version` strings of the answer and whether it
- * carries a `deprecated` text are read, and a version must be plain semver; nothing else the registry says is used, and
- * nothing it names is ever run. A deprecated version is announced and never installed automatically: `npm deprecate` is
- * how a bad release is stopped.
+ * Asking the npm registry which version is published. The daily check makes one request, `GET <registry>/popost/latest`,
+ * and, the first time that names a newer version, a second one, `GET <registry>/popost/<running version>`, to see that
+ * the running build is a published one. A request that fails is tried again after an hour, not by every command. Only
+ * the `name` and `version` strings of the answer and whether it carries a `deprecated` text are read, and a version
+ * must be plain semver; nothing else the registry says is used, and nothing it names is ever run. A deprecated version
+ * is announced and never installed automatically: `npm deprecate` is how a bad release is stopped.
+ *
+ * These are the requests of the check. An update makes more, when it runs: npm's own (`npm view`, `npm pack`,
+ * `npm install`, with npm's registry, proxy and sign-in settings) and one from this process for the registry's signing
+ * keys, `GET <registry>/-/npm/v1/keys` (update/verify.ts).
  */
 import type { Runtime } from '../runtime';
 import { VERSION } from '../version';

@@ -34,6 +34,7 @@ import type { ProgramResult, Runtime } from '../runtime';
 import { VERSION } from '../version';
 import { PACKAGE_NAME, REFRESH_COMMAND, type InstallKind } from './install-kind';
 import { NPM_INSTALL_TIMEOUT_MS, NPM_QUERY_TIMEOUT_MS, npmCommand } from './npm';
+import { safeDetail, safeText } from './report';
 import { compareVersions, parseVersion } from './semver';
 import { checkSignature, fileIntegrity, npmRegistry, readRelease } from './verify';
 
@@ -102,13 +103,8 @@ export type UpdateOutcome =
   | { readonly status: 'skill-failed'; readonly version: string; readonly reason: string; readonly install?: Record<string, unknown>; readonly checked?: Checked }
   | { readonly status: 'failed'; readonly reason: string };
 
-const tail = (text: string, max = 600): string => {
-  const clean = text.trim().replace(/\s+\n/g, '\n');
-  return clean.length > max ? `…${clean.slice(-max)}` : clean;
-};
-
-const npmFailure = (code: number, stderr: string): string => {
-  const detail = tail(stderr);
+const npmFailure = (rt: Runtime, code: number, stderr: string): string => {
+  const detail = safeDetail(rt, stderr);
   const denied = /\b(EACCES|EPERM|EROFS)\b/.test(stderr);
   const why = denied
     ? msg('the global npm directory cannot be written by this user', '当前用户不能写入 npm 全局目录')
@@ -161,7 +157,7 @@ interface Staged {
 const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string, background: boolean): Promise<Staged | { reason: string }> => {
   const viewed = await runStep(rt, plan.view, cwd, NPM_QUERY_TIMEOUT_MS);
   if ('reason' in viewed) return viewed;
-  if (viewed.code !== 0) return { reason: npmFailure(viewed.code, viewed.stderr) };
+  if (viewed.code !== 0) return { reason: npmFailure(rt, viewed.code, viewed.stderr) };
   const release = readRelease(viewed.stdout);
   if (!release || (spec !== 'latest' && release.version !== spec))
     return { reason: msg(`the registry has no entry for popost${spec === 'latest' ? '' : ` ${spec}`} that can be read`, `registry 上没有可读取的 popost${spec === 'latest' ? '' : ` ${spec}`} 条目`) };
@@ -174,7 +170,7 @@ const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string, b
   await rt.fs.mkdir(plan.packDir);
   const packed = await runStep(rt, plan.pack(version), cwd, NPM_INSTALL_TIMEOUT_MS);
   if ('reason' in packed) return packed;
-  if (packed.code !== 0) return { reason: npmFailure(packed.code, packed.stderr) };
+  if (packed.code !== 0) return { reason: npmFailure(rt, packed.code, packed.stderr) };
   const tarball = plan.tarball(version);
   let found: string;
   try {
@@ -188,14 +184,14 @@ const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string, b
   if (!signature.ok) return { reason: signature.reason };
   const installed = await runStep(rt, plan.npm(version), cwd, NPM_INSTALL_TIMEOUT_MS);
   if ('reason' in installed) return installed;
-  if (installed.code !== 0) return { reason: npmFailure(installed.code, installed.stderr) };
+  if (installed.code !== 0) return { reason: npmFailure(rt, installed.code, installed.stderr) };
   if ((await packageVersion(rt, plan.staged)) !== version)
     return { reason: msg(`npm finished, but what it installed is not popost ${version}`, `npm 已结束，但装下来的不是 popost ${version}`) };
   const started = await runStep(rt, plan.verify, cwd, NPM_QUERY_TIMEOUT_MS);
   if ('reason' in started) return started;
   const said = new TextDecoder().decode(started.stdout).trim();
   if (started.code !== 0 || said !== version)
-    return { reason: msg(`popost ${version} does not start with this Node: ${tail(started.stderr) || said || `exit code ${started.code}`}`, `popost ${version} 在当前 Node 下无法启动：${tail(started.stderr) || said || `退出码 ${started.code}`}`) };
+    return { reason: msg(`popost ${version} does not start with this Node: ${safeDetail(rt, started.stderr) || said || `exit code ${started.code}`}`, `popost ${version} 在当前 Node 下无法启动：${safeDetail(rt, started.stderr) || said || `退出码 ${started.code}`}`) };
   return { version, checked: signature.checked };
 };
 
@@ -226,22 +222,29 @@ const refreshSkill = async (rt: Runtime, argv: readonly string[], cwd: string): 
       report = undefined;
     }
     if (result.code === 0 && report?.ok === true) return { ok: true, report };
-    return { ok: false, ...(report ? { report } : {}), reason: typeof report?.error === 'string' ? report.error : tail(result.stderr) || msg(`popost install ended with code ${result.code}`, `popost install 以退出码 ${result.code} 结束`) };
+    return { ok: false, ...(report ? { report } : {}), reason: typeof report?.error === 'string' ? report.error : safeDetail(rt, result.stderr) || msg(`popost install ended with code ${result.code}`, `popost install 以退出码 ${result.code} 结束`) };
   } catch (error) {
     return { ok: false, reason: errorText(error) };
   }
 };
+
+export interface UpdateOptions {
+  readonly skipNpm?: boolean;
+  /** The automatic update: a deprecated version is not installed. */
+  readonly background?: boolean;
+  readonly holdSwap?: () => Promise<string | null>;
+}
 
 /**
  * Runs the steps. `skipNpm`: the registry said the running version is the newest, so only the Skill copies are
  * refreshed. A registry whose `latest` is not newer than the running version changes nothing either. `holdSwap` is
  * asked directly before the swap and returns the reason the installed copy must stay as it is, or null.
  */
-export const performUpdate = async (
+const runUpdate = async (
   rt: Runtime,
   target: GlobalInstall,
   spec: string,
-  options: { skipNpm?: boolean; background?: boolean; holdSwap?: () => Promise<string | null> } = {},
+  options: UpdateOptions,
 ): Promise<UpdateOutcome> => {
   const plan = await updatePlan(rt, target, spec);
   const cwd = rt.homeDir ?? rt.cwd; // never inside the package directory, which is replaced
@@ -272,6 +275,12 @@ export const performUpdate = async (
   const how = checked ? { checked } : {};
   if (!skill.ok) return { status: 'skill-failed', version, reason: skill.reason ?? '', ...(skill.report ? { install: skill.report } : {}), ...how };
   return { status: 'ok', version, install: skill.report ?? {}, ...how };
+};
+
+/** The update, with every reason it gives made safe to show: no credentials, no name of the home directory. */
+export const performUpdate = async (rt: Runtime, target: GlobalInstall, spec: string, options: UpdateOptions = {}): Promise<UpdateOutcome> => {
+  const outcome = await runUpdate(rt, target, spec, options);
+  return outcome.status === 'ok' ? outcome : { ...outcome, reason: safeText(rt, outcome.reason) };
 };
 
 export const restartHint = (): string =>

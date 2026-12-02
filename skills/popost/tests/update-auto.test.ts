@@ -317,6 +317,24 @@ describe('the background update', () => {
     expect(await source.state('attempt.json')).toMatchObject({ status: 'failed' });
   });
 
+  it('closes its attempt without news when popost update typed by hand holds the lock', async () => {
+    const m = await knowing(NEWER_PATCH);
+    await m.cli(...ANY);
+    expect(await m.state('attempt.json')).toMatchObject({ status: 'started' });
+    m.alive.add(777); // popost update, typed in another terminal a moment later
+    await m.putState('update.lock', { pid: 777, at: new Date(m.clock.now).toISOString() });
+    expect((await m.cli(...m.spawned[0]!.argv.slice(2))).code).toBe(0);
+    expect(m.programs.calls).toEqual([]);
+    expect(await m.state('attempt.json')).toMatchObject({ version: NEWER_PATCH, status: 'failed', reported: true, reason: 'another popost update was running' });
+    // Nothing is reported as failed or unfinished, also long after; the version is announced again after a day.
+    m.alive.delete(777);
+    await m.rt.fs.rm(`${STATE}/update.lock`);
+    m.clock.now += HOUR;
+    expect((await m.cli(...ANY)).stderr).toBe('');
+    m.clock.now += DAY;
+    expect((await m.cli(...ANY)).stderr).toBe(`popost ${NEWER_PATCH} is available (this is ${VERSION}); run: popost update\n`);
+  });
+
   it('needs --to with --background', async () => {
     const m = machine();
     expect((await m.cli('update', '--background')).code).toBe(2);

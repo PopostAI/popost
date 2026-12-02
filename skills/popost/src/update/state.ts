@@ -2,9 +2,11 @@
  * What the update mechanism remembers, in `<popost home>/update/` (the popost home is the directory of the stored key,
  * credentials.ts; a host without one remembers nothing and never checks):
  *
- * - `check.json`: the latest published version and when it was learnt (one registry request a day at most).
+ * - `check.json`: the latest published version and when it was learnt (asked once a day; a failed request is tried
+ *   again after an hour).
  * - `attempt.json`: the last automatic update: its target, when it started, how it ended, whether that was reported.
  * - `settings.json`: `{"auto": false}` after `popost update --auto off`.
+ * - `npm-root.json`: where npm keeps global packages, when npm had to be asked (update/install-kind.ts).
  * - `update.lock`: held by the one process that is updating. `update.log`: what the background update printed.
  * - `running/<pid>.json`: one file per popost process that is running, so an update never starts under another one.
  *
@@ -118,21 +120,42 @@ export const since = (rt: Runtime, iso: string | undefined): number => {
 export const switchedOn = (value: string | undefined): boolean => !['', '0', 'false', 'no', 'off'].includes((value ?? '').trim().toLowerCase());
 
 /**
- * The update lock: one process updates at a time. Taken by creating the file exclusively; a lock whose process is gone,
- * or that is older than half an hour, is a leftover and is replaced. False when another update holds it.
+ * The update lock: one process updates at a time. Taken by creating the file exclusively. A lock whose process is
+ * gone, or that is older than half an hour, is a leftover and is replaced: it is moved away under a name of its own
+ * (one process wins the rename), what was moved is compared with what was judged stale (another process may have taken
+ * the lock in between: then it is put back), and the new lock is again created exclusively. After any of this the lock
+ * must name this process when read back. False when another update holds it.
  */
 export const takeLock = async (rt: Runtime, paths: UpdatePaths): Promise<boolean> => {
   const install = rt.install;
   if (!install) return false;
   const mine = JSON.stringify({ pid: install.pid, at: rt.now().toISOString() } satisfies LockState);
+  const text = async (file: string): Promise<string | null> => rt.fs.readText(file).catch(() => null);
   try {
-    if (await install.createExclusive(paths.lock, mine)) return true;
+    if (await install.createExclusive(paths.lock, mine)) return await ownsLock(rt, paths);
+    const stale = await text(paths.lock);
     if (await lockHolder(rt, paths)) return false;
-    await removeState(rt, paths.lock);
-    return await install.createExclusive(paths.lock, mine);
+    const moved = `${paths.lock}.stale-${rt.randomUUID().slice(0, 8)}`;
+    const renamed = await rt.fs.rename(paths.lock, moved).then(() => true, () => false); // false: another process moved it first
+    if (renamed) {
+      const taken = await text(moved);
+      await removeState(rt, moved);
+      if (taken !== stale) {
+        // Not the leftover that was judged: a lock another process took meanwhile. It goes back; this process stands down.
+        if (taken !== null) await install.createExclusive(paths.lock, taken).catch(() => false);
+        return false;
+      }
+    }
+    return (await install.createExclusive(paths.lock, mine)) && (await ownsLock(rt, paths));
   } catch {
     return false;
   }
+};
+
+/** The lock file names this process: asked again directly before the installation is replaced. */
+export const ownsLock = async (rt: Runtime, paths: UpdatePaths): Promise<boolean> => {
+  const held = await readState<LockState>(rt, paths.lock);
+  return held !== null && rt.install !== undefined && held.pid === rt.install.pid;
 };
 
 /** The live process that holds the lock, or null (no lock, or a leftover). */

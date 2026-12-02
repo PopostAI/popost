@@ -1,7 +1,7 @@
 /**
  * What every command does about updates, around its own work (main.ts): before it runs, tell what is already known
  * (a newer version exists; an automatic update happened or failed); while it runs, ask the registry in the background
- * when the last answer is a day old; when it ends, give that request a moment and drop it, then start the automatic
+ * when the last answer is a day old (or the last failed request an hour old); when it ends, give that request a moment and drop it, then start the automatic
  * update when one is due and allowed (update/auto.ts). A command never waits for the registry or for an update, so
  * what one command learns or starts is told by the next.
  *

@@ -23,6 +23,7 @@ import { VERSION } from '../version';
 import { runningPublished } from './check';
 import { globalWriteDirs } from './install-kind';
 import type { GlobalInstall } from './perform';
+import { safeDetail } from './report';
 import { offer } from './semver';
 import { DAY_MS, lockHolder, othersRunning, readState, since, switchedOn, writeState, type AttemptState, type CheckState, type SettingsState, type UpdatePaths } from './state';
 
@@ -79,7 +80,7 @@ export const startAutoUpdate = async (rt: Runtime, paths: UpdatePaths, target: G
     await processes.spawnDetached([...processes.selfCommand.slice(0, 2), 'update', '--background', '--to', latest], { cwd: rt.homeDir ?? rt.cwd, logFile: paths.log });
     return 'started';
   } catch (error) {
-    await writeState(rt, paths.attempt, { ...attempt, status: 'failed', finishedAt: rt.now().toISOString(), reason: msg(`the update could not be started: ${String(error)}`, `无法启动更新：${String(error)}`) });
+    await writeState(rt, paths.attempt, { ...attempt, status: 'failed', finishedAt: rt.now().toISOString(), reason: msg(`the update could not be started: ${safeDetail(rt, String(error))}`, `无法启动更新：${safeDetail(rt, String(error))}`) });
     return 'spawn-failed';
   }
 };
