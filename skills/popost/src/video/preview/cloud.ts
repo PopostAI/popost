@@ -1,8 +1,10 @@
 import { commandSyncs, deliverToCloud, type CloudDelivery } from '../../cloud/deliver';
+import { CloudError } from '../../cloud/errors';
 import { CloudService, type CloudProjectAdapter } from '../../cloud/service';
 import type { CloudRecord } from '../../cloud/state';
 import { sha256 } from '../../core/util';
-import { PopostClient } from '../../providers/api';
+import { PopostClient, isTimeout } from '../../providers/api';
+import { timeoutSignal } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { resolveInside } from './files';
 import { fromReference } from '../sfx/extract';
@@ -16,6 +18,14 @@ const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value=
 const rows=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v.map(object):[];
 const hashes=new Map<string,{signature:string;hash:string}>();
 const MAX_FILE=250*1024*1024;
+/**
+ * How long one request of a sync may take before it is given up: a minute, plus a second for every MB it carries (the
+ * upload of a file) or refers to (the sync of the project, which the platform checks file by file), fifteen minutes at
+ * most. Without it a stalled connection would keep `popost video render` from ever returning.
+ */
+export interface CloudLimits { baseMs: number; perMbMs: number; capMs: number }
+export const CLOUD_LIMITS: CloudLimits = { baseMs: 60_000, perMbMs: 1000, capMs: 15 * 60_000 };
+export const cloudTimeoutMs = (bytes: number, limits: CloudLimits = CLOUD_LIMITS): number => Math.min(limits.capMs, limits.baseMs + Math.ceil(Math.max(0, bytes) / 1048576) * limits.perMbMs);
 /** Only dependencies named by video.json and its scene documents are uploaded. Cache, logs and credentials stay local. */
 export const projectFiles = async (rt: Runtime, dir: string, source: unknown): Promise<File[]> => {
  const pending=[...rows(object(source).materials).flatMap(m=>[m.file,m.words].filter((v):v is string=>typeof v==='string')),...rows(object(source).segments).flatMap(s=>typeof object(s.base).scene==='string'?[String(object(s.base).scene)]:[])];
@@ -40,7 +50,7 @@ export const projectFiles = async (rt: Runtime, dir: string, source: unknown): P
  }
  return files.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
 };
-export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<PreviewState>, enabled=true): CloudService => {
+export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<PreviewState>, enabled=true, limits: CloudLimits = CLOUD_LIMITS): CloudService => {
  const path=rt.path.join(dir,'.studio','cloud.json');let queue=Promise.resolve();
  const scope=():string=>{const current=rt.refreshAccount?{...rt,...rt.refreshAccount()}:rt;return sha256(new PopostClient(current).baseUrl+'|'+(current.credentialScope??current.env.POPOST_API_KEY??'browser-or-device'));};
  const read=async():Promise<Saved>=>{try{return JSON.parse(await rt.fs.readText(path)) as Saved;}catch{return {projectId:rt.randomUUID()};}};
@@ -52,15 +62,21 @@ export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<Pr
   for(const file of snap.files){
    let uploadId=uploads[file.hash];
    if(!uploadId){
-    const ticket=object(await client.request('POST','/uploads',{body:{purpose:'video-project',projectId:local.projectId,fileName:rt.path.basename(file.path),mimeType:'application/octet-stream',bytes:file.bytes,sha256:file.hash}}));
+    const ticket=object(await client.request('POST','/uploads',{body:{purpose:'video-project',projectId:local.projectId,fileName:rt.path.basename(file.path),mimeType:'application/octet-stream',bytes:file.bytes,sha256:file.hash},timeoutSec:limits.baseMs/1000}));
     const url=new URL(String(ticket.uploadUrl));if(url.protocol!=='https:')throw new Error('Cloud upload requires HTTPS.');
-    const response=await rt.fetch(url.href,{method:'PUT',headers:object(ticket.headers) as Record<string,string>,body:Uint8Array.from(await rt.fs.readFile(file.absolute)).buffer});if(!response.ok)throw new Error('Cloud upload failed: '+response.status);
+    const wait=cloudTimeoutMs(file.bytes,limits);
+    const response=await rt.fetch(url.href,{method:'PUT',headers:object(ticket.headers) as Record<string,string>,body:Uint8Array.from(await rt.fs.readFile(file.absolute)).buffer,signal:timeoutSignal(rt,wait)}).catch((error:unknown)=>{
+     // A stalled upload ends here, as a failure of the sync that names the file; the output of the command stands.
+     if(isTimeout(error)&&!rt.signal?.aborted)throw new CloudError('UPLOAD_TIMEOUT','Cloud upload timed out after '+Math.round(wait/1000)+' s: '+file.path);
+     throw error;
+    });
+    if(!response.ok)throw new Error('Cloud upload failed: '+response.status);
     uploadId=String(ticket.uploadId);uploads[file.hash]=uploadId;await write({...local,scope:scope(),uploads});
    }
    files.push({path:file.path,sha256:file.hash,bytes:file.bytes,uploadId});
   }
   const r=snap.state.resolved!;
-  const reply=object(await client.request('POST','/projects/sync',{body:{projectId:local.projectId,title:object(snap.state.source).title??snap.state.project.name,width:r.canvas.width,height:r.canvas.height,assets:[],force,locale:lang,video:{source:snap.state.source,files,duration:r.frames/r.canvas.fps,fps:r.canvas.fps}}}));
+  const reply=object(await client.request('POST','/projects/sync',{body:{projectId:local.projectId,title:object(snap.state.source).title??snap.state.project.name,width:r.canvas.width,height:r.canvas.height,assets:[],force,locale:lang,video:{source:snap.state.source,files,duration:r.frames/r.canvas.fps,fps:r.canvas.fps}},timeoutSec:cloudTimeoutMs(snap.files.reduce((sum,file)=>sum+file.bytes,0),limits)/1000}));
   if(typeof reply.deckId!=='string'||!reply.deckId||!Number.isSafeInteger(reply.version)||Number(reply.version)<0||typeof reply.webUrl!=='string')throw new Error('Cloud save returned an invalid project revision.');
   const webUrl=String(reply.webUrl);if(new URL(webUrl).origin!==new URL(client.baseUrl).origin)throw new Error('Cloud save returned an invalid project URL.');
   await write({scope:scope(),projectId:local.projectId,uploads,record:{assets:uploads,projectId:local.projectId,deckId:String(reply.deckId),webUrl,assetsUrl:String(reply.assetsUrl),version:Number(reply.version),fingerprint:snap.fingerprint,syncedAt:rt.now().toISOString()}});
@@ -73,8 +89,8 @@ export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<Pr
  * same files, the same uploads by content hash and the same `.studio/cloud.json`. `undefined` when no account is connected
  * or the host shows projects in its own editor; never throws.
  */
-export const syncVideoProject = async (rt: Runtime, projectDir: string, lang: 'zh' | 'en'): Promise<CloudDelivery | undefined> => {
+export const syncVideoProject = async (rt: Runtime, projectDir: string, lang: 'zh' | 'en', limits: CloudLimits = CLOUD_LIMITS): Promise<CloudDelivery | undefined> => {
  if(!commandSyncs(rt))return undefined;
  const dir=rt.path.resolve(rt.cwd,projectDir);const loader=createLoader(rt,{projectDir:dir,edit:true});
- return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state),lang);
+ return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state,true,limits),lang);
 };
