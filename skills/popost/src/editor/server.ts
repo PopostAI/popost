@@ -19,6 +19,7 @@ import {
   type Ctx,
   type ServiceState,
 } from './http-types';
+import { recordService } from './handoff';
 import { hostAllowed } from './request-security';
 import { handleGet } from './routes-get';
 import { handlePost } from './routes-post';
@@ -92,10 +93,11 @@ const toRequest = (req: IncomingMessage, body: Uint8Array, port: number): ApiReq
   };
 };
 
-const send = (res: ServerResponse, response: ApiResponse): void => {
+/** A HEAD request gets the headers a GET would, without the body (health checks use it). */
+const send = (res: ServerResponse, response: ApiResponse, head = false): void => {
   const body = typeof response.body === 'string' ? encoder.encode(response.body) : response.body;
   res.writeHead(response.status, { ...response.headers, 'Content-Length': String(body.byteLength) });
-  res.end(body);
+  res.end(head ? undefined : body);
 };
 
 const createCtx = (rt: Runtime, state: ServiceState, lock: Ctx['locked'], req: ApiRequest): Ctx => ({
@@ -108,7 +110,7 @@ const createCtx = (rt: Runtime, state: ServiceState, lock: Ctx['locked'], req: A
 
 const dispatch = async (rt: Runtime, state: ServiceState, lock: Ctx['locked'], req: ApiRequest): Promise<ApiResponse> => {
   const ctx = createCtx(rt, state, lock, req);
-  if (req.method === 'GET') return handleGet(ctx);
+  if (req.method === 'GET' || req.method === 'HEAD') return handleGet(ctx);
   if (req.method === 'POST') return handlePost(ctx);
   return jsonResponse(req, 501, { ok: false, error: msg(`unsupported method ${req.method}`, `不支持的请求方法 ${req.method}`) });
 };
@@ -130,7 +132,7 @@ const handle = async (
       const stub = toRequest(req, new Uint8Array(), port());
       return send(res, jsonResponse(stub, 413, { ok: false, error: msg('request body is too large', '请求体过大') }));
     }
-    send(res, await dispatch(rt, state, lock, toRequest(req, body, port())));
+    send(res, await dispatch(rt, state, lock, toRequest(req, body, port())), req.method === 'HEAD');
   } catch (error) {
     if (!res.headersSent) send(res, jsonResponse(toRequest(req, new Uint8Array(), port()), 500, { ok: false, error: errorMessage(error) }));
     else res.destroy();
@@ -167,7 +169,10 @@ export const serveProject = async (rt: Runtime, project: Project, port: number, 
     });
   });
   listening = await listen(server, port);
-  printJson(rt, { ok: true, listening: `http://127.0.0.1:${listening}`, project: project.root });
+  const url = `http://127.0.0.1:${listening}`;
+  // Before the listening line: `present` finds a service the host started itself (a WorkBuddy background task) here.
+  await recordService(rt, project.root, url);
+  printJson(rt, { ok: true, listening: url, project: project.root });
   state.cloud.autoStart();
   await new Promise<void>((resolve) => {
     server.once('close', resolve);
