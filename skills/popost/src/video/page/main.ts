@@ -47,7 +47,7 @@ const loadDeclaredFonts = async (data: PageData): Promise<void> => {
 
 const prepareStatic = async (nodes: StageNodes, data: PageData): Promise<void> => {
   const missing = Object.entries(data.resolved.footage ?? {}).filter(([, f]) => f.dir === undefined).map(([id]) => '"' + id + '"');
-  if (missing.length > 0)
+  if (missing.length > 0 && !data.nativeFootage)
     throw new Error('Video material ' + missing.join(', ') + ' has no extracted frames: the page was compiled from resolve() alone. Build it with buildPage, which extracts them into the project\'s .cache directory.');
   await Promise.all(nodes.images.map((img) => img.decode().catch(() => {
     throw new Error('Image "' + (img.getAttribute('src') ?? '') + '" could not be loaded. Check that the file exists in the project directory and is a PNG, JPEG or WebP picture.');

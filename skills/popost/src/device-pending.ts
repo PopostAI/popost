@@ -5,6 +5,7 @@ export interface PendingLogin extends DeviceGrant {
   userCode: string;
   expiresAt: number;
   interval: number;
+  browserOpened?: boolean;
 }
 
 /** Keep interrupted browser approvals recoverable without exposing the installation signing key. */

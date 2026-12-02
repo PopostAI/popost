@@ -18,6 +18,8 @@ import { EXTRACT_VERSION, extractFrames, readFootage, type FootageColour } from 
 export const FOOTAGE_CACHE = '.cache/video';
 
 export interface FootageProbe {
+  /** Codecs that common browsers decode directly; other sources keep extracted frame pictures. */
+  native?: Record<string, boolean>;
   /** For check and resolve. */
   info: Record<string, FootageInfo>;
   colour: Record<string, FootageColour>;
@@ -44,6 +46,7 @@ export const probeFootage = async (rt: Runtime, project: Project, projectDir: st
     }
   });
   return {
+    native: Object.fromEntries(read.map(x => [x.id, 'native' in x && x.native])),
     info: Object.fromEntries(read.map((x) => [x.id, 'facts' in x ? x.facts : { error: x.error ?? 'unreadable' }] as const)),
     colour: Object.fromEntries(read.flatMap((x) => ('colour' in x ? [[x.id, x.colour] as const] : []))),
   };

@@ -143,6 +143,8 @@ export interface PopostVideoPage {
 
 /** What compilePage embeds in the page as JSON. */
 export interface PageData {
+  /** Interactive preview only; the shell supplies native video decoding. */
+  nativeFootage?: boolean;
   resolved: Resolved;
   scale: number;
 }

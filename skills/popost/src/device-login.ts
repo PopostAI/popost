@@ -170,13 +170,18 @@ export const login = async (rt: Runtime, requestedBase?: string, noOpen = false,
     // Persist before printing the code or opening a browser: an Agent tool may stop at either point.
     await savePrivate(rt, pendingFile, pending);
   }
-  const waiting = () => printJson(rt, {
-    status: 'waiting', verificationUrl: site.origin + '/workspace/device', userCode: pending.userCode,
+  const verificationUrl = site.origin + '/workspace/device';
+  if (!noOpen && !pending.browserOpened) {
+    const opened = await rt.openExternal?.(verificationUrl).catch(() => false);
+    pending = { ...pending, browserOpened: opened === true };
+    await savePrivate(rt, pendingFile, pending);
+  }
+  printJson(rt, {
+    status: 'waiting', verificationUrl, userCode: pending.userCode,
+    browser: { target: 'system', opened: Boolean(pending.browserOpened), automatic: !noOpen },
     expiresIn: Math.max(0, Math.ceil((pending.expiresAt - Date.now()) / 1000)),
-    next: msg('Open the link, enter this code and approve. Run the same auth login --no-wait command after approval to finish; it resumes this request.', '打开链接，输入验证码并允许连接。批准后再次运行同一条 auth login --no-wait 命令完成连接；会续接本次请求。'),
+    next: msg('Continue in your desktop browser, enter this code and approve. If no browser opened, copy the verification URL into Chrome, Safari, Edge or Firefox outside the Agent. Do not open it in the Agent sidebar or use browser automation for sign-in. Signed-in users see the code form; otherwise sign in first. After approval rerun the same auth login --no-wait command to resume this request.', '请在独立桌面浏览器中输入验证码并允许连接。如果浏览器未打开，请把验证地址复制到 Agent 外的 Chrome、Safari、Edge 或 Firefox；不要在 Agent 侧边栏或浏览器自动化工具中打开。已登录会进入授权码页面，未登录请先登录。批准后再次运行同一条 auth login --no-wait 命令续接本次请求。'),
   }, true);
-  waiting();
-  if (!noOpen && !previous) await rt.openExternal?.(site.origin + '/workspace/device');
   while (Date.now() < pending.expiresAt) {
     if (!noWait) await (rt.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(pending.interval * 1000);
     try {

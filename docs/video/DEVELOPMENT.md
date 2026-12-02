@@ -288,3 +288,7 @@ Where things go:
 - At a milestone, say in the commit message what works with its numbers, what does not, what is next.
 - Before committing, `git diff --cached --numstat | awk '$1 == "-"'` must print nothing (no binary files).
 - A change under `skills/popost/` also regenerates `skills/popost/SOURCE-MANIFEST.sha256` (see `AGENTS.md`).
+
+Interactive Studio previews decode compatible source video in the browser, including paused seeks, without extracting a PNG for
+all source frames before opening. `buildPage({ nativeFootage: true })` and the compiled page's matching flag are preview
+only. Exports keep the default extracted-frame path so their frame selection and pixels remain deterministic.
