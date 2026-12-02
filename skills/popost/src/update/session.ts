@@ -18,7 +18,7 @@ import type { Runtime } from '../runtime';
 import { VERSION } from '../version';
 import { startAutoUpdate } from './auto';
 import { checkIsFresh, refreshCheck, runningPublished } from './check';
-import { PACKAGE_NAME, installKind } from './install-kind';
+import { PACKAGE_NAME, REFRESH_COMMAND, installKind } from './install-kind';
 import { compareVersions, offer, parseVersion } from './semver';
 import { DAY_MS, STALE_MS, lockHolder, readState, registerRunning, since, switchedOn, unregisterRunning, updatePaths, writeState, type AttemptState, type CheckState, type UpdatePaths } from './state';
 
@@ -58,7 +58,7 @@ export const updatedMessage = (version: string): string => msg(`popost was updat
 export const autoFailedMessage = (version: string, reason: string): string =>
   msg(`an automatic update to ${version} failed: ${reason}; run ${UPDATE_COMMAND}`, `自动更新到 ${version} 失败：${reason}；请运行 ${UPDATE_COMMAND}`);
 
-const SKILL_COMMAND = 'popost install';
+const SKILL_COMMAND = REFRESH_COMMAND;
 
 /**
  * The outcome of the last automatic update, told once. A started attempt that never finished (its process is gone)

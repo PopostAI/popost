@@ -4,7 +4,7 @@ import { VERSION } from '../src/version';
 import { HOME, NEWER_MAJOR, NEWER_PATCH, NODE, NPM_CLI, OLDER, PREFIX, ROOT, STATE, installed, machine, stagingOf, working, type Machine } from './update-helpers';
 
 const MODULES = `${PREFIX}/lib/node_modules`;
-const INSTALL = [NODE, `${ROOT}/dist/cli.js`, 'install'];
+const INSTALL = [NODE, `${ROOT}/dist/cli.js`, 'install', '--existing'];
 const REPORT = { ok: true, version: NEWER_PATCH, dryRun: false, installed: [{ agent: 'claude-code', skillDir: `${HOME}/.claude/skills/popost`, status: 'updated', previousVersion: VERSION, files: 3 }], skipped: [{ agent: 'codex', reason: 'Codex is not installed here' }], next: 'a long text about how to use popost' };
 
 /** The three programs of an update, with the staging directory npm was given. */
@@ -133,7 +133,7 @@ describe('popost update', () => {
     expect((await m.cli('update')).code).toBe(1);
     expect(m.programs.calls).toHaveLength(1); // no install after it
     const out = m.rt.json();
-    expect(out).toMatchObject({ ok: false, current: VERSION, manual: 'npm install -g popost@latest && popost install' });
+    expect(out).toMatchObject({ ok: false, current: VERSION, manual: 'npm install -g popost@latest && popost install --existing' });
     expect(out.error).toContain('cannot be written by this user');
     expect(out.error).toContain('EACCES');
     expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] });
@@ -188,16 +188,16 @@ describe('popost update', () => {
     };
     expect((await m.cli('update')).code).toBe(1);
     expect(m.rt.json().error).toContain('npm was not found');
-    expect(m.rt.json().manual).toBe('npm install -g popost@latest && popost install');
+    expect(m.rt.json().manual).toBe('npm install -g popost@latest && popost install --existing');
   });
 
   it('says what to run when the command line was updated and the Skill copies were not', async () => {
     const m = machine({ latest: NEWER_PATCH });
     working(m, NEWER_PATCH, { ok: false, error: 'the Skill could not be installed', failed: [{ agent: 'claude-code', error: 'EACCES' }] }, 1);
     expect((await m.cli('update')).code).toBe(1);
-    expect(m.rt.json()).toMatchObject({ ok: false, previous: VERSION, version: NEWER_PATCH, updated: true, manual: 'popost install' });
+    expect(m.rt.json()).toMatchObject({ ok: false, previous: VERSION, version: NEWER_PATCH, updated: true, manual: 'popost install --existing' });
     expect(m.rt.json().error).toContain(`popost ${NEWER_PATCH} is installed`);
-    expect(m.rt.json().error).toContain('run: popost install');
+    expect(m.rt.json().error).toContain('run: popost install --existing');
     expect((await installed(m)).version).toBe(NEWER_PATCH);
   });
 

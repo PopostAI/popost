@@ -14,25 +14,27 @@
  *    that starts sees the old package or the new one, never a partial one. Node has no single call that exchanges two
  *    directories, so for the instant between the two renames the package is missing: a command that is loading its
  *    modules in exactly that instant fails to start and works when run again.
- * 4. `<node> <package>/dist/cli.js install`: the NEW package's `install`, started as a new process (the code in this
- *    process is the old version), so every agent's Skill copy matches the new command line.
+ * 4. `<node> <package>/dist/cli.js install --existing`: the NEW package's `install`, started as a new process (the code
+ *    in this process is the old version). It refreshes exactly the Skill copies that exist (the known agents'
+ *    directories that hold one, and the directories earlier installs recorded) and creates none: an update never puts
+ *    the Skill where the user did not. With no copy anywhere only the command line is updated, and the report says so.
  *
  * The command line is replaced first and the Skill copies second. When step 4 fails, the new command line stays (it is
  * complete and works with the older Skill text, which is at most one release behind) and the result says to run
- * `popost install`. The package name and the registry are never taken from a registry answer: the name is fixed and
+ * `popost install --existing`. The package name and the registry are never taken from a registry answer: the name is fixed and
  * npm uses the registry it is configured for.
  */
 import { errorText } from '../core/util';
 import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
 import { VERSION } from '../version';
-import { PACKAGE_NAME, type InstallKind } from './install-kind';
+import { PACKAGE_NAME, REFRESH_COMMAND, type InstallKind } from './install-kind';
 import { npmCommand } from './npm';
 import { compareVersions, parseVersion } from './semver';
 
 export type GlobalInstall = Extract<InstallKind, { kind: 'global' }>;
 
-export const MANUAL_COMMAND = `npm install -g ${PACKAGE_NAME}@latest && popost install`;
+export const MANUAL_COMMAND = `npm install -g ${PACKAGE_NAME}@latest && ${REFRESH_COMMAND}`;
 
 const STAGING = '.popost-update-';
 const ASIDE = '.popost-old-';
@@ -60,7 +62,7 @@ export const updatePlan = async (rt: Runtime, target: GlobalInstall, spec: strin
     staged,
     npm: [...(await npmCommand(rt, target.install)), 'install', '-g', '--prefix', staging, `${PACKAGE_NAME}@${wanted}`, '--no-fund', '--no-audit', '--loglevel=error'],
     verify: [node, rt.path.join(staged, 'dist', 'cli.js'), '--version'],
-    install: [node, rt.path.join(target.root, 'dist', 'cli.js'), 'install'],
+    install: [node, rt.path.join(target.root, 'dist', 'cli.js'), 'install', '--existing'],
   };
 };
 
@@ -143,7 +145,7 @@ const swap = async (rt: Runtime, plan: UpdatePlan, target: GlobalInstall): Promi
   await rt.fs.rm(aside).catch(() => undefined); // a leftover is cleared by the next update
 };
 
-/** Step 4: the new package's `popost install`, and what it reported (without its long how-to-use text). */
+/** Step 4: the new package's `popost install --existing`, and what it reported (without its long how-to-use text). */
 const refreshSkill = async (rt: Runtime, argv: readonly string[], cwd: string): Promise<{ ok: boolean; report?: Record<string, unknown>; reason?: string }> => {
   try {
     const result = await rt.programs!.run(argv, { cwd });
@@ -206,6 +208,6 @@ export const restartHint = (): string =>
 
 export const skillFailedMessage = (version: string, reason: string): string =>
   msg(
-    `popost ${version} is installed (this run was ${VERSION}), but the agents' Skill copies could not be refreshed: ${reason}; run: popost install`,
-    `popost ${version} 已安装（本次运行的是 ${VERSION}），但各 Agent 的 Skill 副本没有更新成功：${reason}；请运行：popost install`,
+    `popost ${version} is installed (this run was ${VERSION}), but the agents' Skill copies could not be refreshed: ${reason}; run: ${REFRESH_COMMAND}`,
+    `popost ${version} 已安装（本次运行的是 ${VERSION}），但各 Agent 的 Skill 副本没有更新成功：${reason}；请运行：${REFRESH_COMMAND}`,
   );

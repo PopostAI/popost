@@ -206,7 +206,7 @@ describe('the background update', () => {
     const r = await m.cli(...m.spawned[0]!.argv.slice(2));
     expect(r.code).toBe(0);
     expect(m.programs.calls[0]).toContain(`popost@${NEWER_PATCH}`); // not "latest": the version that was checked
-    expect(m.programs.calls.at(-1)).toEqual([NODE, `${ROOT}/dist/cli.js`, 'install']);
+    expect(m.programs.calls.at(-1)).toEqual([NODE, `${ROOT}/dist/cli.js`, 'install', '--existing']);
     expect((await installed(m)).version).toBe(NEWER_PATCH);
     expect(await m.state('attempt.json')).toMatchObject({ version: NEWER_PATCH, from: VERSION, status: 'ok', reported: false });
     expect(await m.state('update.lock')).toBeNull();
@@ -324,8 +324,8 @@ describe('the outcome', () => {
     const m = machine();
     await m.putState('attempt.json', { version: VERSION, from: '4.0.0', startedAt: new Date(m.clock.now).toISOString(), status: 'skill-failed', reason: 'EACCES', reported: false });
     const r = await m.cli(...ANY);
-    expect(r.stderr).toBe(`popost was updated to ${VERSION}, but the agents' Skill copies could not be refreshed: EACCES; run popost install\n`);
-    expect(JSON.parse(r.stdout).update).toMatchObject({ updated: { from: '4.0.0', to: VERSION }, skill: { reason: 'EACCES' }, command: 'popost install' });
+    expect(r.stderr).toBe(`popost was updated to ${VERSION}, but the agents' Skill copies could not be refreshed: EACCES; run popost install --existing\n`);
+    expect(JSON.parse(r.stdout).update).toMatchObject({ updated: { from: '4.0.0', to: VERSION }, skill: { reason: 'EACCES' }, command: 'popost install --existing' });
   });
 
   it('of an update whose process died is a failure, told after half an hour', async () => {
