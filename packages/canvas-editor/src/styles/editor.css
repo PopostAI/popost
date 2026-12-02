@@ -75,6 +75,10 @@ button { font: inherit; color: inherit; }
 .cloud { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .cloud-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pc-muted); }
 .cloud-error { color: var(--pc-danger); }
+.cloud-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cloud-code { flex: none; padding: 2px 6px; border: 1px solid var(--pc-border); border-radius: var(--pc-radius); background: var(--pc-surface); color: var(--pc-text); font: 600 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.04em; user-select: all; }
+a.tb-btn.cloud-off { color: var(--pc-muted); text-decoration: none; }
+a.tb-btn.cloud-off:hover { color: var(--pc-text); }
 .cloud-link { color: var(--pc-accent); text-decoration: none; font-weight: 600; }
 .cloud-link:hover { text-decoration: underline; }
 .cloud-link-input { width: 160px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--pc-border); border-radius: var(--pc-radius); background: var(--pc-surface); color: var(--pc-text); }

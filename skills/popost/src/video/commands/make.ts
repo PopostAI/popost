@@ -4,11 +4,13 @@
  * exit code 2; paths in the output are as the user typed them.
  */
 import { printJson } from '../../core/util';
+import { currentLang } from '../../i18n';
 import type { Runtime } from '../../runtime';
 import { readUserJson, readUserText } from '../../workflow/io';
 import { CaptureError, capturePage, outlinePage, stillPage, type CaptureStep } from '../capture/index';
 import { buildPage } from '../compile/index';
 import { envModel, type Model } from '../plan/model';
+import { syncVideoProject } from '../preview/cloud';
 import { openPreview, PreviewInputError } from '../preview/index';
 import { checkLayout, renderFrame, renderFrames, renderVideo, RenderRangeError } from '../render/index';
 import { reviewRender } from '../render/record';
@@ -153,6 +155,7 @@ const render = command(
       SCALE,
       { flag: '--pages', kind: 'int', help: 'Chrome pages that draw side by side (default: by the size of the job, or POPOST_RENDER_PAGES)' },
       { flag: '--no-reuse', kind: 'flag', help: 'draw everything again: a screenshot of every frame, also of frames that did not change, and no shot copied from the render before' },
+      { flag: '--cloud', kind: 'string', help: 'auto (default): when a popost.ai account is connected and its cloud sync is on, sync the project to it after the render and report "cloud"; off: send nothing' },
     ],
   },
   making(async (args, rt) => {
@@ -160,12 +163,17 @@ const render = command(
     const projectDir = args.req('project-dir');
     const scale = args.number('scale');
     const pages = args.number('pages');
+    const cloudArg = args.string('cloud');
+    if (cloudArg !== undefined && cloudArg !== 'auto' && cloudArg !== 'off') throw new VideoCommandError('Choose --cloud auto or --cloud off.');
     const r = await renderVideo(rt, { projectDir, out, ...(scale === undefined ? {} : { scale }), ...(pages === undefined ? {} : { pages }), ...(args.flag('no-reuse') ? { reuse: false } : {}) });
     // The record of renders counts the review rounds for compare; the render is done whatever becomes of it.
     const review = await reviewRender(rt, projectDir, out).catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.' }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
+    // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.
+    const cloud = cloudArg === 'off' ? undefined : await syncVideoProject(rt, projectDir, currentLang());
     printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...review,
       ...(r.problems.length ? { problems: r.problems } : {}),
+      ...(cloud ? { cloud } : {}),
       ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out } : {}),
     });
   }),
@@ -246,7 +254,7 @@ const preview = command(
       { flag: '--measure', help: 'the measurement of the render (default: measure.json in the project)' },
       { flag: '--reference-measure', help: 'the measurement of the reference (default: reference.measure.json in the project)' },
       { flag: '--port', kind: 'int', help: 'default 4317, or any free port when it is taken; 0 for any free port' },
-      { flag: '--cloud', kind: 'string', help: 'auto (default): sync with a configured key or offer browser authorization; off: local saves only' },
+      { flag: '--cloud', kind: 'string', help: 'auto (default): sync with the connected account, or connect one from the Save to Cloud button; off: local saves only' },
       { flag: '--edit', kind: 'flag', help: 'select, move, retime and retype in the page; each edit is checked, then written to video.json' },
     ],
   },

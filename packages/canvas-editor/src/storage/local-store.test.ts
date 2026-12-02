@@ -170,12 +170,12 @@ describe('local store cloud adapter', () => {
   it('status, start and push call the local routes with the documented bodies', async () => {
     const s = server({
       'GET /api/cloud/status': () => json(status()),
-      'POST /api/cloud/start': () => json({ ok: true, authorizeUrl: 'https://popost.ai/en/workspace/cloud-save?v=1', expiresAt: '2026-11-14T12:10:00Z' }),
+      'POST /api/cloud/start': () => json({ ok: true, connected: false, authorizeUrl: 'https://popost.ai/workspace/device?code=BBBB-2222', userCode: 'BBBB-2222', expiresAt: '2026-11-14T12:10:00Z' }),
       'POST /api/cloud/push': () => json(status({ state: 'saved', dirty: false })),
     });
     const cloud = createLocalStore({ ...boot, cloud: { mode: 'anonymous' } }, { fetch: s.fetch, origin: ORIGIN }).cloud!;
     expect(await cloud.status()).toMatchObject({ state: 'idle', dirty: true });
-    expect(await cloud.start('zh')).toEqual({ authorizeUrl: 'https://popost.ai/en/workspace/cloud-save?v=1', expiresAt: '2026-11-14T12:10:00Z' });
+    expect(await cloud.start('zh')).toEqual({ connected: false, authorizeUrl: 'https://popost.ai/workspace/device?code=BBBB-2222', userCode: 'BBBB-2222', expiresAt: '2026-11-14T12:10:00Z' });
     expect(await cloud.push({ force: true, lang: 'en' })).toMatchObject({ state: 'saved' });
     await cloud.push();
     expect(s.calls.map((c) => [c.method, c.url, c.body])).toEqual([
@@ -195,5 +195,30 @@ describe('local store cloud adapter', () => {
     const cloud = createLocalStore({ ...boot, cloud: { mode: 'anonymous' } }, { fetch: s.fetch, origin: ORIGIN }).cloud!;
     expect(await cloud.push()).toMatchObject({ ok: false, error: { code: 'LOGIN_REQUIRED' } });
     await expect(cloud.start('en')).rejects.toMatchObject({ status: 409, message: 'a popost key is configured' });
+  });
+
+  it('start: an approval found at once is { connected: true }; a refusal keeps the server\'s code; an answer without a code to show is refused', async () => {
+    const answers: [number, Record<string, unknown>][] = [
+      [200, { ok: true, connected: true }],
+      [400, { ok: false, error: 'no user storage', code: 'CONNECT_UNAVAILABLE' }],
+      [200, { ok: true, connected: false, authorizeUrl: 'https://popost.ai/workspace/device' }],
+    ];
+    const s = server({
+      'POST /api/cloud/start': () => {
+        const [code, body] = answers.shift()!;
+        return json(body, code);
+      },
+    });
+    const cloud = createLocalStore({ ...boot, cloud: { mode: 'anonymous' } }, { fetch: s.fetch, origin: ORIGIN }).cloud!;
+    expect(await cloud.start('en')).toEqual({ connected: true });
+    await expect(cloud.start('en')).rejects.toMatchObject({ status: 400, code: 'CONNECT_UNAVAILABLE', message: 'no user storage' });
+    await expect(cloud.start('en')).rejects.toMatchObject({ status: 200 });
+  });
+
+  it('a paused status passes through with the page that has the switch', async () => {
+    const s = server({ 'GET /api/cloud/status': () => json(status({ mode: 'paused', manageUrl: 'https://popost.ai/account/api-keys' })) });
+    const cloud = createLocalStore({ ...boot, cloud: { mode: 'paused' } }, { fetch: s.fetch, origin: ORIGIN }).cloud!;
+    expect(cloud.mode).toBe('paused');
+    expect(await cloud.status()).toMatchObject({ mode: 'paused', manageUrl: 'https://popost.ai/account/api-keys' });
   });
 });

@@ -109,7 +109,28 @@ export const deviceTokenProvider = (grant: DeviceGrant, fetcher: Runtime['fetch'
 };
 const codeExpired = (): string => msg('Code expired. Run popost auth login again.', '验证码已过期。请重新运行 popost auth login。');
 
-export const login = async (rt: Runtime, requestedBase?: string, noOpen = false, noWait = false): Promise<number> => {
+/** Where one device connection is requested and kept: the site, the grant's file and the pending request beside it. */
+export interface DeviceTarget {
+  readonly baseUrl: string;
+  /** The site's origin, e.g. `https://popost.ai`. */
+  readonly origin: string;
+  readonly profile: string;
+  /** The saved grant; `<file>.pending` is the request waiting for the user's approval. */
+  readonly file: string;
+  readonly pendingFile: string;
+}
+
+export type DevicePoll = 'approved' | 'pending' | 'denied' | 'expired';
+
+/** A failure of the account service that may pass (a dropped connection, a timeout, 429, 5xx): ask again. */
+export const isTransientDeviceError = (error: unknown): boolean =>
+  error instanceof DeviceRequestError ? error.retryable : error instanceof TypeError || (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name));
+
+/**
+ * Whether and where this runtime can connect an account in the browser. Refuses a host without persistent user storage and
+ * an explicit `POPOST_API_KEY` (it selects the account); nothing is sent.
+ */
+export const deviceTarget = (rt: Runtime, requestedBase?: string): DeviceTarget => {
   const file = deviceLocation(rt);
   if (!file)
     throw new UsageError(
@@ -129,22 +150,73 @@ export const login = async (rt: Runtime, requestedBase?: string, noOpen = false,
   const site = new URL(checkUrl(baseUrl, '--base-url'));
   if (site.username || site.password || site.search || site.hash || site.pathname !== '/api/open/v1')
     throw new UsageError(msg('Use the full site API address ending in /api/open/v1.', '请使用以 /api/open/v1 结尾的完整站点 API 地址。'));
-  const pendingFile = file + '.pending';
-  const previous = await readPending(rt, pendingFile);
-  if (previous && previous.baseUrl !== baseUrl)
+  return { baseUrl, origin: site.origin, profile: profileName(rt.env), file, pendingFile: file + '.pending' };
+};
+
+/** The request saved by an earlier `auth login --no-wait` or editor button, or `null`; one for another site is refused. */
+export const readDevicePending = async (rt: Runtime, target: DeviceTarget): Promise<PendingLogin | null> => {
+  const previous = await readPending(rt, target.pendingFile);
+  if (previous && previous.baseUrl !== target.baseUrl)
     throw new UsageError(msg('A browser connection is pending for another site. Resume it with the same --base-url, or run auth clear first.', '另一个站点有待完成的浏览器连接。请用相同的 --base-url 续接，或先运行 auth clear。'));
-  const profile = profileName(rt.env);
+  return previous;
+};
+
+/** Resume `previous` while its code is valid; otherwise ask the site for a new code and save the request before anything shows it. */
+export const startDevice = async (rt: Runtime, target: DeviceTarget, previous: PendingLogin | null): Promise<PendingLogin> => {
+  if (previous && previous.expiresAt > Date.now()) return previous;
+  const pair = generateKeyPairSync('ed25519');
+  const publicKey = pair.publicKey.export({ format: 'jwk' }).x!;
+  const agent = target.profile === 'terminal' ? 'CLI' : agentLabel(target.profile);
+  const label = [agent, rt.deviceName].filter(Boolean).join(' · ').slice(0, 80);
+  const start = await deviceApi<{ userCode: string; deviceCode: string; expiresIn: number; interval: number }>(rt.fetch, target.baseUrl, 'start', { label, publicKey });
+  const pending: PendingLogin = {
+    baseUrl: target.baseUrl, publicKey, deviceCode: start.deviceCode, userCode: start.userCode,
+    privateKey: pair.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url'),
+    expiresAt: Date.now() + Math.min(600, start.expiresIn) * 1000,
+    interval: Math.max(1, start.interval),
+  };
+  // Persist before printing the code or opening a browser: an Agent tool may stop at either point.
+  await savePrivate(rt, target.pendingFile, pending);
+  return pending;
+};
+
+/** Ask the site once what became of the request. A declined or expired request is forgotten. */
+export const pollDevice = async (rt: Runtime, target: DeviceTarget, pending: PendingLogin): Promise<DevicePoll> => {
+  const result = await deviceApi<{ status: string }>(rt.fetch, target.baseUrl, 'poll', { userCode: pending.userCode, deviceCode: pending.deviceCode });
+  if (result.status === 'approved' || result.status === 'pending') return result.status;
+  await rt.fs.rm(target.pendingFile);
+  return result.status === 'denied' ? 'denied' : 'expired';
+};
+
+/**
+ * The approved request becomes the saved connection: its first access token is fetched and checked against `GET /me`, then
+ * the grant is written and the pending request removed. Throws a non-retryable `DeviceRequestError` while the request is
+ * not approved. Neither the grant nor a token is returned or printed.
+ */
+export const finishDevice = async (rt: Runtime, target: DeviceTarget, pending: PendingLogin): Promise<{ account: string }> => {
+  const { baseUrl, deviceCode, publicKey, privateKey } = pending;
+  const grant: DeviceGrant = { baseUrl, deviceCode, publicKey, privateKey };
+  const token = await deviceTokenProvider(grant, rt.fetch)(baseUrl);
+  const { PopostClient } = await import('./providers/api');
+  const account = (await new PopostClient(rt, { baseUrl, bearer: token }).request('GET', '/me')) as {
+    user: { name: string };
+  };
+  await savePrivate(rt, target.file, grant);
+  await rt.fs.rm(target.pendingFile);
+  return { account: account.user.name };
+};
+
+/** The approval page of the site; with a code, the page opens on that request (the user still has to approve it). */
+export const deviceVerificationUrl = (target: DeviceTarget, userCode?: string): string =>
+  target.origin + '/workspace/device' + (userCode ? '?code=' + encodeURIComponent(userCode) : '');
+
+export const login = async (rt: Runtime, requestedBase?: string, noOpen = false, noWait = false): Promise<number> => {
+  const target = deviceTarget(rt, requestedBase);
+  const { pendingFile, profile } = target;
+  const previous = await readDevicePending(rt, target);
   const finish = async (pending: PendingLogin): Promise<number> => {
-    const { baseUrl, deviceCode, publicKey, privateKey } = pending;
-    const grant: DeviceGrant = { baseUrl, deviceCode, publicKey, privateKey };
-    const token = await deviceTokenProvider(grant, rt.fetch)(baseUrl);
-    const { PopostClient } = await import('./providers/api');
-    const account = (await new PopostClient(rt, { baseUrl, bearer: token }).request('GET', '/me')) as {
-      user: { name: string };
-    };
-    await savePrivate(rt, file, grant);
-    await rt.fs.rm(pendingFile);
-    printJson(rt, { ok: true, action: 'login', profile, account: account.user.name, manage: site.origin + '/account/api-keys' }, true);
+    const { account } = await finishDevice(rt, target, pending);
+    printJson(rt, { ok: true, action: 'login', profile, account, manage: target.origin + '/account/api-keys' }, true);
     return 0;
   };
   // Browser approval now creates a durable grant. Recover it even after the device code expires.
@@ -155,23 +227,8 @@ export const login = async (rt: Runtime, requestedBase?: string, noOpen = false,
         throw new UsageError(msg('The saved browser authorization could not be checked. Run the same auth login --no-wait command to resume; no new code is needed yet.', '暂时无法检查已保存的浏览器授权。请再次运行同一条 auth login --no-wait 命令续接；暂不需要新验证码。'));
     }
   }
-  let pending = previous;
-  if (!pending || pending.expiresAt <= Date.now()) {
-    const pair = generateKeyPairSync('ed25519');
-    const publicKey = pair.publicKey.export({ format: 'jwk' }).x!;
-    const agent = profile === 'terminal' ? 'CLI' : agentLabel(profile);
-    const label = [agent, rt.deviceName].filter(Boolean).join(' · ').slice(0, 80);
-    const start = await deviceApi<{ userCode: string; deviceCode: string; expiresIn: number; interval: number }>(rt.fetch, baseUrl, 'start', { label, publicKey });
-    pending = {
-      baseUrl, publicKey, deviceCode: start.deviceCode, userCode: start.userCode,
-      privateKey: pair.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url'),
-      expiresAt: Date.now() + Math.min(600, start.expiresIn) * 1000,
-      interval: Math.max(1, start.interval),
-    };
-    // Persist before printing the code or opening a browser: an Agent tool may stop at either point.
-    await savePrivate(rt, pendingFile, pending);
-  }
-  const verificationUrl = site.origin + '/workspace/device';
+  let pending = await startDevice(rt, target, previous);
+  const verificationUrl = deviceVerificationUrl(target);
   if (!noOpen && !pending.browserOpened) {
     const opened = await rt.openExternal?.(verificationUrl).catch(() => false);
     pending = { ...pending, browserOpened: opened === true };
@@ -186,15 +243,12 @@ export const login = async (rt: Runtime, requestedBase?: string, noOpen = false,
   while (Date.now() < pending.expiresAt) {
     if (!noWait) await (rt.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))))(pending.interval * 1000);
     try {
-      const result = await deviceApi<{ status: string }>(rt.fetch, baseUrl, 'poll', { userCode: pending.userCode, deviceCode: pending.deviceCode });
-      if (result.status === 'approved') return await finish(pending);
-      if (result.status !== 'pending') {
-        await rt.fs.rm(pendingFile);
-        throw new UsageError(result.status === 'denied' ? msg('Connection declined.', '连接已被拒绝。') : codeExpired());
-      }
+      const status = await pollDevice(rt, target, pending);
+      if (status === 'approved') return await finish(pending);
+      if (status !== 'pending') throw new UsageError(status === 'denied' ? msg('Connection declined.', '连接已被拒绝。') : codeExpired());
       if (noWait) return 0;
     } catch (error) {
-      const transient = error instanceof DeviceRequestError ? error.retryable : error instanceof TypeError || (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name));
+      const transient = isTransientDeviceError(error);
       if (transient && !noWait) continue;
       if (transient) throw new UsageError(msg('Account service temporarily unavailable. Run the same auth login --no-wait command to resume; the request is saved.', '账号服务暂时不可用。请再次运行同一条 auth login --no-wait 命令续接；请求已保存。'));
       throw error;

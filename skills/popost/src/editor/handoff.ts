@@ -2,13 +2,13 @@
  * Describes how a host opens the project in the Popost web workbench, a local editor service, or its own editor.
  * The host opens the browser or panel after receiving the handoff.
  */
+import { manageUrlOf, parseAccount, type CloudAccount } from '../cloud/account';
 import { CloudError } from '../cloud/errors';
 import { pushProject } from '../cloud/push';
 import { resolveCloudMode, type CloudMode } from '../cloud/service';
 import type { Project } from '../core/project';
 import { readJson, sha256, writeJson } from '../core/util';
 import { DEFAULT_KEY_ENV, PopostClient } from '../providers/api';
-import { isRecord } from '../providers/base';
 import { PopostApiError } from '../providers/errors';
 import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
@@ -46,6 +46,8 @@ export interface CloudHandoff {
   readonly state: string;
   readonly webUrl?: string;
   readonly deckId?: string;
+  /** Paused (and a service with a connected account): the page on popost.ai where the account's cloud-sync switch is. */
+  readonly manageUrl?: string;
   readonly error?: { readonly code: string; readonly message: string };
 }
 
@@ -174,9 +176,14 @@ const READY_TIMEOUT_MS = 10_000;
 const reportedCloud = async (rt: Runtime, url: string): Promise<CloudHandoff> => {
   try {
     const response = await rt.fetch(`${url}/api/cloud/status`, { signal: AbortSignal.timeout(700) });
-    const status = (await response.json()) as { ok?: unknown; mode?: unknown; state?: unknown; webUrl?: unknown };
+    const status = (await response.json()) as { ok?: unknown; mode?: unknown; state?: unknown; webUrl?: unknown; manageUrl?: unknown };
     if (!response.ok || status.ok !== true || typeof status.mode !== 'string') throw new Error('no cloud status');
-    return { mode: status.mode as CloudMode, state: String(status.state), ...(typeof status.webUrl === 'string' ? { webUrl: status.webUrl } : {}) };
+    return {
+      mode: status.mode as CloudMode,
+      state: String(status.state),
+      ...(typeof status.webUrl === 'string' ? { webUrl: status.webUrl } : {}),
+      ...(typeof status.manageUrl === 'string' ? { manageUrl: status.manageUrl } : {}),
+    };
   } catch {
     return { mode: 'off', state: 'idle' };
   }
@@ -203,7 +210,14 @@ const startInBackground = (rt: Runtime, host: string, argv: readonly string[]): 
   ),
 });
 
-/** Reuse this project's running editor service or start a detached one, and describe how to open it. */
+/** A service whose account is connected is the same service whether the account's switch is on or off: it follows it. */
+const credentialMode = (mode: CloudMode): CloudMode => (mode === 'paused' ? 'keyed' : mode);
+
+/**
+ * Reuse this project's running editor service or start a detached one, and describe how to open it. `pausedAt`: the
+ * account's cloud-sync switch was just read as off (the page that has it); the handoff says `paused` even when the
+ * service has not read it yet.
+ */
 export const presentLocal = async (
   rt: Runtime,
   project: Project,
@@ -211,6 +225,7 @@ export const presentLocal = async (
   port: number,
   cloud = true,
   fallback?: CloudHandoff['error'],
+  pausedAt?: string,
 ): Promise<Record<string, unknown>> => {
   const processes = rt.processes;
   if (!processes) throw new Error(msg('the local editor service is not available in this host', '当前宿主不支持本地编辑器服务'));
@@ -219,11 +234,13 @@ export const presentLocal = async (
   await rt.fs.mkdir(dir);
   const running = await reusable(rt, serviceState(rt, project.root), info, port);
   const mode = resolveCloudMode(rt, cloud, Boolean(fallback));
+  const paused = (status: CloudHandoff): CloudHandoff =>
+    pausedAt && credentialMode(status.mode) === 'keyed' ? { ...status, mode: 'paused', state: 'idle', manageUrl: status.manageUrl ?? pausedAt } : status;
   const localHandoff = (url: string, reused: boolean, status: CloudHandoff) =>
-    saveHandoff(rt, project, handoff(rt, project, url, host, reused, { ...status, ...(fallback ? { error: fallback } : {}) }));
+    saveHandoff(rt, project, handoff(rt, project, url, host, reused, { ...paused(status), ...(fallback ? { error: fallback } : {}) }));
   if (running) {
     const status = await reportedCloud(rt, running);
-    if (mode === status.mode) return localHandoff(running, true, status);
+    if (mode === credentialMode(status.mode)) return localHandoff(running, true, status);
   }
 
   const cloudArg = !cloud ? 'off' : fallback ? 'login' : 'auto';
@@ -246,12 +263,9 @@ export const presentLocal = async (
 };
 
 /** Use the authenticated account to keep cached links separate when users switch keys or API endpoints. */
-const presentCloud = async (rt: Runtime, project: Project, host: string): Promise<Record<string, unknown>> => {
-  const client = new PopostClient(rt);
-  const account = await client.request('GET', '/me', { timeoutSec: 10 });
-  const user = isRecord(account) && isRecord(account.user) ? account.user : null;
-  if (typeof user?.id !== 'string' || !user.id) throw new CloudError('BAD_RESPONSE', msg('The Popost account has no user ID.', 'Popost 账号没有用户 ID。'));
-  const accountScope = sha256(JSON.stringify([client.baseUrl, user.id]));
+const presentCloud = async (rt: Runtime, project: Project, host: string, client: PopostClient, account: CloudAccount): Promise<Record<string, unknown>> => {
+  if (!account.userId) throw new CloudError('BAD_RESPONSE', msg('The Popost account has no user ID.', 'Popost 账号没有用户 ID。'));
+  const accountScope = sha256(JSON.stringify([client.baseUrl, account.userId]));
   const locale = project.manifest.language?.toLowerCase().startsWith('zh') ? 'zh' : undefined;
   const { deckId, webUrl } = await pushProject(rt, { dir: project.root, client, accountScope, locale });
   const url = project.manifest.sources.some((s) => s.role === 'layout') ? `${webUrl}?compare=1` : webUrl;
@@ -262,7 +276,8 @@ const presentCloud = async (rt: Runtime, project: Project, host: string): Promis
 const WEB_HOST = 'web';
 
 /**
- * `present`: the host's own editor, the workbench tied to a configured key, or a local service.
+ * `present`: the host's own editor, the workbench tied to a connected account, or a local service. An account whose
+ * cloud-sync switch is off gets the local editor with `cloud.mode: 'paused'`: nothing is synced.
  * A host's answer is the command's JSON as it is.
  */
 export const present = async (
@@ -294,9 +309,13 @@ export const present = async (
           ),
     );
   if (cloud && (rt.deviceAccess || rt.env[DEFAULT_KEY_ENV]?.trim())) {
-    let result: Record<string, unknown>;
+    let result: Record<string, unknown> | undefined;
+    let pausedAt: string | undefined;
     try {
-      result = await presentCloud(rt, project, host);
+      const client = new PopostClient(rt);
+      const account = parseAccount(await client.request('GET', '/me', { timeoutSec: 10 }));
+      if (!account.cloudSync) pausedAt = manageUrlOf(client);
+      else result = await presentCloud(rt, project, host, client, account);
     } catch (error) {
       const code = error instanceof PopostApiError || error instanceof CloudError ? error.code ?? 'ERROR' : 'ERROR';
       const message = code === 'DECK_CONFLICT'
@@ -307,6 +326,7 @@ export const present = async (
           );
       return presentLocal(rt, project, host, port, cloud, { code, message });
     }
+    if (pausedAt || !result) return presentLocal(rt, project, host, port, cloud, undefined, pausedAt);
     if (!project.manifest.sources.some((source) => source.role === 'layout')) return saveHandoff(rt, project, result);
     const local = await presentLocal(rt, project, host, port, cloud);
     return saveHandoff(rt, project, { ...local, cloud: result.cloud });

@@ -167,8 +167,12 @@ export interface FontPalette {
 }
 
 /** One document store per editor session. Browser mode = IndexedDB, local mode = skill server. */
-/** Cloud save of a local project (the skill server's `/api/cloud/*`); only the local store offers it. */
-export type CloudMode = 'keyed' | 'anonymous';
+/**
+ * Cloud sync of a local project (the skill server's `/api/cloud/*`); only the local store offers it. `keyed`: the user's
+ * popost.ai account is connected and the project syncs by itself; `paused`: connected, but the account's cloud-sync switch
+ * is off (nothing is sent); `anonymous`: no account yet, the button connects one.
+ */
+export type CloudMode = 'keyed' | 'paused' | 'anonymous';
 export type CloudPhase = 'idle' | 'waiting' | 'uploading' | 'saved' | 'failed' | 'conflict';
 
 export interface CloudStatus {
@@ -180,14 +184,30 @@ export interface CloudStatus {
   deckId?: string;
   webUrl?: string;
   syncedAt?: string;
+  /** Keyed and paused: the page on popost.ai where the account's cloud-sync switch is. */
+  manageUrl?: string;
+  /** Waiting: the account connection the user approves on popost.ai. */
+  connect?: CloudConnect;
   error?: { code: string; message: string };
 }
 
+export interface CloudConnect {
+  /** The approval page, with the code filled in. */
+  authorizeUrl: string;
+  /** The code that page shows, for the user to compare. */
+  userCode: string;
+  expiresAt: string;
+}
+
+/** `connected: true`: an approval given earlier was found, nothing is left to open. */
+export type CloudStart = ({ connected: false } & CloudConnect) | { connected: true };
+
 export interface CloudAdapter {
+  /** The mode when the page was served; `status().mode` is the current one (it changes when the account is connected). */
   readonly mode: CloudMode;
   status(): Promise<CloudStatus>;
-  /** Anonymous mode: begin the login on the site; resolves with the address to open. */
-  start(lang: 'zh' | 'en'): Promise<{ authorizeUrl: string; expiresAt: string }>;
+  /** Anonymous mode: begin connecting the account; resolves with the approval page to open and the code to compare. */
+  start(lang: 'zh' | 'en'): Promise<CloudStart>;
   /** Sync now and resolve with the status after it; `force` overwrites web edits. A status with `ok: false` and `error.code` `LOGIN_REQUIRED` means `start` first. */
   push(opts?: { force?: boolean; lang?: 'zh' | 'en' }): Promise<CloudStatus>;
 }

@@ -1,10 +1,9 @@
-/** Cloud save in the local editor service: routes, login flow, status phases and the background pushes. */
+/** Cloud sync in the local editor service: routes, the account connection, status phases and the background pushes. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { challengeOf, SECRET_PATTERN } from '../src/cloud/auth-flow';
-import { cloudEditor, settled, type CloudEditor } from './cloud-helpers';
-import { bodyJson, bodyText, get, post, PORT } from './editor-helpers';
+import { login, parseDeviceGrant } from '../src/device-login';
+import { cloudEditor, DEVICE_CODE, DEVICE_TOKEN, deviceEditor, settled, USER_CODE, type CloudEditor, type DeviceEditor } from './cloud-helpers';
+import { bodyJson, bodyText, get, post } from './editor-helpers';
 import { err, KEY, type Json } from './image-helpers';
-import { Project } from '../src/core/project';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -18,17 +17,6 @@ const projectId = (e: CloudEditor) => e.project.manifest.projectId;
 const save = async (e: CloudEditor, html: string) => {
   const { canvasRev } = bodyJson(await get(e.rt, e.state, '/api/project')) as { canvasRev: string };
   return post(e.rt, e.state, '/api/project', { pages: [{ id: 'p1', name: 'P1', width: 300, height: 400, html }], canvasRev });
-};
-
-const CODE = 'C'.repeat(43);
-
-/** Start a login, then play the site: register the credential for this login's challenge and return to the callback. */
-const login = async (e: CloudEditor, code = CODE, lang: 'en' | 'zh' = 'en') => {
-  const started = bodyJson(await post(e.rt, e.state, '/api/cloud/start', { lang })) as { authorizeUrl: string };
-  const query = new URL(started.authorizeUrl).searchParams;
-  e.stub.expectLogin(code, query.get('challenge')!, projectId(e));
-  const callback = await get(e.rt, e.state, '/api/cloud/callback', { query: `code=${code}&state=${query.get('state')}` });
-  return { started, query, callback };
 };
 
 const phase = async (e: CloudEditor): Promise<string> => (await status(e)).state as string;
@@ -48,144 +36,199 @@ describe('the editor page', () => {
   });
 });
 
-describe('start', () => {
-  it('builds the authorize URL from the site, the integer port and the project, and waits', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
+describe('connecting the account from the editor', () => {
+  const start = async (e: DeviceEditor, body: Record<string, unknown> = {}) => post(e.rt, e.state, '/api/cloud/start', body);
+  const pendingFile = (e: DeviceEditor) => `${e.grantFile}.pending`;
+  const exists = async (e: DeviceEditor, file: string) => (await e.rt.fs.stat(file)) !== null;
+  /** Let one poll happen and wait until the service has dealt with its answer. */
+  const poll = async (e: DeviceEditor) => {
+    const before = e.site.polls;
+    await settled(() => e.waiting() > 0, 'the wait before a poll');
+    e.tick();
+    await settled(() => e.site.polls > before, 'the poll');
+  };
+  const SECRETS = [DEVICE_TOKEN, DEVICE_CODE];
+
+  it('starts the device authorization of popost auth login and waits, showing the code and its approval page', async () => {
+    const e = await deviceEditor();
     expect(await status(e)).toEqual({ ok: true, mode: 'anonymous', state: 'idle', dirty: true });
-    const response = await post(e.rt, e.state, '/api/cloud/start', { lang: 'zh' });
+    const response = await start(e, { lang: 'zh' });
     expect(response.status).toBe(200);
-    const body = bodyJson(response) as { ok: boolean; authorizeUrl: string; expiresAt: string };
-    expect(body.ok).toBe(true);
-    const url = new URL(body.authorizeUrl);
-    expect(`${url.origin}${url.pathname}`).toBe('https://stub.popost.test/zh/workspace/cloud-save');
-    const q = url.searchParams;
-    expect(Object.fromEntries(q)).toMatchObject({ v: '1', port: String(PORT), project: projectId(e), title: 'Cloud test brief', pages: '1' });
-    expect(q.get('state')).toMatch(SECRET_PATTERN);
-    expect(q.get('challenge')).toMatch(SECRET_PATTERN);
-    expect(Math.abs(Date.parse(body.expiresAt) - e.rt.now().getTime() - 600_000)).toBeLessThan(120_000);
-    expect(await status(e)).toMatchObject({ state: 'waiting', mode: 'anonymous' });
+    const body = bodyJson(response) as Json;
+    expect(body).toMatchObject({ ok: true, connected: false, authorizeUrl: `https://stub.popost.test/workspace/device?code=${USER_CODE}`, userCode: USER_CODE });
+    expect(Math.abs(Date.parse(body.expiresAt) - Date.now() - 600_000)).toBeLessThan(60_000);
+    expect(e.site).toMatchObject({ starts: 1, labels: ['CLI · test-machine'] });
+    const waiting = await status(e);
+    expect(waiting).toMatchObject({ mode: 'anonymous', state: 'waiting', connect: { authorizeUrl: body.authorizeUrl, userCode: USER_CODE, expiresAt: body.expiresAt } });
+    // the request is saved where `popost auth login --no-wait` keeps it, and no answer carries what it holds
+    const saved = JSON.parse(await e.rt.fs.readText(pendingFile(e))) as { userCode: string; privateKey: string };
+    expect(saved.userCode).toBe(USER_CODE);
+    for (const secret of [...SECRETS, saved.privateKey]) expect(JSON.stringify([body, waiting])).not.toContain(secret);
+    expect(e.stub.requests).toHaveLength(0);
+    e.state.cloud.dispose();
   });
 
-  it('chooses language, host and port by itself: nothing in the request redirects the login', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const forged = { lang: '../evil', host: 'evil.test', port: 80, redirect: 'http://evil.test', site: 'https://evil.test' };
-    const body = bodyJson(await post(e.rt, e.state, '/api/cloud/start', forged)) as { authorizeUrl: string };
-    const url = new URL(body.authorizeUrl);
-    expect(url.origin).toBe('https://stub.popost.test');
-    expect(url.pathname).toBe('/en/workspace/cloud-save');
-    expect(url.searchParams.get('port')).toBe(String(PORT));
+  it('chooses the site by itself: nothing in the request redirects the connection', async () => {
+    const e = await deviceEditor();
+    const forged = { lang: '../evil', host: 'evil.test', port: 80, redirect: 'http://evil.test', site: 'https://evil.test', baseUrl: 'https://evil.test/api/open/v1' };
+    const body = bodyJson(await start(e, forged)) as { authorizeUrl: string };
+    expect(new URL(body.authorizeUrl).origin).toBe('https://stub.popost.test');
     expect(body.authorizeUrl).not.toContain('evil');
+    e.state.cloud.dispose();
   });
 
-  it('never carries the verifier or any credential, and truncates a long title to 80 characters', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const project = await Project.load(e.rt, 'P');
-    project.manifest.brief = `  ${'题'.repeat(120)}\n`;
-    await project.saveManifest();
-    const body = bodyJson(await post(e.rt, e.state, '/api/cloud/start', {})) as { authorizeUrl: string };
-    expect(Array.from(new URL(body.authorizeUrl).searchParams.get('title')!)).toHaveLength(80);
-    expect(body.authorizeUrl).not.toContain('pat_push');
-    expect(body.authorizeUrl).not.toContain(KEY);
+  it('approved: the grant is saved, the service is keyed and the project is synced, with no credential in any answer', async () => {
+    const e = await deviceEditor();
+    await start(e, { lang: 'zh' });
+    await poll(e);
+    expect(await phase(e)).toBe('waiting');
+    expect(syncCalls(e)).toHaveLength(0);
+    e.site.outcome = 'approved';
+    await poll(e);
+    await untilPhase(e, 'saved');
+    const saved = await status(e);
+    expect(saved).toMatchObject({ ok: true, mode: 'keyed', state: 'saved', dirty: false, deckId: 'deck-1', manageUrl: 'https://stub.popost.test/account/api-keys' });
+    expect(saved).not.toHaveProperty('connect');
+    expect(syncCalls(e)).toHaveLength(1);
+    expect(syncCalls(e)[0]!.headers.authorization).toBe(`Bearer ${DEVICE_TOKEN}`);
+    expect(syncCalls(e)[0]!.json!.locale).toBe('zh');
+    const grant = parseDeviceGrant(await e.rt.fs.readText(e.grantFile));
+    expect(grant).toMatchObject({ baseUrl: 'https://stub.popost.test/api/open/v1', deviceCode: DEVICE_CODE });
+    expect(await exists(e, pendingFile(e))).toBe(false);
+    for (const secret of [...SECRETS, grant.privateKey]) {
+      expect(JSON.stringify(saved)).not.toContain(secret);
+      expect(e.rt.stdoutText() + e.rt.err.join('')).not.toContain(secret);
+    }
+    // connected: the button no longer starts anything, and later saves sync like any keyed service
+    expect((await start(e)).status).toBe(409);
+    expect(e.waiting()).toBe(0);
   });
 
-  it('is refused when a key is configured (the project syncs without a login)', async () => {
+  it('declined: no connection is kept, the button says so, and a new start asks for a new code', async () => {
+    const e = await deviceEditor();
+    await start(e);
+    e.site.outcome = 'denied';
+    await poll(e);
+    await untilPhase(e, 'failed');
+    expect(await status(e)).toMatchObject({ mode: 'anonymous', state: 'failed', error: { code: 'CONNECT_DENIED' } });
+    expect(await exists(e, e.grantFile)).toBe(false);
+    expect(await exists(e, pendingFile(e))).toBe(false);
+    expect(e.stub.requests).toHaveLength(0);
+    e.site.outcome = 'pending';
+    expect(bodyJson(await start(e))).toMatchObject({ ok: true, connected: false });
+    expect(e.site.starts).toBe(2);
+    expect(await phase(e)).toBe('waiting');
+    e.state.cloud.dispose();
+  });
+
+  it('expired: by the site\'s answer or by the clock, the wait ends in CONNECT_EXPIRED and nothing is kept', async () => {
+    const bySite = await deviceEditor();
+    await start(bySite);
+    bySite.site.outcome = 'expired';
+    await poll(bySite);
+    await untilPhase(bySite, 'failed');
+    expect(await status(bySite)).toMatchObject({ mode: 'anonymous', error: { code: 'CONNECT_EXPIRED' } });
+    expect(await exists(bySite, bySite.grantFile)).toBe(false);
+    const byClock = await deviceEditor();
+    byClock.site.expiresIn = 0;
+    await start(byClock);
+    await untilPhase(byClock, 'failed');
+    expect(await status(byClock)).toMatchObject({ error: { code: 'CONNECT_EXPIRED' } });
+    expect(byClock.site.polls).toBe(0);
+  });
+
+  it('resumes the request popost auth login --no-wait left: the same code, no second request', async () => {
+    const e = await deviceEditor();
+    await login(e.rt, undefined, true, true);
+    expect(e.site.starts).toBe(1);
+    const before = await e.rt.fs.readText(pendingFile(e));
+    expect(bodyJson(await start(e))).toMatchObject({ connected: false, userCode: USER_CODE });
+    expect(e.site.starts).toBe(1);
+    expect(await e.rt.fs.readText(pendingFile(e))).toBe(before);
+    e.site.outcome = 'approved';
+    await poll(e);
+    await untilPhase(e, 'saved');
+    expect(parseDeviceGrant(await e.rt.fs.readText(e.grantFile)).publicKey).toBe((JSON.parse(before) as { publicKey: string }).publicKey);
+  });
+
+  it('finds an approval given while no editor was waiting, even after the code expired', async () => {
+    const e = await deviceEditor();
+    await login(e.rt, undefined, true, true);
+    const pending = JSON.parse(await e.rt.fs.readText(pendingFile(e))) as Record<string, unknown>;
+    await e.rt.fs.writeFile(pendingFile(e), JSON.stringify({ ...pending, expiresAt: Date.now() - 1 }));
+    e.site.outcome = 'approved';
+    expect(bodyJson(await start(e))).toEqual({ ok: true, connected: true });
+    expect(e.site.starts).toBe(1);
+    await untilPhase(e, 'saved');
+    expect(await status(e)).toMatchObject({ mode: 'keyed', state: 'saved' });
+    expect(await exists(e, pendingFile(e))).toBe(false);
+  });
+
+  it('keeps waiting through a dropped connection, and stops when the service closes', async () => {
+    const e = await deviceEditor();
+    await start(e);
+    e.site.pollFailures = 1;
+    await poll(e);
+    expect(await phase(e)).toBe('waiting');
+    await poll(e);
+    expect(e.site.polls).toBe(2);
+    e.state.cloud.dispose();
+    await settled(() => e.waiting() > 0);
+    e.tick();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(e.site.polls).toBe(2);
+    // the request itself stays for a later resume
+    expect(await exists(e, pendingFile(e))).toBe(true);
+  });
+
+  it('two editors waiting on one request: the one that loses the race is connected too, not failed', async () => {
+    const e = await deviceEditor();
+    await start(e);
+    // the other editor (or `popost auth login`) finishes the same request: the grant appears and the request is used up
+    const pending = JSON.parse(await e.rt.fs.readText(pendingFile(e))) as Record<string, unknown>;
+    e.site.outcome = 'approved';
+    await e.rt.fs.writeFile(`${e.grantFile}.tmp`, JSON.stringify({ baseUrl: pending.baseUrl, deviceCode: pending.deviceCode, publicKey: pending.publicKey, privateKey: pending.privateKey }));
+    await e.rt.fs.rename(`${e.grantFile}.tmp`, e.grantFile);
+    await e.rt.fs.rm(pendingFile(e));
+    e.site.outcome = 'expired';
+    await settled(() => e.waiting() > 0);
+    e.tick();
+    await untilPhase(e, 'saved');
+    expect(await status(e)).toMatchObject({ mode: 'keyed', state: 'saved' });
+    expect(await status(e)).not.toHaveProperty('error');
+    expect(e.site.polls).toBe(0);
+  });
+
+  it('says why when no connection can be kept here: no user storage, or POPOST_API_KEY selects the account', async () => {
+    const hosted = await cloudEditor({ env: { POPOST_API_KEY: '' } });
+    const refused = await post(hosted.rt, hosted.state, '/api/cloud/start', {});
+    expect(refused.status).toBe(400);
+    expect(String(bodyJson(refused).error)).toContain('persistent user storage');
+    expect(await phase(hosted)).toBe('idle');
+    const keyed = await deviceEditor({ env: { POPOST_API_KEY: KEY }, explicitApiKey: true, loginOnly: true });
+    const answer = await start(keyed);
+    expect(answer.status).toBe(400);
+    expect(String(bodyJson(answer).error)).toContain('POPOST_API_KEY');
+    expect(bodyText(answer)).not.toContain(KEY);
+    expect(keyed.site.starts).toBe(0);
+  });
+
+  it('--cloud login holds a service with a stored key in anonymous mode until an account is connected from it', async () => {
+    const e = await deviceEditor({ env: { POPOST_API_KEY: KEY }, loginOnly: true });
+    expect((await status(e)).mode).toBe('anonymous');
+    await start(e);
+    e.site.outcome = 'approved';
+    await poll(e);
+    await untilPhase(e, 'saved');
+    expect((await status(e)).mode).toBe('keyed');
+  });
+
+  it('is refused when an account is already connected (the project syncs by itself)', async () => {
     const e = await cloudEditor();
     expect((await post(e.rt, e.state, '/api/cloud/start', {})).status).toBe(409);
   });
 
-  it('refuses a port that cannot be a redirect target', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    await expect(e.state.cloud.start('en', 80)).rejects.toMatchObject({ code: 'BAD_PORT' });
-    await expect(e.state.cloud.start('en', 70000)).rejects.toMatchObject({ code: 'BAD_PORT' });
-    await expect(e.state.cloud.start('en', 4321.5)).rejects.toMatchObject({ code: 'BAD_PORT' });
-  });
-});
-
-describe('callback', () => {
-  it('answers 303 to the done page without caching, and uploads the project with the new credential', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const { callback, query } = await login(e);
-    expect(callback.status).toBe(303);
-    expect(callback.headers.Location).toBe('/cloud-done.html');
-    expect(callback.headers['Cache-Control']).toBe('no-store');
-    expect(callback.headers['Referrer-Policy']).toBe('no-referrer');
-    await untilPhase(e, 'saved');
-    const saved = await status(e);
-    expect(saved).toMatchObject({ ok: true, mode: 'anonymous', state: 'saved', dirty: false, deckId: 'deck-1', webUrl: 'https://stub.popost.test/en/workspace/projects/deck-1' });
-    expect(saved.syncedAt).toBeTruthy();
-    // the credential on the wire is pat_push_<code>.<verifier>, and the verifier hashes to the challenge sent to the site
-    const auth = syncCalls(e)[0]!.headers.authorization!;
-    const [, verifier] = /^Bearer pat_push_([^.]+)\.(.+)$/.exec(auth)!.slice(1);
-    expect(auth.startsWith(`Bearer pat_push_${CODE}.`)).toBe(true);
-    expect(challengeOf(verifier!)).toBe(query.get('challenge'));
-    expect(e.stub.calls('POST', '/uploads').every((r) => r.json!.purpose === 'material')).toBe(true);
-    expect(syncCalls(e)[0]!.json!.locale).toBe('en');
-    // the finished page of the browser
-    const done = await get(e.rt, e.state, '/cloud-done.html');
-    expect(done.status).toBe(200);
-    expect(done.headers['Content-Security-Policy']).toContain("default-src 'none'");
-    expect(bodyText(done)).toContain('popost');
-  });
-
-  it('rejects a missing or malformed code or state, an unknown state and a reused one', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const started = bodyJson(await post(e.rt, e.state, '/api/cloud/start', {})) as { authorizeUrl: string };
-    const state = new URL(started.authorizeUrl).searchParams.get('state')!;
-    e.stub.expectLogin(CODE, new URL(started.authorizeUrl).searchParams.get('challenge')!, projectId(e));
-    const bad = async (query: string) => (await get(e.rt, e.state, '/api/cloud/callback', { query })).status;
-    expect(await bad('')).toBe(400);
-    expect(await bad(`state=${state}`)).toBe(400);
-    expect(await bad(`code=${CODE}`)).toBe(400);
-    expect(await bad(`code=short&state=${state}`)).toBe(400);
-    expect(await bad(`code=${CODE}&state=${'x'.repeat(43)}`)).toBe(400);
-    expect(await bad(`code=${CODE}&state=${state}x`)).toBe(400);
-    expect(syncCalls(e)).toHaveLength(0);
-    // wrong attempts did not consume the real login
-    expect(await phase(e)).toBe('waiting');
-    expect(await bad(`code=${CODE}&state=${state}`)).toBe(303);
-    await untilPhase(e, 'saved');
-    expect(await bad(`code=${CODE}&state=${state}`)).toBe(400);
-    expect(syncCalls(e)).toHaveLength(1);
-    const refused = await get(e.rt, e.state, '/api/cloud/callback', { query: '' });
-    expect(refused.headers['Cache-Control']).toBe('no-store');
-    expect(refused.headers['Referrer-Policy']).toBe('no-referrer');
-  });
-
-  it('rejects a login that waited longer than ten minutes', async () => {
-    let clock = Date.UTC(2026, 10, 14, 12);
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' }, now: () => new Date(clock) });
-    const started = bodyJson(await post(e.rt, e.state, '/api/cloud/start', {})) as { authorizeUrl: string };
-    const state = new URL(started.authorizeUrl).searchParams.get('state')!;
-    clock += 10 * 60_000 + 1;
-    expect((await get(e.rt, e.state, '/api/cloud/callback', { query: `code=${CODE}&state=${state}` })).status).toBe(400);
-    expect(await phase(e)).toBe('idle');
-  });
-
-  it('forgets started logins when another project is served', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const started = bodyJson(await post(e.rt, e.state, '/api/cloud/start', {})) as { authorizeUrl: string };
-    const state = new URL(started.authorizeUrl).searchParams.get('state')!;
-    await Project.create(e.rt, 'Q', 'other', 'original', 300, 400);
-    e.state.root = '/work/Q';
-    expect((await get(e.rt, e.state, '/api/cloud/callback', { query: `code=${CODE}&state=${state}` })).status).toBe(400);
-    expect(await phase(e)).toBe('idle');
-  });
-});
-
-describe('anonymous phases', () => {
-  it('a failed upload keeps the credential for a retry, and the retry uses it without a new login', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    e.stub.set('POST', '/projects/sync', err(403, 'STORAGE_FULL', 'full'));
-    await login(e);
-    await untilPhase(e, 'failed');
-    expect(await status(e)).toMatchObject({ state: 'failed', error: { code: 'STORAGE_FULL' }, dirty: true });
-    e.stub.clear('POST', '/projects/sync');
-    const retried = bodyJson(await post(e.rt, e.state, '/api/cloud/push', {}));
-    expect(retried).toMatchObject({ ok: true, state: 'saved', dirty: false });
-    expect(syncCalls(e)).toHaveLength(2);
-  });
-
-  it('a push without a login answers LOGIN_REQUIRED', async () => {
+  it('a push without an account answers LOGIN_REQUIRED and sends nothing', async () => {
     const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
     const response = await post(e.rt, e.state, '/api/cloud/push', {});
     expect(response.status).toBe(409);
@@ -193,44 +236,10 @@ describe('anonymous phases', () => {
     expect(e.stub.requests).toHaveLength(0);
   });
 
-  it('after a save the project is idle again with local changes, and nothing is uploaded on its own', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  it('the old one-project upload login is gone: no callback route, no done page', async () => {
     const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    await login(e);
-    await untilPhase(e, 'saved');
-    expect((await save(e, '<div class="post">changed</div>')).status).toBe(200);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(await status(e)).toMatchObject({ state: 'idle', dirty: true, deckId: 'deck-1' });
-    expect(syncCalls(e)).toHaveLength(1);
-  });
-
-  it('web edits surface as a conflict, and an upload credential never overwrites them', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    await login(e);
-    await untilPhase(e, 'saved');
-    e.stub.editOnWeb(projectId(e));
-    await save(e, '<div class="post">local</div>');
-    await login(e, 'D'.repeat(43));
-    await untilPhase(e, 'conflict');
-    expect(await status(e)).toMatchObject({ state: 'conflict', error: { code: 'DECK_CONFLICT' }, webUrl: expect.stringContaining('/projects/deck-1') });
-    // only a key may overwrite edits made on the web: the forced push goes out unforced and stays a conflict
-    const forced = bodyJson(await post(e.rt, e.state, '/api/cloud/push', { force: true }));
-    expect(forced).toMatchObject({ state: 'conflict' });
-    expect(syncCalls(e).at(-1)!.json!.force).not.toBe(true);
-  });
-
-  it('an expired or used credential ends in failed UNAUTHORIZED and the next push asks for a login', async () => {
-    const e = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const { query } = await login(e);
-    await untilPhase(e, 'saved');
-    await save(e, '<div class="post">more</div>');
-    // the first credential is used up: simulate a second callback reusing the first code's login
-    e.stub.set('POST', '/projects/sync', err(401, 'UNAUTHORIZED', 'used'));
-    expect(query.get('state')).toBeTruthy();
-    await login(e, 'E'.repeat(43));
-    await untilPhase(e, 'failed');
-    expect(await status(e)).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
-    expect(bodyJson(await post(e.rt, e.state, '/api/cloud/push', {}))).toMatchObject({ ok: false, error: { code: 'LOGIN_REQUIRED' } });
+    expect((await get(e.rt, e.state, '/api/cloud/callback', { query: `code=${'C'.repeat(43)}&state=${'S'.repeat(43)}` })).status).toBe(404);
+    expect((await get(e.rt, e.state, '/cloud-done.html')).status).toBe(404);
   });
 });
 
@@ -341,5 +350,90 @@ describe('keyed mode', () => {
       await vi.advanceTimersByTimeAsync(10_000);
       expect(e.stub.requests).toHaveLength(0);
     }
+  });
+});
+
+describe('the account switch', () => {
+  const ME = { user: { id: 'u1', name: 'Tester' } };
+  const meCalls = (e: CloudEditor) => e.stub.calls('GET', '/me');
+  /** A clock the test moves: the 30 s of the switch cache are counted on it. */
+  const clocked = async (cloudSync?: { enabled: boolean }) => {
+    const clock = { at: Date.UTC(2026, 11, 2, 12) };
+    const e = await cloudEditor({ now: () => new Date(clock.at) });
+    e.stub.me = { ...ME, ...(cloudSync ? { cloudSync } : {}) };
+    return { e, clock };
+  };
+
+  it('off: the service is paused, says where to turn it on, and sends nothing on its own or on demand', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { e } = await clocked({ enabled: false });
+    expect(await status(e)).toEqual({ ok: true, mode: 'paused', state: 'idle', dirty: true, manageUrl: 'https://stub.popost.test/account/api-keys' });
+    e.state.cloud.autoStart();
+    expect((await save(e, '<div class="post">one</div>')).status).toBe(200);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const response = await post(e.rt, e.state, '/api/cloud/push', { force: true });
+    expect(response.status).toBe(409);
+    expect(bodyJson(response)).toMatchObject({ ok: false, mode: 'paused', state: 'idle', error: { code: 'CLOUD_SYNC_OFF' } });
+    expect(String((bodyJson(response) as Json).error.message)).toContain('https://stub.popost.test/account/api-keys');
+    expect(syncCalls(e)).toHaveLength(0);
+    expect(e.stub.calls('POST', '/uploads')).toHaveLength(0);
+    // the editor page is told, and a login is not what is missing
+    expect(bodyText(await get(e.rt, e.state, '/'))).toContain('"cloud":{"mode":"paused"}');
+    expect((await post(e.rt, e.state, '/api/cloud/start', {})).status).toBe(409);
+  });
+
+  it('a platform from before the switch (no field in /me), and one that cannot be reached, mean on', async () => {
+    const old = await clocked();
+    expect(await status(old.e)).toMatchObject({ mode: 'keyed', manageUrl: 'https://stub.popost.test/account/api-keys' });
+    expect(bodyJson(await post(old.e.rt, old.e.state, '/api/cloud/push', {}))).toMatchObject({ ok: true, mode: 'keyed', state: 'saved' });
+    const unreachable = await cloudEditor({
+      fetchHandler: (stub) => async (request) => {
+        if (new URL(request.url).pathname.endsWith('/me')) throw new TypeError('fetch failed');
+        return stub.fetch(request);
+      },
+    });
+    expect(await status(unreachable)).toMatchObject({ mode: 'keyed' });
+    expect(bodyJson(await post(unreachable.rt, unreachable.state, '/api/cloud/push', {}))).toMatchObject({ ok: true, state: 'saved' });
+  });
+
+  it('reads /me at most every 30 seconds, and keeps the last answer when a later read fails', async () => {
+    const { e, clock } = await clocked({ enabled: false });
+    for (let i = 0; i < 5; i++) expect((await status(e)).mode).toBe('paused');
+    expect(meCalls(e)).toHaveLength(1);
+    clock.at += 29_000;
+    await status(e);
+    expect(meCalls(e)).toHaveLength(1);
+    clock.at += 2_000;
+    e.stub.set('GET', '/me', err(500, 'INTERNAL_ERROR', 'boom'));
+    expect((await status(e)).mode).toBe('paused');
+    expect(meCalls(e)).toHaveLength(2);
+    e.stub.clear('GET', '/me');
+    await status(e);
+    expect(meCalls(e)).toHaveLength(2);
+  });
+
+  it('turned on again: the next read makes the service keyed and the waiting changes are synced', async () => {
+    const { e, clock } = await clocked({ enabled: false });
+    expect((await status(e)).mode).toBe('paused');
+    e.stub.me = { ...ME, cloudSync: { enabled: true } };
+    clock.at += 31_000;
+    expect((await status(e)).mode).toBe('keyed');
+    await settled(() => syncCalls(e).length === 1);
+    await untilPhase(e, 'saved');
+  });
+
+  it('turned off between two reads: the refused sync pauses the service without a failure', async () => {
+    const { e } = await clocked({ enabled: true });
+    expect((await status(e)).mode).toBe('keyed');
+    e.stub.me = { ...ME, cloudSync: { enabled: false } };
+    const response = await post(e.rt, e.state, '/api/cloud/push', {});
+    expect(response.status).toBe(409);
+    expect(bodyJson(response)).toMatchObject({ ok: false, mode: 'paused', state: 'idle', error: { code: 'CLOUD_SYNC_OFF' } });
+    expect(syncCalls(e)).toHaveLength(1);
+    expect(meCalls(e)).toHaveLength(1);
+    // the cache learned it from the refusal: nothing more is sent
+    await post(e.rt, e.state, '/api/cloud/push', {});
+    expect(syncCalls(e)).toHaveLength(1);
+    expect(await status(e)).not.toHaveProperty('error');
   });
 });

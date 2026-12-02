@@ -11,7 +11,7 @@ const PARAMS: HostParams = { popost: true, file: 'p1.html', ratio: null, lang: '
 const cloud: CloudAdapter = {
   mode: 'anonymous',
   status: async () => ({ ok: true, mode: 'anonymous', state: 'idle', dirty: true }),
-  start: async () => ({ authorizeUrl: 'https://popost.ai/en/workspace/cloud-save', expiresAt: '' }),
+  start: async () => ({ connected: false, authorizeUrl: 'https://popost.ai/workspace/device?code=BBBB-2222', userCode: 'BBBB-2222', expiresAt: '' }),
   push: async () => ({ ok: true, mode: 'anonymous', state: 'idle', dirty: true }),
 };
 
