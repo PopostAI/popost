@@ -10,6 +10,8 @@ Install from npm:
 npm install -g popost && popost install
 ```
 
+This standard installation keeps itself up to date: new patch and minor releases are checked against the registry (integrity and signature) and installed in the background, and the Skill copies that already exist are refreshed with them; `popost update` does it on request, and `POPOST_NO_AUTO_UPDATE=1` or `popost update --auto off` turns it off ([details](references/onboarding.md#updates)).
+
 A supplied test/archive build includes a pinned companion package: install that file instead (`npm install -g ./popost-<version>.tgz`, then `popost install`) and keep using its executable rather than silently replacing it with a global/latest release.
 
 Use `--agent` to select a supported Agent or `--dir <skills-directory>` for another Agent. Reload the Agent only if it has not discovered the Skill, then send a brief, local media or a supported social post link; continue an already supplied task directly when the Skill is available. The Skill and executable have separate installation locations. Missing tools are prepared only as needed. Source development uses `npm ci && npm run build:skill` at the repository root; `dist/` is generated.

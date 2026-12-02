@@ -7,7 +7,17 @@ export { errorText } from './error-text';
 
 /** One JSON document on stdout, like the Python Skill's `print(json.dumps(..., ensure_ascii=False))`. */
 export const printJson = (rt: Runtime, value: unknown, pretty = false): void =>
-  rt.stdout(JSON.stringify(value, null, pretty ? 2 : undefined) + '\n');
+  rt.stdout(JSON.stringify(withExtras(rt, value), null, pretty ? 2 : undefined) + '\n');
+
+/**
+ * A JSON object gains the fields the CLI has for this command (`update`: a newer version exists, or one was installed);
+ * a field the command set itself is kept. Anything that is not a plain object is printed as it is.
+ */
+const withExtras = (rt: Runtime, value: unknown): unknown => {
+  if (!rt.jsonExtras || typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const extras = rt.jsonExtras();
+  return extras ? { ...value, ...Object.fromEntries(Object.entries(extras).filter(([key]) => !(key in value))) } : value;
+};
 
 /** `{"ok": false, "error": …}` on stdout and the exit code (2 unless given). */
 export const fail = (rt: Runtime, error: string, code = 2, extra: Record<string, unknown> = {}): number => {

@@ -5,6 +5,7 @@
 import type { CommandMain, Runtime } from './runtime';
 import { errorText, printJson } from './core/util';
 import { msg, resolveLang, withLang } from './i18n';
+import { openUpdateSession } from './update/session';
 import { VERSION } from './version';
 
 type Loader = () => Promise<CommandMain>;
@@ -27,6 +28,7 @@ register(
 );
 register(['auth'], async () => (await import('./commands/auth')).main, false);
 register(['install'], async () => (await import('./commands/install')).main, false);
+register(['update'], async () => (await import('./commands/update')).main, false);
 register(['setup'], async () => (await import('./commands/setup')).main, false);
 register(['render', 'export', 'serve', 'present'], async () => (await import('./commands/render')).main, true);
 register(['sheet'], async () => (await import('./commands/sheet')).main, true);
@@ -51,7 +53,7 @@ const usage = () =>
       '',
       'usage: popost <command> [options]   (popost <command> --help for its options)',
       '',
-      'install:   install (the Skill into your coding agents), auth (the popost.ai API key: set, status, clear)',
+      'install:   install (the Skill into your coding agents), update (the newest popost and its Skill), auth (the popost.ai API key: set, status, clear)',
       'project:   setup, init, page, settings, plan, series, reference, design, template-profile, attach-template',
       'images:    image (prepare, quote, run, complete, status, info), provider, concept, import-concept',
       'fonts:     font',
@@ -67,7 +69,7 @@ const usage = () =>
       '',
       'usage: popost <command> [options]   （popost <command> --help 查看该命令的选项）',
       '',
-      '安装:      install（把 Skill 装进编程 Agent）、auth（popost.ai API Key：set、status、clear）',
+      '安装:      install（把 Skill 装进编程 Agent）、update（更新 popost 和它的 Skill）、auth（popost.ai API Key：set、status、clear）',
       '工程:      setup、init、page、settings、plan、series、reference、design、template-profile、attach-template',
       '图片:      image（prepare、quote、run、complete、status、info）、provider、concept、import-concept',
       '字体:      font',
@@ -102,14 +104,19 @@ const runCommand = async (argv: readonly string[], rt: Runtime): Promise<number>
     rt.stderr(`${msg(`popost: error: unknown command '${name}'`, `popost: error: 未知命令 '${name}'`)}\n${usage()}`);
     return 2;
   }
+  // What is known about a newer version is told with the command's own output; the registry is asked beside it (update/).
+  const updates = await openUpdateSession(rt, name, rest);
+  const own = updates.rt;
   try {
     const main = await group.load();
     // A command pointed at a project (--dir) makes its popost.ai requests under the project's task (providers/task.ts).
     const { dirArg, inProject } = await import('./providers/task');
     const dir = dirArg(rest);
-    return await main(group.keepName ? argv : rest, dir ? inProject(rt, dir, 'found') : rt);
+    return await main(group.keepName ? argv : rest, dir ? inProject(own, dir, 'found') : own);
   } catch (error) {
-    printJson(rt, { ok: false, error: errorText(error) });
+    printJson(own, { ok: false, error: errorText(error) });
     return 1;
+  } finally {
+    await updates.close();
   }
 };

@@ -269,6 +269,78 @@ describe('install', () => {
     expect(r.out.installed.map((i: { agent: string }) => i.agent)).toEqual(['codex']);
   });
 
+  it('remembers where it installed, and forgets a directory that no longer holds the Skill', async () => {
+    const rt = await scene({ homeDirs: [`${HOME}/.claude`] });
+    await install(rt);
+    await install(rt, '--dir', '/opt/agent/skills');
+    const record = async () => (JSON.parse(await rt.fs.readText(`${HOME}/.popost/installs.json`)) as { installs: { skillsDir: string; agent: string }[] }).installs.map(({ skillsDir, agent }) => [skillsDir, agent]);
+    expect(await record()).toEqual([[`${HOME}/.claude/skills`, 'claude-code'], ['/opt/agent/skills', 'custom']]);
+    await rt.fs.rm('/opt/agent/skills/popost');
+    await install(rt, '--dry-run'); // a dry run writes nothing, the list included
+    expect(await record()).toHaveLength(2);
+    await install(rt);
+    expect(await record()).toEqual([[`${HOME}/.claude/skills`, 'claude-code']]);
+  });
+
+  describe('--existing', () => {
+    it('refreshes the copies that exist, a --dir one included, and creates none where an agent has no copy', async () => {
+      const rt = await scene({ homeDirs: [`${HOME}/.claude`] });
+      await install(rt);
+      await install(rt, '--dir', '/opt/agent/skills');
+      // Two more agents appear after the install; neither has a copy, and neither gets one.
+      await rt.fs.mkdir(`${HOME}/.codex`);
+      await rt.fs.mkdir(`${HOME}/.workbuddy`);
+      await rt.fs.writeFile(`${SKILL_ROOT}/package.json`, manifest('1.1.0'));
+      const { code, out } = await install(rt, '--existing');
+      expect(code).toBe(0);
+      expect(out.installed.map((t) => [t.agent, t.skillDir, t.status, t.previousVersion])).toEqual([
+        ['claude-code', CLAUDE, 'updated', '1.0.0'],
+        ['custom', '/opt/agent/skills/popost', 'updated', '1.0.0'],
+      ]);
+      expect(out.skipped).toEqual([]);
+      expect(out.next).toContain('Restart the agent');
+      expect(await exists(rt, CODEX)).toBe(false);
+      expect(await exists(rt, `${HOME}/.agents`)).toBe(false);
+      expect(await exists(rt, `${HOME}/.workbuddy/skills`)).toBe(false);
+    });
+
+    it('finds a copy in a known agent directory that no list recorded (installed by an older version), and keeps its profile', async () => {
+      const rt = await scene();
+      await rt.fs.writeFile(`${CODEX}/SKILL.md`, 'For every CLI command in this Agent, use the prefix `popost --profile codex` ...');
+      await rt.fs.writeFile(`${CODEX}/package.json`, manifest('0.9.0'));
+      await rt.fs.writeFile(`${HOME}/.workbuddy/skills/popost/SKILL.md`, 'old');
+      const { out } = await install(rt, '--existing');
+      expect(out.installed.map((t) => [t.agent, t.skillDir, t.status])).toEqual([
+        ['shared', CODEX, 'updated'],
+        ['workbuddy', `${HOME}/.workbuddy/skills/popost`, 'updated'],
+      ]);
+      expect(await exists(rt, CLAUDE)).toBe(false);
+    });
+
+    it('changes nothing and says so when there is no copy anywhere', async () => {
+      const rt = await scene({ homeDirs: [`${HOME}/.claude`, `${HOME}/.codex`] });
+      const { code, out } = await install(rt, '--existing');
+      expect(code).toBe(0);
+      expect(out).toMatchObject({ ok: true, installed: [] });
+      expect(out.note).toContain('No popost Skill copy was found');
+      expect(out.note).toContain('--dir is not recorded');
+      expect(out.next).toContain('popost install --dir <skills directory>');
+      expect(await exists(rt, CLAUDE)).toBe(false);
+      expect(await exists(rt, CODEX)).toBe(false);
+    });
+
+    it('is up-to-date for the same version, takes --force and --dry-run, and no --agent or --dir', async () => {
+      const rt = await scene({ homeDirs: [`${HOME}/.claude`] });
+      await install(rt);
+      expect((await install(rt, '--existing')).out.installed.map((t) => t.status)).toEqual(['up-to-date']);
+      expect((await install(rt, '--existing', '--force')).out.installed.map((t) => t.status)).toEqual(['reinstalled']);
+      await rt.fs.writeFile(`${SKILL_ROOT}/package.json`, manifest('1.1.0'));
+      expect((await install(rt, '--existing', '--dry-run')).out.installed.map((t) => t.status)).toEqual(['would-update']);
+      expect((await runCli(rt, ['install', '--existing', '--agent', 'codex'])).code).toBe(2);
+      expect((await runCli(rt, ['install', '--existing', '--dir', '/x'])).code).toBe(2);
+    });
+  });
+
   it('needs --dir on a host without a home directory', async () => {
     const rt = await scene({ homeDir: undefined });
     const r = await runCli(rt, ['install']);

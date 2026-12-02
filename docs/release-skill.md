@@ -77,6 +77,60 @@ npm publish --access public --otp <code from the authenticator>
 4. Start the agent, ask for a post: it runs `popost --version`, installs the command with `npm install -g popost` when missing,
    and asks for an API key when credits are needed.
 
+## What a release triggers on users' machines
+
+Since the update mechanism shipped (`skills/popost/src/update/`), publishing a stable version to the `latest` tag reaches
+every standard installation (the published package in npm's global directory) without anyone typing a command:
+
+1. Within 24 hours of the publish, the next `popost` command on a machine asks the registry for `popost/latest` (one small
+   request a day beside the command; a failed request is tried again after an hour; the first time a newer version
+   appears a second request confirms that the running version is a published build) and learns the version.
+2. **Patch and minor versions**: that command starts `popost update` in the background as it ends. There is no waiting
+   period: a publish reaches active machines within about a day. The update reads the registry's entry for the exact
+   version (`npm view`), downloads the package as one file into a staging directory beside the installed one
+   (`npm pack`), and checks the file before anything is installed: its sha512 must be the registry's `dist.integrity`,
+   and the registry's signature over it (`dist.signatures`, keys from `/-/npm/v1/keys`) must be valid. Then npm installs
+   that file in the staging directory, the new command line is started once (`--version`), the installed directory is
+   swapped (two renames), and the new package's `popost install --existing` refreshes the Skill copies that already
+   exist on the machine; it creates none. The next command reports `popost was updated to X`. A failed update leaves
+   the old version in place, is reported once and is not retried for 7 days (or until the next version).
+3. **Major versions, deprecated versions**, Windows, processes running as root, and machines where the global npm
+   directory is not writable: only a notice, `popost X is available (this is Y); run: popost update`. Copies installed
+   with pnpm, Yarn, Bun or Volta get the notice with that manager's command and are never replaced.
+
+What follows for a release:
+
+- A published version is live for most active users within a day, and cannot be recalled from machines that already took
+  it. Run `release:check` and `release:smoke` first, as before.
+- **Stopping a bad release: `npm deprecate popost@X "reason"`.** A deprecated version is never installed automatically:
+  the daily check reads the mark with the version, and the background update asks the registry again directly before
+  it downloads, so a mark set after a machine's check still stops that machine. Machines that already installed X keep
+  it; publish the fixed patch, which installs the same way (moving `latest` back does not downgrade anyone: an update
+  only ever moves forward). `npm unpublish` stops it too (the registry no longer has the entry, so the update fails and
+  is reported as failed), but breaks every installation that pins X; prefer the deprecation. Take the mark away with
+  `npm deprecate popost@X ""`. `popost update` typed by hand still installs a deprecated `latest`.
+- **Publish from npm's own registry with its signature.** With `registry.npmjs.org` the update refuses a version whose
+  registry signature is missing or invalid; npm signs every publish, so nothing is to do, but a release must never be
+  served to users from a registry entry that was rewritten by hand.
+- The new package's `popost install --existing` runs unattended on every machine. It must stay safe to run without a
+  terminal: no prompts, no network, keep the sign-in profile, create no copy, exit 0 when nothing is to do. The flag
+  must keep its name and meaning: the OLD version's update code starts the NEW package with it.
+- The new command line must start on every Node the `engines` field allows: it is started before the swap, and a
+  version that does not start is never swapped in (the update is reported as failed).
+- Breaking changes go in a major version; nothing else is held back from the automatic update.
+- A pre-release (`--tag next`) is never offered and never replaced. A test build handed to someone as a file must carry a
+  version that is not on the registry (a pre-release such as `4.8.0-test.1`) or a `dist/distribution.json`: npm keeps no
+  record of where a global package came from, so a file build with a published version number is taken for the
+  published package and updated like one.
+- The server's minimum client version (`x-popost-client-version`) can now be raised sooner after a release, but not
+  at once: machines in CI, with `POPOST_NO_AUTO_UPDATE=1`, on Windows, running as root, installed with another package
+  manager, with a major version pending, or without write access keep the old version until someone updates them.
+
+State on a user's machine: `~/.popost/update/` (`check.json`, `attempt.json`, `settings.json`, `npm-root.json`,
+`update.log`, a lock and one small file per running command); deleting the directory is harmless. `~/.popost/installs.json`
+lists the skills directories `popost install` wrote to; without it a copy installed with `--dir` is no longer refreshed
+by updates.
+
 ## Rollback
 
 - A bad release: `npm deprecate popost@<version> "Broken: use <good version>"`, then publish a fixed patch version. Moving
