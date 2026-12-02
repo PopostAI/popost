@@ -133,11 +133,12 @@ const setAuto = async (rt: Runtime, paths: UpdatePaths | undefined, value: strin
  */
 const background = async (rt: Runtime, paths: UpdatePaths | undefined, version: string): Promise<number> => {
   if (!paths) return 1;
-  const finish = async (status: AttemptState['status'], reason?: string): Promise<number> => {
+  // `quiet`: nothing to tell the user (the version was deprecated meanwhile: it stays announced, like any deprecated one).
+  const finish = async (status: AttemptState['status'], reason?: string, checked?: string, quiet = false): Promise<number> => {
     const started = await readState<AttemptState>(rt, paths.attempt);
     const base = started?.version === version ? started : { version, from: VERSION, startedAt: rt.now().toISOString() };
-    await writeState(rt, paths.attempt, { ...base, status, finishedAt: rt.now().toISOString(), ...(reason ? { reason } : {}), reported: false });
-    printJson(rt, { ok: status === 'ok', at: rt.now().toISOString(), from: VERSION, to: version, status, ...(reason ? { reason } : {}) });
+    await writeState(rt, paths.attempt, { ...base, status, finishedAt: rt.now().toISOString(), ...(reason ? { reason } : {}), reported: quiet });
+    printJson(rt, { ok: status === 'ok', at: rt.now().toISOString(), from: VERSION, to: version, status, ...(checked ? { checked } : {}), ...(reason ? { reason } : {}) });
     return status === 'ok' ? 0 : 1;
   };
   if (offer(VERSION, version) !== 'compatible') return finish('failed', msg(`${version} is not a newer patch or minor version of ${VERSION}`, `${version} 不是 ${VERSION} 之后的补丁或次版本`));
@@ -162,7 +163,8 @@ const background = async (rt: Runtime, paths: UpdatePaths | undefined, version: 
         : null;
     };
     const outcome = await performUpdate(rt, target, version, { background: true, holdSwap });
-    return await finish(outcome.status, outcome.status === 'ok' ? undefined : outcome.reason);
+    if (outcome.status === 'failed') return await finish('failed', outcome.reason, undefined, outcome.deprecated === true);
+    return await finish(outcome.status, outcome.status === 'ok' ? undefined : outcome.reason, outcome.checked);
   } finally {
     await releaseLock(rt, paths);
   }

@@ -226,7 +226,7 @@ describe('the background update', () => {
     expect((await installed(m)).version).toBe(NEWER_PATCH);
     expect(await m.state('attempt.json')).toMatchObject({ version: NEWER_PATCH, from: VERSION, status: 'ok', reported: false });
     expect(await m.state('update.lock')).toBeNull();
-    expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, from: VERSION, to: NEWER_PATCH, status: 'ok' }); // the log line
+    expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, from: VERSION, to: NEWER_PATCH, status: 'ok', checked: 'integrity+signature' }); // the log line
   });
 
   it('records why npm failed, with the installation untouched', async () => {
@@ -276,6 +276,8 @@ describe('the background update', () => {
     expect((await m.cli(...m.spawned[0]!.argv.slice(2))).code).toBe(1);
     expect(m.programs.calls.map(stepOf)).toEqual(['view']); // nothing downloaded
     expect((await m.state<{ reason: string }>('attempt.json'))!.reason).toContain('marks popost');
+    expect(await m.state('attempt.json')).toMatchObject({ status: 'failed', reported: true }); // not told as a failure
+    expect((await m.cli(...ANY)).stderr).toBe('');
     expect((await installed(m)).version).toBe(VERSION);
     // By hand it is the user's decision.
     expect((await m.cli('update')).code).toBe(0);

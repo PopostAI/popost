@@ -101,14 +101,17 @@ export type UpdateOutcome =
   | { readonly status: 'ok'; readonly version: string; readonly install: Record<string, unknown>; readonly checked?: Checked }
   /** The command line is new; the Skill copies are not. */
   | { readonly status: 'skill-failed'; readonly version: string; readonly reason: string; readonly install?: Record<string, unknown>; readonly checked?: Checked }
-  | { readonly status: 'failed'; readonly reason: string };
+  /** `deprecated`: the automatic update stood down for a version the registry marks as deprecated; nothing went wrong. */
+  | { readonly status: 'failed'; readonly reason: string; readonly deprecated?: boolean };
 
 const npmFailure = (rt: Runtime, code: number, stderr: string): string => {
   const detail = safeDetail(rt, stderr);
   const denied = /\b(EACCES|EPERM|EROFS)\b/.test(stderr);
-  const why = denied
-    ? msg('the global npm directory cannot be written by this user', '当前用户不能写入 npm 全局目录')
-    : msg(`npm ended with code ${code}`, `npm 以退出码 ${code} 结束`);
+  const why = /\bEINTEGRITY\b/.test(stderr)
+    ? msg('npm refused the download: it does not match the registry\'s integrity (EINTEGRITY), and nothing was installed', 'npm 拒绝了下载内容：它与 registry 的校验值不符（EINTEGRITY），没有安装任何东西')
+    : denied
+      ? msg('the global npm directory cannot be written by this user', '当前用户不能写入 npm 全局目录')
+      : msg(`npm ended with code ${code}`, `npm 以退出码 ${code} 结束`);
   return `${why}${detail ? `: ${detail}` : ''}`;
 };
 
@@ -154,7 +157,7 @@ interface Staged {
  * installed from that file, complete and starting, in the staging directory. Returns its version, or why not; a
  * version that is not newer than the running one is returned without anything downloaded.
  */
-const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string, background: boolean): Promise<Staged | { reason: string }> => {
+const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string, background: boolean): Promise<Staged | { reason: string; deprecated?: boolean }> => {
   const viewed = await runStep(rt, plan.view, cwd, NPM_QUERY_TIMEOUT_MS);
   if ('reason' in viewed) return viewed;
   if (viewed.code !== 0) return { reason: npmFailure(rt, viewed.code, viewed.stderr) };
@@ -164,7 +167,7 @@ const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string, b
   const { version } = release;
   if (compareVersions(parseVersion(version)!, parseVersion(VERSION)!) <= 0) return { version };
   if (background && release.deprecated)
-    return { reason: msg(`the registry marks popost ${version} as deprecated, and a deprecated version is never installed automatically`, `registry 把 popost ${version} 标记为已弃用，已弃用的版本不会自动安装`) };
+    return { deprecated: true, reason: msg(`the registry marks popost ${version} as deprecated, and a deprecated version is never installed automatically`, `registry 把 popost ${version} 标记为已弃用，已弃用的版本不会自动安装`) };
   if (!release.integrity)
     return { reason: msg(`the registry names no sha512 integrity for popost ${version}, so the download cannot be checked`, `registry 没有给出 popost ${version} 的 sha512 校验值，无法校验下载内容`) };
   await rt.fs.mkdir(plan.packDir);
@@ -254,7 +257,7 @@ const runUpdate = async (
     await clearLeftovers(rt, rt.path.dirname(target.root));
     try {
       const staged = await stage(rt, plan, spec, cwd, options.background === true);
-      if ('reason' in staged) return { status: 'failed', reason: staged.reason };
+      if ('reason' in staged) return { status: 'failed', reason: staged.reason, ...(staged.deprecated ? { deprecated: true } : {}) };
       if (staged.version !== VERSION && compareVersions(parseVersion(staged.version)!, parseVersion(VERSION)!) > 0) {
         // npm took its time: what was true when the update started (no other popost process) is asked again now.
         const held = await options.holdSwap?.();

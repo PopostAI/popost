@@ -24,8 +24,12 @@ export const safeText = (rt: Runtime, text: string): string => {
   return out;
 };
 
+/** npm ends its errors by naming its log file: two lines that say nothing about what went wrong. */
+const NPM_TRAILER = /^npm (?:ERR!|error)\s*(?:A complete log of this run can be found in:.*|\S*[\\/]_logs[\\/]\S+\.log)?\s*$/;
+
 /** The end of what a program wrote to stderr, safe and at most `max` characters. */
 export const safeDetail = (rt: Runtime, text: string, max = DETAIL_MAX): string => {
-  const clean = safeText(rt, text).trim().replace(/\s+\n/g, '\n');
+  const lines = text.split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => line !== '' && !NPM_TRAILER.test(line));
+  const clean = safeText(rt, lines.join('\n')).trim();
   return clean.length > max ? `…${clean.slice(-max)}` : clean;
 };

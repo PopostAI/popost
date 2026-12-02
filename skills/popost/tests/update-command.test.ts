@@ -181,6 +181,13 @@ describe('popost update', () => {
       await refused(m, `the downloaded popost ${NEWER_PATCH} does not match the registry's integrity`, ['view', 'pack']);
     });
 
+    it('says so when npm itself finds the download does not match (EINTEGRITY)', async () => {
+      const m = machine({ latest: NEWER_PATCH });
+      workingExcept(m, NEWER_PATCH, 'pack', () => ({ code: 1, stderr: `npm ERR! code EINTEGRITY\nnpm ERR! sha512-${'A'.repeat(86)}== integrity checksum failed when using sha512: wanted sha512-${'A'.repeat(86)}== but got sha512-${'B'.repeat(86)}==. (6973662 bytes)\n\nnpm ERR! A complete log of this run can be found in:\nnpm ERR!     ${HOME}/.npm/_logs/2026-12-02T14_51_53_823Z-debug-0.log\n` }));
+      await refused(m, 'npm refused the download: it does not match the registry\'s integrity (EINTEGRITY)', ['view', 'pack']);
+      expect(m.rt.json().error).not.toContain('_logs');
+    });
+
     it('refuses when the registry names no integrity', async () => {
       const m = machine({ latest: NEWER_PATCH });
       working(m, NEWER_PATCH);
@@ -380,7 +387,8 @@ describe('popost update', () => {
     expect((await m.cli('update')).code).toBe(1);
     const error = m.rt.json().error as string;
     expect(error).toContain('npm ended with code 1: …');
-    expect(error).toContain('~/.npm/_logs/2026-12-02-debug-0.log');
+    expect(error).toContain('https://[REDACTED]@mirror.example/popost'); // the end of what npm said, not the name of its log file
+    expect(error).not.toContain('_logs');
     for (const secret of ['npm_AbCd', 'abcdefghijklmnop', 'hunter2', 'pk_live_secret_value_1234', HOME]) expect(error).not.toContain(secret);
     expect(error.length).toBeLessThan(400);
   });
