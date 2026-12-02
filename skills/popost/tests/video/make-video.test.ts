@@ -239,6 +239,9 @@ describe.skipIf(!ready)('video footage: build and render (Chrome + ffmpeg)', () 
       await writeFile(path.join(linked, 'video.json'), JSON.stringify({ ...project(), materials: [project().materials[1]], segments: [{ id: 's', frames: 10, base: { material: 'c25' } }], tracks: [] }));
       await expect(buildPage(rt, linked)).rejects.toThrow(/outside the project directory/);
       expect(await readdir(outside)).toEqual([]);
+      // A render page holds its frame directories (cache/holds.ts): that file is not written behind the link either.
+      await expect(openRenderer(rt, linked)).rejects.toThrow(/outside the project directory/);
+      expect(await readdir(outside)).toEqual([]);
     } finally {
       await rm(linked, { recursive: true, force: true });
       await rm(outside, { recursive: true, force: true });

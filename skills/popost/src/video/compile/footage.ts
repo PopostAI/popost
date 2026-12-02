@@ -132,12 +132,15 @@ export const extractFootage = async (rt: Runtime, r: Resolved, projectDir: strin
     const size = extractSize(r, id, facts, opts.scale);
     return { id, f, size, colour, ...(await keyOf(rt, projectDir, f.src, size)) };
   }));
+  // The directories first: a cache that links out of the project is refused before the hold writes anything into it.
+  const dirs = new Map<string, string>();
+  for (const j of jobs) dirs.set(j.key, await cacheDir(rt, projectDir, FOOTAGE_CACHE + '/' + j.key));
   await opts.hold?.keep(jobs.map((j) => j.key));
   const footage: Resolved['footage'] = {};
   // One material at a time: each ffmpeg run already uses every core.
   for (const j of jobs) {
     const rel = FOOTAGE_CACHE + '/' + j.key;
-    const dir = await cacheDir(rt, projectDir, rel);
+    const dir = dirs.get(j.key) as string;
     const res = await extractFrames(rt, { file: rt.path.resolve(rt.cwd, projectDir, j.f.src), dir, frames: used.get(j.id) ?? [], ...j.size, colour: j.colour });
     await markUsed(rt, dir, j.source, rt.now().getTime());
     stats.extracted += res.extracted;

@@ -13,6 +13,20 @@ export const HOLD_REFRESH_MS = 30_000;
 export const HOLD_TTL_MS = 120_000;
 const HOLD_NAME = /^[0-9a-f-]{36}\.json$/;
 
+/**
+ * True when dir is the directory its path says: no part of the way from the project to it is a link. A file system
+ * without realpath has no links.
+ */
+export const isPlainInside = async (rt: Runtime, root: string, dir: string): Promise<boolean> => {
+  const realpath = rt.fs.realpath?.bind(rt.fs);
+  if (!realpath) return true;
+  try {
+    return (await realpath(dir)) === rt.path.join(await realpath(root), rt.path.relative(root, dir));
+  } catch {
+    return false;
+  }
+};
+
 export type HoldKind = 'preview' | 'render';
 
 export interface FootageHold {
@@ -70,7 +84,9 @@ export interface LiveHolds {
 /** The holds written within HOLD_TTL_MS, without the one named `own`; older files are removed. */
 export const liveHolds = async (rt: Runtime, root: string, now: number, own?: string): Promise<LiveHolds> => {
   const dir = rt.path.join(root, HOLDS_PATH);
-  const names = (await rt.fs.readdir(dir).catch(() => [] as string[])).filter((n) => HOLD_NAME.test(n));
+  const listed = (await rt.fs.readdir(dir).catch(() => [] as string[])).filter((n) => HOLD_NAME.test(n));
+  // Behind a link nothing is read as a hold, and nothing is removed.
+  const names = listed.length && (await isPlainInside(rt, root, dir)) ? listed : [];
   const keys = new Set<string>();
   const kinds: HoldKind[] = [];
   let unknown = false;

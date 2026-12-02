@@ -12,7 +12,9 @@
 import type { Runtime } from '../../runtime';
 import { mapLimit } from '../host';
 import { FRAME_DIGITS } from '../timeline/footage';
-import { HOLDS_DIR, liveHolds } from './holds';
+import { HOLDS_DIR, isPlainInside, liveHolds } from './holds';
+
+export { isPlainInside } from './holds';
 
 /** Where frame pictures go, relative to the project directory. */
 export const FOOTAGE_CACHE = '.cache/video';
@@ -42,20 +44,6 @@ export interface FrameDir {
   /** The clip it holds frames of (sourceId); absent for a directory without a mark. */
   source?: string;
 }
-
-/**
- * True when dir is the directory its path says: no part of the way from the project to it is a link. A file system
- * without realpath has no links.
- */
-export const isPlainInside = async (rt: Runtime, root: string, dir: string): Promise<boolean> => {
-  const realpath = rt.fs.realpath?.bind(rt.fs);
-  if (!realpath) return true;
-  try {
-    return (await realpath(dir)) === rt.path.join(await realpath(root), rt.path.relative(root, dir));
-  } catch {
-    return false;
-  }
-};
 
 const readMark = async (rt: Runtime, dir: string): Promise<{ used?: number; source?: string }> => {
   try {
