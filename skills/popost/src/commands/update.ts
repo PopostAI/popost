@@ -1,5 +1,5 @@
 /**
- * `popost update [--check] [--dry-run] [--auto on|off]`: installs the newest published package with npm, then runs the
+ * `popost update [--check] [--dry-run] [--force] [--auto on|off]`: installs the newest published package with npm, then runs the
  * new package's `popost install --existing` so every Skill copy that exists matches (none is created). Only the published package installed globally
  * with npm is updated; a source checkout, a supplied build, a copy inside a project and a host say why they are left
  * alone. `--background --to VERSION` is how the automatic update (update/auto.ts) runs this same command: detached,
@@ -14,21 +14,21 @@ import { fetchLatestRelease, fetchPublished, registryUrl, runningPublished } fro
 import { REFRESH_COMMAND, installKind, type InstallKind } from '../update/install-kind';
 import { MANUAL_COMMAND, performUpdate, restartHint, skillFailedMessage, updatePlan, type GlobalInstall } from '../update/perform';
 import { offer } from '../update/semver';
-import { lockHolder, othersRunning, readState, releaseLock, takeLock, updatePaths, writeState, type AttemptState, type CheckState, type SettingsState, type UpdatePaths } from '../update/state';
+import { lockHolder, othersRunning, readState, releaseLock, takeLock, updatePaths, writeState, type AttemptState, type CheckState, type RunningState, type SettingsState, type UpdatePaths } from '../update/state';
 import { VERSION } from '../version';
 
 const OUTPUT = `output: {"ok": true, "previous", "version", "updated": true|false, "checked": "integrity+signature|integrity" (how the package was checked against the registry before it was installed), "install": what popost install --existing reported ({"installed": [{"agent", "skillDir", "status"}], "note" when no Skill copy was found}), "next"}
 --check: {"ok": true, "current", "latest", "updateAvailable", "major" (a new major version), "deprecated" (the registry marks it as deprecated: never installed automatically), "install": "global|managed|source|pinned|local|host", "canUpdate", "reason" (why not), "auto": {"enabled", "reason" (why not)}}
 --auto on|off: {"ok": true, "auto": "on|off"}
 --dry-run: {"ok": true, "dryRun": true, "current", "latest", "wouldRun": [{"step", "command" or "file" or "from"/"to"}]}
-failure: {"ok": false, "error", "manual": the commands to run by hand} exit 1; the installed copy is unchanged unless "version" says otherwise`;
+failure: {"ok": false, "error", "manual": the commands to run by hand, "running": [{"pid", "command"}] when another popost process of this installation holds it back} exit 1; the installed copy is unchanged unless "version" says otherwise`;
 
 const description = (): string =>
   msg(
-    `Update popost: install the newest published package with npm: the package is downloaded into a staging directory beside this copy, checked against the registry (the sha512 integrity of the downloaded file, and the registry's signature; a registry of your own without a key list is checked by integrity only), installed there, and then put in this copy's place, so an update or a check that fails leaves this copy as it is, then run the new package's popost install --existing, so the command line and the Skill copies that exist are the same version: the copies in the supported agents' directories and in the directories an earlier popost install --dir recorded are refreshed, none is created, and with no copy anywhere only the command line is updated and the output says so. Projects, sign-in and settings are kept. --check only compares this version with the published one and changes nothing; --dry-run shows the commands that would run. A standard installation also updates itself: when a command learns of a newer patch or minor version it starts this update in the background as it ends, and the next command says "popost was updated to X"; a new major version is only announced. --auto off turns that off for this user (--auto on turns it back on); the environment variable POPOST_NO_AUTO_UPDATE=1 does the same for one environment, and POPOST_NO_UPDATE_CHECK=1 also stops the daily question to the npm registry. Only the published package installed globally with npm is updated: a source checkout, a supplied or pre-release build, a copy inside a project or the npx cache, and popost inside a host are left alone, and the output says why.
+    `Update popost: install the newest published package with npm: the package is downloaded into a staging directory beside this copy, checked against the registry (the sha512 integrity of the downloaded file, and the registry's signature; a registry of your own without a key list is checked by integrity only), installed there, and then put in this copy's place, so an update or a check that fails leaves this copy as it is, then run the new package's popost install --existing, so the command line and the Skill copies that exist are the same version: the copies in the supported agents' directories and in the directories an earlier popost install --dir recorded are refreshed, none is created, and with no copy anywhere only the command line is updated and the output says so. Projects, sign-in and settings are kept. It refuses while another popost process of this installation is running (an open editor or Studio, a render) and names it: close that process, or pass --force. --check only compares this version with the published one and changes nothing; --dry-run shows the commands that would run. A standard installation also updates itself: when a command learns of a newer patch or minor version it starts this update in the background as it ends, and the next command says "popost was updated to X"; a new major version is only announced. --auto off turns that off for this user (--auto on turns it back on); the environment variable POPOST_NO_AUTO_UPDATE=1 does the same for one environment, and POPOST_NO_UPDATE_CHECK=1 also stops the daily question to the npm registry. Only the published package installed globally with npm is updated: a source checkout, a supplied or pre-release build, a copy inside a project or the npx cache, and popost inside a host are left alone, and the output says why.
 
 ${OUTPUT}`,
-    `更新 popost：用 npm 安装最新发布的包：先下载到当前这份旁边的暂存目录，对照 registry 校验（下载文件的 sha512 校验值和 registry 签名；自己配置的、没有公钥列表的 registry 只校验校验值），在暂存目录装好，再替换当前这份，所以更新或校验失败时当前这份保持原样，再运行新包的 popost install --existing，让命令行和已有的 Skill 副本是同一个版本：受支持 Agent 目录里已有的副本和此前 popost install --dir 记录过的目录会被刷新，不新建副本；任何地方都没有副本时只更新命令行，并在输出里说明。工程、登录和设置都保留。--check 只比较当前版本和已发布版本，不做任何改动；--dry-run 显示将要运行的命令。标准安装还会自动更新：某条命令得知有新的补丁或次版本时，会在结束时于后台启动这个更新，下一条命令会说明“popost 已更新到 X”；新的主版本只提示，不自动安装。--auto off 为当前用户关闭自动更新（--auto on 重新打开）；环境变量 POPOST_NO_AUTO_UPDATE=1 对单个环境起同样作用，POPOST_NO_UPDATE_CHECK=1 还会停止每天一次对 npm registry 的询问。只更新用 npm 全局安装的发布版：源码目录、随附的固定版本或预发布版本、工程内或 npx 缓存里的副本、宿主里的 popost 都不动，并在输出里说明原因。
+    `更新 popost：用 npm 安装最新发布的包：先下载到当前这份旁边的暂存目录，对照 registry 校验（下载文件的 sha512 校验值和 registry 签名；自己配置的、没有公钥列表的 registry 只校验校验值），在暂存目录装好，再替换当前这份，所以更新或校验失败时当前这份保持原样，再运行新包的 popost install --existing，让命令行和已有的 Skill 副本是同一个版本：受支持 Agent 目录里已有的副本和此前 popost install --dir 记录过的目录会被刷新，不新建副本；任何地方都没有副本时只更新命令行，并在输出里说明。工程、登录和设置都保留。这份安装还有其他 popost 进程在运行（打开着的编辑器、Studio 或渲染）时拒绝更新并指出是哪个：先关闭它，或加 --force。--check 只比较当前版本和已发布版本，不做任何改动；--dry-run 显示将要运行的命令。标准安装还会自动更新：某条命令得知有新的补丁或次版本时，会在结束时于后台启动这个更新，下一条命令会说明“popost 已更新到 X”；新的主版本只提示，不自动安装。--auto off 为当前用户关闭自动更新（--auto on 重新打开）；环境变量 POPOST_NO_AUTO_UPDATE=1 对单个环境起同样作用，POPOST_NO_UPDATE_CHECK=1 还会停止每天一次对 npm registry 的询问。只更新用 npm 全局安装的发布版：源码目录、随附的固定版本或预发布版本、工程内或 npx 缓存里的副本、宿主里的 popost 都不动，并在输出里说明原因。
 
 ${OUTPUT}`,
   );
@@ -39,6 +39,7 @@ const spec = (): CommandSpec => ({
   options: [
     { flag: '--check', kind: 'flag', help: msg('compare this version with the published one; change nothing', '只比较当前版本和已发布版本，不做改动') },
     { flag: '--dry-run', kind: 'flag', help: msg('show the commands that would run; change nothing', '只显示将要运行的命令，不做改动') },
+    { flag: '--force', kind: 'flag', help: msg('update although another popost process of this installation is running (an editor, Studio or render)', '即使这份安装还有其他 popost 进程在运行（编辑器、Studio 或渲染）也更新') },
     { flag: '--auto', choices: ['on', 'off'], help: msg('turn the automatic update on or off for this user, and do nothing else', '为当前用户打开或关闭自动更新，不做其他事') },
     { flag: '--background', kind: 'flag', help: msg('internal: the automatic update runs the command this way', '内部使用：自动更新以这种方式运行本命令') },
     { flag: '--to', metavar: 'VERSION', help: msg('internal, with --background: the exact version to install', '内部使用，配合 --background：要安装的确切版本') },
@@ -158,6 +159,20 @@ const background = async (rt: Runtime, paths: UpdatePaths | undefined, version: 
   }
 };
 
+/**
+ * Another popost process of this installation that is running: an editor or Studio service, a render. Replacing the
+ * package under it would leave it with half the old files, so neither update does it; `popost update --force` may.
+ */
+const busy = async (rt: Runtime, paths: UpdatePaths): Promise<RunningState[]> => othersRunning(rt, paths);
+
+const busyMessage = (others: readonly RunningState[]): string => {
+  const first = others[0]!;
+  return msg(
+    `another popost process of this installation is running (popost ${first.command}, process ${first.pid}${others.length > 1 ? `, and ${others.length - 1} more` : ''}): an open editor or Studio, or a render, would lose the files it has not loaded yet. Close it and run popost update again, or pass --force to update anyway`,
+    `这份安装还有其他 popost 进程在运行（popost ${first.command}，进程 ${first.pid}${others.length > 1 ? `，另有 ${others.length - 1} 个` : ''}）：打开着的编辑器、Studio 或渲染会丢失尚未加载的文件。请先关闭它再运行 popost update，或加 --force 强制更新`,
+  );
+};
+
 const refuse = (rt: Runtime, kind: string, reason: string): number =>
   fail(rt, msg(`popost update does not change this installation: ${reason}`, `popost update 不改动这份安装：${reason}`), 1, { current: VERSION, install: kind });
 
@@ -192,13 +207,21 @@ const run = async (rt: Runtime, args: ParsedArgs): Promise<number> => {
     }, true);
     return 0;
   }
+  const force = args.flag('force');
+  const running = force ? [] : await busy(rt, paths);
+  if (running.length) return fail(rt, msg(`popost was not updated: ${busyMessage(running)}`, `popost 没有更新：${busyMessage(running)}`), 1, { current: VERSION, running: running.map(({ pid, command }) => ({ pid, command })) });
   if (!(await takeLock(rt, paths))) {
     const holder = await lockHolder(rt, paths);
     return fail(rt, msg(`another popost update is running${holder ? ` (process ${holder.pid})` : ''}; try again when it has finished`, `另一个 popost 更新正在进行${holder ? `（进程 ${holder.pid}）` : ''}；等它结束后再试`), 1, { current: VERSION });
   }
   try {
     // The registry says this is the newest: npm has nothing to do, the Skill copies are still made to match.
-    const outcome = await performUpdate(rt, target, 'latest', { skipNpm: latest !== undefined && offer(VERSION, latest) === 'none' });
+    // One that started while npm was downloading counts too, as it does for the background update.
+    const holdSwap = async (): Promise<string | null> => {
+      const others = force ? [] : await busy(rt, paths);
+      return others.length ? busyMessage(others) : null;
+    };
+    const outcome = await performUpdate(rt, target, 'latest', { skipNpm: latest !== undefined && offer(VERSION, latest) === 'none', holdSwap });
     if (outcome.status === 'failed')
       return fail(rt, msg(`popost was not updated: ${outcome.reason}`, `popost 没有更新：${outcome.reason}`), 1, { current: VERSION, manual: MANUAL_COMMAND });
     if (outcome.status === 'skill-failed')

@@ -278,6 +278,47 @@ describe('popost update', () => {
     expect((await installed(m)).version).toBe(NEWER_PATCH);
   });
 
+  it('refuses while another popost process of this installation is running, and --force overrides', async () => {
+    const m = machine({ latest: NEWER_PATCH });
+    working(m, NEWER_PATCH);
+    m.alive.add(555);
+    await m.putState('running/555.json', { pid: 555, root: ROOT, command: 'serve', at: new Date(m.clock.now).toISOString() });
+    expect((await m.cli('update')).code).toBe(1);
+    expect(m.rt.json()).toMatchObject({ ok: false, current: VERSION, running: [{ pid: 555, command: 'serve' }] });
+    expect(m.rt.json().error).toContain('another popost process of this installation is running (popost serve, process 555)');
+    expect(m.rt.json().error).toContain('--force');
+    expect(m.programs.calls).toEqual([]); // nothing downloaded
+    expect(await m.state('update.lock')).toBeNull();
+    expect((await installed(m)).version).toBe(VERSION);
+    expect((await m.cli('update', '--force')).code).toBe(0);
+    expect((await installed(m)).version).toBe(NEWER_PATCH);
+  });
+
+  it('is not held back by a process of another installation, or by one that is gone', async () => {
+    const m = machine({ latest: NEWER_PATCH });
+    working(m, NEWER_PATCH);
+    m.alive.add(555);
+    await m.putState('running/555.json', { pid: 555, root: '/opt/other/lib/node_modules/popost', command: 'serve', at: new Date(m.clock.now).toISOString() });
+    await m.putState('running/556.json', { pid: 556, root: ROOT, command: 'present', at: new Date(m.clock.now).toISOString() });
+    expect((await m.cli('update')).code).toBe(0);
+  });
+
+  it('leaves the installation alone when an editor started while npm was downloading', async () => {
+    const late = machine({ latest: NEWER_PATCH });
+    working(late, NEWER_PATCH);
+    const inner = late.programs.run;
+    late.programs.run = async (argv) => {
+      if (stepOf(argv) === 'npm-install') {
+        late.alive.add(555);
+        await late.putState('running/555.json', { pid: 555, root: ROOT, command: 'present', at: new Date(late.clock.now).toISOString() });
+      }
+      return inner(argv);
+    };
+    expect((await late.cli('update')).code).toBe(1);
+    expect(late.rt.json().error).toContain('popost present, process 555');
+    expect(await installed(late)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] });
+  });
+
   it('does not run beside another update', async () => {
     const m = machine({ latest: NEWER_PATCH });
     m.alive.add(777);
