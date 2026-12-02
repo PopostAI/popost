@@ -36,6 +36,7 @@ import {
 } from '../device-login';
 import type { PendingLogin } from '../device-pending';
 import { CLOUD_SYNC_OFF, cloudSyncOffText, manageUrlOf, readAccount } from './account';
+import { openInSystemBrowser } from './entitlement';
 import { CloudError } from './errors';
 import { pushProject } from './push';
 import type { CloudRecord } from './state';
@@ -57,6 +58,8 @@ export interface CloudStatus {
   readonly manageUrl?: string;
   /** Waiting: the account connection the user has to approve on popost.ai. Never a credential. */
   readonly connect?: CloudConnect;
+  /** This process can open the approval page in the system browser (`start` with `open`). */
+  readonly canOpenExternal?: boolean;
   readonly error?: { readonly code: string; readonly message: string };
 }
 
@@ -69,7 +72,7 @@ export interface CloudConnect {
 }
 
 /** What `start` answers: the connection to approve, or that an approval given earlier was found and the account is connected. */
-export type CloudStart = ({ readonly connected: false } & CloudConnect) | { readonly connected: true };
+export type CloudStart = ({ readonly connected: false; /** Asked to open the approval page: whether the system browser was launched. */ readonly opened?: boolean } & CloudConnect) | { readonly connected: true };
 
 export interface CloudProjectAdapter {
   info(): Promise<{ projectId: string; title: string; pages: number }>;
@@ -267,6 +270,7 @@ export class CloudService {
       dirty,
       ...(synced ? { deckId: record.deckId, webUrl: record.webUrl, ...(record.syncedAt ? { syncedAt: record.syncedAt } : {}) } : {}),
       ...(linked ? { manageUrl: manageUrlOf(new PopostClient(this.runtime)) } : {}),
+      ...(this.rt.openExternal ? { canOpenExternal: true } : {}),
       ...(state === 'waiting' && this.connecting ? { connect: this.connectOf(this.connecting) } : {}),
       ...(state === 'failed' || state === 'conflict' ? { error: this.error } : {}),
     };
@@ -298,9 +302,11 @@ export class CloudService {
    * editor left in the same `.pending` file, and poll for the user's approval in the background. Returns the approval page
    * and the code; when an earlier request turns out to be approved already, the account is connected at once. Refused
    * (`CONNECT_UNAVAILABLE`) where no connection can be kept: a host without persistent user storage, or an explicit
-   * `POPOST_API_KEY`, which selects the account.
+   * `POPOST_API_KEY`, which selects the account. With `open`, this process opens the approval page in the system browser
+   * (as `popost auth login` does), so an editor shown in an agent's side panel does not open it there; `opened` says whether
+   * a browser was launched.
    */
-  async start(lang: CloudLang): Promise<CloudStart> {
+  async start(lang: CloudLang, open = false): Promise<CloudStart> {
     this.sync();
     const rt = this.runtime;
     let target: DeviceTarget;
@@ -330,7 +336,8 @@ export class CloudService {
     this.phase = 'waiting';
     this.error = undefined;
     void this.awaitApproval(connecting, lang);
-    return { connected: false, ...this.connectOf(connecting) };
+    const connect = this.connectOf(connecting);
+    return { connected: false, ...connect, ...(open ? { opened: await openInSystemBrowser(this.rt, connect.authorizeUrl) } : {}) };
   }
 
   /** Poll at the site's interval until the request is approved, declined or expired, or another request replaced it. */

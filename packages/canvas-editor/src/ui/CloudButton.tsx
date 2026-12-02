@@ -147,8 +147,11 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
   }, [active, refresh]);
 
   const start = useCallback(async () => {
-    // Opened inside the click so a popup blocker allows it; pointed at the approval page once the address is known.
-    const win = window.open('about:blank', '_blank');
+    // The local service opens the approval page in the system browser when it can: the editor may be shown in an agent's
+    // side panel, where a new window would open inside the panel and the user would not be signed in. Otherwise a window is
+    // opened inside the click, so a popup blocker allows it, and pointed at the approval page once the address is known.
+    const viaService = status?.canOpenExternal === true;
+    const win = viaService ? null : window.open('about:blank', '_blank');
     setFailure(undefined);
     setCopied(false);
     setBusy('start');
@@ -158,14 +161,14 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
         setFailure({ code: 'LOCAL_SAVE_FAILED', message: '' });
         return;
       }
-      const started = await cloud.start(lang);
+      const started = await (viaService ? cloud.start(lang, { open: true }) : cloud.start(lang));
       if (started.connected) {
         win?.close(); // an approval given earlier was found: nothing to open
         await refresh();
         return;
       }
       setLink(started.authorizeUrl);
-      setShowLink(!win);
+      setShowLink(viaService ? started.opened !== true : !win);
       if (win) {
         win.opener = null;
         win.location.href = started.authorizeUrl;
@@ -177,7 +180,7 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
     } finally {
       setBusy(null);
     }
-  }, [cloud, lang, refresh, saveLocal]);
+  }, [cloud, lang, refresh, saveLocal, status?.canOpenExternal]);
 
   const push = useCallback(async (force: boolean) => {
     setFailure(undefined);

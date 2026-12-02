@@ -226,6 +226,28 @@ describe('CloudButton behaviour', () => {
     expect(cloud.statusCalls).toBe(calls);
   });
 
+  it('a service that can open the system browser is asked to: no window of the editor is opened (it may be an agent\'s side panel)', async () => {
+    const able: CloudStatus = { ...base, canOpenExternal: true };
+    const cloud = fake('anonymous', [able, { ...able, state: 'waiting', connect: CONNECT }]);
+    cloud.start.mockResolvedValueOnce({ connected: false, ...CONNECT, opened: true });
+    await mount(cloud);
+    await click('Save to Cloud');
+    expect(cloud.start).toHaveBeenCalledWith('en', { open: true });
+    expect(window.open).not.toHaveBeenCalled();
+    expect(host.querySelector('code')?.textContent).toBe('BBBB-2222');
+    expect(host.querySelector('input')).toBeNull();
+  });
+
+  it('when the service could not launch a browser after all, the approval link is shown for copying', async () => {
+    const able: CloudStatus = { ...base, canOpenExternal: true };
+    const cloud = fake('anonymous', [able, { ...able, state: 'waiting', connect: CONNECT }]);
+    cloud.start.mockResolvedValueOnce({ connected: false, ...CONNECT, opened: false });
+    await mount(cloud);
+    await click('Save to Cloud');
+    expect(window.open).not.toHaveBeenCalled();
+    expect(host.querySelector('input')?.getAttribute('value')).toBe(LINK);
+  });
+
   it('saves local changes before connecting and starts nothing if saving fails', async () => {
     const cloud = fake('anonymous', [base, { ...base, state: 'waiting', connect: CONNECT }]);
     const save = vi.fn(async () => true).mockResolvedValueOnce(false);

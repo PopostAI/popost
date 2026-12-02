@@ -7,6 +7,7 @@
  * account (`--cloud off` turns it off entirely).
  */
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { ExportEntitlement } from '../cloud/entitlement';
 import { CloudService, type CloudOptions } from '../cloud/service';
 import { Project } from '../core/project';
 import { errorText, printJson } from '../core/util';
@@ -32,7 +33,8 @@ const encoder = new TextEncoder();
 
 /** The state of one service: the served project, its previews and its cloud-save state. */
 export const createServiceState = (rt: Runtime, root: string, cloud: CloudOptions = {}): ServiceState => {
-  const state: ServiceState = { root, previews: new Map(), cloud: new CloudService(rt, () => state.root, cloud) };
+  const service = new CloudService(rt, () => state.root, cloud);
+  const state: ServiceState = { root, previews: new Map(), cloud: service, entitlement: new ExportEntitlement(rt, service.mode) };
   return state;
 };
 

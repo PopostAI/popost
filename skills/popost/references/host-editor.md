@@ -47,11 +47,24 @@ WorkBuddy 会在一次普通命令调用结束后切断它启动的进程对工�
 - 已连接账号（API Key 或 `popost auth login` 的设备连接）且账号的「云端同步」开关打开时，完成的作品会自动同步到「我的资产 → 我的项目」，不管有没有打开过编辑器：`export --final` 在导出完成后同步一次，输出里的 `cloud` 是 `{state:"saved", webUrl}`、`{state:"failed", error}` 或 `{state:"paused", manageUrl}`；同步失败不影响导出和退出码（`export --final --cloud off` 不同步）。在你打开的编辑器里继续修改，保存后 3 秒也会自动同步。
 - 「云端同步」开关在 popost.ai 的「连接与 API Key」页面，按账号生效，默认打开。关闭后 Skill 什么都不同步：`present` 打开本地画布，`cloud.mode` 是 `paused`，右上角显示「云端同步已关闭」，点击打开 `cloud.manageUrl`（悬停提示「如需开启请到平台「连接与 API Key」处设置打开」）；`popost cloud push` 返回 `CLOUD_SYNC_OFF`。这是用户的选择：告诉用户一次在哪里打开，不要换别的方式上传。
 - 已连接且开关打开的用户会在「我的资产 → 我的项目」看到同步后的作品。复刻作品带有本地排版参考时，`open.url` 保留本地画布以展示复刻对比，`cloud.webUrl` 仍可查看已同步资产；其他作品直接打开 `open.url`。如果侧栏出现登录页，用户用 Key 所属的账号登录后会回到这个作品。网页编辑保存在该账号的项目中。
-- 没有连接账号时，打开本地画布。`cloud.mode` 是 `anonymous`。右上角「保存到云端」的悬停提示为「在popost网页端管理你的所有资产」。点击后先保存当前编辑，再发起完整的账号连接（和 `popost auth login` 同一套设备授权，同一个待确认请求）：打开 popost.ai 的授权页（`/workspace/device?code=…`，已带上设备码），按钮旁显示设备码和「复制链接」，弹窗被拦截时还会显示可复制的授权链接。用户登录并点允许后，连接保存到本机（`popost auth login` 用的同一个位置），账号的云端同步开关被打开，作品开始同步，按钮变为「已打开云端同步」（悬停提示「如需取消请到平台「连接与 API Key」处设置关闭」），旁边的「打开」进入云端项目。用户拒绝或设备码过期时按钮会说明，点「重试」重新发起。没有可持久保存的用户目录的宿主，或设置了 `POPOST_API_KEY` 环境变量时，按钮会说明这里不能连接账号。
+- 没有连接账号时，打开本地画布。`cloud.mode` 是 `anonymous`。右上角「保存到云端」的悬停提示为「在popost网页端管理你的所有资产」。点击后先保存当前编辑，再发起完整的账号连接（和 `popost auth login` 同一套设备授权，同一个待确认请求）：由本机的 `popost` 服务在系统浏览器里打开 popost.ai 的授权页（`/workspace/device?code=…`，已带上设备码；和 `popost auth login` 一样，不在 Agent 侧栏里打开），按钮旁显示设备码和「复制链接」；服务打不开浏览器时显示可复制的授权链接，没有这项能力的宿主仍由编辑器自己开一个新窗口。用户登录并点允许后，连接保存到本机（`popost auth login` 用的同一个位置），账号的云端同步开关被打开，作品开始同步，按钮变为「已打开云端同步」（悬停提示「如需取消请到平台「连接与 API Key」处设置关闭」），旁边的「打开」进入云端项目。用户拒绝或设备码过期时按钮会说明，点「重试」重新发起。没有可持久保存的用户目录的宿主，或设置了 `POPOST_API_KEY` 环境变量时，按钮会说明这里不能连接账号。
 - Key 校验或同步失败时，打开本地画布。`cloud.error` 提供失败原因。默认通过本地画布的「保存到云端」重新连接账号并同步。网页上有更新且本地也有新改动时，先确认要保留哪一版。只有用户明确选择覆盖网页修改时，才运行 `popost cloud push --dir P --force`。
 - 默认保留右上角「保存到云端 / 同步」入口，使用 `--cloud auto`。本地 Agent、内嵌侧栏、未连接账号或云同步失败都不是关闭该入口的理由；失败时使用默认本地回退和账号连接。只有用户明确要求关闭云保存时才使用 `--cloud off`，它会隐藏云同步入口，只打开本地画布。`serve` 是显式启动本地服务的命令，默认按已连接的账号同步，没有账号时由按钮连接；`--cloud login` 让服务先不使用已有的 Key，直到用户从按钮连接了账号。
 
 同一个 `projectId` 在同一个账号下复用云端项目。网页修改后再次打开时，已在同一账号同步过、且本地导出内容未变的作品会直接打开网页版本。网页保存会更新云端项目；本地工程和离线导出仍基于本地文件。不要在聊天里向用户索要 Key、自己拼接授权地址或转发任何凭证；设备码可以告诉用户，它只用于核对。`.popost-editor/cloud.json` 仅记录同步结果、账号标识的哈希、内容指纹及上传索引，不进入工程 ZIP。网页版 Agent 沙箱使用宿主自带的画布。从按钮连接账号需要本机能保存连接（桌面环境）；远程宿主用配置 Key 的方式打开和同步项目。
+
+## 付费导出项（图文画布和视频 Studio）
+
+本地画布导出面板里的付费项是 1× 以上的分辨率和 SVG / PSD / PDF；视频 Studio 导出里是 1080p 以上的分辨率（现在是 4K）。它们带一个锁的标记，由编辑器自己处理，不需要 Agent 介入：
+
+- 账号已连接且是付费套餐：没有锁，直接选。
+- 账号已连接、免费套餐：点付费项后在原位出现「该功能为付费权益」和「查看套餐」。点击后由本机的 `popost` 服务在**系统浏览器**里打开套餐页（`<站点>/<语言>/pricing`），不在 Agent 侧栏里打开，因为侧栏里用户没有登录。服务打不开浏览器时（远程主机、无桌面），原位显示可复制的链接。用户付款后回到编辑器，不用刷新：窗口重新获得焦点时，以及提示打开期间每隔几秒，编辑器会重新确认套餐，然后解锁并自动选中用户刚才点的那一项。
+- 账号未连接：提示先连接账号，「连接账号」发起和右上角「保存到云端」同一套设备授权（同一个待确认请求，授权页同样由本机服务在系统浏览器里打开，原位显示设备码和可复制的链接）。用户允许后自动继续：付费套餐直接选中，免费套餐转为上面的套餐提示。
+- 整个过程中导出面板保持打开，已选的页面、格式、分辨率、文件名都不变。
+
+Agent 该怎么说、怎么做：告诉用户「点一下带锁的选项，按提示连接账号或查看套餐，页面会在你的浏览器里打开」。**不要**用侧栏、内置浏览器或浏览器自动化工具打开套餐页或授权页，不要自己拼这些地址，也不要替用户判断套餐；用户问「我付费了为什么还锁着」时，让他点一下带锁的选项或切回编辑器窗口，编辑器会重新确认。`--cloud off` 时编辑器里不能连接账号，提示会改为让用户运行 `popost auth login`。
+
+服务接口（本机回环，写操作校验来源）：`GET /api/export-options?lang=zh|en[&fresh=1]` 返回 `{ state: "unknown"|"free"|"paid", connected, premium, verified, tier?, pricingUrl, canOpenExternal, canConnect }`（`premium`、`verified` 是旧字段，保留）；`POST /api/open-pricing {lang}` 让服务打开套餐页并返回 `{ opened, url }`，地址只由服务按已配置的站点和语言生成，请求里的任何地址都不会被打开；`POST /api/cloud/start`（Studio 是 `/api/studio/cloud/start`）带 `open: true` 时由服务打开授权页并返回 `opened`。套餐读自 `GET /me`（`plan.premiumExport`；旧服务端没有这个字段时，档位不是 `free` 即视为包含），每个凭证缓存几分钟，`fresh=1` 重新读取（最多每 2 秒一次）。
 
 ## 编辑器兼容与恢复
 
@@ -61,6 +74,6 @@ WorkBuddy 会在一次普通命令调用结束后切断它启动的进程对工�
 
 ### Local canvas tools
 
-The installed Skill uses the same editing canvas and export panel as the web workbench. Export selected pages as PNG, JPG, SVG, PSD, HTML, or PDF, with a file name and resolution of your choice. Standard PNG, JPG and HTML export runs locally. Premium formats and higher resolutions show the same entitlement icon and upgrade prompt as the web workbench; signed-in paid accounts are checked through the public account endpoint. The CLI `export --final` still uses the reviewed PNGs.
+The installed Skill uses the same editing canvas and export panel as the web workbench. Export selected pages as PNG, JPG, SVG, PSD, HTML, or PDF, with a file name and resolution of your choice. Standard PNG, JPG and HTML export runs locally. Premium formats and higher resolutions carry a lock until the connected account is on a paid plan; clicking one connects the account or opens the plans in the system browser, as described in 「付费导出项」 above. The CLI `export --final` still uses the reviewed PNGs.
 
 For side-by-side comparison, register the original post images as layout references in page order (`reference --role layout` or `setup.references`). If you assign a reference to a page ID, it follows that page when reordered. Images that are only product, style or concept inputs are not used as comparison pages. The local asset tab reads images from the current project.

@@ -42,8 +42,7 @@ storage URLs and are reused by content hash. The web asset retains the complete 
 a ZIP; extract it and reopen its folder with the local Studio. This is source-project preservation; it does not regenerate
 a flattened MP4 for every local text edit.
 
-Export is a compact settings dialog for MP4 or an editable desktop draft. Selecting 4K shows the paid-resolution guidance
-and pricing link when the account has no entitlement; the server verifies the entitlement before rendering. Completed
+Export is a compact settings dialog for MP4 or an editable desktop draft. Selecting 4K while it is locked keeps the current resolution and shows a prompt in place (connect the account, or see the plans; both pages are opened by the local service in the system browser, never in the Agent's side panel; see `host-editor.md`, 「付费导出项」), and 4K selects itself once the account is paid. The local service verifies the entitlement again before rendering. Completed
 exports remain in the project folder.
 
 ## Narrow windows (an agent's side panel)

@@ -61,6 +61,8 @@ export interface CloudEditorOptions extends SceneOptions {
   readonly loginOnly?: boolean;
   readonly now?: () => Date;
   readonly debounceMs?: number;
+  /** The system browser of the desktop: what the service asks it to open (absent: a host that cannot open one). */
+  readonly openExternal?: (url: string) => Promise<boolean>;
 }
 
 export interface CloudEditor extends CloudScene {
@@ -71,7 +73,7 @@ export interface CloudEditor extends CloudScene {
 export const cloudEditor = async (options: CloudEditorOptions = {}): Promise<CloudEditor> => {
   const scene = await cloudScene(options);
   await scene.rt.fs.writeFile(`${SKILL_ROOT}/assets/canvas/index.html`, EDITOR_INDEX);
-  const rt: TestRuntime = options.now ? { ...scene.rt, now: options.now } : scene.rt;
+  const rt: TestRuntime = options.now || options.openExternal ? { ...scene.rt, ...(options.now ? { now: options.now } : {}), ...(options.openExternal ? { openExternal: options.openExternal } : {}) } : scene.rt;
   const state = createServiceState(rt, scene.project.root, { session: scene.session, enabled: options.enabled, loginOnly: options.loginOnly, debounceMs: options.debounceMs });
   return Object.assign(scene, { rt, state }) as unknown as CloudEditor;
 };
@@ -164,6 +166,8 @@ export const deviceEditor = async (options: CloudEditorOptions & { readonly expl
     fs,
     homeDir,
     deviceName: 'test-machine',
+    ...(options.openExternal ? { openExternal: options.openExternal } : {}),
+    ...(options.now ? { now: options.now } : {}),
     ...(options.explicitApiKey ? { explicitApiKey: true } : {}),
     sleep: () => new Promise<void>((resolve) => void sleeps.push(resolve)),
     refreshAccount: () => ({ env: base.env, credentialScope: granted ? 'device' : 'none', ...(granted ? { deviceAccess: async () => DEVICE_TOKEN } : {}) }),

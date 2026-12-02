@@ -1,4 +1,3 @@
-import { PopostClient } from '../providers/api';
 /** The read-only routes of the local editor service (`GET`), the editor's static files and the project's own files. */
 import { exportAll, renderPagePng } from '../render/png';
 import { listRoles } from '../fonts/palette';
@@ -6,7 +5,7 @@ import { mimeType } from '../render/mime';
 import { readProjectFile } from '../render/offline';
 import { canvasInitial, canvasNotes, canvasPayload, editorHtml, payloadRevision } from './canvas-state';
 import { editorInfo } from './handoff';
-import { cloudStatus } from './routes-cloud';
+import { cloudStatus, exportOptions } from './routes-cloud';
 import { errorMessage, fileResponse, jsonResponse, noStoreResponse, type ApiResponse, type Ctx } from './http-types';
 import { localProjectAssets, localReferenceImage, localReferenceImages } from './project-tools';
 import { hostAllowed } from './request-security';
@@ -65,13 +64,7 @@ const staticFile = async (ctx: Ctx, root: string, urlPath: string, missing: stri
 };
 
 const EXACT: Record<string, (ctx: Ctx) => Promise<ApiResponse> | ApiResponse> = {
-  '/api/export-options': async (ctx) => {
-    try {
-      const account = await new PopostClient(ctx.rt).request('GET', '/me', { timeoutSec: 10 }) as { tier?: string; plan?: { tier?: string }; user?: { tier?: string } };
-      const tier = account.tier ?? account.plan?.tier ?? account.user?.tier;
-      return jsonResponse(ctx.req, 200, { premium: typeof tier === 'string' && ['basic', 'standard', 'pro', 'max'].includes(tier) });
-    } catch { return jsonResponse(ctx.req, 200, { premium: false }); }
-  },
+  '/api/export-options': exportOptions,
   '/api/editor-info': async (ctx) => jsonResponse(ctx.req, 200, { ok: true, ...editorInfo(await ctx.load()) }),
   '/api/project': projectJson,
   '/api/comparison': localReferenceImages,

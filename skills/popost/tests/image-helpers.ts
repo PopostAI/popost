@@ -110,8 +110,8 @@ export class PopostStub {
     ['gen-1.png', tinyPng([10, 120, 200])],
     ['gen-2.png', tinyPng([90, 30, 30])],
   ]);
-  /** `GET /me`: unset, the stub has no such route (as before the account tests); `cloudSync` is the account's switch. */
-  me: { user: { id: string; name?: string }; cloudSync?: { enabled: boolean } } | undefined;
+  /** `GET /me`: unset, the stub has no such route (as before the account tests); `cloudSync` is the account's switch, `plan` what it may export. */
+  me: { user: { id: string; name?: string }; cloudSync?: { enabled: boolean }; plan?: { tier: string; premiumExport?: boolean } } | undefined;
   balance = 500;
   models: StubModel[] = [
     { id: 'stub-model-a', name: 'Stub model A', kind: 'image', vendor: 'SomeUpstreamVendor', creditsPerImage: 12, aspectRatios: ['1:1', '3:4', '9:16'], maxReferenceImages: 3, maxImagesPerRequest: 4, isDefault: true },

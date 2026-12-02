@@ -188,6 +188,8 @@ export interface CloudStatus {
   manageUrl?: string;
   /** Waiting: the account connection the user approves on popost.ai. */
   connect?: CloudConnect;
+  /** The local service can open the approval page in the system browser (`start` with `open`). */
+  canOpenExternal?: boolean;
   error?: { code: string; message: string };
 }
 
@@ -200,14 +202,17 @@ export interface CloudConnect {
 }
 
 /** `connected: true`: an approval given earlier was found, nothing is left to open. */
-export type CloudStart = ({ connected: false } & CloudConnect) | { connected: true };
+export type CloudStart = ({ connected: false; /** Asked with `open`: the service opened the approval page in the system browser. */ opened?: boolean } & CloudConnect) | { connected: true };
 
 export interface CloudAdapter {
   /** The mode when the page was served; `status().mode` is the current one (it changes when the account is connected). */
   readonly mode: CloudMode;
   status(): Promise<CloudStatus>;
-  /** Anonymous mode: begin connecting the account; resolves with the approval page to open and the code to compare. */
-  start(lang: 'zh' | 'en'): Promise<CloudStart>;
+  /**
+   * Anonymous mode: begin connecting the account; resolves with the approval page to open and the code to compare. With
+   * `open`, the local service opens that page in the system browser itself (the editor may be inside an agent's side panel).
+   */
+  start(lang: 'zh' | 'en', opts?: { open?: boolean }): Promise<CloudStart>;
   /** Sync now and resolve with the status after it; `force` overwrites web edits. A status with `ok: false` and `error.code` `LOGIN_REQUIRED` means `start` first. */
   push(opts?: { force?: boolean; lang?: 'zh' | 'en' }): Promise<CloudStatus>;
 }

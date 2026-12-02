@@ -1,10 +1,12 @@
 /**
  * The cloud-sync routes of the local editor service: `GET /api/cloud/status`, `POST /api/cloud/start` (connect the account:
  * the device authorization of `popost auth login`, polled by the service itself) and `POST /api/cloud/push`. The POST routes
- * are origin-checked like every write (`routes-post.ts`). Pushes never hold the project lock: a save is never made to wait
+ * are origin-checked like every write (`routes-post.ts`). `start` with `open: true` also opens the approval page in the system
+ * browser; `GET /api/export-options` and `POST /api/open-pricing` are the paid export options (`cloud/entitlement.ts`). Pushes never hold the project lock: a save is never made to wait
  * for an upload. No route returns a credential.
  */
 import type { CloudLang } from '../cloud/service';
+import { entitlementLang } from '../cloud/entitlement';
 import { CloudError } from '../cloud/errors';
 import { msg } from '../i18n';
 import { errorMessage, isBadRequest, jsonResponse, parseJsonObject, type ApiResponse, type Ctx } from './http-types';
@@ -42,7 +44,7 @@ export const cloudStart = async (ctx: Ctx): Promise<ApiResponse> => {
     );
   try {
     const body = optionalBody(ctx);
-    const started = await cloud.start(langOf(body.lang) ?? 'en');
+    const started = await cloud.start(langOf(body.lang) ?? 'en', body.open === true);
     return jsonResponse(ctx.req, 200, { ok: true, ...started });
   } catch (error) {
     return refuse(ctx, isBadRequest(error) || error instanceof CloudError ? 400 : 500, errorMessage(error), error instanceof CloudError ? error.code : undefined);
@@ -56,6 +58,19 @@ export const cloudPush = async (ctx: Ctx): Promise<ApiResponse> => {
     const body = optionalBody(ctx);
     const status = await cloud.push({ force: body.force === true, lang: langOf(body.lang) });
     return jsonResponse(ctx.req, status.ok ? 200 : 409, status);
+  } catch (error) {
+    return refuse(ctx, isBadRequest(error) ? 400 : 500, errorMessage(error));
+  }
+};
+
+/** `GET /api/export-options?lang=&fresh=1`: what the account may export, and where the pricing page is. */
+export const exportOptions = async (ctx: Ctx): Promise<ApiResponse> =>
+  jsonResponse(ctx.req, 200, await ctx.state.entitlement.status(entitlementLang(ctx.req.query.get('lang')), ctx.req.query.get('fresh') === '1'));
+
+/** `POST /api/open-pricing`: this process opens the pricing page of the configured site; the request chooses the language only. */
+export const openPricing = async (ctx: Ctx): Promise<ApiResponse> => {
+  try {
+    return jsonResponse(ctx.req, 200, { ok: true, ...(await ctx.state.entitlement.openPricing(entitlementLang(optionalBody(ctx).lang))) });
   } catch (error) {
     return refuse(ctx, isBadRequest(error) ? 400 : 500, errorMessage(error));
   }
