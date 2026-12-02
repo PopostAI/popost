@@ -47,6 +47,8 @@ import { clipMusicExceptions } from '../music/provenance';
 import { modeProblems, readModeReceipt, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
 import { VOICE_NAMED } from '../voice/sample';
 import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './clip-sound';
+import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
+import { readProductSheet } from '../product/sheet';
 
 export type GenerateKind = 'video' | 'image';
 
@@ -178,6 +180,12 @@ export const commandGenerator = (rt: Runtime): Generator | undefined => {
 export interface MaterialRequest extends GenerateRequest {
   /** Visible role ids from cast.json; [] explicitly declares a shot without people. */
   cast?: string[];
+  /**
+   * The products of the project's product sheet this file shows (production/product.json; product/requests.ts); []
+   * declares that it shows none. Every picture the user gave of them goes with the request as a reference picture,
+   * and the sheet's product block into its prompt. A project with a sheet refuses a request without this.
+   */
+  products?: string[];
   speech?: VisibleSpeech;
   /**
    * The role of the clip's own sound in the video (sound/modes.ts; video-sound.md): "speech", "exhibit", "ambience"
@@ -422,9 +430,10 @@ export const anchorSentence = (n: number, source: AnchorSource, person?: AnchorP
 };
 
 /** A request with the anchor picture as its last reference, and the sentence that points at it. */
-const anchored = (r: MaterialRequest, picture: string, source: AnchorSource, person?: AnchorPicture['person']): MaterialRequest => {
+const anchored = (r: MaterialRequest, picture: string, source: AnchorSource, person?: AnchorPicture['person'], product = false): MaterialRequest => {
   const images = [...(r.images ?? []), picture];
-  return { ...r, images, prompt: r.prompt.trim() + ' ' + anchorSentence(images.length, source, person) };
+  // The anchor may be a generated frame: the product is held to the user's own pictures, never to it.
+  return { ...r, images, prompt: r.prompt.trim() + ' ' + anchorSentence(images.length, source, person) + (product ? ' The product follows its own pictures named above, not @image' + images.length + '.' : '') };
 };
 
 const readNotes = (rt: Runtime, dir: string): Promise<Record<string, string>> =>
@@ -495,7 +504,7 @@ const afterFailure = (message: string): string =>
  * to (approved.ts). o.plan (materials --confirm): the clips of
  * this list become the agreed clips when the project has none yet.
  */
-export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; times?: BeatTimes; music?: boolean; modes?: ModeContext; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
+export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; /** The product rules' view of the run: the model's reference limits, and whether files are paid for now (product/requests.ts). */ product?: { limits?: ReferenceLimits; unread?: string; paying?: boolean }; times?: BeatTimes; music?: boolean; modes?: ModeContext; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
   const replication = await materialReplicationProblems(rt, o.dir, o.requests);
   if (replication.problems.some(p => p.level === 'error')) return { materials: [], credits: 0, chargedCredits: 0, problems: replication.problems };
   if (replication.forbidNewSpeech) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + ' Do not add dialogue, voice-over, spoken narration or lip-synced speech. Preserve the requested music, effects and ambience; absence of narration does not mean silence.' })) };
@@ -554,6 +563,14 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
     } catch(e) { problems.push(error(r.file+'.speech.voice',String(e),'Use the registered voice for every lip-synced shot and the voice-over.')); }
   }
   if (problems.length) return { materials: [], credits: 0, chargedCredits: 0, problems };
+  // The product: every request that shows it carries the user's pictures and the sheet's block, or nothing is made.
+  const sheet = await readProductSheet(rt, o.dir);
+  const productProblems = await productRequestProblems(rt, o.requests, o.dir, { loaded: sheet, castPictures: await castPictureCount(rt, o.dir), ...o.product });
+  if (productProblems.some((p) => p.level === 'error')) return { materials: [], credits: 0, chargedCredits: 0, problems: productProblems };
+  const pictureHash = o.picture ? await rt.fs.readFile(rt.path.resolve(o.dir, o.picture.file)).then(sha256, () => undefined) : undefined;
+  /** The caller's anchor picture is one of the product's own pictures: a request that shows the product has it already. */
+  const anchorIsProduct = (r: MaterialRequest): boolean => pictureHash !== undefined && (sheet.sheet?.products ?? []).some((p) => r.products?.includes(p.id) && p.pictures.some((x) => x.sha256.toLowerCase() === pictureHash));
+  const limit = o.product?.limits?.maxReferenceImages;
   if (o.plan) await startPlan(rt, o.dir, o.requests.filter((r) => kindOf(r.file) === 'video').map((r) => ({ file: r.file, request: requestHash(rt, r) })));
   const notes = await readNotes(rt, o.dir);
   const exists = async (p: string): Promise<boolean> => (await rt.fs.stat(p)) !== null;
@@ -570,7 +587,10 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
   for (const [i, original] of order.entries()) {
     const cast = locked.get(original.file);
     const voice = voices.get(original.file);
-    const withCast = cast ? { ...original, ...(!usesFrames(original) ? { images: [...(original.images ?? []), ...cast.images] } : {}), prompt: original.prompt + ' ' + cast.instruction } : original;
+    // The product's pictures and block come right after the request's own words and pictures; the cast's stay the final ones.
+    const shown = withProducts(original, sheet.sheet);
+    const base = shown?.request ?? original;
+    const withCast = cast ? { ...base, ...(!usesFrames(base) ? { images: [...(base.images ?? []), ...cast.images] } : {}), prompt: base.prompt + ' ' + cast.instruction } : base;
     // Every speaker's sample as a reference sound, named in the prompt: one voice per character, on camera and off.
     const refs = original.speech?.mode === 'native' ? (spoken.get(original.file) ?? []) : [];
     const { ids, samples } = await speakerSamples(rt, o.dir, original.file, refs, said);
@@ -609,6 +629,10 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
       const previous = await rt.fs.readText(target + '.generation.json').catch(() => '');
       if (!signatures.includes(previous)) { materials.push({ ...entry, error: 'Existing clip has different or missing cast/speech provenance. Keep it and choose a new output filename for this request.' }); continue; }
     }
+    if (shown && await exists(target)) {
+      const previous = await rt.fs.readText(receiptFile(target)).catch(() => '');
+      if (previous !== JSON.stringify(shown.receipt, null, 2)) { materials.push({ ...entry, error: 'Existing file was not made with the product sheet as it stands (' + receiptFile(asked.file) + ' is missing or differs): it was made without the product\'s pictures, or the sheet changed since. Keep it and choose a new output filename for this request.' }); continue; }
+    }
     if (!(await exists(target))) {
       const failed = needs.find((f) => absent.get(f) === 'failed');
       if (failed) {
@@ -628,7 +652,11 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
       await rt.fs.mkdir(rt.path.dirname(target));
       const partial = target + '.partial' + rt.path.extname(target);
       try {
-        const r = takes && picture && !priceOnly ? anchored(asked, picture, source, o.picture?.person) : asked;
+        // The anchor is the last in the order of reference pictures (product, cast, the request's own, anchor): it is left out when the model has no room for it.
+        const full = limit !== undefined && (asked.images?.length ?? 0) >= limit;
+        const gets = takes && picture !== undefined && !priceOnly && !(asked.images ?? []).includes(picture) && !anchorIsProduct(asked) && !full;
+        if (takes && picture !== undefined && !priceOnly && full) said.push(asked.file + ': made without the anchor picture: the video model takes ' + limit + ' reference pictures and the request\'s own (the product\'s first) fill them.');
+        const r = gets && picture && source ? anchored(asked, picture, source, o.picture?.person, shown !== undefined) : asked;
         const at = (p: string): string => rt.path.resolve(o.dir, p);
         const references = Object.fromEntries(LISTS.flatMap((k) => (r[k]?.length ? [[k, (r[k] ?? []).map(at)]] : [])));
         const start = priceOnly ? undefined : asked.continues ? await lastFrameOf(rt, o.dir, asked.continues) : asked.firstFrame ? at(asked.firstFrame) : undefined;
@@ -650,6 +678,7 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
         if (mode) await writeModeReceipt(rt, target, { sound: mode, ...(basis ? { clipMusic: basis } : {}), ...(stripped ? { stripped: true as const } : {}) });
         if (asked.speech) for (const ext of ['.speech.wav','.speech.json']) await rt.fs.rename(partial + ext, target + ext);
         if (cast || asked.speech) await rt.fs.writeFile(target + '.generation.json', signature);
+        if (shown) await rt.fs.writeFile(receiptFile(target), JSON.stringify(shown.receipt, null, 2));
         // A generator that does not know "priceOnly" and had the budget made the clip: it is there, without what it waited for.
         entry = { ...entry, made: true, ...(priceOnly ? { unanchored: true as const, waitsFor: priced } : {}) };
       } catch (e) {
@@ -702,5 +731,5 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
   const asked = materials.filter((m) => m.confirm);
   const toConfirm = asked.length ? { toConfirm: { credits: asked.reduce((n, m) => n + (m.confirm?.credits ?? 0), 0), materials: asked.length } } : {};
   const clipMusic = sound.uses(o.requests);
-  return { materials, credits: materials.reduce((n, m) => n + (m.credits ?? 0), 0), chargedCredits: materials.reduce((n, m) => n + (m.chargedCredits ?? 0), 0), problems: [...failed, ...held, ...loose], ...(source && picture ? { anchor: { picture, from: source } } : {}), ...toConfirm, ...(said.length ? { notes: said } : {}), ...(clipMusic.length ? { clipMusic } : {}) };
+  return { materials, credits: materials.reduce((n, m) => n + (m.credits ?? 0), 0), chargedCredits: materials.reduce((n, m) => n + (m.chargedCredits ?? 0), 0), problems: [...failed, ...held, ...loose, ...productProblems], ...(source && picture ? { anchor: { picture, from: source } } : {}), ...toConfirm, ...(said.length ? { notes: said } : {}), ...(clipMusic.length ? { clipMusic } : {}) };
 };
