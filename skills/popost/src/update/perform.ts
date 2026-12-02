@@ -177,9 +177,15 @@ const refreshSkill = async (rt: Runtime, argv: readonly string[], cwd: string): 
 
 /**
  * Runs the steps. `skipNpm`: the registry said the running version is the newest, so only the Skill copies are
- * refreshed. A registry whose `latest` is not newer than the running version changes nothing either.
+ * refreshed. A registry whose `latest` is not newer than the running version changes nothing either. `holdSwap` is
+ * asked directly before the swap and returns the reason the installed copy must stay as it is, or null.
  */
-export const performUpdate = async (rt: Runtime, target: GlobalInstall, spec: string, options: { skipNpm?: boolean } = {}): Promise<UpdateOutcome> => {
+export const performUpdate = async (
+  rt: Runtime,
+  target: GlobalInstall,
+  spec: string,
+  options: { skipNpm?: boolean; holdSwap?: () => Promise<string | null> } = {},
+): Promise<UpdateOutcome> => {
   const plan = await updatePlan(rt, target, spec);
   const cwd = rt.homeDir ?? rt.cwd; // never inside the package directory, which is replaced
   let version = VERSION;
@@ -189,6 +195,9 @@ export const performUpdate = async (rt: Runtime, target: GlobalInstall, spec: st
       const staged = await stage(rt, plan, spec, cwd);
       if ('reason' in staged) return { status: 'failed', reason: staged.reason };
       if (staged.version !== VERSION && compareVersions(parseVersion(staged.version)!, parseVersion(VERSION)!) > 0) {
+        // npm took its time: what was true when the update started (no other popost process) is asked again now.
+        const held = await options.holdSwap?.();
+        if (held) return { status: 'failed', reason: held };
         try {
           await swap(rt, plan, target);
         } catch (error) {

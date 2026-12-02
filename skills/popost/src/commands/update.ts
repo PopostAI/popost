@@ -14,7 +14,7 @@ import { fetchLatest, fetchPublished, registryUrl, runningPublished } from '../u
 import { installKind, type InstallKind } from '../update/install-kind';
 import { MANUAL_COMMAND, performUpdate, restartHint, skillFailedMessage, updatePlan, type GlobalInstall } from '../update/perform';
 import { offer } from '../update/semver';
-import { lockHolder, readState, releaseLock, takeLock, updatePaths, writeState, type AttemptState, type CheckState, type SettingsState, type UpdatePaths } from '../update/state';
+import { lockHolder, othersRunning, readState, releaseLock, takeLock, updatePaths, writeState, type AttemptState, type CheckState, type SettingsState, type UpdatePaths } from '../update/state';
 import { VERSION } from '../version';
 
 const OUTPUT = `output: {"ok": true, "previous", "version", "updated": true|false, "install": what popost install reported ({"installed": [{"agent", "skillDir", "status"}], "skipped"}), "next"}
@@ -140,7 +140,14 @@ const background = async (rt: Runtime, paths: UpdatePaths | undefined, version: 
   if (!target) return finish('failed', reason ?? '');
   if (!(await takeLock(rt, paths))) return 0; // another update is at work and will write the outcome
   try {
-    const outcome = await performUpdate(rt, target, version);
+    // The command that started this saw no other popost process; one that started while npm was downloading counts too.
+    const holdSwap = async (): Promise<string | null> => {
+      const others = await othersRunning(rt, paths);
+      return others.length
+        ? msg(`another popost command (${others[0]!.command}) started while the update was downloading, and a running command is never replaced`, `下载更新期间启动了另一条 popost 命令（${others[0]!.command}），正在运行的命令不会被替换`)
+        : null;
+    };
+    const outcome = await performUpdate(rt, target, version, { holdSwap });
     return await finish(outcome.status, outcome.status === 'ok' ? undefined : outcome.reason);
   } finally {
     await releaseLock(rt, paths);

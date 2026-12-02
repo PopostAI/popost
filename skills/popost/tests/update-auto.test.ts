@@ -211,6 +211,26 @@ describe('the background update', () => {
     expect((await installed(m)).version).toBe(VERSION);
   });
 
+  it('leaves the installation alone when another popost command started while npm was downloading', async () => {
+    const m = await knowing(NEWER_PATCH);
+    working(m, NEWER_PATCH);
+    const download = m.programs.run;
+    m.programs.run = async (argv) => {
+      if (argv.includes('-g')) {
+        // An editor service started after the update did, and is still running when npm is done.
+        m.alive.add(555);
+        await m.putState('running/555.json', { pid: 555, root: ROOT, command: 'serve', at: new Date(m.clock.now).toISOString() });
+      }
+      return download(argv);
+    };
+    expect((await m.cli('update', '--background', '--to', NEWER_PATCH)).code).toBe(1);
+    expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] }); // nothing swapped, staging removed
+    expect(m.programs.calls).toHaveLength(2); // npm and the staged --version; no install of the new package
+    expect(await m.state('attempt.json')).toMatchObject({ status: 'failed', reported: false });
+    expect((await m.state<{ reason: string }>('attempt.json'))!.reason).toContain('another popost command (serve) started');
+    expect(await m.state('update.lock')).toBeNull();
+  });
+
   it('installs nothing when npm brought another version than the one it was started for', async () => {
     const m = await knowing(NEWER_PATCH);
     working(m, NEWER_MAJOR);
