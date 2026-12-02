@@ -241,6 +241,14 @@ export class CloudService {
     const connected = this.lastMode === 'anonymous' && mode === 'keyed';
     const resumed = this.lastMode === 'paused' && mode === 'keyed';
     this.lastMode = mode;
+    if (connected) {
+      // Connected elsewhere (`popost auth login`, another editor waiting on the same request): this wait is over.
+      this.connecting = undefined;
+      if (this.phase === 'waiting' || this.phase === 'failed') {
+        this.phase = 'idle';
+        this.error = undefined;
+      }
+    }
     if (connected || resumed) queueMicrotask(() => this.autoStart());
     const linked = mode === 'keyed' || mode === 'paused';
     if (this.phase === 'waiting' && !this.connecting) this.phase = 'idle';
@@ -328,24 +336,31 @@ export class CloudService {
   /** Poll at the site's interval until the request is approved, declined or expired, or another request replaced it. */
   private async awaitApproval(connecting: Connecting, lang: CloudLang): Promise<void> {
     const { target, pending } = connecting;
-    const current = (): boolean => this.connecting === connecting;
+    const mine = (): boolean => this.connecting === connecting;
+    // Another editor waiting on the same request, or `popost auth login`, may connect the account first: then this wait
+    // is over as well, and whatever the site says about the used-up request is not a failure.
+    const elsewhere = (): boolean => {
+      if (this.credentialMode() === 'anonymous') return false;
+      if (mine()) this.connected(lang);
+      return true;
+    };
     const end = (error: { code: string; message: string }): void => {
-      if (!current()) return;
+      if (!mine() || elsewhere()) return;
       this.connecting = undefined;
       this.phase = 'failed';
       this.error = error;
     };
-    while (current()) {
+    while (mine() && !elsewhere()) {
       if (Date.now() >= pending.expiresAt) return end(connectExpired());
       await this.pause(pending.interval * 1000);
-      if (!current()) return;
+      if (!mine() || elsewhere()) return;
       try {
         const status = await pollDevice(this.runtime, target, pending);
         if (status === 'denied') return end(connectDenied());
         if (status === 'expired') return end(connectExpired());
         if (status !== 'approved') continue;
         await finishDevice(this.runtime, target, pending);
-        if (current()) this.connected(lang);
+        if (mine()) this.connected(lang);
         return;
       } catch (error) {
         if (isTransientDeviceError(error)) continue;

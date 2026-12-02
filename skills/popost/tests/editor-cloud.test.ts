@@ -181,6 +181,24 @@ describe('connecting the account from the editor', () => {
     expect(await exists(e, pendingFile(e))).toBe(true);
   });
 
+  it('two editors waiting on one request: the one that loses the race is connected too, not failed', async () => {
+    const e = await deviceEditor();
+    await start(e);
+    // the other editor (or `popost auth login`) finishes the same request: the grant appears and the request is used up
+    const pending = JSON.parse(await e.rt.fs.readText(pendingFile(e))) as Record<string, unknown>;
+    e.site.outcome = 'approved';
+    await e.rt.fs.writeFile(`${e.grantFile}.tmp`, JSON.stringify({ baseUrl: pending.baseUrl, deviceCode: pending.deviceCode, publicKey: pending.publicKey, privateKey: pending.privateKey }));
+    await e.rt.fs.rename(`${e.grantFile}.tmp`, e.grantFile);
+    await e.rt.fs.rm(pendingFile(e));
+    e.site.outcome = 'expired';
+    await settled(() => e.waiting() > 0);
+    e.tick();
+    await untilPhase(e, 'saved');
+    expect(await status(e)).toMatchObject({ mode: 'keyed', state: 'saved' });
+    expect(await status(e)).not.toHaveProperty('error');
+    expect(e.site.polls).toBe(0);
+  });
+
   it('says why when no connection can be kept here: no user storage, or POPOST_API_KEY selects the account', async () => {
     const hosted = await cloudEditor({ env: { POPOST_API_KEY: '' } });
     const refused = await post(hosted.rt, hosted.state, '/api/cloud/start', {});
