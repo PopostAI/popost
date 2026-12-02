@@ -4,9 +4,9 @@
 
 <p align="center">Remake both videos and image posts</p>
 
-<p align="center">Use links from Instagram, TikTok, YouTube, X, Xiaohongshu, Douyin, and more</p>
+<p align="center">Works with links from 10+ major social platforms worldwide, including Instagram, TikTok, YouTube, X, Threads, LinkedIn, Reddit, Lemon8, Xiaohongshu, Douyin, WeChat, Weibo, Bilibili, and Kuaishou</p>
 
-<p align="center">Paste a link. Remake <strong>million-view formats</strong> in one click.</p>
+<p align="center">Paste a link to remake <strong>million-view videos and image posts</strong> in one click.</p>
 
 <p align="center"><strong>Your go-to open-source alternative to Higgsfield, Canva, and CapCut</strong><br>200+ ready-to-use viral content templates</p>
 
@@ -21,30 +21,23 @@
 
 <p align="center">
   <a href="./skills/popost/templates/"><img src="https://img.shields.io/badge/Templates-200%2B-ef476f?style=flat-square" alt="200+ templates" width="127" height="24"></a>
-  <a href="./skills/popost/references/post-bundle.md"><img src="https://img.shields.io/badge/Platforms-6-6d5bd0?style=flat-square" alt="Six supported social link platforms" width="96" height="24"></a>
+  <a href="#supported-platforms"><img src="https://img.shields.io/badge/Platforms-10%2B-6d5bd0?style=flat-square" alt="Links from 10+ social platforms" width="96" height="24"></a>
   <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/Remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" width="190" height="24"></a>
   <a href="https://popost.ai"><img src="https://img.shields.io/badge/Website-popost.ai-1f2328?style=flat-square" alt="Popost website" width="137" height="24"></a>
 </p>
 
 <p align="center"><em>⭐ Help more people discover Popost and grow the community. <a href="https://github.com/PopostAI/popost"><strong>Star this repo!</strong></a></em></p>
 
-## Watch ten seconds: give this café scene a new lead
-
-The stylish grandmother becomes a boldly dressed grandfather. The calm lead and the bystanders’ surprised reactions carry the joke.
-
-<a id="case-08"></a>
-
-**13,943,561 source video plays** · 10.04s
-
-<!-- video-case:08 -->
-<table align="center" width="67%">
-<tr><th width="50%">Reference: stylish grandmother</th><th width="50%">Popost: boldly dressed grandfather</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="320" alt="Reference: stylish grandmother"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="320" alt="Popost: boldly dressed grandfather"></a></td></tr>
+<table width="100%">
+<tr>
+<td width="50%" valign="top"><strong>Video remakes</strong> cover viral formats across social media, including motion graphics, explainers, shoppable videos, product promos, creative brand shorts, animation, and AI presenter videos.</td>
+<td width="50%" valign="top"><strong>Image-post remakes</strong> let you remake viral Instagram posts, TikTok Shop carousels, and image posts from X, LinkedIn, Xiaohongshu, Douyin, and more in one click.</td>
+</tr>
+<tr>
+<td width="50%"><a href="https://static.popost.ai/readme/readme-platforms-20261202/video-en-31dd18f4c3a4.webp"><img src="https://static.popost.ai/readme/readme-platforms-20261202/video-en-31dd18f4c3a4.webp" width="540" alt="Popost website video remake example: A very large dental problem"></a></td>
+<td width="50%"><a href="https://static.popost.ai/readme/readme-platforms-20261202/image-en-8d23c5a97862.webp"><img src="https://static.popost.ai/readme/readme-platforms-20261202/image-en-8d23c5a97862.webp" width="540" alt="Popost website image-post remake example: Turning a gift into a story"></a></td>
+</tr>
 </table>
-
-> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the stylish grandmother with a boldly dressed white grandfather, calmly adjusting his outfit and handbag as two people behind him stare.
-
-[Source and creator](https://www.tiktok.com/@grannyspills/video/7701040240282111245) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4)
 
 <h2 align="center">Reverse-engineer any viral social content.<br>Videos and image posts. Paste a link to remake <strong>million-view formats</strong> in one click.</h2>
 
@@ -52,33 +45,17 @@ The stylish grandmother becomes a boldly dressed grandfather. The calm lead and 
 
 ## Bring viral image and video creation into your agent
 
-Popost is a social content remake and creation Skill for **20+ AI agents, including Codex, Claude Code (CC), DSH, and WorkBuddy**. Describe what you need in your existing conversation. Give your agent a reference, your topic, and your assets; it studies the reference and delivers finished media with a project you can keep editing.
+Popost is a social content remake and creation Skill for **20+ AI agents, including Codex, Claude Code (CC), DSH, and WorkBuddy**. Describe what you want in your agent and share the reference link, your topic, and your assets. For both videos and image posts, the agent analyzes the reference, creates your version, and delivers finished media and a project you can keep editing.
 
-**Create in your conversation. Keep refining in an editor.** Both videos and image posts have editors: tell your agent what to change, or adjust text, layers, and the timeline yourself. Creating social content should be as simple as writing a document.
+The project stays editable in Popost’s image-post and video editors. Tell your agent what to change, or open the editor to adjust the text, layers, and timeline yourself.
 
-<table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>Remake a video</sub></strong><br><sub>Bring a new character, product, or topic to a reference’s look, structure, rhythm, and motion.</sub></td><td width="33%" valign="top"><strong><sub>Remake a carousel</sub></strong><br><sub>Use your own copy and visuals, with text, images, and layout you can keep editing.</sub></td><td width="33%" valign="top"><strong><sub>Save inspiration</sub></strong><br><sub>Save post links from six platforms to My Inspirations for your next project.</sub></td></tr></table>
+**Post to code.** Every post is made of elements you can edit as code. We want creating social videos and image posts to feel as simple as writing a document.
+
+<table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>Remake a video</sub></strong><br><sub>Bring a new character, product, or topic to a reference’s look, structure, rhythm, and motion.</sub></td><td width="33%" valign="top"><strong><sub>Remake a carousel</sub></strong><br><sub>Use your own copy and visuals, with text, images, and layout you can keep editing.</sub></td><td width="33%" valign="top"><strong><sub>Save inspiration</sub></strong><br><sub>Save post links from supported platforms to My Inspirations for your next project.</sub></td></tr></table>
 
 <!-- homepage-demo:start -->
 <p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-550b8395c939.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-ebd8886eb167.gif" width="100%" alt="Website demo: remake videos, remake carousels, save inspiration"></a><br><sub>Website demo: remake videos, remake carousels, save inspiration</sub></p>
 <!-- homepage-demo:end -->
-
-**Just say what to change.** Your agent studies the reference’s hook, look, shot order, transitions, captions, and way of speaking, then makes it around your content. For carousels, it studies the cover, slide sequence, and layout.
-
-<table class="readme-types-table" width="100%">
-<tr><th>Type</th><th>Content category</th><th width="9999">What to tell your agent</th></tr>
-<tr><td rowspan="7" width="12%" align="center" valign="middle"><strong>Video</strong></td><td width="27%"><sub>Motion design</sub></td><td rowspan="7" width="61%" valign="middle"><sub>Use Popost to remake this with the same style, structure, and hook. My content: XX</sub></td></tr>
-<tr><td width="27%"><sub>AI presenters</sub></td></tr>
-<tr><td width="27%"><sub>Creative brand ads</sub></td></tr>
-<tr><td width="27%"><sub>Product promos</sub></td></tr>
-<tr><td width="27%"><sub>Animation</sub></td></tr>
-<tr><td width="27%"><sub>Commerce videos</sub></td></tr>
-<tr><td width="27%"><sub>Explainers</sub></td></tr>
-<tr><td rowspan="5" width="12%" align="center" valign="middle"><strong>Image posts</strong></td><td width="27%"><sub>TikTok commerce carousels</sub></td><td rowspan="5" width="61%" valign="middle"><sub>Use Popost to remake this with the same style, structure, and hook. My content: XX</sub></td></tr>
-<tr><td width="27%"><sub>Instagram carousels</sub></td></tr>
-<tr><td width="27%"><sub>X image posts</sub></td></tr>
-<tr><td width="27%"><sub>Xiaohongshu carousels</sub></td></tr>
-<tr><td width="27%"><sub>Douyin carousels</sub></td></tr>
-</table>
 
 <a id="quick-start"></a>
 
@@ -109,6 +86,8 @@ For example:
 
 For a product remake, include your product photos. Local reference videos, images, and screenshots work too. Without a reference, start from your brief or one of [200+ viral content templates](#templates).
 
+Popost itself is free to use. Your local agent and model services have their own accounts and fees. For image generation, video generation, and text-to-speech (TTS), you can use Popost-hosted models, configure a supported service with your own API key, or use models available in your host agent. Share the service name and API documentation with your agent so it can set up the connection. [Provider guide](./skills/popost/references/providers.md)
+
 <details>
 <summary>Requirements and installation in other agents</summary>
 
@@ -122,9 +101,9 @@ See the [Skill instructions](./skills/popost/SKILL.md) or use the [web app](http
 
 ## Real examples
 
-[Commerce](#case-08) · [Creative ads](#case-18) · [Product promos](#case-22) · [Motion design](#case-14) · [AI presenters](#case-17) · [Animation](#case-24) · [Explainers](#case-04)
+[Creative ads](#case-18) · [Product promos](#case-22) · [Motion design](#case-14) · [AI presenters](#case-17) · [Animation](#case-24) · [Explainers](#case-04)
 
-The commerce example is above; here are six more formats. Every pair includes the reference, the Popost remake, and a simple adaptation brief. Animated images show opening excerpts; click to watch the full videos.
+These six video remake examples each include the reference, the Popost remake, and an adaptation brief. Animated images show opening excerpts; click to watch the full videos.
 
 <a id="case-18"></a>
 
@@ -288,15 +267,17 @@ No reference link? Start with a template. The library combines 199 social image-
 
 **What does it cost?**
 
-The open-source Skill, local layout, canvas editing, and standard export are free. For video and image models, use Popost’s cloud services, a supported provider of your own, or models available in your host agent. [Provider guide](./skills/popost/references/providers.md)
+Popost itself is free to use. Your local agent and model services have their own accounts and fees. For image generation, video generation, and text-to-speech (TTS), you can use Popost-hosted models, configure a supported service with your own API key, or use models available in your host agent. Share the service name and API documentation with your agent so it can set up the connection. [Provider guide](./skills/popost/references/providers.md)
 
 **Which agents work?**
 
 20+ AI agents, including Codex, Claude Code (CC), DSH, and WorkBuddy. Your agent needs to read Skills and run command-line tools. The installer finds the supported agents on your machine automatically and falls back to the shared <code>~/.agents/skills</code> directory; use <code>popost install --dir &lt;skills directory&gt;</code> for an agent that keeps skills elsewhere. Keep working with your existing conversation and assets.
 
-**Do all six platforms work as link references?**
+<a id="supported-platforms"></a>
 
-Links from TikTok, Douyin, Xiaohongshu, Instagram, X, YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat and Weibo are supported; platforms are added over time, and `popost link platforms` prints the current list. Available content depends on public access and the parser. Local videos, images, and screenshots also work.
+**Can I use video and image-post links from major social platforms?**
+
+Popost currently supports links from TikTok, Douyin, Xiaohongshu, Instagram, X, YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat, and Weibo. Run `popost link platforms` for the current list as more platforms are added. Available content depends on public access and the parser. Local videos, images, and screenshots also work.
 
 **Can everything be edited directly?**
 
@@ -316,10 +297,15 @@ If these are the kinds of posts you want to make, give the repository a **Star**
 
 Share a reference and remake, request a template, or report a reproducible problem in [Issues](https://github.com/PopostAI/popost/issues). Examples, templates, and documentation contributions are welcome.
 
-<details>
-<summary>Developers: source, license, and contributions</summary>
+## Contributing
 
-This repository contains the [Popost Skill and CLI](./skills/popost/) and [canvas editor](./packages/canvas-editor/). The hosted website, accounts, credits, and cloud projects are provided by [popost.ai](https://popost.ai).
+Pull requests are welcome for code, documentation, examples, templates, and translations. Pick up an open issue or open a new one describing the problem or feature you want to work on. In your PR, describe the change, explain how you verified it, and link the relevant issue. Sign off each commit with `git commit -s`. See [CONTRIBUTING.md](./CONTRIBUTING.md) for submission requirements and contributor terms.
+
+This repository contains the [Popost Skill and CLI](./skills/popost/), the [video engine](./skills/popost/src/video/), and the [canvas editor](./packages/canvas-editor/). The hosted website, accounts, credits, and cloud projects are provided by [popost.ai](https://popost.ai/en).
+
+### Local development
+
+You need Node.js `^20.19.0 || >=22.12.0` and npm. Run these commands from the repository root. `npm run check` runs type checking, lint, and tests for the editor and Skill. See the [GitHub Actions workflow](./.github/workflows/ci.yml) for the full CI checks.
 
 ```bash
 npm ci
@@ -328,6 +314,21 @@ npm run build
 npm run build:skill
 ```
 
-The source uses [Apache 2.0 + additional terms](./LICENSE); LICENSE defines the conditions of use. Read the [contribution guide](./CONTRIBUTING.md) and [showcase credits](./docs/readme-showcase-credits.md).
+See the [repository guide](./AGENTS.md) for the project layout and commands, and the [video development guide](./docs/video/DEVELOPMENT.md) for the video engine workflow.
 
-</details>
+| What you want to do | Where to start |
+| --- | --- |
+| Report a bug | [Open an issue](https://github.com/PopostAI/popost/issues/new) with your version, steps to reproduce, and the expected result |
+| Request a feature or template | [Open an issue](https://github.com/PopostAI/popost/issues/new) describing your use case |
+| Contribute code, docs, examples, or templates | Fork the repository, branch from `develop`, and open a [pull request](https://github.com/PopostAI/popost/pulls) against `develop` after running the checks |
+| Ask about accounts, billing, or the web app | [Contact Popost](https://popost.ai/en/contact) |
+
+## License
+
+The Popost source code is released under the [Popost License (Apache 2.0 with additional terms)](./LICENSE).
+
+- **Self-hosting and internal commercial use.** You can run and modify Popost for your own organization, including internal tooling, paid work, and work for clients. You can also run a deployment operated by and for a single organization, or share a fork under the same license without commercial gain.
+- **Hosted services and commercial redistribution.** Offering Popost or its derivatives to outside parties as a hosted, managed, or SaaS service, operating separate workspaces for two or more outside parties, or selling, licensing for a fee, or otherwise redistributing the software for commercial gain requires written permission from CLIPCAT AI LTD. [Commercial licensing inquiries](https://popost.ai/en/contact)
+- **Your output belongs to you.** You can use the videos, image posts, HTML, and other outputs you create with Popost commercially. Third-party models and services may have their own terms, and you are responsible for the rights to your reference material.
+
+See [LICENSE](./LICENSE) for the full terms, [NOTICE](./NOTICE) for third-party components, and [showcase credits](./docs/readme-showcase-credits.md) for the sample media.
