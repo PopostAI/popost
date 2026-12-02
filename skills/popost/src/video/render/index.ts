@@ -13,6 +13,7 @@ import { verifyVideo } from './verify';
 import { openSession, type ImageFormat, type Session } from './session';
 import { JPEG_QUALITY, screenshots } from './shots';
 import { renderInChunks } from './chunked';
+import { sweepFrames } from '../cache/frames';
 
 export { checkLayout } from './layout';
 
@@ -55,6 +56,8 @@ export interface RenderVideoResult {
   problems: Problem[];
   /** A whole render's chunks (render/chunked.ts), and how many were copied from the render before. */
   chunks?: { total: number; reused: number };
+  /** A whole render: what was removed of the frame cache once the video was written (cache/frames.ts). */
+  framesFreedBytes?: number;
 }
 
 
@@ -120,7 +123,23 @@ const renderOnce = async (rt: Runtime, sessions: Session[], job: EncodeJob, onPr
   return undefined;
 };
 
+/**
+ * The video is written and its pages are closed: the frames extracted for it have done their work and are removed,
+ * except the ones a running preview or another render shows. A later render or preview extracts what it needs again.
+ */
+const dropFrames = async (rt: Runtime, root: string, keys: readonly string[], started: number): Promise<number> =>
+  (await sweepFrames(rt, root, { needed: keys, started, drop: true, capBytes: Infinity }).catch(() => undefined))?.freedBytes ?? 0;
+
 export const renderVideo = async (rt: Runtime, opts: RenderVideoOptions): Promise<RenderVideoResult> => {
+  const started = rt.now().getTime();
+  const done = await drawVideo(rt, opts);
+  if (!done.whole) return done.result;
+  const framesFreedBytes = await dropFrames(rt, rt.path.resolve(rt.cwd, opts.projectDir), done.footageDirs, started);
+  return { ...done.result, ...(framesFreedBytes ? { framesFreedBytes } : {}) };
+};
+
+/** whole: every frame of the video was drawn. footageDirs: the frame directories the pages showed. */
+const drawVideo = async (rt: Runtime, opts: RenderVideoOptions): Promise<{ result: RenderVideoResult; whole: boolean; footageDirs: string[] }> => {
   const t0 = performance.now();
   const sessionOptions = { scale: opts.scale, source: opts.source, ...(opts.reuse === false ? { reuse: false } : {}) };
   // The first page also fills the project's cache (frames of video materials); the others open once it is there.
@@ -149,8 +168,10 @@ export const renderVideo = async (rt: Runtime, opts: RenderVideoOptions): Promis
     await verifyVideo(rt, partial, want);
     await rt.fs.rename(partial, out);
     const whole = from === 0 && to === r.frames && opts.audioEnabled !== false;
-    const problems = whole ? await musicEndingProblems(rt, root, session.project, r) : [];
-    return { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems, ...(chunks ? { chunks } : {}) };
+    // The build's warnings that are about the render itself (the frame cache above its cap), then the sound's.
+    const problems = [...session.problems.filter((p) => p.at === '.cache/video'), ...(whole ? await musicEndingProblems(rt, root, session.project, r) : [])];
+    const result = { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems, ...(chunks ? { chunks } : {}) };
+    return { result, whole: from === 0 && to === r.frames, footageDirs: session.footageDirs };
   } catch (e) {
     await rt.fs.rm(partial);
     throw e;

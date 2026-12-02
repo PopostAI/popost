@@ -56,6 +56,35 @@ terminated through that owned process handle. Screenshot capture waits for the b
 | `POPOST_RENDER_PAGES` | how many browser pages draw frames side by side | by the size of the job |
 | `POPOST_VIDEO_WORK` | where caches and scratch files go (a voice's measured pace, test renders) | `.popost/video` under the working directory |
 | `TMPDIR` | temporary files (frames, audio); point it at a disk when `/tmp` is small | the system's |
+| `POPOST_VIDEO_CACHE_MAX_MB` | the size cap of one project's frame cache (`.cache/video`), in MB | `2048` |
+
+## What a project keeps on disk, and what cleans it
+
+A project keeps three things only to save work. Each is made again when a command needs it, so none of them is part
+of the project: leave `.cache/` out when you copy, archive or hand over a project.
+
+| Where | What | How it is bounded |
+|---|---|---|
+| `.cache/video/<key>/` | the frames of each video material the timeline shows, as pictures (a long clip at full size takes gigabytes) | every build removes the frames of clips the project no longer has (another file, size or date); a whole `render` removes what it extracted once the MP4 is written; above the cap the least recently used directories go; anything unused for a day goes |
+| `.cache/render-chunks/<set>/` | the shots of the last render with each size and setting | each render keeps only the shots it used; a set no render used for a day goes |
+| `.studio/drafts/<hash>/` | the media of a draft made for a desktop editor | removed by `popost video clean` |
+
+Nothing is removed that an open Studio or a running render shows, and after a render the next `render`, `frame` or
+Studio extracts what it needs again by itself (the kept shots are still reused). When the frames one timeline shows
+are alone larger than the cap they stay, and the command says so once as a `warning` in `problems`: nothing is to
+correct. `popost video doctor`, run in a project, prints what its caches take (`cache`).
+
+```bash
+popost video clean project                 # remove this project's caches now
+popost video clean --all ~/videos --dry-run   # every project below a directory: what would go, and its size
+popost video clean --all ~/videos             # the same, removed
+```
+
+`clean` prints one JSON document with the bytes freed per project. It removes only the three caches above (each
+directory only when it holds nothing but what the engine wrote there): never a video, a material, `ref/`, a receipt
+or `.studio/cloud.json`. `--all` looks up to six levels below the directory, passes over `node_modules` and `.git`
+and follows no link. Projects made with a version before the automatic clean-up may hold many gigabytes of old
+frames: run `clean --all` on the directory that holds them once.
 
 ## Paying for popost.ai under the shared authorization
 
@@ -559,4 +588,4 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `capture` notes: `does not enlarge` or `the zoom stops at 3` | Zoom to a smaller element (a card, not its section) or a larger one (a card, not one word). |
 | `capture`: `nothing on ... matches` | Copy the selector from `--outline` exactly, or record the page that has the element. |
 | `render` is slow or runs out of memory | `--scale 0.5` for a draft, or `POPOST_RENDER_PAGES=1`. |
-| `No space left on device` | Set `TMPDIR` to a directory on a disk with room. |
+| `No space left on device` | `popost video clean --all <the directory with your video projects> --dry-run` says what the caches take; without `--dry-run` it removes them. For temporary files, set `TMPDIR` to a directory on a disk with room. |

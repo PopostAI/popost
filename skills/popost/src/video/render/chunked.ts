@@ -9,6 +9,7 @@ import { chunkDir, chunkKey, chunkRanges, frameKey, keyContext, type KeyContext 
 import { encodeArgs, muxArgs } from './encode';
 import type { ImageFormat, Session } from './session';
 import { screenshots } from './shots';
+import { markSetUsed } from '../cache/project';
 
 export interface ChunkedJob {
   sessions: Session[];
@@ -98,7 +99,11 @@ export const renderInChunks = async (rt: Runtime, job: ChunkedJob): Promise<{ to
       files.push(file);
     }
     await join(rt, job, files);
-    if (c) await prune(rt, dir, files, started);
+    if (c) {
+      await prune(rt, dir, files, started);
+      // When this set was last rendered with: a set no render used for a day is removed (cache/project.ts).
+      await markSetUsed(rt, dir).catch(() => undefined);
+    }
     return { total: files.length, reused };
   } finally {
     if (!c) await rt.fs.rm(dir);

@@ -142,6 +142,7 @@ describe.skipIf(!ready)('video footage: build and render (Chrome + ffmpeg)', () 
   let dir = '';
   let first: BuiltPage = { problems: [] };
   let second: BuiltPage = { problems: [] };
+  let extracted: string[] = [];
   const out = (): string => path.join(dir, 'out.mp4');
 
   beforeAll(async () => {
@@ -154,6 +155,8 @@ describe.skipIf(!ready)('video footage: build and render (Chrome + ffmpeg)', () 
     await writeFile(path.join(dir, 'video.json'), JSON.stringify(project(), null, 2));
     first = await buildPage(rt, dir);
     second = await buildPage(rt, dir);
+    // Listed before the render: a whole render removes the frames it extracted once the video is written.
+    extracted = await readdir(path.join(dir, first.resolved?.footage?.c30?.dir ?? 'missing'));
     await renderVideo(rt, { projectDir: dir, out: out() });
   });
   afterAll(() => rm(dir, { recursive: true, force: true }));
@@ -163,7 +166,7 @@ describe.skipIf(!ready)('video footage: build and render (Chrome + ffmpeg)', () 
     const fast = Array.from({ length: 30 }, (_v, n) => 2 * n);
     const want = { c30: new Set([...Array.from({ length: 34 }, (_v, n) => n), ...fast, ...Array.from({ length: 33 }, (_v, i) => 10 + i - 4), ...Array.from({ length: 30 }, (_v, i) => 30 + i), ...Array.from({ length: 10 }, (_v, i) => 80 + i)]).size };
     const dirs = first.resolved?.footage ?? {};
-    const c30 = await readdir(path.join(dir, dirs.c30?.dir ?? 'missing'));
+    const c30 = extracted;
     expect(dirs.c30?.dir).toMatch(/^\.cache\/video\/[0-9a-f]{16}$/);
     expect(c30.filter((f) => f.endsWith('.png'))).toHaveLength(want.c30);
     expect(c30).toContain('000058.png');
@@ -216,6 +219,8 @@ describe.skipIf(!ready)('video footage: build and render (Chrome + ffmpeg)', () 
   });
 
   it('previews native footage, serves existing frame caches, and refuses a cache that links out of the project', async () => {
+    // The render removed its frames; a build puts them back, and the preview (which plays the clips itself) leaves them.
+    await buildPage(rt, dir);
     const preview = await startPreview(rt, { projectDir: dir });
     try {
       const state = (await (await fetch(preview.url + 'api/state')).json()) as { resolved: { footage: Record<string, { dir?: string; src: string }> } };

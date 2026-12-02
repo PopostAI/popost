@@ -88,6 +88,16 @@
 （可能是空闲的虚拟处理器被唤醒得更快）。`--num-raster-threads` 取自预算（现在默认如此）后，Chrome 用 28.6 秒 CPU，渲染单独跑 61 秒，旁边有采样循环时
 49.6 秒；绑定一个处理器时不变（51 秒）。
 
+### 缓存的寿命
+
+凡是能重新生成的东西，都必须有上限：工程里的帧缓存曾在一台机器上涨到 46 GB。规则在 `src/cache/`：
+
+- `.cache/video/<key>/`（`compile/footage.ts` 抽出的素材帧）：每个目录有一个标记 `.used`（来自哪个素材文件、上次被构建使用的时间，时间写在内容里，不依赖文件系统的日期）。每次构建结束时（`sweepFrames`）删掉工程已不再有的素材的目录、一天没人用的目录，超过上限（2 GB，`POPOST_VIDEO_CACHE_MAX_MB`）时按最久未用删掉这次构建不显示的目录；当前时间轴需要的帧自己就超过上限时保留，并给出一条 `warning`。整段渲染写出 MP4 后删掉它抽出的帧（`renderVideo` 的 `framesFreedBytes`）。
+- 谁正在显示帧：预览服务和每个渲染页面在 `.cache/video/.holds/` 里各有一个文件（`cache/holds.ts`），列出自己显示的目录，每 30 秒重写一次，2 分钟没重写就视为进程已被杀掉。别的进程不删这些目录，也不删在自己开始之后被别人用过的目录、经过符号链接的目录、名字或内容不是我们写的目录。
+- `.cache/render-chunks/<set>/`：一次渲染只保留它用到的镜头（`render/chunked.ts` 的 `prune`）；一天没被渲染用过的整组由 `ageProjectCaches` 删除，每个带工程目录的命令结束时都会运行它（`commands/shared.ts`）。
+- `popost video clean` 和 `popost video doctor` 的 `cache` 在 `cache/project.ts`；`.studio/drafts/` 只由 `clean` 删除。
+- 新加一种缓存时，在同一次提交里写明它的上限，并加进 `cache/project.ts` 文件头的清单和 `references/video-tools.md` 的表。
+
 ## 4. 测试
 
 - 测试文件按部分命名：`tests/make-*.test.ts`、`tests/read-*.test.ts`、`tests/loop-*.test.ts`。

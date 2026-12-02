@@ -8,6 +8,7 @@ import { FfmpegError, ffmpegPath, hasFfmpeg, probe, runFfmpeg } from '../media/f
 import { audioSeconds } from '../voice/index';
 import { connected } from '../hosted-api';
 import { musicEnabled } from '../music/hosted';
+import { projectCache } from './clean';
 import { command, userPath, type Commands } from './shared';
 
 /** The optional tools a user can plug in, and the environment variable that names each. */
@@ -41,7 +42,7 @@ const CONNECT = 'When this task needs hosted speech or generation, reuse an exis
 const FIRST_RUN = 'Prepare only a selected local reader/transcriber this task needs. Its first run may require substantial model downloads: apply the preparation scope first, reuse compatible caches, and verify a short real input before production. Hosted services do not require local speech-model installation; paid checks still need fee authorization.';
 
 const doctor = command(
-  'what this machine has for video: ffmpeg, a browser to draw frames with, the CPU budget the work keeps to, and the optional tools named in the environment',
+  'what this machine has for video: ffmpeg, a browser to draw frames with, the CPU budget the work keeps to, and the optional tools named in the environment; run in a video project, also what its caches take on the disk (cache)',
   {},
   async (_args, rt) => {
     const [version, browser] = await Promise.all([rt.programs ? ffmpegVersion(rt) : null, canDraw(rt)]);
@@ -58,7 +59,8 @@ const doctor = command(
     const budget = rt.programs ? cpuBudgetOf(rt) : undefined;
     const cpus = budget ? { budget: budget.cpus, from: budget.source } : null;
     const reading = named.readText !== null || named.transcribe !== null;
-    printJson(rt, { ok: missing.length === 0, ffmpeg: version, browser: browser === true, cpus, tools, ...offers, ...(reading ? { note: FIRST_RUN } : {}), ...(missing.length ? { missing } : {}) });
+    const cache = await projectCache(rt);
+    printJson(rt, { ok: missing.length === 0, ffmpeg: version, browser: browser === true, cpus, tools, ...(cache ? { cache } : {}), ...offers, ...(reading ? { note: FIRST_RUN } : {}), ...(missing.length ? { missing } : {}) });
     return missing.length ? 2 : 0;
   },
 );

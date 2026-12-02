@@ -27,6 +27,7 @@ import { studioAction } from './studio-actions';
 import { createVideoCloud } from './cloud';
 import { prepareReference, savedReference } from './reference';
 import { createThumbnails } from './thumbnails';
+import { holdFootage } from '../cache/holds';
 
 export interface PreviewOptions extends SourceOptions {
   /** 0 or absent: any free port. */
@@ -244,13 +245,21 @@ export const startPreview = async (rt: Runtime, opts: PreviewOptions): Promise<P
   if (opts.edit && !LOOPBACK.has(host))
     throw new PreviewInputError('preview: edit mode is offered on the loopback address only (127.0.0.1); "' + host + '" would let other machines change the project. Leave out --host, or leave out --edit.');
   const reference = opts.edit ? await prepareReference(rt, projectDir, opts.reference) : opts.reference ? rt.path.resolve(rt.cwd, opts.reference) : await savedReference(rt, projectDir);
-  const sources: SourceOptions = { ...opts, projectDir, ...(reference ? { reference } : {}) };
+  // While the server runs, no render or clean-up takes the extracted frames its page shows.
+  const hold = holdFootage(rt, projectDir, 'preview');
+  const sources: SourceOptions = { ...opts, projectDir, ...(reference ? { reference } : {}), hold };
   const loader = createLoader(rt, sources);
-  await loader.load();
+  await loader.load().catch(async (e: unknown) => {
+    await hold.release();
+    throw e;
+  });
   const hub = createEventHub();
   const ctx: Context = { rt, projectDir, ...(sources.reference ? { reference: sources.reference } : {}), loader, hub, hosts: undefined };
   const server = processes.createServer(handle(ctx));
-  const address = await listen(server, opts.port ?? 0, host);
+  const address = await listen(server, opts.port ?? 0, host).catch(async (e: unknown) => {
+    await hold.release();
+    throw e;
+  });
   ctx.hosts = allowedHosts(host, address.port);
   if (opts.edit && ctx.hosts) ctx.edit = await editContext(ctx, ctx.hosts);
   if(opts.edit) { ctx.cloud=createVideoCloud(rt,projectDir,async()=>withEdit(ctx,(await loader.load()).state),opts.cloud!==false);ctx.cloud.autoStart(); }
@@ -266,6 +275,7 @@ export const startPreview = async (rt: Runtime, opts: PreviewOptions): Promise<P
       watcher.close();
       ctx.cloud?.dispose();
       await ctx.thumbnails?.close();
+      await hold.release();
       hub.close();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());

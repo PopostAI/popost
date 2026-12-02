@@ -3,11 +3,12 @@
  * made-up origin, so relative asset URLs resolve against the project directory and no network is used. The browser is
  * the runtime's, launched for drawing frames (the same pixels on every run, no host name resolves).
  */
-import type { Route } from 'playwright-core';
+import type { Browser, Route } from 'playwright-core';
 import type { Runtime } from '../../runtime';
 import type { Problem, Project, Resolved } from '../types';
 import type { LayoutFact, SceneFact, SceneFailure } from '../page/contract';
 import { buildPage } from '../compile/index';
+import { holdFootage } from '../cache/holds';
 import { formatProblems } from '../project/check';
 import { error } from '../project/check-common';
 import { captureScreenshot, createScreenshotSession } from '../media/screenshot';
@@ -80,6 +81,10 @@ export type ImageFormat = 'png' | 'jpeg';
 export interface Session {
   resolved: Resolved;
   project: Project;
+  /** What the build said besides errors (warnings), for the command that reports them. */
+  problems: Problem[];
+  /** The directories of the frame cache this page shows (their names in .cache/video). */
+  footageDirs: string[];
   /** Viewport (and so picture) size in pixels: the scaled canvas, rounded down to even numbers for H.264. */
   width: number;
   height: number;
@@ -175,20 +180,33 @@ export interface SessionOptions {
 /** projectDir: as the user typed it, against rt.cwd. The caller closes the session. */
 export const openSession = async (rt: Runtime, projectDir: string, opts: SessionOptions = {}): Promise<Session> => {
   const scale = opts.scale ?? 1;
-  const built = await buildPage(rt, projectDir, { scale, source: opts.source, fetchEffects: true });
-  if (!built.html || !built.resolved || !built.project)
+  // The page shows the extracted frames until it is closed: no other run removes them meanwhile (cache/holds.ts).
+  const hold = holdFootage(rt, rt.path.resolve(rt.cwd, projectDir), 'render');
+  const built = await buildPage(rt, projectDir, { scale, source: opts.source, fetchEffects: true, hold }).catch(async (e: unknown) => {
+    await hold.release();
+    throw e;
+  });
+  if (!built.html || !built.resolved || !built.project) {
+    await hold.release();
     throw new ProjectError('The project in ' + projectDir + ' has errors, so it cannot be rendered:\n' + formatProblems(built.problems.filter((p) => p.level === 'error')), built.problems);
+  }
   const r = built.resolved;
   const width = even(Math.round(r.canvas.width * scale));
   const height = even(Math.round(r.canvas.height * scale));
-  rt.signal?.throwIfAborted();
-  const browser = await rt.launchBrowser('frames');
+  let browser: Browser;
+  try {
+    rt.signal?.throwIfAborted();
+    browser = await rt.launchBrowser('frames');
+  } catch (e) {
+    await hold.release();
+    throw e;
+  }
   // A host that aborts the command (rt.signal) must not leave a Chrome behind: closing it ends every call in flight.
   const abort = (): void => void browser.close().catch(() => undefined);
   rt.signal?.addEventListener('abort', abort, { once: true });
   const close = async (): Promise<void> => {
     rt.signal?.removeEventListener('abort', abort);
-    await browserStep('closing the render browser', () => browser.close());
+    await browserStep('closing the render browser', () => browser.close()).finally(() => hold.release());
   };
   try {
     const context = await browserStep('creating the render context', () => browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 }));
@@ -290,7 +308,7 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
       queue = next.catch(() => undefined);
       return next;
     };
-    return { resolved: r, project: built.project, width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
+    return { resolved: r, project: built.project, problems: built.problems, footageDirs: Object.values(r.footage ?? {}).flatMap((f) => (f.dir === undefined ? [] : [rt.path.basename(f.dir)])), width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
   } catch (e) {
     await close().catch(() => undefined);
     throw e;
