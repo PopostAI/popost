@@ -18,7 +18,7 @@ import {
   type ApiResponse,
   type Ctx,
 } from './http-types';
-import { cloudPush, cloudStart } from './routes-cloud';
+import { cloudPush, cloudStart, openPricing } from './routes-cloud';
 import { previewHtml } from './sanitize';
 import { savePayload } from './save';
 import { runSubcommand } from './subcommand';
@@ -154,6 +154,7 @@ const ROUTES: Record<string, (ctx: Ctx) => Promise<ApiResponse>> = {
   '/api/canvas-notes': notes,
   '/api/cloud/start': cloudStart,
   '/api/cloud/push': cloudPush,
+  '/api/open-pricing': openPricing,
 };
 
 export const handlePost = async (ctx: Ctx): Promise<ApiResponse> => {

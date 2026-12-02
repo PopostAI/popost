@@ -8,6 +8,7 @@ import { THUMB_CSS, alignThumb } from './Filmstrip';
 import { readImageOrigins } from '../host/params';
 import { isFromHost } from '../host/messaging';
 import { hostProject, projectRequest } from '../host/project-tools';
+import { hostPaidApi, localPaidApi, PaidMark, PaidPrompt, usePaidGate } from './PaidPrompt';
 import { useDismissable } from './dismiss';
 import { Icon } from './icons';
 import { useLang, useT } from './i18n';
@@ -30,9 +31,7 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
   const name = customName ?? (snap.name || 'Popost');
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const editNameButton = useRef<HTMLButtonElement>(null);
-  const [premium, setPremium] = useState(false);
   const [menu, setMenu] = useState<SelectMenu | null>(null);
-  const [upgrade, setUpgrade] = useState<Format | number | null>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -75,17 +74,7 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
   const index = controller.index();
   const thumbnails = useMemo(() => snap.pages.map((page) => buildPreview(index, { frameCSS: THUMB_CSS, baseHref: location.origin + (local ? '/pages/' : '/'), imageOrigins: readImageOrigins(), currentPageId: page.id })), [index, snap.pages, local]);
   useEffect(() => {
-    if (local) {
-      let active = true;
-      void fetch('/api/export-options', { cache: 'no-store' }).then((r) => r.json()).then((options: { premium?: boolean }) => {
-        if (active) setPremium(options.premium === true);
-      }).catch(() => {});
-      return () => { active = false; };
-    }
-    let active = true;
-    void projectRequest<{ premium: boolean }>('export-options').then((options) => {
-      if (active) setPremium(options.premium);
-    }).catch(() => {});
+    if (local) return undefined;
     const onProgress = (event: MessageEvent) => {
       if (!isFromHost(event, 'popost-workspace')) return;
       const data = event.data;
@@ -93,13 +82,20 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
       setProgress({ completed: data.completed, total: data.total, fraction: data.fraction });
     };
     window.addEventListener('message', onProgress);
-    return () => { active = false; window.removeEventListener('message', onProgress); };
+    return () => window.removeEventListener('message', onProgress);
   }, [local]);
 
-  const closeMenu = useCallback(() => {
-    setMenu(null);
-    setUpgrade(null);
-  }, []);
+  // The paid options (resolutions above 1x, SVG / PSD / PDF) share one gate: a locked one that was clicked is remembered,
+  // also while its menu is closed, and is selected by itself once the account is paid. Nothing else in the panel changes.
+  const paidApi = useMemo(() => (local ? localPaidApi(lang, controller.cloud) : hostPaidApi(lang)), [local, lang, controller.cloud]);
+  const paid = usePaidGate<Format | number>(paidApi, () => toast(t('paid.unlocked'), 'info'));
+  const premium = paid.access?.state === 'paid';
+
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const promptKey = paid.prompt ? `${paid.prompt.kind}:${String(paid.prompt.id)}` : '';
+  useLayoutEffect(() => {
+    if (promptKey && menu) optionsRef.current?.querySelector('.paid-prompt')?.scrollIntoView?.({ block: 'nearest' });
+  }, [promptKey, menu]);
   useDismissable(menu !== null, () => {
     menu?.anchor.focus();
     closeMenu();
@@ -131,6 +127,9 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
       });
     };
     place();
+    // A paid option's prompt makes the list taller after it opened: place it again.
+    const resized = new ResizeObserver(place);
+    resized.observe(options);
     panel.addEventListener('scroll', place);
     window.addEventListener('resize', place);
     const dismissOutside = (event: PointerEvent) => {
@@ -139,6 +138,7 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
     document.addEventListener('pointerdown', dismissOutside, true);
     if (menu.focusOptions) options.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus();
     return () => {
+      resized.disconnect();
       panel.removeEventListener('scroll', place);
       window.removeEventListener('resize', place);
       document.removeEventListener('pointerdown', dismissOutside, true);
@@ -182,28 +182,17 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
 
   const toggleMenu = (kind: SelectMenu['kind'], anchor: HTMLButtonElement, focusOptions: boolean) => {
     setMenu((current) => current?.kind === kind ? null : { kind, anchor, focusOptions });
-    setUpgrade(null);
   };
-  const lock = (id: Format | number, locked: boolean) => locked && (
-    <button type="button" className="export-gem" aria-label={t('export.paid')} aria-expanded={upgrade === id}
-      onMouseEnter={() => setUpgrade(id)} onFocus={() => setUpgrade(id)} onClick={() => setUpgrade(id)}>
-      <Icon name="gem" size={15} />
-    </button>
-  );
   const choose = (id: Format | number, locked: boolean, action: () => void) => {
-    if (locked) setUpgrade(id);
-    else {
+    // Locked: the gate shows its prompt under the option and applies `action` when the account turns out to be paid.
+    if (locked && !paid.gate.request(id, action)) return;
+    if (!locked) {
+      paid.gate.dismiss();
       action();
-      if (menu?.focusOptions) menu.anchor.focus();
-      closeMenu();
     }
+    if (menu?.focusOptions) menu.anchor.focus();
+    closeMenu();
   };
-  const paidInfo = (id: Format | number) => upgrade === id && (
-    <div className="export-upgrade">
-      <span>{t('export.upgrade')}</span>
-      <a href={local ? `https://popost.ai/${lang}/pricing` : `/${lang}/pricing`} target="_blank" rel="noopener noreferrer">{t('export.pricing')}</a>
-    </div>
-  );
 
   return createPortal(
     <div id="pop-export" ref={panelRef} className="popover export-panel" role="dialog" aria-label={t('topbar.export')}>
@@ -275,10 +264,9 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
               return <div key={value}>
                 {index === 0 || index === 4 ? <small className="export-category">{t(index === 0 ? 'export.imageFormats' : 'export.documentFormats')}</small> : null}
                 <div className="export-option">
-                  <button type="button" className="export-option-label" aria-pressed={value === format} onClick={() => choose(value, locked, () => setFormat(value))}>{value.toUpperCase()}</button>
-                  {lock(value, locked)}
+                  <button type="button" className="export-option-label" aria-pressed={value === format} onClick={() => choose(value, locked, () => setFormat(value))}>{value.toUpperCase()}{locked && <PaidMark />}</button>
                 </div>
-                {paidInfo(value)}
+                <PaidPrompt handle={paid} id={value} />
               </div>;
             })}
           </> : <>
@@ -288,11 +276,11 @@ export function ExportPanel({ controller, snap, customName, onNameChange, onClos
                 <div className="export-option">
                   <button type="button" className="export-option-label" aria-pressed={value === scale} onClick={() => choose(value, locked, () => setScale(value))}>
                     {t(value === 1 ? 'export.standard' : 'export.high')} · {value}×
+                    {locked && <PaidMark />}
                     {representative && <small>{representative.width * value} × {representative.height * value} px</small>}
                   </button>
-                  {lock(value, locked)}
                 </div>
-                {paidInfo(value)}
+                <PaidPrompt handle={paid} id={value} />
               </div>;
             })}
           </>}

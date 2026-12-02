@@ -55,6 +55,7 @@ const ICONS = {
   cloud: 'M4 12a3 3 0 0 1-1-5.8A5 5 0 0 1 12 5a3.5 3.5 0 0 1 0 7M8 14V7M5.5 9.5 8 7l2.5 2.5',
   refresh: 'M13 2v4H9M13 6a5.5 5.5 0 1 0 .2 5',
   close: 'M3.5 3.5l9 9M12.5 3.5l-9 9',
+  lock: 'M4 7.5h8v6H4zM5.8 7.5V5.4a2.2 2.2 0 0 1 4.4 0v2.1',
 } as const;
 
 export type IconName = keyof typeof ICONS;

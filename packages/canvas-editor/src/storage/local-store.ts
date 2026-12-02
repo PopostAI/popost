@@ -71,12 +71,12 @@ function createCloudAdapter(mode: CloudAdapter['mode'], fetchImpl: typeof fetch)
     async status() {
       return asStatus(await call('/api/cloud/status'));
     },
-    async start(lang) {
-      const reply = await call('/api/cloud/start', { lang });
+    async start(lang, opts = {}) {
+      const reply = await call('/api/cloud/start', { lang, ...(opts.open ? { open: true } : {}) });
       if (reply.status !== 200 || reply.data.ok === false) throw failure(reply);
       if (reply.data.connected === true) return { connected: true };
       if (typeof reply.data.authorizeUrl !== 'string' || typeof reply.data.userCode !== 'string') throw failure(reply);
-      return { connected: false, authorizeUrl: reply.data.authorizeUrl, userCode: reply.data.userCode, expiresAt: String(reply.data.expiresAt ?? '') };
+      return { connected: false, authorizeUrl: reply.data.authorizeUrl, userCode: reply.data.userCode, expiresAt: String(reply.data.expiresAt ?? ''), ...(typeof reply.data.opened === 'boolean' ? { opened: reply.data.opened } : {}) };
     },
     async push(opts = {}) {
       return asStatus(await call('/api/cloud/push', { force: opts.force === true, ...(opts.lang ? { lang: opts.lang } : {}) }));

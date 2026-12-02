@@ -71,6 +71,14 @@ and request ID checks apply.
 | `export-options` | — | `{ premium: boolean }` |
 | `export` | `{ html, name, pages, format, scale }` | The host downloads a ZIP and replies after completion. `pages` contains zero-based page indices. |
 
+`export-options` gates the paid export options (resolutions above 1× and SVG / PSD / PDF). The host answers for the
+signed-in user. While `premium` is false these options carry a lock; clicking one shows a prompt in place whose link opens
+`/<lang>/pricing` on the editor's own origin in a new tab, so the host must serve its pricing page there. The option the
+user clicked is remembered: the editor asks `export-options` again every 5 seconds while that prompt is pending (15 minutes
+at most) and whenever its window regains focus, and selects the option by itself once the answer is `premium: true`. A
+host needs no new message for this, only an `export-options` handler that is cheap to call. (The local editor served by the
+Skill does not use this message: its own service knows the account, connects it and opens pages in the system browser.)
+
 During export the host may send `export-progress` with `completed`, `total` and `fraction` (from 0 to 1).
 A host can send `restore-draft` with `html` and `version` to apply a historical document as an undoable edit.
 The editor does not persist the restored content until the user saves.

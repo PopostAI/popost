@@ -38,13 +38,17 @@ export const mountCloud = (root: HTMLElement, store: Store, saveLocal: () => Pro
   timer=setTimeout(()=>void refresh(),busy||current?.state==='waiting'||current?.state==='uploading'?2000:5000);
  };
  const start=async():Promise<void>=>{
-  if(busy)return;const win=window.open('about:blank','_blank');failure=undefined;copied=false;busy='start';draw();
+  if(busy)return;
+  // The local service opens the approval page in the system browser when it can: the Studio may be shown in an agent's side
+  // panel, where a new window would open inside the panel. Otherwise a window is opened inside the click (a popup blocker
+  // allows that) and pointed at the page once its address is known.
+  const viaService=current?.canOpenExternal===true;const win=viaService?null:window.open('about:blank','_blank');failure=undefined;copied=false;busy='start';draw();
   try{
    if(!await saveLocal()){win?.close();failure={code:'LOCAL_SAVE_FAILED',message:''};return;}
-   const answer=await request<{result:{connected?:boolean;authorizeUrl?:string}}>('/api/studio/cloud/start',{lang:store.get().lang});
+   const answer=await request<{result:{connected?:boolean;authorizeUrl?:string;opened?:boolean}}>('/api/studio/cloud/start',{lang:store.get().lang,...(viaService?{open:true}:{})});
    // An approval given earlier was found: the account is connected and there is nothing to open.
    if(answer.result.connected||!answer.result.authorizeUrl){win?.close();return;}
-   link=answer.result.authorizeUrl;showLink=!win;
+   link=answer.result.authorizeUrl;showLink=viaService?answer.result.opened!==true:!win;
    if(win){win.opener=null;win.location.href=link;}
    await refresh();
   }catch(error){win?.close();fail(error);}finally{busy=undefined;await refresh();}

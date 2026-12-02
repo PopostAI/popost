@@ -21,7 +21,7 @@ import { editSchemas, handlePost, type EditContext } from './edit/routes';
 import { createLoader, type Loader, type SourceOptions } from './project';
 import { RELOAD_EVENT, RENDER_EVENT, type PreviewState } from './protocol';
 import { watchSources } from './watch';
-import { exportAccess } from './export-settings';
+import { entitlementLang, ExportEntitlement } from '../../cloud/entitlement';
 import { studioMetadata } from './studio-data';
 import { studioAction } from './studio-actions';
 import { createVideoCloud } from './cloud';
@@ -67,7 +67,7 @@ const createEventHub = (): EventHub => {
   };
 };
 
-interface Context { rt: Runtime; projectDir: string; reference?: string; loader: Loader; hub: EventHub; hosts: Set<string> | undefined; edit?: EditContext; cloud?: ReturnType<typeof createVideoCloud>; thumbnails?: ReturnType<typeof createThumbnails> }
+interface Context { rt: Runtime; projectDir: string; reference?: string; loader: Loader; hub: EventHub; hosts: Set<string> | undefined; edit?: EditContext; cloud?: ReturnType<typeof createVideoCloud>; entitlement?: ExportEntitlement; thumbnails?: ReturnType<typeof createThumbnails> }
 
 const text = (res: ServerResponse, status: number, body: string, extra: Record<string, string> = {}): void => {
   res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...extra }).end(body);
@@ -104,7 +104,9 @@ const route = async (ctx: Context, req: IncomingMessage, res: ServerResponse): P
   }
   if (pathname === '/api/cloud/status' && ctx.cloud) { res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(await ctx.cloud.status())); return; }
   if (pathname === '/api/export-options' && ctx.edit) {
-    const access = await exportAccess(ctx.rt);
+    // What the account may export (cloud/entitlement.ts): ?lang= chooses the pricing page, ?fresh=1 reads the plan again.
+    const query = new URL(req.url ?? '', 'http://localhost').searchParams;
+    const access = await entitlementOf(ctx).status(entitlementLang(query.get('lang')), query.get('fresh') === '1');
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(access)); return;
   }
   if (pathname === '/api/studio' && ctx.edit) {
@@ -137,6 +139,9 @@ const route = async (ctx: Context, req: IncomingMessage, res: ServerResponse): P
   if (pathname === '/favicon.ico') return void res.writeHead(204).end();
   return text(res, 404, 'Not found: ' + pathname + '. The preview serves /, /page, /project/<file>, /reference, /api/state and /api/events.');
 };
+
+/** One per server: the plan is read from the platform once for every window of the Studio. */
+const entitlementOf = (ctx: Context): ExportEntitlement => (ctx.entitlement ??= new ExportEntitlement(ctx.rt, () => ctx.cloud?.mode() ?? 'off'));
 
 /** The state with the edit session's history and render, in edit mode. */
 const withEdit = (ctx: Context, state: PreviewState): PreviewState =>
@@ -201,9 +206,11 @@ const allowedHosts = (host: string, port: number): Set<string> | undefined => {
 /** The edit routes' context: the session's editor, the render job, and how to reload after a write. */
 const editContext = async (ctx: Context, hosts: ReadonlySet<string>): Promise<EditContext> => ({
   editor: await createEditor(ctx.rt, ctx.projectDir),
-  exportAccess: () => exportAccess(ctx.rt),
+  // The render route decides on a plan read just now: a user who has just paid is not refused by an answer of minutes ago.
+  exportAccess: () => entitlementOf(ctx).status('en', true),
+  openPricing: (lang) => entitlementOf(ctx).openPricing(entitlementLang(lang)),
   studio: async (path, body) => {
-    if(path==='/api/studio/cloud/start' && ctx.cloud){if(ctx.cloud.mode()!=='anonymous')throw new Error('The account is already connected.');return ctx.cloud.start(body.lang==='en'?'en':'zh');}
+    if(path==='/api/studio/cloud/start' && ctx.cloud){if(ctx.cloud.mode()!=='anonymous')throw new Error('The account is already connected.');return ctx.cloud.start(body.lang==='en'?'en':'zh',body.open===true);}
     if(path==='/api/studio/cloud/push' && ctx.cloud){if(ctx.cloud.mode()==='off')throw new Error('Cloud save is disabled.');return ctx.cloud.push({lang:body.lang==='en'?'en':'zh',force:body.force===true});}
     const { state } = await ctx.loader.load();
     if (!ctx.edit) throw new Error('Studio is read-only.');
