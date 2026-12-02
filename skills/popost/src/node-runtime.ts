@@ -229,6 +229,7 @@ const selfInstall = (): SelfInstall => ({
   packageRoot: resolved(packageRoot()),
   realPath: (dir) => fsp.realpath(dir),
   pid: process.pid,
+  ...(typeof process.getuid === 'function' ? { uid: process.getuid() } : {}),
   isAlive: (pid) => {
     try {
       process.kill(pid, 0);

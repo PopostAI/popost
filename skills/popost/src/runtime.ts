@@ -63,6 +63,8 @@ export interface SelfInstall {
   realPath(path: string): Promise<string>;
   /** This process, and whether another one is still alive (the update lock, the list of running commands). */
   readonly pid: number;
+  /** The numeric user the process runs as; 0 is root. `undefined` on Windows, which has none. */
+  readonly uid?: number;
   isAlive(pid: number): boolean;
   /** True when the current user may add and replace entries in the directory. */
   canWrite(dir: string): Promise<boolean>;

@@ -108,6 +108,18 @@ describe('never starting', () => {
     expect(m.programs.calls).toEqual([]); // no sudo, no prompt, nothing run
   });
 
+  it('as root (a container, sudo popost …): the notice stays, and popost update by hand still works', async () => {
+    const m = machine({ latest: NEWER_PATCH, uid: 0 });
+    await held(m);
+    expect((await held(m)).stderr).toContain(`popost ${NEWER_PATCH} is available`);
+    await m.cli('update', '--check');
+    expect(m.rt.json()).toMatchObject({ canUpdate: true, auto: { enabled: false } });
+    expect((m.rt.json().auto as { reason: string }).reason).toContain('runs as root');
+    working(m, NEWER_PATCH);
+    expect((await m.cli('update')).code).toBe(0);
+    expect((await installed(m)).version).toBe(NEWER_PATCH);
+  });
+
   it('while another popost process of this installation is running (an editor service, a render)', async () => {
     const m = await knowing(NEWER_PATCH);
     m.alive.add(555);

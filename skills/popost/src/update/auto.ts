@@ -7,6 +7,8 @@
  * - the command is not `update`, `install`, a service (`serve`, `present`, `video preview`) or a render/capture;
  * - `POPOST_NO_AUTO_UPDATE` is unset and `popost update --auto off` was not chosen (CI, a host, a build that is not the
  *   published global package and `POPOST_NO_UPDATE_CHECK` already end everything earlier, in update/session.ts);
+ * - the process does not run as root (a container, `sudo popost …`): root's files are never replaced unasked, and a
+ *   package root installed would no longer be the user's to update; `popost update` typed by hand still works;
  * - not Windows: a running program there keeps its files from being replaced, and this was never tried on Windows;
  * - the newer version is a patch or minor version: a major version is announced, never installed unasked;
  * - no attempt was started in the last 24 hours, and none for this same version in the last 7 days;
@@ -39,6 +41,7 @@ export const autoCommand = (command: string, args: readonly string[]): boolean =
 export const autoBlocker = async (rt: Runtime, paths: UpdatePaths, target: GlobalInstall): Promise<string | null> => {
   if (switchedOn(rt.env[NO_AUTO_ENV])) return msg(`${NO_AUTO_ENV} is set`, `设置了 ${NO_AUTO_ENV}`);
   if ((await readState<SettingsState>(rt, paths.settings))?.auto === false) return msg('turned off with popost update --auto off', '已用 popost update --auto off 关闭');
+  if (rt.install?.uid === 0) return msg('popost runs as root here (a container, or sudo), and root\'s installation is only updated by hand: popost update', '这里的 popost 以 root 身份运行（容器或 sudo），root 的安装只手动更新：popost update');
   if (rt.platform === 'win32') return msg('on Windows a running program keeps its files from being replaced, so updates are started by hand', 'Windows 上正在运行的程序会让文件无法替换，所以更新由人手动启动');
   for (const dir of globalWriteDirs(rt, target))
     if (!(await target.install.canWrite(dir))) return msg(`${dir} cannot be written by this user`, `当前用户不能写入 ${dir}`);

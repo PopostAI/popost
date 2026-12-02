@@ -51,6 +51,8 @@ export interface MachineOptions {
   readonly platform?: string;
   readonly host?: boolean;
   readonly latest?: string | Error;
+  /** The user the process runs as; 0 is root. */
+  readonly uid?: number;
   /** Directories that are links: the path, and where it really is. */
   readonly links?: Record<string, string>;
 }
@@ -104,6 +106,7 @@ export const machine = (options: MachineOptions = {}): Machine => {
       packageRoot: root,
       realPath: async (dir: string) => options.links?.[dir] ?? dir,
       pid: 100,
+      uid: options.uid ?? 1000,
       isAlive: (pid: number) => alive.has(pid),
       canWrite: async (dir: string) => !readOnly.has(dir),
       createExclusive: async (file: string, text: string) => {
