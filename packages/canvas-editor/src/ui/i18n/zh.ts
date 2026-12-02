@@ -4,6 +4,8 @@ import type { MessageKey } from './en';
 export const zh: Record<MessageKey, string> = {
   'compare.open': '复刻对比',
   'compare.close': '收起对比',
+  'compare.openHint': '点击查看复刻对比',
+  'compare.closeHint': '点击收起复刻对比',
   'compare.reference': '参考图文',
   'compare.result': '当前作品',
   'compare.page': '第 {n} 页',

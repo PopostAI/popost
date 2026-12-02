@@ -5,6 +5,8 @@
 export const en = {
   'compare.open': 'Compare reference',
   'compare.close': 'Hide comparison',
+  'compare.openHint': 'Click to compare with the reference',
+  'compare.closeHint': 'Click to hide the comparison',
   'compare.reference': 'Reference',
   'compare.result': 'Your design',
   'compare.page': 'Page {n}',
