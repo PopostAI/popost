@@ -10,6 +10,22 @@ First locate the active executable and inspect `popost --version` and the releva
 
 Maintainers must publish matching CLI, Skill and resources before advertising a new capability through the standard npm command. Updating Skill text alone does not release executable features. Updates preserve projects, accepted assets, credentials, profiles and existing service choices; they do not regenerate work or update unrelated tools.
 
+## Updates
+
+A standard installation (`npm install -g popost`, the published package in npm's global directory) keeps itself current. At most once a day a command asks the npm registry which version is published; this is the only request the update mechanism makes, it runs beside the command and never delays it. What happens next:
+
+- **A newer patch or minor version**: the command that learnt of it starts the update in the background as it ends. npm installs the new package into a staging directory, the new command line is checked, the installed copy is replaced in one step, and the new package's `popost install` refreshes every Agent's Skill copy. The next command says `popost was updated to X` once, on stderr and in the `update` field of its JSON output. Projects, sign-in, profiles and settings are untouched.
+- **A new major version**, Windows, or a global npm directory the user cannot write: nothing is installed. The command says `popost X is available (this is Y); run: popost update`, at most once a day.
+- **A failed automatic update**: the installed copy is unchanged; the next command says `an automatic update to X failed: <reason>; run popost update` once, and the same version is not tried again for 7 days.
+
+`popost update` runs the same update on request and prints the previous and new version and what `install` reported; `popost update --check` only compares the running version with the published one; `popost update --dry-run` shows the steps. `popost update --auto off` turns the automatic update off for this user (`--auto on` restores it). `POPOST_NO_AUTO_UPDATE=1` does the same for one environment and keeps the notice; `POPOST_NO_UPDATE_CHECK=1` also stops the daily registry request. Nothing is checked or installed in CI (`CI` set).
+
+The automatic update never starts after `update`, `install`, `serve`, `present` or a video render, preview or capture, never while another popost process of the same installation is running (an open editor or Studio service, a long render), and never twice at once.
+
+Only the published global npm package is updated. A source checkout or linked build, a supplied build (it carries `dist/distribution.json`), a pre-release version, a build whose version is not on the registry, a copy inside a project or the `npx` cache, and popost inside the web workbench are left alone: they are not asked about, and `popost update` refuses with the reason. A test build that must stay must therefore carry a version that was never published (for example a pre-release such as `4.8.0-test.1`).
+
+When a command's output or stderr carries one of these lines, tell the user in one line and continue the task. Run `popost update` or `popost install` only when the line names it and the user wants it. If the Agent still shows the old Skill text after an update, restart the Agent or start a new chat; work in progress and its projects are unaffected.
+
 ## Start from useful work
 
 After installation, offer these four concrete first messages in the user's language. For Chinese users, use:
