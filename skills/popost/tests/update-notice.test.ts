@@ -32,6 +32,18 @@ describe('version comparison', () => {
 });
 
 describe('the check', () => {
+  it('asks nothing when the popost home cannot be written, or every command would ask', async () => {
+    const m = machine({ latest: NEWER_PATCH });
+    const write = m.rt.fs.writeFile.bind(m.rt.fs);
+    m.rt.fs.writeFile = async (file, data) => {
+      if (file.includes('/update/check.json')) throw Object.assign(new Error('EROFS: read-only file system'), { code: 'EROFS' });
+      return write(file, data);
+    };
+    for (let i = 0; i < 3; i += 1) expect(await m.cli(...ANY)).toMatchObject({ code: 0, stderr: '' });
+    expect(m.requests).toEqual([]);
+    expect(m.spawned).toEqual([]);
+  });
+
   it('asks the registry once and not again for 24 hours', async () => {
     const m = machine({ latest: NEWER_PATCH });
     await m.cli(...ANY);

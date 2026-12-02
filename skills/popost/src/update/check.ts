@@ -93,7 +93,8 @@ export const runningPublished = (state: CheckState | null): boolean | undefined 
  */
 export const refreshCheck = async (rt: Runtime, paths: UpdatePaths, signal?: AbortSignal): Promise<CheckState | null> => {
   const triedAt = rt.now().toISOString();
-  await writeState(rt, paths.check, { ...((await readState<CheckState>(rt, paths.check)) ?? {}), triedAt });
+  // A home that cannot be written remembers no request, so none is made: otherwise every command would ask the registry.
+  if (!(await writeState(rt, paths.check, { ...((await readState<CheckState>(rt, paths.check)) ?? {}), triedAt }))) return null;
   try {
     const latest = await fetchLatest(rt, signal);
     const before = (await readState<CheckState>(rt, paths.check)) ?? {};
