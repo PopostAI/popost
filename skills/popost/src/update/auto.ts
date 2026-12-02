@@ -7,7 +7,7 @@
  * - the command is not `update`, `install`, a service (`serve`, `present`, `video preview`) or a render/capture;
  * - `POPOST_NO_AUTO_UPDATE` is unset and `popost update --auto off` was not chosen (CI, a host, a build that is not the
  *   published global package and `POPOST_NO_UPDATE_CHECK` already end everything earlier, in update/session.ts);
- * - not Windows: a running program there can keep npm from replacing its files, which leaves a broken installation;
+ * - not Windows: a running program there keeps its files from being replaced, and this was never tried on Windows;
  * - the newer version is a patch or minor version: a major version is announced, never installed unasked;
  * - no attempt was started in the last 24 hours, and none for this same version in the last 7 days;
  * - no other popost process of this installation is running, and no update holds the lock;
@@ -39,8 +39,8 @@ export const autoCommand = (command: string, args: readonly string[]): boolean =
 export const autoBlocker = async (rt: Runtime, paths: UpdatePaths, target: GlobalInstall): Promise<string | null> => {
   if (switchedOn(rt.env[NO_AUTO_ENV])) return msg(`${NO_AUTO_ENV} is set`, `设置了 ${NO_AUTO_ENV}`);
   if ((await readState<SettingsState>(rt, paths.settings))?.auto === false) return msg('turned off with popost update --auto off', '已用 popost update --auto off 关闭');
-  if (rt.platform === 'win32') return msg('on Windows a running program can block npm from replacing its files, so updates are started by hand', 'Windows 上正在运行的程序可能让 npm 无法替换文件，所以更新由人手动启动');
-  for (const dir of [...globalWriteDirs(rt, target), target.root])
+  if (rt.platform === 'win32') return msg('on Windows a running program keeps its files from being replaced, so updates are started by hand', 'Windows 上正在运行的程序会让文件无法替换，所以更新由人手动启动');
+  for (const dir of globalWriteDirs(rt, target))
     if (!(await target.install.canWrite(dir))) return msg(`${dir} cannot be written by this user`, `当前用户不能写入 ${dir}`);
   return null;
 };

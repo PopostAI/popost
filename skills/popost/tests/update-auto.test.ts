@@ -1,25 +1,15 @@
 /** The automatic update: when it starts, every rule that holds it back, and how its outcome is told once. */
 import { describe, expect, it } from 'vitest';
 import { VERSION } from '../src/version';
-import { ANY, DAY, HOME, HOUR, NEWER_MAJOR, NEWER_MINOR, NEWER_PATCH, NODE, NPM_CLI, PREFIX, ROOT, STATE, machine, type Machine, type MachineOptions } from './update-helpers';
+import { ANY, DAY, HOME, HOUR, NEWER_MAJOR, NEWER_MINOR, NEWER_PATCH, NODE, PREFIX, ROOT, STATE, installed, machine, working, type Machine, type MachineOptions } from './update-helpers';
 
 const BACKGROUND = (version: string) => [NODE, `${ROOT}/dist/cli.js`, 'update', '--background', '--to', version];
-const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
 /** A machine that already knows `latest` is published (the check of an earlier command). */
 const knowing = async (latest: string, options: MachineOptions = {}): Promise<Machine> => {
   const m = machine({ ...options, latest });
   await m.putState('check.json', { latest, checkedAt: new Date(m.clock.now).toISOString(), running: { version: VERSION, published: true }, noticed: { version: latest, at: new Date(m.clock.now).toISOString() } });
   return m;
-};
-
-/** npm puts `version` on disk; the new package's install succeeds. */
-const working = (m: Machine, version: string, install: { code: number; report: unknown } = { code: 0, report: { ok: true, installed: [], next: 'text' } }) => {
-  m.programs.run = async (argv) => {
-    if (!argv.includes('-g')) return { code: install.code, stdout: bytes(install.report) };
-    await m.rt.fs.writeFile(`${ROOT}/package.json`, JSON.stringify({ name: 'popost', version, files: [] }));
-    return { code: 0 };
-  };
 };
 
 describe('starting', () => {
@@ -110,7 +100,7 @@ describe('never starting', () => {
     await held(m);
   });
 
-  it.each([`${PREFIX}/lib/node_modules`, `${PREFIX}/bin`, ROOT])('when %s is not writable by this user, and the notice stays', async (dir) => {
+  it.each([`${PREFIX}/lib/node_modules`, ROOT])('when %s is not writable by this user, and the notice stays', async (dir) => {
     const m = machine({ latest: NEWER_PATCH });
     m.readOnly.add(dir);
     await held(m);
@@ -197,32 +187,41 @@ describe('one attempt', () => {
 });
 
 describe('the background update', () => {
-  const NPM = (version: string) => [NODE, NPM_CLI, 'install', '-g', '--prefix', PREFIX, `popost@${version}`, '--no-fund', '--no-audit', '--loglevel=error'];
-
   it('installs exactly the version it was started for, then runs the new install, and records the outcome', async () => {
     const m = machine({ latest: NEWER_PATCH });
     await m.cli(...ANY);
     working(m, NEWER_PATCH);
     const r = await m.cli(...m.spawned[0]!.argv.slice(2));
     expect(r.code).toBe(0);
-    expect(m.programs.calls).toEqual([NPM(NEWER_PATCH), [NODE, `${ROOT}/dist/cli.js`, 'install']]);
+    expect(m.programs.calls[0]).toContain(`popost@${NEWER_PATCH}`); // not "latest": the version that was checked
+    expect(m.programs.calls.at(-1)).toEqual([NODE, `${ROOT}/dist/cli.js`, 'install']);
+    expect((await installed(m)).version).toBe(NEWER_PATCH);
     expect(await m.state('attempt.json')).toMatchObject({ version: NEWER_PATCH, from: VERSION, status: 'ok', reported: false });
     expect(await m.state('update.lock')).toBeNull();
     expect(JSON.parse(r.stdout)).toMatchObject({ ok: true, from: VERSION, to: NEWER_PATCH, status: 'ok' }); // the log line
   });
 
-  it('records why npm failed', async () => {
+  it('records why npm failed, with the installation untouched', async () => {
     const m = await knowing(NEWER_PATCH);
     await m.cli(...ANY);
     m.programs.run = () => ({ code: 1, stderr: 'npm ERR! network ETIMEDOUT' });
     expect((await m.cli('update', '--background', '--to', NEWER_PATCH)).code).toBe(1);
     expect(await m.state('attempt.json')).toMatchObject({ status: 'failed', reported: false });
     expect((await m.state<{ reason: string }>('attempt.json'))!.reason).toContain('ETIMEDOUT');
+    expect((await installed(m)).version).toBe(VERSION);
+  });
+
+  it('installs nothing when npm brought another version than the one it was started for', async () => {
+    const m = await knowing(NEWER_PATCH);
+    working(m, NEWER_MAJOR);
+    await m.cli('update', '--background', '--to', NEWER_PATCH);
+    expect(await m.state('attempt.json')).toMatchObject({ status: 'failed' });
+    expect((await installed(m)).version).toBe(VERSION);
   });
 
   it('records a command line that was updated while the Skill copies were not', async () => {
     const m = await knowing(NEWER_PATCH);
-    working(m, NEWER_PATCH, { code: 1, report: { ok: false, error: 'the Skill could not be installed' } });
+    working(m, NEWER_PATCH, { ok: false, error: 'the Skill could not be installed' }, 1);
     await m.cli('update', '--background', '--to', NEWER_PATCH);
     expect(await m.state('attempt.json')).toMatchObject({ status: 'skill-failed', reason: 'the Skill could not be installed' });
   });
@@ -329,9 +328,9 @@ describe('popost update --check', () => {
     await off.cli('update', '--check');
     expect(off.rt.json().auto).toEqual({ enabled: false, reason: 'POPOST_NO_AUTO_UPDATE is set' });
     const readOnly = machine({ latest: NEWER_PATCH });
-    readOnly.readOnly.add(`${PREFIX}/bin`);
+    readOnly.readOnly.add(`${PREFIX}/lib/node_modules`);
     await readOnly.cli('update', '--check');
-    expect(readOnly.rt.json().auto).toEqual({ enabled: false, reason: `${PREFIX}/bin cannot be written by this user` });
+    expect(readOnly.rt.json().auto).toEqual({ enabled: false, reason: `${PREFIX}/lib/node_modules cannot be written by this user` });
     const source = machine({ latest: NEWER_PATCH, root: '/home/u/code/popost/skills/popost' });
     await source.cli('update', '--check');
     expect(source.rt.json().auto).toMatchObject({ enabled: false });

@@ -50,8 +50,5 @@ export const installKind = async (rt: Runtime): Promise<InstallKind> => {
   return { kind: 'global', root, prefix, install };
 };
 
-/** The directories npm replaces entries in when it installs a global package. */
-export const globalWriteDirs = (rt: Runtime, target: Extract<InstallKind, { kind: 'global' }>): string[] => {
-  const modules = rt.path.dirname(target.root);
-  return rt.platform === 'win32' ? [modules, target.prefix] : [modules, rt.path.join(target.prefix, 'bin')];
-};
+/** The directories an update writes: the global `node_modules` (the staging directory, the swap) and the package itself. */
+export const globalWriteDirs = (rt: Runtime, target: Extract<InstallKind, { kind: 'global' }>): string[] => [rt.path.dirname(target.root), target.root];

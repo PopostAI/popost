@@ -108,6 +108,15 @@ export const machine = (options: MachineOptions = {}): Machine => {
         await rt.fs.writeFile(file, text);
         return true;
       },
+      replaceDir: async (from: string, to: string, aside: string) => {
+        await rt.fs.rename(to, aside);
+        try {
+          await rt.fs.rename(from, to);
+        } catch (error) {
+          await rt.fs.rename(aside, to);
+          throw Object.assign(error as Error, { restored: true });
+        }
+      },
     },
     processes: {
       spawnDetached: async (argv: readonly string[], o: { cwd: string; logFile: string }) => {
@@ -143,6 +152,37 @@ export const machine = (options: MachineOptions = {}): Machine => {
     putState: (name, value) => rt.fs.writeFile(`${STATE}/${name}`, JSON.stringify(value)),
   };
 };
+
+const bytes = (value: unknown) => new TextEncoder().encode(typeof value === 'string' ? value : JSON.stringify(value));
+
+/** The staging directory an npm command line installs into. */
+export const stagingOf = (argv: readonly string[]): string => argv[argv.indexOf('--prefix') + 1]!;
+
+/**
+ * Programs that behave like a working machine: npm puts popost `version` (with a marker file of that version) into the
+ * staging directory it is given, the staged command line answers `--version`, and the new package's `install` reports
+ * `report` with exit code `installCode`.
+ */
+export const working = (m: Machine, version: string, report: unknown = { ok: true, version, installed: [], skipped: [], next: 'a long text' }, installCode = 0): void => {
+  m.programs.run = async (argv) => {
+    if (argv.includes('-g')) {
+      const staged = `${stagingOf(argv)}/lib/node_modules/popost`;
+      await m.rt.fs.writeFile(`${staged}/package.json`, JSON.stringify({ name: 'popost', version, files: [] }));
+      await m.rt.fs.writeFile(`${staged}/dist/cli.js`, `cli ${version}`);
+      await m.rt.fs.writeFile(`${staged}/node_modules/dep/index.js`, 'dep');
+      return { code: 0 };
+    }
+    if (argv.at(-1) === '--version') return { code: 0, stdout: bytes(`${version}\n`) };
+    return { code: installCode, stdout: bytes(report) };
+  };
+};
+
+/** What is installed in the global directory now. */
+export const installed = async (m: Machine): Promise<{ version: string; cli: string; entries: string[] }> => ({
+  version: (JSON.parse(await m.rt.fs.readText(`${ROOT}/package.json`)) as { version: string }).version,
+  cli: await m.rt.fs.readText(`${ROOT}/dist/cli.js`),
+  entries: await m.rt.fs.readdir(`${PREFIX}/lib/node_modules`),
+});
 
 /** A cheap command that prints one JSON object. */
 export const ANY = ['auth', 'status'] as const;

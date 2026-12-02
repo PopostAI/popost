@@ -66,6 +66,12 @@ export interface SelfInstall {
   canWrite(dir: string): Promise<boolean>;
   /** Creates the file only when nothing is at the path; false when something is. Parent directories are created. */
   createExclusive(file: string, text: string): Promise<boolean>;
+  /**
+   * Puts the directory `from` in the place of `to`: `to` is renamed to `aside` and `from` to `to`, one directly after
+   * the other, so `to` is missing for as short a time as the platform allows. When the second rename fails the first is
+   * undone and the error is thrown with `restored: true`; `restored: false` means `to` could not be put back.
+   */
+  replaceDir(from: string, to: string, aside: string): Promise<void>;
 }
 
 /** How a local program ended. */

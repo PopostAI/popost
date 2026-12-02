@@ -1,7 +1,7 @@
 /** The runtime of the npm CLI: the real disk, the network, a local Chrome, and detached processes for the editor. */
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync, realpathSync, renameSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism, constants as osConstants, homedir, hostname, platform, setPriority, tmpdir } from 'node:os';
@@ -243,6 +243,21 @@ const selfInstall = (): SelfInstall => ({
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'EEXIST') return false;
       throw error;
+    }
+  },
+  // Synchronous on purpose: nothing else runs in this process between the two renames, so the gap is two system calls.
+  replaceDir: async (from, to, aside) => {
+    renameSync(to, aside);
+    try {
+      renameSync(from, to);
+    } catch (error) {
+      let restored = true;
+      try {
+        renameSync(aside, to);
+      } catch {
+        restored = false;
+      }
+      throw Object.assign(error instanceof Error ? error : new Error(String(error)), { restored });
     }
   },
 });
