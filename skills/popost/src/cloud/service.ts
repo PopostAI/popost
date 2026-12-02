@@ -415,6 +415,20 @@ export class CloudService {
     return status.mode === 'paused' ? { ...status, ok: false, error: this.pausedError() } : status;
   }
 
+  /**
+   * For a command that has just finished the project's output: wait for the account's switch, then sync unless the web
+   * copy already has this very state. Answers like `push`.
+   */
+  async deliver(lang?: CloudLang): Promise<CloudStatus> {
+    this.sync();
+    await this.refreshSwitch();
+    if (this.mode() === 'keyed') {
+      const status = await this.status();
+      if (status.state === 'saved' && !status.dirty) return status;
+    }
+    return this.push({ lang });
+  }
+
   // ---------- background ----------
   /** After a local save (keyed only): push once the project has been quiet for a moment. Never throws, never waits. */
   scheduleAutoPush(): void {

@@ -3,6 +3,8 @@
  * of the project to an editor. Flags, JSON output and exit codes are the Python Skill's.
  */
 import type { CommandSpec, ParsedArgs } from '../args';
+import { deliverToCloud } from '../cloud/deliver';
+import { CloudService } from '../cloud/service';
 import { Project } from '../core/project';
 import { errorText, fail, printJson } from '../core/util';
 import { msg } from '../i18n';
@@ -68,6 +70,14 @@ const prepareRender = async (project: Project, args: ParsedArgs): Promise<Record
 };
 
 /**
+ * `export --final` with a connected account whose cloud-sync switch is on: the project goes to the user's popost.ai
+ * projects, as the editor's own sync would send it. `{state: 'saved', webUrl}`, `{state: 'failed', error}` or
+ * `{state: 'paused'}` (the switch is off); `undefined` without an account.
+ */
+const syncDelivered = (rt: Runtime, project: Project) =>
+  deliverToCloud(new CloudService(rt, () => project.root), project.manifest.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+
+/**
  * A command that renders: the project loads first (a bad project is a crash, exit 1), then any failure is `{ok:false}` / 2.
  * With `prepare`, the pages are checked and their font links restored first (`render`; `export` leaves the pages alone).
  */
@@ -78,8 +88,12 @@ const rendering = (spec: Spec, prepare = false): Subcommand => ({
     let before: Record<string, unknown> = {};
     try {
       if (prepare) before = await prepareRender(project, args);
-      if (args.flag('final')) await requireReadyToDeliver(project);
-      printJson(rt, { ...(await exportPages(project, args, rt)), ...before });
+      const final = args.flag('final');
+      if (final) await requireReadyToDeliver(project);
+      const exported = await exportPages(project, args, rt);
+      // The files are written: the sync that follows a final delivery can add a field, never an error.
+      const cloud = final && args.string('cloud') !== 'off' ? await syncDelivered(rt, project) : undefined;
+      printJson(rt, { ...exported, ...before, ...(cloud ? { cloud } : {}) });
       return 0;
     } catch (error) {
       return fail(rt, errorText(error), 2, before);
@@ -106,6 +120,15 @@ const exportCommand = () =>
       { flag: '--page', required: true, help: msg('a page id, a comma-separated list (p1,p3) or all', '页 id、逗号分隔的列表（p1,p3）或 all') },
       { flag: '--out' },
       { flag: '--final', kind: 'flag', help: msg('require current visual and series review', '要求当前版本已通过单页和整组评审') },
+      {
+        flag: '--cloud',
+        default: 'auto',
+        choices: ['auto', 'off'],
+        help: msg(
+          'with --final. auto: when a popost.ai account is connected and its cloud sync is on, sync the project to it and report "cloud"; off: send nothing',
+          '配合 --final。auto：已连接 popost.ai 账号且云端同步打开时，把工程同步到账号并在输出里给出 "cloud"；off：不发送',
+        ),
+      },
       force(),
     ],
   });
