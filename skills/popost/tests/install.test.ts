@@ -1,5 +1,6 @@
 /** `popost install`: the Skill payload into the skills directory of the agents on the machine. */
 import { describe, expect, it } from 'vitest';
+import { AGENTS } from '../src/install/agents';
 import { listPayload } from '../src/install/payload';
 import { PACKAGE_ROOT, createTestRuntime, mountPackageFiles, runCli, SKILL_ROOT, type TestRuntime } from '../src/testing/memory';
 import { VERSION } from '../src/version';
@@ -34,7 +35,7 @@ const scene = async (overrides: { homeDirs?: string[]; env?: Record<string, stri
   return rt;
 };
 
-type Out = { installed: { agent: string; skillDir: string; status: string; previousVersion?: string | null; files: number }[]; skipped: unknown[]; failed: { agent: string }[]; next: string; error: string; [k: string]: unknown };
+type Out = { installed: { agent: string; skillDir: string; status: string; previousVersion?: string | null; files: number; alsoFor?: string[] }[]; skipped: unknown[]; failed: { agent: string }[]; next: string; error: string; [k: string]: unknown };
 const install = async (rt: TestRuntime, ...argv: string[]) => {
   const r = await runCli(rt, ['install', ...argv]);
   return { ...r, out: rt.json() as Out };
@@ -84,7 +85,7 @@ describe('install', () => {
       { agent: 'claude-code', skillDir: CLAUDE, status: 'installed', files: 10 },
       { agent: 'codex', skillDir: CODEX, status: 'installed', files: 10 },
     ]);
-    expect(r.out.skipped).toEqual([]);
+    expect(r.out.skipped).toHaveLength(AGENTS.length - 2);
     for (const dir of [CLAUDE, CODEX]) {
       expect(await rt.fs.readText(`${dir}/SKILL.md`)).toContain('name: popost');
       expect(await rt.fs.readText(`${dir}/assets/fonts/inter/LICENSE`)).toBe('ofl');
@@ -103,8 +104,38 @@ describe('install', () => {
     const rt = await scene({ homeDirs: [`${HOME}/.claude`] });
     const r = await install(rt);
     expect(r.out.installed.map((i: { agent: string }) => i.agent)).toEqual(['claude-code']);
-    expect(r.out.skipped).toEqual([{ agent: 'codex', reason: expect.stringContaining(`${HOME}/.codex does not exist`) }]);
+    expect(r.out.skipped).toHaveLength(AGENTS.length - 1);
+    expect(r.out.skipped).toContainEqual({ agent: 'codex', reason: expect.stringContaining(`${HOME}/.codex does not exist`) });
     expect(await exists(rt, CODEX)).toBe(false);
+  });
+
+  it('installs for WorkBuddy on a machine that has only WorkBuddy', async () => {
+    const rt = await scene({ homeDirs: [`${HOME}/.workbuddy`] });
+    const r = await install(rt);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatchObject({ ok: true });
+    expect(r.out.installed).toEqual([{ agent: 'workbuddy', skillDir: `${HOME}/.workbuddy/skills/popost`, status: 'installed', files: 10 }]);
+    expect(r.out).not.toHaveProperty('note');
+  });
+
+  it('gives the agents that read ~/.agents/skills one copy there, and each other agent its own directory', async () => {
+    const rt = await scene({ homeDirs: [`${HOME}/.codex`, `${HOME}/.gemini`, `${HOME}/.cursor`, `${HOME}/.kiro`, `${HOME}/.gemini/antigravity`] });
+    const r = await install(rt);
+    expect(r.out.installed).toEqual([
+      { agent: 'codex', skillDir: CODEX, status: 'installed', files: 10, alsoFor: ['gemini', 'cursor'] },
+      { agent: 'antigravity', skillDir: `${HOME}/.gemini/config/skills/popost`, status: 'installed', files: 10 },
+      { agent: 'kiro', skillDir: `${HOME}/.kiro/skills/popost`, status: 'installed', files: 10 },
+    ]);
+  });
+
+  it('finds an agent by the variable it sets in its shell or by a home moved with its variable', async () => {
+    const inside = await scene({ env: { QWEN_CODE: '1' } });
+    expect((await install(inside)).out.installed).toEqual([{ agent: 'qwen', skillDir: CODEX, status: 'installed', files: 10 }]);
+    const moved = await scene({ homeDirs: ['/opt/hermes', '/opt/copilot'], env: { HERMES_HOME: '/opt/hermes', COPILOT_HOME: '/opt/copilot' } });
+    expect((await install(moved)).out.installed.map((i) => [i.agent, i.skillDir])).toEqual([
+      ['copilot', '/opt/copilot/skills/popost'],
+      ['hermes', '/opt/hermes/skills/popost'],
+    ]);
   });
 
   it('detects Codex through CODEX_HOME', async () => {
@@ -113,19 +144,23 @@ describe('install', () => {
     expect(r.out.installed.map((i: { agent: string }) => i.agent)).toEqual(['codex']);
   });
 
-  it('fails when no agent is present, naming the ways out', async () => {
+  it('still installs when no known agent is present: into the shared directory, saying how to point another agent at it', async () => {
     const rt = await scene();
     const r = await install(rt);
-    expect(r.code).toBe(1);
-    expect(r.out).toMatchObject({ ok: false });
-    expect(String(r.out.error)).toContain('--agent all');
-    expect(String(r.out.error)).toContain('--dir');
-    expect(r.out.skipped).toHaveLength(2);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatchObject({ ok: true });
+    expect(r.out.installed).toEqual([{ agent: 'shared', skillDir: CODEX, status: 'installed', files: 10 }]);
+    expect(String(r.out.note)).toContain(`${HOME}/.agents/skills`);
+    expect(String(r.out.note)).toContain('--dir');
+    expect(r.out.skipped).toHaveLength(AGENTS.length);
+    expect(await exists(rt, `${CODEX}/SKILL.md`)).toBe(true);
   });
 
   it('--agent all installs for every supported agent without checking homes; --agent picks one', async () => {
     const rt = await scene();
-    expect((await install(rt, '--agent', 'all')).out.installed).toHaveLength(2);
+    const all = (await install(rt, '--agent', 'all')).out.installed;
+    expect(all).toHaveLength(new Set(AGENTS.map((a) => a.skillsDir(rt, HOME))).size); // one copy per directory
+    expect(all.map((i) => i.agent)).toEqual(expect.arrayContaining(['claude-code', 'codex', 'workbuddy', 'antigravity', 'hermes', 'trae', 'qoder', 'kiro']));
     const one = await scene();
     const r = await install(one, '--agent', 'codex');
     expect(r.out.installed.map((i: { agent: string }) => i.agent)).toEqual(['codex']);
@@ -134,9 +169,9 @@ describe('install', () => {
 
   it('rejects an unknown agent id (exit 2) and writes nothing', async () => {
     const rt = await scene({ homeDirs: [`${HOME}/.claude`] });
-    const r = await runCli(rt, ['install', '--agent', 'workbuddy']);
+    const r = await runCli(rt, ['install', '--agent', 'notepad']);
     expect(r.code).toBe(2);
-    expect(r.stderr).toContain("invalid choice: 'workbuddy'");
+    expect(r.stderr).toContain("invalid choice: 'notepad'");
     expect(await exists(rt, CLAUDE)).toBe(false);
   });
 
@@ -146,6 +181,30 @@ describe('install', () => {
     expect(r.out.installed).toEqual([{ agent: 'custom', skillDir: '/work/out/skills/popost', status: 'installed', files: 10 }]);
     expect(await exists(rt, '/work/out/skills/popost/SKILL.md')).toBe(true);
     expect((await runCli(rt, ['install', '--dir', '/x', '--agent', 'codex'])).code).toBe(2);
+  });
+
+  it('--dir names the agent when the directory is the one a known agent keeps its skills in', async () => {
+    const rt = await scene();
+    const r = await install(rt, '--dir', `${HOME}/.workbuddy/skills`);
+    expect(r.out.installed).toEqual([{ agent: 'workbuddy', skillDir: `${HOME}/.workbuddy/skills/popost`, status: 'installed', files: 10 }]);
+    // The shared directory belongs to many agents, so it stays unnamed.
+    expect((await install(rt, '--dir', `${HOME}/.agents/skills`)).out.installed[0]).toMatchObject({ agent: 'custom' });
+  });
+
+  it('writes the sign-in profile into SKILL.md and keeps the one an older install already used', async () => {
+    const rt = await scene({ homeDirs: [`${HOME}/.workbuddy`] });
+    await rt.fs.writeFile(`${SKILL_ROOT}/SKILL.md`, '---\nname: popost\n---\n<!-- installed-profile -->\n');
+    await install(rt, '--dir', 'elsewhere');
+    expect(await rt.fs.readText('/work/elsewhere/popost/SKILL.md')).toMatch(/popost --profile agent-[0-9a-f]{10}/);
+    await install(rt);
+    expect(await rt.fs.readText(`${HOME}/.workbuddy/skills/popost/SKILL.md`)).toContain('popost --profile workbuddy');
+    // An install made with --dir before WorkBuddy was known signed in under a hashed profile: an update keeps it.
+    const old = await scene({ homeDirs: [`${HOME}/.workbuddy`] });
+    await old.fs.writeFile(`${SKILL_ROOT}/SKILL.md`, '---\nname: popost\n---\n<!-- installed-profile -->\n');
+    await old.fs.writeFile(`${HOME}/.workbuddy/skills/popost/SKILL.md`, 'use the prefix `popost --profile agent-73d8047c5f` here');
+    await old.fs.writeFile(`${HOME}/.workbuddy/skills/popost/package.json`, manifest('0.9.0'));
+    expect((await install(old)).out.installed[0]).toMatchObject({ agent: 'workbuddy', status: 'updated', previousVersion: '0.9.0' });
+    expect(await old.fs.readText(`${HOME}/.workbuddy/skills/popost/SKILL.md`)).toContain('popost --profile agent-73d8047c5f');
   });
 
   it('reports up-to-date for the same version and leaves the install alone', async () => {

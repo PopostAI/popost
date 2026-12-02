@@ -112,7 +112,7 @@ For a product remake, include your product photos. Local reference videos, image
 <details>
 <summary>Requirements and installation in other agents</summary>
 
-Requires Node.js <code>^20.19.0 || >=22.12.0</code>. Video production also needs FFmpeg and Chrome/Chromium; the agent checks the environment first. The installer detects Codex and Claude Code automatically. For DSH, WorkBuddy, or another Skill-compatible agent, use <code>popost install --dir &lt;skills directory&gt;</code>.
+Requires Node.js <code>^20.19.0 || >=22.12.0</code>. Video production also needs FFmpeg and Chrome/Chromium; the agent checks the environment first. The installer finds the agents on your machine by itself: Codex, Claude Code, WorkBuddy, DSH, Gemini CLI, Cursor, OpenCode, Qwen Code, Kimi Code, Copilot CLI, Kiro, Trae, Qoder, Antigravity, Hermes and more. When it recognises none, it still installs into the shared <code>~/.agents/skills</code> directory most agents read; for an agent that keeps skills elsewhere, use <code>popost install --dir &lt;skills directory&gt;</code>.
 
 See the [Skill instructions](./skills/popost/SKILL.md) or use the [web app](https://popost.ai).
 
@@ -292,7 +292,7 @@ The open-source Skill, local layout, canvas editing, and standard export are fre
 
 **Which agents work?**
 
-20+ AI agents, including Codex, Claude Code (CC), DSH, and WorkBuddy. Your agent needs to read Skills and run command-line tools. The installer detects Codex and Claude Code automatically; use <code>popost install --dir &lt;skills directory&gt;</code> for other agents. Keep working with your existing conversation and assets.
+20+ AI agents, including Codex, Claude Code (CC), DSH, and WorkBuddy. Your agent needs to read Skills and run command-line tools. The installer finds the supported agents on your machine automatically and falls back to the shared <code>~/.agents/skills</code> directory; use <code>popost install --dir &lt;skills directory&gt;</code> for an agent that keeps skills elsewhere. Keep working with your existing conversation and assets.
 
 **Do all six platforms work as link references?**
 

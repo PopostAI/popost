@@ -7,26 +7,26 @@
 import { UsageError, withArgs, type CommandSpec, type ParsedArgs } from '../args';
 import { errorText, fail, printJson } from '../core/util';
 import { BASE_URL_ENV, keyPageUrl } from '../credentials';
-import { AGENT_IDS, AGENTS, type AgentTarget } from '../install/agents';
+import { AGENT_IDS, AGENTS, sharedSkillsDir, type AgentTarget } from '../install/agents';
 import { installSkill, type InstallResult } from '../install/skill-install';
 import { msg } from '../i18n';
 import { DEFAULT_BASE_URL } from '../providers/api';
 import type { CommandMain, Runtime } from '../runtime';
 import { VERSION } from '../version';
 
-const OUTPUT = `output: {"ok": true, "version", "dryRun", "installed": [{"agent", "skillDir", "status": "installed|updated|reinstalled|up-to-date|would-...", "previousVersion", "files"}], "skipped": [{"agent", "reason"}], "next"}`;
+const OUTPUT = `output: {"ok": true, "version", "dryRun", "installed": [{"agent", "skillDir", "status": "installed|updated|reinstalled|up-to-date|would-...", "previousVersion", "files", "alsoFor": [agents that read the same directory]}], "skipped": [{"agent", "reason"}], "note", "next"}`;
 
 const description = (): string => {
   const ids = AGENTS.map((a) => a.id).join(', ');
   return msg(
-    `Install the popost Skill for coding agents. Without --agent it installs for every supported agent whose home directory exists on this machine (${ids}) and lists the ones skipped; --agent all forces all supported agents. For any other agent pass its skills directory with --dir. An existing install is replaced (atomically) when its version differs or with --force; the same version is reported as up-to-date. --dry-run shows what would happen and writes nothing.
+    `Install the popost Skill for coding agents. Without --agent it installs for every supported agent found on this machine (${ids}) and lists the ones skipped; agents that read the shared directory ~/.agents/skills get one copy there. When none of them is found, the Skill still goes to ~/.agents/skills, which most agents read, and the output says how to point another agent at it. --agent all forces all supported agents. For any other agent pass its skills directory with --dir. An existing install is replaced (atomically) when its version differs or with --force and keeps its sign-in profile; the same version is reported as up-to-date. --dry-run shows what would happen and writes nothing.
 
 ${OUTPUT}
-failure: {"ok": false, "error", ...} exit 1 when nothing could be installed, 2 for a usage error`,
-    `为编程 Agent 安装 popost Skill。不带 --agent 时，安装到本机所有已有主目录的受支持 Agent（${ids}），并列出跳过的；--agent all 强制安装到所有受支持的 Agent。其他 Agent 用 --dir 指定它的 skills 目录。已有安装在版本不同或带 --force 时（原子地）替换；版本相同时报告为 up-to-date。--dry-run 只显示将要做什么，不写入任何文件。
+failure: {"ok": false, "error", ...} exit 1 when a directory could not be written, 2 for a usage error`,
+    `为编程 Agent 安装 popost Skill。不带 --agent 时，安装到本机找到的所有受支持 Agent（${ids}），并列出跳过的；读取共享目录 ~/.agents/skills 的 Agent 共用那里的一份。一个都没找到时，仍会装到多数 Agent 都读取的 ~/.agents/skills，并在输出里说明其他 Agent 如何指定目录。--agent all 强制安装到所有受支持的 Agent。其他 Agent 用 --dir 指定它的 skills 目录。已有安装在版本不同或带 --force 时（原子地）替换，并保留原来的登录档案；版本相同时报告为 up-to-date。--dry-run 只显示将要做什么，不写入任何文件。
 
 ${OUTPUT}
-failure: {"ok": false, "error", ...} 一个都装不上时退出码 1，用法错误为 2`,
+failure: {"ok": false, "error", ...} 目录写不进去时退出码 1，用法错误为 2`,
   );
 };
 
@@ -53,21 +53,49 @@ const spec = (): CommandSpec => ({
 });
 
 interface Target {
+  /** The first agent that reads the directory; `shared` when no known agent was found and the shared directory is used. */
   readonly agent: string;
   readonly skillsDir: string;
+  /** The other agents found here that read the same directory. */
+  readonly alsoFor: readonly string[];
 }
 interface Plan {
-  readonly targets: Target[];
-  readonly skipped: { agent: string; reason: string }[];
+  readonly targets: readonly Target[];
+  readonly skipped: readonly { agent: string; reason: string }[];
+  /** No known agent was found: the Skill goes to the shared directory. */
+  readonly fallback: boolean;
 }
 
-const detect = async (rt: Runtime, agent: AgentTarget, homeDir: string): Promise<string | null> => {
-  const home = agent.home(rt, homeDir);
-  if ((await rt.fs.stat(home))?.isDirectory) return null;
+const SHARED = 'shared';
+
+/** Installed here: the command runs inside the agent (a variable it sets), or one of its homes exists. */
+const present = async (rt: Runtime, agent: AgentTarget, homeDir: string): Promise<boolean> => {
+  if ((agent.env ?? []).some((name) => (rt.env[name] ?? '').trim())) return true;
+  for (const home of agent.homes(rt, homeDir)) if ((await rt.fs.stat(home))?.isDirectory) return true;
+  return false;
+};
+
+const absent = (rt: Runtime, agent: AgentTarget, homeDir: string): string => {
+  const homes = agent.homes(rt, homeDir).join(msg(' or ', ' 或 '));
   return msg(
-    `${agent.label} is not installed here (${home} does not exist); use --agent ${agent.id} to install anyway`,
-    `本机没有安装 ${agent.label}（${home} 不存在）；仍要安装请用 --agent ${agent.id}`,
+    `${agent.label} is not installed here (${homes} does not exist); use --agent ${agent.id} to install anyway`,
+    `本机没有安装 ${agent.label}（${homes} 不存在）；仍要安装请用 --agent ${agent.id}`,
   );
+};
+
+/** One target per directory: agents that read the same directory share its copy. */
+const byDirectory = (rt: Runtime, agents: readonly AgentTarget[], homeDir: string): Target[] => {
+  const dirs = [...new Set(agents.map((agent) => agent.skillsDir(rt, homeDir)))];
+  return dirs.map((skillsDir) => {
+    const [first, ...rest] = agents.filter((agent) => agent.skillsDir(rt, homeDir) === skillsDir).map((agent) => agent.id);
+    return { agent: first as string, skillsDir, alsoFor: rest };
+  });
+};
+
+/** The agent a directory given with --dir belongs to, when exactly one known agent keeps its skills there. */
+const ownerOf = (rt: Runtime, homeDir: string | undefined, skillsDir: string): string => {
+  const owners = homeDir === undefined ? [] : AGENTS.filter((agent) => agent.skillsDir(rt, homeDir) === skillsDir);
+  return owners.length === 1 ? (owners[0] as AgentTarget).id : 'custom';
 };
 
 const plan = async (rt: Runtime, args: ParsedArgs, homeDir: string | undefined): Promise<Plan> => {
@@ -77,21 +105,31 @@ const plan = async (rt: Runtime, args: ParsedArgs, homeDir: string | undefined):
     if (asked.length)
       throw new UsageError(msg('--dir and --agent cannot be combined: --dir names the skills directory itself', '--dir 和 --agent 不能同时使用：--dir 直接指定 skills 目录'));
     if (!dir.trim()) throw new UsageError(msg('--dir is empty', '--dir 为空'));
-    return { targets: [{ agent: 'custom', skillsDir: rt.path.resolve(rt.cwd, dir) }], skipped: [] };
+    const skillsDir = rt.path.resolve(rt.cwd, dir);
+    return { targets: [{ agent: ownerOf(rt, homeDir, skillsDir), skillsDir, alsoFor: [] }], skipped: [], fallback: false };
   }
   if (homeDir === undefined)
     throw new UsageError(msg('no user home directory in this environment: pass --dir <skills directory>', '当前环境没有用户主目录：请传 --dir <skills 目录>'));
-  const explicit = asked.length > 0;
-  const wanted = asked.includes('all') || !explicit ? AGENTS : AGENTS.filter((a) => asked.includes(a.id));
-  const targets: Target[] = [];
-  const skipped: Plan['skipped'] = [];
-  for (const agent of wanted) {
-    const reason = explicit ? null : await detect(rt, agent, homeDir);
-    if (reason) skipped.push({ agent: agent.id, reason });
-    else targets.push({ agent: agent.id, skillsDir: agent.skillsDir(rt, homeDir) });
+  if (asked.length) {
+    const wanted = asked.includes('all') ? AGENTS : AGENTS.filter((a) => asked.includes(a.id));
+    return { targets: byDirectory(rt, wanted, homeDir), skipped: [], fallback: false };
   }
-  return { targets, skipped };
+  const found: AgentTarget[] = [];
+  const skipped: { agent: string; reason: string }[] = [];
+  for (const agent of AGENTS) {
+    if (await present(rt, agent, homeDir)) found.push(agent);
+    else skipped.push({ agent: agent.id, reason: absent(rt, agent, homeDir) });
+  }
+  // None of the agents we know by their homes: an install still succeeds, in the directory most agents read.
+  if (!found.length) return { targets: [{ agent: SHARED, skillsDir: sharedSkillsDir(rt, homeDir), alsoFor: [] }], skipped, fallback: true };
+  return { targets: byDirectory(rt, found, homeDir), skipped, fallback: false };
 };
+
+const fallbackNote = (skillsDir: string): string =>
+  msg(
+    `No agent known to this installer was found on this machine, so the Skill was put in ${skillsDir}, the shared skills directory that Codex, Gemini CLI, Cursor, OpenCode, Copilot CLI and most other agents read. If your agent keeps skills somewhere else, run popost install --dir <its skills directory> (the Skill goes to <dir>/popost).`,
+    `本机没有找到安装器认识的 Agent，所以 Skill 装到了 ${skillsDir}：这是 Codex、Gemini CLI、Cursor、OpenCode、Copilot CLI 等多数 Agent 都会读取的共享 skills 目录。如果你的 Agent 把 skills 放在别处，请运行 popost install --dir <它的 skills 目录>（Skill 会装到 <目录>/popost）。`,
+  );
 
 const nextStep = (page: string) =>
   msg(
@@ -112,31 +150,22 @@ const nextStep = (page: string) =>
   );
 
 const run = async (rt: Runtime, args: ParsedArgs): Promise<number> => {
-  const { targets, skipped } = await plan(rt, args, rt.homeDir);
+  const { targets, skipped, fallback } = await plan(rt, args, rt.homeDir);
   const dryRun = args.flag('dry-run');
-  const installed: (InstallResult & { agent: string })[] = [];
+  const installed: (InstallResult & { agent: string; alsoFor?: readonly string[] })[] = [];
   const failed: { agent: string; error: string }[] = [];
   for (const target of targets) {
     try {
-      installed.push({ agent: target.agent, ...(await installSkill(rt, target.skillsDir, { force: args.flag('force'), dryRun, agent: target.agent })) });
+      const result = await installSkill(rt, target.skillsDir, { force: args.flag('force'), dryRun, ...(target.agent === SHARED ? {} : { agent: target.agent }) });
+      installed.push({ agent: target.agent, ...result, ...(target.alsoFor.length ? { alsoFor: target.alsoFor } : {}) });
     } catch (error) {
       failed.push({ agent: target.agent, error: errorText(error) });
     }
   }
   const page = keyPageUrl((rt.env[BASE_URL_ENV] ?? '').trim() || DEFAULT_BASE_URL);
-  if (!installed.length)
-    return fail(
-      rt,
-      failed.length
-        ? msg('the Skill could not be installed', 'Skill 安装失败')
-        : msg(
-            'no supported agent found on this machine: use --agent all to install for every supported agent anyway, or --dir <skills directory> for another agent',
-            '本机没有找到受支持的 Agent：仍要安装到所有受支持的 Agent 请用 --agent all，其他 Agent 用 --dir <skills 目录>',
-          ),
-      1,
-      { skipped, ...(failed.length ? { failed } : {}) },
-    );
-  printJson(rt, { ok: failed.length === 0, version: VERSION, dryRun, installed, skipped, ...(failed.length ? { failed } : {}), next: dryRun ? msg('Dry run: nothing was written.', 'Dry run：没有写入任何文件。') : nextStep(page) }, true);
+  if (!installed.length) return fail(rt, msg('the Skill could not be installed', 'Skill 安装失败'), 1, { skipped, failed });
+  const note = fallback ? { note: fallbackNote((targets[0] as Target).skillsDir) } : {};
+  printJson(rt, { ok: failed.length === 0, version: VERSION, dryRun, installed, skipped, ...(failed.length ? { failed } : {}), ...note, next: dryRun ? msg('Dry run: nothing was written.', 'Dry run：没有写入任何文件。') : nextStep(page) }, true);
   return failed.length ? 1 : 0;
 };
 
