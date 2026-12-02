@@ -1,14 +1,14 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h1 align="center">Popost｜用 AI Agent 复刻社媒爆款视频和图文</h1>
+<h1 align="center">逆向一切社媒爆款</h1>
 
-<p align="center">粘贴参考链接，换成自己的内容，做同款爆款视频、图文或轮播帖。生成后可以让 AI Agent 继续修改，也可以在 Popost 的视频和图文编辑器里调整。</p>
+<p align="center">支持复刻视频和图文类型</p>
 
-<p align="center">支持 <a href="#supported-platforms">10+ 主流社媒平台</a>的链接，包括 TikTok、Instagram（ins）、YouTube、X、LinkedIn、Reddit、小红书、抖音和快手。</p>
+<p align="center">支持全球 10+ 主流社媒，包括 Instagram（ins）、TikTok、YouTube、X、Threads、LinkedIn、Reddit、Lemon8、小红书、抖音、微信、微博、B站、快手等平台</p>
 
-<p align="center"><strong>200+ 模板开箱即用</strong> · 支持 <strong>20+ AI Agent</strong>，包括 Codex、Claude Code（CC）、DSH 和 WorkBuddy。</p>
+<p align="center">粘贴链接，一键做<strong>同款百万爆款视频和图文</strong></p>
 
-<p align="center">适合社媒视频和图文创作的 Higgsfield、Canva 与剪映替代工具。<a href="./LICENSE">源码公开，可免费在本地运行</a>。</p>
+<p align="center"><strong>Higgsfield、Canva 与剪映的开源最佳平替</strong><br>200+ 爆款模板开箱即用</p>
 
 <p align="center"><strong><a href="#quick-start">安装 Skill</a> &nbsp;·&nbsp; <a href="#video-examples">看视频复刻</a> &nbsp;·&nbsp; <a href="#carousel-examples">看图文复刻</a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a> &nbsp;·&nbsp; <a href="./README.md">English</a></strong></p>
 

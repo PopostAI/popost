@@ -1,14 +1,14 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h1 align="center">Popost | Remake Viral Videos and Image Posts with AI Agents</h1>
+<h1 align="center">Reverse-engineer any viral social content</h1>
 
-<p align="center">Paste a reference link and use your own content to remake a viral video, image post, or carousel. Keep editing the result with your AI agent or in Popost’s video and image-post editors.</p>
+<p align="center">Remake both videos and image posts</p>
 
-<p align="center">Works with links from <a href="#supported-platforms">10+ social platforms</a>, including TikTok, Instagram, YouTube, X, LinkedIn, Reddit, Xiaohongshu, Douyin, and Kuaishou.</p>
+<p align="center">Works with links from 10+ major social platforms worldwide, including Instagram, TikTok, YouTube, X, Threads, LinkedIn, Reddit, Lemon8, Xiaohongshu, Douyin, WeChat, Weibo, Bilibili, and Kuaishou</p>
 
-<p align="center"><strong>200+ ready-to-use templates</strong> · <strong>20+ supported AI agents</strong>, including Codex, Claude Code, DSH, and WorkBuddy.</p>
+<p align="center">Paste a link to remake <strong>million-view videos and image posts</strong> in one click.</p>
 
-<p align="center">A source-available alternative to Higgsfield, Canva, and CapCut for social content creation. <a href="./LICENSE">Free to run locally</a>.</p>
+<p align="center"><strong>Your go-to open-source alternative to Higgsfield, Canva, and CapCut</strong><br>200+ ready-to-use viral content templates</p>
 
 <p align="center"><strong><a href="#quick-start">Install the Skill</a> &nbsp;·&nbsp; <a href="#video-examples">Video remakes</a> &nbsp;·&nbsp; <a href="#carousel-examples">Carousel remakes</a> &nbsp;·&nbsp; <a href="https://popost.ai">Try the web app</a> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a></strong></p>
 
