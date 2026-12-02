@@ -37,9 +37,15 @@ describe('i18n', () => {
     expect(dictionaries.en['cloud.tooltip']).toBe('Manage all your assets on the Popost website');
     expect(dictionaries.zh['cloud.save']).toBe('保存到云端');
     expect(dictionaries.zh['cloud.tooltip']).toBe('在popost网页端管理你的所有资产');
+    expect(dictionaries.zh['cloud.on']).toBe('已打开云端同步');
+    expect(dictionaries.zh['cloud.onTitle']).toBe('如需取消请到平台「连接与 API Key」处设置关闭');
+    expect(dictionaries.en['cloud.on']).toBe('Cloud sync is on');
+    expect(dictionaries.en['cloud.onTitle']).toBe('To turn it off, go to Connections & API Key on the platform');
+    expect(dictionaries.zh['cloud.off']).toBe('云端同步已关闭');
+    expect(dictionaries.en['cloud.off']).toBe('Cloud sync is off');
     for (const lang of ['zh', 'en'] as const) {
       const keys = Object.keys(dictionaries[lang]).filter((key) => key.startsWith('cloud.error.')).sort();
-      expect(keys, lang).toEqual(['cloud.error.DECK_INVALID', 'cloud.error.LOCAL_SAVE_FAILED', 'cloud.error.NETWORK', 'cloud.error.RATE_LIMITED', 'cloud.error.STORAGE_FULL', 'cloud.error.UNAUTHORIZED', 'cloud.error.generic']);
+      expect(keys, lang).toEqual(['cloud.error.CONNECT_DENIED', 'cloud.error.CONNECT_EXPIRED', 'cloud.error.CONNECT_UNAVAILABLE', 'cloud.error.DECK_INVALID', 'cloud.error.LOCAL_SAVE_FAILED', 'cloud.error.NETWORK', 'cloud.error.RATE_LIMITED', 'cloud.error.STORAGE_FULL', 'cloud.error.UNAUTHORIZED', 'cloud.error.generic']);
     }
   });
 

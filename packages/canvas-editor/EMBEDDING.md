@@ -103,6 +103,7 @@ for authorizing image access. Unsupported hosts show a recoverable loading error
 
 ### Cloud save (local server only)
 
-The "Save to Cloud" / "Synced" control in the top bar appears only when the skill's local server injects
-`window.__POPOST_LOCAL__.cloud = { mode: 'keyed' | 'anonymous' }`. Embedding hosts (`store=host`) never have it, so they
+The cloud control in the top bar ("Save to Cloud", which connects the user's popost.ai account; "Cloud sync is on";
+"Cloud sync is off") appears only when the skill's local server injects
+`window.__POPOST_LOCAL__.cloud = { mode: 'keyed' | 'paused' | 'anonymous' }`. Embedding hosts (`store=host`) never have it, so they
 see no new UI and no new messages: nothing in this contract changes for them.

@@ -14,7 +14,8 @@ const langOf = (value: unknown): CloudLang | undefined => (value === 'en' || val
 /** A JSON body that may be empty (the editor sends none for a plain status poll or an unforced push). */
 const optionalBody = (ctx: Ctx): Record<string, unknown> => (ctx.req.body.byteLength ? parseJsonObject(ctx.req) : {});
 
-const refuse = (ctx: Ctx, status: number, error: string): ApiResponse => jsonResponse(ctx.req, status, { ok: false, error });
+/** `code` names a refusal the editor has its own words for (`CONNECT_UNAVAILABLE`). */
+const refuse = (ctx: Ctx, status: number, error: string, code?: string): ApiResponse => jsonResponse(ctx.req, status, { ok: false, error, ...(code ? { code } : {}) });
 
 const cloudOff = (): string => msg('cloud save is turned off', '云端保存已关闭');
 
@@ -44,7 +45,7 @@ export const cloudStart = async (ctx: Ctx): Promise<ApiResponse> => {
     const started = await cloud.start(langOf(body.lang) ?? 'en');
     return jsonResponse(ctx.req, 200, { ok: true, ...started });
   } catch (error) {
-    return refuse(ctx, isBadRequest(error) || error instanceof CloudError ? 400 : 500, errorMessage(error));
+    return refuse(ctx, isBadRequest(error) || error instanceof CloudError ? 400 : 500, errorMessage(error), error instanceof CloudError ? error.code : undefined);
   }
 };
 

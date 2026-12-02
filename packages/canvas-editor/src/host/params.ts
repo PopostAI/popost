@@ -64,7 +64,7 @@ export function readLocalBoot(): LocalBoot | null {
     height,
     ...(comparison === true ? { comparison: true } : {}),
     name: typeof name === 'string' && name ? name : 'Popost',
-    ...(mode === 'keyed' || mode === 'anonymous' ? { cloud: { mode } } : {}),
+    ...(mode === 'keyed' || mode === 'paused' || mode === 'anonymous' ? { cloud: { mode } } : {}),
   };
 }
 

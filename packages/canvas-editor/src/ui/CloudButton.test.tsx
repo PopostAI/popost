@@ -11,6 +11,9 @@ import type { Lang } from './i18n';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const WEB = 'https://popost.ai/en/workspace/projects/d1';
+const MANAGE = 'https://popost.ai/account/api-keys';
+const LINK = 'https://popost.ai/workspace/device?code=BBBB-2222';
+const CONNECT = { authorizeUrl: LINK, userCode: 'BBBB-2222', expiresAt: '2026-12-02T12:10:00Z' };
 const base: CloudStatus = { ok: true, mode: 'anonymous', state: 'idle', dirty: true };
 const noop = (): void => undefined;
 
@@ -41,33 +44,70 @@ describe('CloudView states', () => {
     expect(view({ mode: 'keyed', status: { ...base, mode: 'keyed' } })).toContain('Sync now');
   });
 
-  it('waiting: spinner, text, copy button, and the login link only when it is needed', () => {
-    const waiting: CloudStatus = { ...base, state: 'waiting' };
+  it('waiting: spinner, text, the device code, a copy button, and the link field only when it is needed', () => {
+    const waiting: CloudStatus = { ...base, state: 'waiting', connect: CONNECT };
     const plain = view({ status: waiting });
-    expect(plain).toContain('Waiting for login…');
+    expect(plain).toContain('Waiting for approval…');
+    expect(plain).toContain('<code class="cloud-code" title="Check that popost.ai shows this code, then allow the connection">BBBB-2222</code>');
     expect(plain).toContain('Copy link');
     expect(plain).toContain('class="spinner small"');
     expect(plain).not.toContain('<input');
-    const withLink = view({ status: waiting, link: 'https://popost.ai/en/workspace/cloud-save?v=1' });
+    const withLink = view({ status: waiting, link: LINK });
     expect(withLink).toContain('<input');
-    expect(withLink).toContain('value="https://popost.ai/en/workspace/cloud-save?v=1"');
+    expect(withLink).toContain(`value="${LINK}"`);
     expect(view({ status: waiting, copied: true })).toContain('Link copied');
+    const zh = view({ status: waiting }, 'zh');
+    expect(zh).toContain('等待授权…');
+    expect(zh).toContain('BBBB-2222');
+    // a status from before the code is known still renders
+    expect(view({ status: { ...base, state: 'waiting' } })).not.toContain('<code');
+  });
+
+  it('connected and synced: "Cloud sync is on", the hover says where to turn it off, and Open stays', () => {
+    const on: CloudStatus = { ...base, mode: 'keyed', state: 'saved', dirty: false, webUrl: WEB, manageUrl: MANAGE };
+    const en = view({ mode: 'keyed', status: on });
+    expect(en).toContain('Cloud sync is on');
+    expect(en).toContain('title="To turn it off, go to Connections &amp; API Key on the platform"');
+    expect(en).toContain(`href="${WEB}"`);
+    expect(en).toContain('>Open<');
+    const zh = view({ mode: 'keyed', status: on }, 'zh');
+    expect(zh).toContain('已打开云端同步');
+    expect(zh).toContain('title="如需取消请到平台「连接与 API Key」处设置关闭"');
+    expect(zh).toContain('>打开<');
+  });
+
+  it('paused: "Cloud sync is off" opens the page with the switch, and the hover says to turn it on there', () => {
+    const off: CloudStatus = { ...base, mode: 'paused', state: 'idle', manageUrl: MANAGE, webUrl: WEB };
+    const en = view({ mode: 'paused', status: off });
+    expect(en).toContain('Cloud sync is off');
+    expect(en).toContain(`<a class="tb-btn outlined cloud-btn cloud-off" href="${MANAGE}" target="_blank" rel="noopener noreferrer"`);
+    expect(en).toContain('title="To turn it on, go to Connections &amp; API Key on the platform"');
+    expect(en).not.toContain('Sync now');
+    expect(en).not.toContain('<button');
+    const zh = view({ mode: 'paused', status: off }, 'zh');
+    expect(zh).toContain('云端同步已关闭');
+    expect(zh).toContain('title="如需开启请到平台「连接与 API Key」处设置打开"');
+    // nothing to link to: the text and its hover remain
+    const bare = view({ mode: 'paused', status: { ...off, manageUrl: undefined } });
+    expect(bare).toContain('Cloud sync is off');
+    expect(bare).not.toContain('<a ');
+    // a failure or conflict left from before the switch went off is not shown as something to retry
+    expect(view({ mode: 'paused', status: { ...off, state: 'failed', error: { code: 'NETWORK', message: 'x' } } })).not.toContain('Retry');
   });
 
   it('uploading (and starting a push) shows a spinner and plain text', () => {
     expect(view({ status: { ...base, state: 'uploading' } })).toContain('Uploading…');
     expect(view({ mode: 'keyed', status: { ...base, mode: 'keyed', state: 'uploading' } })).toContain('Syncing…');
     expect(view({ status: base, busy: 'push' })).toContain('Uploading…');
-    expect(view({ status: base, busy: 'start' })).toContain('Waiting for login…');
+    expect(view({ status: base, busy: 'start' })).toContain('Waiting for approval…');
   });
 
-  it('saved: "Saved" with an Open link (anonymous) and "Synced" (keyed)', () => {
+  it('saved without an account (a project uploaded by an earlier version): "Saved" with an Open link', () => {
     const saved = view({ status: { ...base, state: 'saved', dirty: false, webUrl: WEB } });
     expect(saved).toContain('Saved');
     expect(saved).toContain(`href="${WEB}"`);
     expect(saved).toContain('>Open<');
     expect(saved).toContain('rel="noopener noreferrer"');
-    expect(view({ mode: 'keyed', status: { ...base, mode: 'keyed', state: 'saved', dirty: false, webUrl: WEB } })).toContain('Synced');
     expect(view({ status: { ...base, state: 'saved', webUrl: WEB } }, 'zh')).toContain('已保存');
   });
 
@@ -78,7 +118,7 @@ describe('CloudView states', () => {
     expect(failed).toContain('Retry');
     expect(view({ status: { ...base, state: 'failed', error: { code: 'WHO_KNOWS', message: 'x' } } })).toContain('Upload failed. Try again.');
     expect(view({ status: { ...base, state: 'failed' } })).toContain('Upload failed. Try again.');
-    for (const code of ['UNAUTHORIZED', 'STORAGE_FULL', 'RATE_LIMITED', 'DECK_INVALID', 'NETWORK'])
+    for (const code of ['UNAUTHORIZED', 'STORAGE_FULL', 'RATE_LIMITED', 'DECK_INVALID', 'NETWORK', 'CONNECT_DENIED', 'CONNECT_EXPIRED', 'CONNECT_UNAVAILABLE'])
       expect(failureText(createT('zh'), code), code).not.toBe(failureText(createT('zh'), 'other'));
   });
 
@@ -86,17 +126,18 @@ describe('CloudView states', () => {
     const conflict = view({ status: { ...base, state: 'conflict', webUrl: WEB, error: { code: 'DECK_CONFLICT', message: 'x' } } });
     expect(conflict).toContain('Edited on the web');
     expect(conflict).toContain(`href="${WEB}"`);
-    // overwriting needs the user's key: an upload credential may not replace edits made on the web
+    // overwriting needs the connected account
     expect(conflict).not.toContain('Overwrite');
     expect(view({ mode: 'keyed', status: { ...base, mode: 'keyed', state: 'conflict', webUrl: WEB } })).toContain('Overwrite');
     expect(view({ status: { ...base, state: 'conflict', webUrl: WEB } }, 'zh')).toContain('网页端已有修改');
   });
 
   it('never shows a pulsing dot or any glow in any state', () => {
-    for (const state of ['idle', 'waiting', 'uploading', 'saved', 'failed', 'conflict'] as const) {
-      const html = view({ status: { ...base, state, webUrl: WEB } });
-      expect(html, state).not.toMatch(/state-dot|pulse|sparkle|glow/);
-    }
+    for (const mode of ['anonymous', 'keyed', 'paused'] as const)
+      for (const state of ['idle', 'waiting', 'uploading', 'saved', 'failed', 'conflict'] as const) {
+        const html = view({ mode, status: { ...base, mode, state, webUrl: WEB, manageUrl: MANAGE, connect: CONNECT } });
+        expect(html, `${mode} ${state}`).not.toMatch(/state-dot|pulse|sparkle|glow|magic|star/);
+      }
   });
 });
 
@@ -113,7 +154,7 @@ const fake = (mode: CloudAdapter['mode'], statuses: CloudStatus[]): Fake => {
     statuses,
     statusCalls: 0,
     status: async () => adapter.statuses[Math.min(adapter.statusCalls++, adapter.statuses.length - 1)]!,
-    start: vi.fn(async () => ({ authorizeUrl: 'https://popost.ai/en/workspace/cloud-save?v=1', expiresAt: '2026-11-14T12:10:00Z' })),
+    start: vi.fn(async () => ({ connected: false, ...CONNECT })),
     push: vi.fn(async () => statuses.at(-1)!),
   };
   return adapter as Fake;
@@ -157,31 +198,36 @@ describe('CloudButton behaviour', () => {
   };
   const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
-  it('anonymous: Save opens the login in the window made by the click, then polls until saved and stops', async () => {
-    const waiting: CloudStatus = { ...base, state: 'waiting' };
-    const saved: CloudStatus = { ...base, state: 'saved', dirty: false, webUrl: WEB, deckId: 'd1' };
-    const cloud = fake('anonymous', [base, waiting, waiting, saved]);
+  it('no account: Save opens the approval page in the window made by the click, shows the code, and follows the service to "Cloud sync is on"', async () => {
+    const waiting: CloudStatus = { ...base, state: 'waiting', connect: CONNECT };
+    const saved: CloudStatus = { ...base, mode: 'keyed', state: 'saved', dirty: false, webUrl: WEB, deckId: 'd1', manageUrl: MANAGE };
+    const cloud = fake('anonymous', [base, waiting, waiting, { ...base, mode: 'keyed', state: 'uploading' }, saved]);
     await mount(cloud);
     expect(host.textContent).toContain('Save to Cloud');
     await click('Save to Cloud');
     expect(cloud.start).toHaveBeenCalledWith('en');
     expect(window.open).toHaveBeenCalledWith('about:blank', '_blank');
-    expect(opened[0]!.location.href).toBe('https://popost.ai/en/workspace/cloud-save?v=1');
+    expect(opened[0]!.location.href).toBe(LINK);
     expect(opened[0]!.opener).toBeNull();
-    expect(host.textContent).toContain('Waiting for login…');
+    expect(host.textContent).toContain('Waiting for approval…');
+    expect(host.querySelector('code')?.textContent).toBe('BBBB-2222');
     expect(host.querySelector('input')).toBeNull();
     await tick(2000);
-    expect(host.textContent).toContain('Waiting for login…');
+    expect(host.textContent).toContain('Waiting for approval…');
     await tick(2000);
-    expect(host.textContent).toContain('Saved');
+    // approved: the service is keyed and uploads, although the page was served without an account
+    expect(host.textContent).toContain('Syncing…');
+    await tick(2000);
+    expect(host.textContent).toContain('Cloud sync is on');
+    expect(host.querySelector('code')).toBeNull();
     expect(host.querySelector('a')?.getAttribute('href')).toBe(WEB);
     const calls = cloud.statusCalls;
     await tick(10_000);
     expect(cloud.statusCalls).toBe(calls);
   });
 
-  it('saves local changes before requesting a login and does not upload if saving fails', async () => {
-    const cloud = fake('anonymous', [base, { ...base, state: 'waiting' }]);
+  it('saves local changes before connecting and starts nothing if saving fails', async () => {
+    const cloud = fake('anonymous', [base, { ...base, state: 'waiting', connect: CONNECT }]);
     const save = vi.fn(async () => true).mockResolvedValueOnce(false);
     await mount(cloud, 'dirty', 'en', save);
     await click('Save to Cloud');
@@ -194,21 +240,21 @@ describe('CloudButton behaviour', () => {
 
   it('shows the login link for copying when the browser blocks the window', async () => {
     vi.stubGlobal('open', vi.fn(() => null));
-    const cloud = fake('anonymous', [base, { ...base, state: 'waiting' }]);
+    const cloud = fake('anonymous', [base, { ...base, state: 'waiting', connect: CONNECT }]);
     await mount(cloud, 'saved', 'zh');
     await click('保存到云端');
     expect(cloud.start).toHaveBeenCalledWith('zh');
-    expect(host.querySelector('input')?.getAttribute('value')).toBe('https://popost.ai/en/workspace/cloud-save?v=1');
+    expect(host.querySelector('input')?.getAttribute('value')).toBe(LINK);
   });
 
   it('copies the link, and falls back to the visible field when the clipboard refuses', async () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    const cloud = fake('anonymous', [base, { ...base, state: 'waiting' }]);
+    const cloud = fake('anonymous', [base, { ...base, state: 'waiting', connect: CONNECT }]);
     await mount(cloud);
     await click('Save to Cloud');
     await click('Copy link');
-    expect(writeText).toHaveBeenCalledWith('https://popost.ai/en/workspace/cloud-save?v=1');
+    expect(writeText).toHaveBeenCalledWith(LINK);
     expect(host.textContent).toContain('Link copied');
     writeText.mockRejectedValueOnce(new Error('denied'));
     await click('Link copied');
@@ -234,11 +280,11 @@ describe('CloudButton behaviour', () => {
     expect(host.querySelector('a')?.getAttribute('href')).toBe(WEB);
     await click('Overwrite');
     expect(cloud.push).toHaveBeenCalledWith({ force: true, lang: 'en' });
-    expect(host.textContent).toContain('Synced');
+    expect(host.textContent).toContain('Cloud sync is on');
   });
 
-  it('a push that needs a login falls back to starting one', async () => {
-    const cloud = fake('anonymous', [{ ...base, state: 'failed', error: { code: 'NETWORK', message: 'x' } }]);
+  it('a push from a page whose account went away falls back to connecting one', async () => {
+    const cloud = fake('keyed', [{ ...base, mode: 'keyed', state: 'failed', error: { code: 'NETWORK', message: 'x' } }]);
     cloud.push.mockResolvedValue({ ...base, ok: false, error: { code: 'LOGIN_REQUIRED', message: 'x' } });
     await mount(cloud);
     await click('Retry');
@@ -246,12 +292,54 @@ describe('CloudButton behaviour', () => {
     expect(cloud.start).toHaveBeenCalledWith('en');
   });
 
-  it('asks for a new login straight away when the old credential is gone', async () => {
-    const cloud = fake('anonymous', [{ ...base, state: 'failed', error: { code: 'UNAUTHORIZED', message: 'x' } }]);
+  it('without an account every retry is a new connection: a declined or expired one never pushes', async () => {
+    for (const code of ['CONNECT_DENIED', 'CONNECT_EXPIRED']) {
+      const cloud = fake('anonymous', [{ ...base, state: 'failed', error: { code, message: 'x' } }]);
+      await mount(cloud);
+      expect(host.textContent).toContain(code === 'CONNECT_DENIED' ? 'declined' : 'expired');
+      await click('Retry');
+      expect(cloud.push).not.toHaveBeenCalled();
+      expect(cloud.start).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('an approval given earlier is found by Save: the blank window closes and the status is read again', async () => {
+    const cloud = fake('anonymous', [base, { ...base, mode: 'keyed', state: 'saved', dirty: false, webUrl: WEB, manageUrl: MANAGE }]);
+    cloud.start.mockResolvedValueOnce({ connected: true });
     await mount(cloud);
-    await click('Retry');
-    expect(cloud.push).not.toHaveBeenCalled();
-    expect(cloud.start).toHaveBeenCalledTimes(1);
+    await click('Save to Cloud');
+    expect(opened[0]!.close).toHaveBeenCalled();
+    expect(opened[0]!.location.href).toBe('');
+    expect(host.textContent).toContain('Cloud sync is on');
+  });
+
+  it('a place that cannot keep a connection says so in words, with the server\'s text in the tooltip', async () => {
+    const cloud = fake('anonymous', [base]);
+    cloud.start.mockRejectedValueOnce(Object.assign(new Error('Browser sign-in needs persistent user storage.'), { status: 400, code: 'CONNECT_UNAVAILABLE' }));
+    await mount(cloud);
+    await click('Save to Cloud');
+    expect(host.textContent).toContain('An account cannot be connected from here');
+    expect(host.querySelector('.cloud-error')?.getAttribute('title')).toContain('persistent user storage');
+  });
+
+  it('the switch: a page served while it was on shows "Cloud sync is off" once the service says paused, and a refused push ends there too', async () => {
+    const on: CloudStatus = { ...base, mode: 'keyed', state: 'idle', dirty: true, manageUrl: MANAGE };
+    const off: CloudStatus = { ...base, mode: 'paused', state: 'idle', dirty: true, manageUrl: MANAGE };
+    const cloud = fake('keyed', [on]);
+    cloud.push.mockResolvedValue({ ...off, ok: false, error: { code: 'CLOUD_SYNC_OFF', message: 'x' } });
+    await mount(cloud);
+    await click('Sync now');
+    expect(host.textContent).toContain('Cloud sync is off');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(MANAGE);
+    expect(host.textContent).not.toContain('Retry');
+    const calls = cloud.statusCalls;
+    await tick(10_000);
+    expect(cloud.statusCalls).toBe(calls);
+    // coming back from popost.ai reads the status again
+    cloud.statuses = [{ ...on, state: 'saved', dirty: false, webUrl: WEB }];
+    cloud.statusCalls = 0;
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    expect(host.textContent).toContain('Cloud sync is on');
   });
 
   it('keyed: polls while changes wait to sync, shows Synced, and refreshes after each save of the editor', async () => {
@@ -262,7 +350,7 @@ describe('CloudButton behaviour', () => {
     expect(cloud.statusCalls).toBe(1);
     await tick(2000);
     await tick(2000);
-    expect(host.textContent).toContain('Synced');
+    expect(host.textContent).toContain('Cloud sync is on');
     const calls = cloud.statusCalls;
     await tick(10_000);
     expect(cloud.statusCalls).toBe(calls);
