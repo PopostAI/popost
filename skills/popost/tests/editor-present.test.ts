@@ -333,6 +333,27 @@ describe('present and cloud save', () => {
     expect(JSON.stringify(await response.json())).not.toContain(KEY);
   });
 
+  it('hands off the local editor paused when the account has cloud sync off: nothing is synced', async () => {
+    const { rt, platform, spawns } = await cloudHarness();
+    platform.set('GET', '/me', ok({ user: { id: 'test-account' }, cloudSync: { enabled: false } }));
+    const result = await runCli(rt, ['present', '--dir', 'P']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).not.toContain(KEY);
+    const printed = rt.json() as Handoff;
+    expect(printed).toMatchObject({ transport: 'loopback-http', reusedService: false, capabilities: expect.arrayContaining(['cloud-save']) });
+    expect(printed.cloud).toEqual({ mode: 'paused', state: 'idle', manageUrl: `${CLOUD_ORIGIN}/account/api-keys` });
+    // the service is an ordinary one of a connected account: it follows the switch when it is turned on again
+    expect(spawns[0]!.slice(-2)).toEqual(['--cloud', 'auto']);
+    expect(platform.calls('POST', '/projects/sync')).toHaveLength(0);
+    expect(platform.calls('POST', '/uploads')).toHaveLength(0);
+    await runCli(rt, ['present', '--dir', 'P']);
+    expect(spawns).toHaveLength(1);
+    expect(rt.json()).toMatchObject({ reusedService: true, cloud: { mode: 'paused', state: 'idle' } });
+    expect(platform.calls('POST', '/projects/sync')).toHaveLength(0);
+    // the handoff kept in the project says the same
+    expect(JSON.parse(await rt.fs.readText('/work/P/editor-handoff.json')).cloud.mode).toBe('paused');
+  });
+
   it.skipIf(!findChromium(process.env))('syncs the editable project and opens its cloud URL, including after a web edit', async () => {
     const { rt, platform, spawns } = await cloudHarness();
     const project = await Project.load(rt, 'P');
