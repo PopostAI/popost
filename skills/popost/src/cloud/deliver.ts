@@ -5,6 +5,7 @@
  * field of its JSON.
  */
 import { errorText } from '../core/util';
+import type { Runtime } from '../runtime';
 import type { CloudLang, CloudService } from './service';
 
 export type CloudDelivery =
@@ -12,6 +13,14 @@ export type CloudDelivery =
   | { readonly state: 'failed'; readonly error: { readonly code: string; readonly message: string } }
   /** The account's switch is off: nothing was sent. `manageUrl` is the page on popost.ai where the user turns it on. */
   | { readonly state: 'paused'; readonly manageUrl?: string };
+
+/**
+ * Whether a command syncs its finished output itself. Not under a host that shows projects in its own editor (the
+ * popost.ai workbench runs the Skill for its own Agent): the host keeps the project, and the credential it passes is its
+ * own, so a sync from here would at best add a second copy of the project to the account and at worst report a failure
+ * that is none. `present` leaves such a host alone in the same way.
+ */
+export const commandSyncs = (rt: Runtime): boolean => !rt.editorHost;
 
 /**
  * The service's project, synced once. `undefined` when no account is connected or cloud sync is disabled for the command:

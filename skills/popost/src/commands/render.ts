@@ -3,7 +3,7 @@
  * of the project to an editor. Flags, JSON output and exit codes are the Python Skill's.
  */
 import type { CommandSpec, ParsedArgs } from '../args';
-import { deliverToCloud } from '../cloud/deliver';
+import { commandSyncs, deliverToCloud } from '../cloud/deliver';
 import { CloudService } from '../cloud/service';
 import { Project } from '../core/project';
 import { errorText, fail, printJson } from '../core/util';
@@ -72,10 +72,10 @@ const prepareRender = async (project: Project, args: ParsedArgs): Promise<Record
 /**
  * `export --final` with a connected account whose cloud-sync switch is on: the project goes to the user's popost.ai
  * projects, as the editor's own sync would send it. `{state: 'saved', webUrl}`, `{state: 'failed', error}` or
- * `{state: 'paused'}` (the switch is off); `undefined` without an account.
+ * `{state: 'paused'}` (the switch is off); `undefined` without an account, and under a host with its own editor.
  */
-const syncDelivered = (rt: Runtime, project: Project) =>
-  deliverToCloud(new CloudService(rt, () => project.root), project.manifest.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+const syncDelivered = async (rt: Runtime, project: Project) =>
+  !commandSyncs(rt) ? undefined : deliverToCloud(new CloudService(rt, () => project.root), project.manifest.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
 
 /**
  * A command that renders: the project loads first (a bad project is a crash, exit 1), then any failure is `{ok:false}` / 2.

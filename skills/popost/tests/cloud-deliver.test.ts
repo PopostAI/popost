@@ -115,6 +115,16 @@ describe('export --final syncs the image post', () => {
     expect(scene.stub.requests).toHaveLength(0);
   });
 
+  it('a host with its own editor keeps the project itself: nothing is sent with the credential it passes', async () => {
+    const scene = await delivered();
+    const hosted = { ...scene.rt, editorHost: { id: 'web', present: async () => ({}) } };
+    const { code, data } = await cli(hosted, 'export', '--dir', 'P', '--page', 'all', '--final');
+    expect(code).toBe(0);
+    expect(data).toMatchObject({ ok: true, exported: expect.stringContaining('all.zip') });
+    expect(data).not.toHaveProperty('cloud');
+    expect(scene.stub.requests).toHaveLength(0);
+  });
+
   it('--cloud off sends nothing, and so does an export that is not the final one', async () => {
     const scene = await delivered();
     const off = await final(scene, '--cloud', 'off');

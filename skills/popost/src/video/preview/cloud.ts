@@ -1,4 +1,4 @@
-import { deliverToCloud, type CloudDelivery } from '../../cloud/deliver';
+import { commandSyncs, deliverToCloud, type CloudDelivery } from '../../cloud/deliver';
 import { CloudService, type CloudProjectAdapter } from '../../cloud/service';
 import type { CloudRecord } from '../../cloud/state';
 import { sha256 } from '../../core/util';
@@ -70,10 +70,11 @@ export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<Pr
 };
 /**
  * Sync a video project once from a command, with no Studio open (`popost video render`): the Studio's own adapter, so the
- * same files, the same uploads by content hash and the same `.studio/cloud.json`. `undefined` when no account is connected;
- * never throws.
+ * same files, the same uploads by content hash and the same `.studio/cloud.json`. `undefined` when no account is connected
+ * or the host shows projects in its own editor; never throws.
  */
 export const syncVideoProject = async (rt: Runtime, projectDir: string, lang: 'zh' | 'en'): Promise<CloudDelivery | undefined> => {
+ if(!commandSyncs(rt))return undefined;
  const dir=rt.path.resolve(rt.cwd,projectDir);const loader=createLoader(rt,{projectDir:dir,edit:true});
  return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state),lang);
 };

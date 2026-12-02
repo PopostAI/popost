@@ -117,6 +117,10 @@ describe.skipIf(!ffmpeg)('the video project syncs without the Studio', () => {
     const anonymous = await scene({});
     expect(await syncVideoProject(anonymous.rt, 'P', 'en')).toBeUndefined();
     expect(anonymous.platform.requests).toBe(0);
+    // a host with its own editor keeps the project itself
+    const hosted = await scene();
+    expect(await syncVideoProject({ ...hosted.rt, editorHost: { id: 'web', present: async () => ({}) } }, 'P', 'en')).toBeUndefined();
+    expect(hosted.platform.requests).toBe(0);
   });
 });
 
