@@ -134,6 +134,22 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 - 生成片段里出镜说话的人：`speech.lines` 写明语言和每句对应的 beat，时间由程序从模板取，并由程序把对白段写进提示词（`src/video/generate/dialogue.ts`）。
 - 混音按已知时间分层，不做电平检测（`src/video/timeline/mix.ts`）：`resolve` 给需要避让语音的声音一个 `duck`（区间、分贝、过渡），渲染时写成 ffmpeg 的 volume 表达式（`render/encode.ts` 的 `duckFilter`），Studio 逐帧应用，草稿导出则直接烘进音频文件。
 
+用户的商品（带货视频里商品必须和用户给的图是同一件）：
+
+- 商品卡 `production/product.json`（`src/video/product/sheet.ts`）：用户给的全部商品图（原样复制，记 sha256）和每条事实
+  （是什么、印字、形状、尺寸、相对手的大小、颜色、材质、部件、用法、数量、不变项），每条写明来源：`user`（带用户原话）、
+  `picture`、`usage`。后两种是推断，`confirmLine` 生成给用户确认的一行，确认用 `inferredHash` 绑定到这些事实。
+  `productBlock` 只由商品卡生成，同一张卡在每个片段里得到逐字节相同的文字。
+- 素材请求（`src/video/product/requests.ts`）：有商品卡的工程里每个请求都要写 `"products"`；`withProducts` 把该商品的
+  全部原图加进参考图、把商品块加进提示词，并在片段旁写回执 `<clip>.product.json`。`productRequestProblems`
+  在 `materials --check` 和每次运行前检查：没声明、模型不收参考图或收的张数少于商品图、首帧不是真商品图、商品卡有错、
+  付费前推断项未确认。参考图的优先级：商品图、角色身份图、请求自带的图、锚定帧；放不下时只有锚定帧会被去掉并说明，
+  其他情况报错，从不悄悄丢图。模型上限来自 `GET /videos/models`（`commands/product.ts` 的 `referenceLimits`），
+  只在清单里有商品时读取。
+- 商品检查（`src/video/product/review.ts`，`popost video product sheet|review|check --deliver`）：把用户的图和片段
+  （或成片）开头、中间、结尾的帧拼在一张图上，结论绑定到被看的那份文件的字节（`production/product-review.json`）。
+  只有 `passed` 能交付；`unseen`（看不了图的 Agent）不算通过，只有用户本人的结论才算。程序不判断像不像，这一步靠看。
+
 视频声音的五条规则（R1 到 R5）写在 `skills/popost/references/video-sound.md`；各自落在哪里：
 
 - R1，任一时刻只有一个主导人声：`timeline/mix.ts` 和 `resolve.ts` 的分层；`project/check-sound.ts` 的 `speechOverlap`。
