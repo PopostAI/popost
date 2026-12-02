@@ -88,6 +88,16 @@
 （可能是空闲的虚拟处理器被唤醒得更快）。`--num-raster-threads` 取自预算（现在默认如此）后，Chrome 用 28.6 秒 CPU，渲染单独跑 61 秒，旁边有采样循环时
 49.6 秒；绑定一个处理器时不变（51 秒）。
 
+### 缓存的寿命
+
+凡是能重新生成的东西，都必须有上限：工程里的帧缓存曾在一台机器上涨到 46 GB。规则在 `src/cache/`：
+
+- `.cache/video/<key>/`（`compile/footage.ts` 抽出的素材帧）：每个目录有一个标记 `.used`（来自哪个素材文件、上次被构建使用的时间，时间写在内容里，不依赖文件系统的日期）。每次构建结束时（`sweepFrames`）删掉工程已不再有的素材的目录、一天没人用的目录，超过上限（2 GB，`POPOST_VIDEO_CACHE_MAX_MB`）时按最久未用删掉这次构建不显示的目录；当前时间轴需要的帧自己就超过上限时保留，并给出一条 `warning`。整段渲染写出 MP4 后删掉它抽出的帧（`renderVideo` 的 `framesFreedBytes`）。
+- 谁正在显示帧：预览服务和每个渲染页面在 `.cache/video/.holds/` 里各有一个文件（`cache/holds.ts`），列出自己显示的目录，每 30 秒重写一次，2 分钟没重写就视为进程已被杀掉。别的进程不删这些目录，也不删在自己开始之后被别人用过的目录、经过符号链接的目录、名字或内容不是我们写的目录。
+- `.cache/render-chunks/<set>/`：一次渲染只保留它用到的镜头（`render/chunked.ts` 的 `prune`）；一天没被渲染用过的整组由 `ageProjectCaches` 删除，每个带工程目录的命令结束时都会运行它（`commands/shared.ts`）。
+- `popost video clean` 和 `popost video doctor` 的 `cache` 在 `cache/project.ts`；`.studio/drafts/` 只由 `clean` 删除。
+- 新加一种缓存时，在同一次提交里写明它的上限，并加进 `cache/project.ts` 文件头的清单和 `references/video-tools.md` 的表。
+
 ## 4. 测试
 
 - 测试文件按部分命名：`tests/make-*.test.ts`、`tests/read-*.test.ts`、`tests/loop-*.test.ts`。
@@ -123,6 +133,22 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 - 只有参考视频有旁白，或用户亲口要求（`--voice-asked`，记在工程里），才配旁白：`src/video/template/speech-rules.ts`。fill 的 `"sound"` 以及由参考视频生成的工程里每条音轨，都必须有来源记录：`src/video/music/provenance.ts`、`src/video/project/check-sound.ts`。
 - 生成片段里出镜说话的人：`speech.lines` 写明语言和每句对应的 beat，时间由程序从模板取，并由程序把对白段写进提示词（`src/video/generate/dialogue.ts`）。
 - 混音按已知时间分层，不做电平检测（`src/video/timeline/mix.ts`）：`resolve` 给需要避让语音的声音一个 `duck`（区间、分贝、过渡），渲染时写成 ffmpeg 的 volume 表达式（`render/encode.ts` 的 `duckFilter`），Studio 逐帧应用，草稿导出则直接烘进音频文件。
+
+用户的商品（带货视频里商品必须和用户给的图是同一件）：
+
+- 商品卡 `production/product.json`（`src/video/product/sheet.ts`）：用户给的全部商品图（原样复制，记 sha256）和每条事实
+  （是什么、印字、形状、尺寸、相对手的大小、颜色、材质、部件、用法、数量、不变项），每条写明来源：`user`（带用户原话）、
+  `picture`、`usage`。后两种是推断，`confirmLine` 生成给用户确认的一行，确认用 `inferredHash` 绑定到这些事实。
+  `productBlock` 只由商品卡生成，同一张卡在每个片段里得到逐字节相同的文字。
+- 素材请求（`src/video/product/requests.ts`）：有商品卡的工程里每个请求都要写 `"products"`；`withProducts` 把该商品的
+  全部原图加进参考图、把商品块加进提示词，并在片段旁写回执 `<clip>.product.json`。`productRequestProblems`
+  在 `materials --check` 和每次运行前检查：没声明、模型不收参考图或收的张数少于商品图、首帧不是真商品图、商品卡有错、
+  付费前推断项未确认。参考图的优先级：商品图、角色身份图、请求自带的图、锚定帧；放不下时只有锚定帧会被去掉并说明，
+  其他情况报错，从不悄悄丢图。模型上限来自 `GET /videos/models`（`commands/product.ts` 的 `referenceLimits`），
+  只在清单里有商品时读取。
+- 商品检查（`src/video/product/review.ts`，`popost video product sheet|review|check --deliver`）：把用户的图和片段
+  （或成片）开头、中间、结尾的帧拼在一张图上，结论绑定到被看的那份文件的字节（`production/product-review.json`）。
+  只有 `passed` 能交付；`unseen`（看不了图的 Agent）不算通过，只有用户本人的结论才算。程序不判断像不像，这一步靠看。
 
 视频声音的五条规则（R1 到 R5）写在 `skills/popost/references/video-sound.md`；各自落在哪里：
 

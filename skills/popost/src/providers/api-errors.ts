@@ -34,6 +34,13 @@ const deckIssueCodes = (details: Record<string, unknown>): string => {
   return codes.length ? codes.join(', ') : msg('no reason given', '未列出原因');
 };
 
+/** The account's cloud-sync switch is off (it lives on the Connections & API Key page, `manageUrl`). */
+export const cloudSyncOffText = (manageUrl: string): string =>
+  msg(
+    `Cloud sync is turned off for this account, so nothing was synced. To turn it on, go to Connections & API Key on popost.ai (${manageUrl})`,
+    `这个账号的云端同步已关闭，未同步。如需开启，请到 popost.ai 的「连接与 API Key」页面打开（${manageUrl}）`,
+  );
+
 const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: string): string => {
   switch (code) {
     case 'UNAUTHORIZED':
@@ -75,6 +82,8 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
         `The cloud copy was changed on the website after the last sync (cloud version ${num(d.currentVersion)}) and was not overwritten; choose "Open" in the editor to see it, or, to overwrite it, sync again with --force`,
         `云端作品在上次同步后被网页端修改过（云端版本 ${num(d.currentVersion)}），未覆盖；在编辑器里选择“打开”查看，或确认覆盖后加 --force 重新同步`,
       );
+    case 'CLOUD_SYNC_OFF':
+      return cloudSyncOffText(DEFAULT_KEY_PAGE);
     case 'DECK_INVALID':
       return msg(`The cloud refused this work (${deckIssueCodes(d)}) and nothing was synced; fix the pages as indicated and try again`, `云端拒绝了这份作品（${deckIssueCodes(d)}），未同步；请按提示修正页面后重试`);
     case 'STORAGE_FULL':

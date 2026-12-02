@@ -14,8 +14,8 @@
 
 ```text
 inspiration quote [--config PRIVATE_CONFIG]
-inspiration add <URL> --confirm --max-credits N [--note "为什么收藏"] [--timeout 600] [--dry-run] [--config PRIVATE_CONFIG]
-inspiration status <task id> [--timeout 600] [--config PRIVATE_CONFIG]
+inspiration add <URL> --confirm --max-credits N [--note "为什么收藏"] [--timeout 900] [--dry-run] [--config PRIVATE_CONFIG]
+inspiration status <task id> [--timeout 900] [--config PRIVATE_CONFIG]
 ```
 
 `--dry-run` 不联网、不查询价格、不扣费。正式提交需要当前账号的 API Key；服务端按 `maxCredits` 再次检查费用。成功输出 `inspiration{id,platform,title,sourceUrl,imageCount}` 和 `task{created,chargedCredits}`；到 Key 所属账号的「我的灵感」查看。已保存或正在解析的同一链接会复用，实际扣费以 `task.chargedCredits` 为准。若等待超时，用输出中的 `inspiration status <task id>` 查询；它不会新建任务或再次扣费。解析失败时平台尝试退款，失败任务上的正数扣费可能尚在退款中。不要把 `--dry-run` 或本地模拟测试当作真实保存成功。
@@ -40,8 +40,8 @@ inspiration import --file bundle.json [--note "为什么收藏"] [--dry-run] [--
 
 ```text
 link quote [--config PRIVATE_CONFIG]
-link parse <URL> --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 600] [--no-download] [--no-video] [--dry-run] [--config PRIVATE_CONFIG]
-link status <task id> [--out DIR] [--timeout 600] [--no-download] [--no-video] [--config PRIVATE_CONFIG]
+link parse <URL> --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 900] [--no-download] [--no-video] [--dry-run] [--config PRIVATE_CONFIG]
+link status <task id> [--out DIR] [--timeout 900] [--no-download] [--no-video] [--config PRIVATE_CONFIG]
 ```
 
 1. Run `link quote` (free read-only platform tariff/balance query), show the parsing charge separately from image fees and obtain authorization. `--dry-run` only describes the request locally; it does not query a price. Then submit with `--confirm --max-credits N`.
@@ -49,7 +49,7 @@ link status <task id> [--out DIR] [--timeout 600] [--no-download] [--no-video] [
    视频帖（`post.kind=video`）的图片只有封面；原视频另存为 `video.mp4`（`.mov`、`.webm`，类型取自文件头），输出里是 `video`，bundle 里是 `resources` 中 `kind=video` 的一项（不进 `pageOrder`）。这一步不另扣积分；`--no-video` 跳过。平台给不出视频（YouTube、哔哩哔哩、微信视频号，或平台已不再提供这条视频）、或下载失败时解析照样成功，输出带 `videoMissing{code,error}`（如 `LINK_VIDEO_UNAVAILABLE`）：bundle 只有封面和文字，要做视频分析时再请用户提供视频文件或录屏；下载失败可重跑 `link status` 再取。
 3. 链接已在用户的灵感库里时直接复用：`task.created=false`、`chargedCredits=0`。平台解析时已把这条帖子存入「我的灵感」，不要再对这个 bundle 跑 `inspiration import`，那会重复保存。
 4. 任务失败输出 `{ok:false, code, error, task}`，退出码 1，The platform attempts a refund; `chargedCredits` is the current net charge. A positive value on a failed task means refund pending, not refunded. Query status to reconcile.常见 code：`LINK_UNSUPPORTED`（不是五平台的帖子链接）、`LINK_POST_NOT_FOUND`（帖子不存在或不公开）、`LINK_PARSE_FAILED`、`LINK_IMAGES_FAILED`、`LINK_PARSE_UNAVAILABLE`。`LINK_UNSUPPORTED`、`INSUFFICIENT_CREDITS`、`RATE_LIMITED` 在建任务前就拒绝，没有任务，也没扣积分。
-5. 等待：每 2 秒查询一次，最长 `--timeout` 秒（平台约 10 分钟仍未完成的任务会判失败）；个别查询失败（网络、5xx）会容忍，连续 5 次失败才停；被限流时按平台给的时间等待后再查，不算失败。超时、停止等待或命令被打断时，解析可能仍在平台进行：用输出里的 `popost link status <task id>` 继续等待并下载，它不会新建任务、也不会再扣积分。图片下载失败时已下载的保留，同样重跑 `link status`（图片地址每次查询都会重新签发）。`--no-download` 不下载，只打印帖子和图片地址，地址是短期签名链接。
+5. 等待：每 2 秒查询一次，最长 `--timeout` 秒（默认 900 秒；平台约 15 分钟仍未完成的任务会判失败）；个别查询失败（网络、5xx）会容忍，连续 5 次失败才停；被限流时按平台给的时间等待后再查，不算失败。超时、停止等待或命令被打断时，解析可能仍在平台进行：用输出里的 `popost link status <task id>` 继续等待并下载，它不会新建任务、也不会再扣积分。图片下载失败时已下载的保留，同样重跑 `link status`（图片地址每次查询都会重新签发）。`--no-download` 不下载，只打印帖子和图片地址，地址是短期签名链接。
 6. 建任务的请求超时或断连，结果不确定（`UNCERTAIN`）：不自动重试，先告诉用户。重新运行同一条命令是安全的：同一链接的任务仍在进行时会并入同一个任务、不重复扣；已保存的链接直接返回、也不再扣。
 
 退出码：0 成功；1 平台拒绝、任务失败、结果不确定或等待未完成；2 本地参数或环境问题（缺 Key、链接格式、`--out` 是文件）。

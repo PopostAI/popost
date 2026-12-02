@@ -16,7 +16,7 @@ Read this for image-post creation, replication and editing, after selecting the 
 6. **制作并导入素材。** 需要摄影、插画、材质时使用真实模型能力；文字、表格、图表与简单结构由 HTML/CSS/可控矢量承担。生成前读 [imagery.md](imagery.md) 与 [providers.md](providers.md)。正式素材的生成不计入“一次内部构图参考”额度，仍需相应费用授权。互不依赖的素材全部 prepare 后一起报价、一起运行（`image quote --all`、`image run --all-quoted --confirm`，同时生成），不要逐个来；`setup` 已经替你 prepare 并报价。计划与费用已有有效授权后用 `image run ... --no-wait` 发出（几张图一起：`--quote-id q1,q2` 或 `--all-quoted`），它立即返回（退出码 4，`pending`，已扣费），随即去写页面 HTML：图在生成，页面同时在写；第一次 `render` 之前再运行同一条 `image run`（不带 `--no-wait` 时等图到）或 `image status --id ID`（看一眼）取图，不会重复发送或扣费。只有手上就这一张图要等、没有别的事可做时，才不带 `--no-wait` 直接等。图的扩展名要等图到了才知道（不透明图是 `.jpg`，带透明通道的是 `.png`，其他 provider 可能不同）：等任务结束后 `ls assets/` 核对文件名，把猜错扩展名的页面改对，再做第一次 `render`。用户给的商品照带着不合设计的背景时，先读 [imagery.md](imagery.md) 的商品照规则，不要用 CSS 去遮背景。
 7. **完成活字 HTML。** 每页的 HTML 一次写完整，不先写骨架再逐块补。每页一个 `.post`/`.page`，固定画幅；每个独立可移动语义单元有唯一 `data-layer-id`，文字叶子用 `data-slot`。坐标以页面 HTML 为权威，工程 JSON 不复制运行时布局。图片与字体用工程内相对路径；已装字体由每页 `<head>` 里的 `<link rel="stylesheet" href="../css/<角色>.css">` 引入，这些 link 由 CLI 维护（`setup`、`font install`、`render` 都会补上，输出里的 `fontLinks.linked` / `fontLinksRestored` 列出补了哪几页）：不要自己写或改字体 `<link>`，整页重写后漏了也会在下一次 `render` 或 `font install` 时补回。字体规则见 [fonts.md](fonts.md)。改页面时整页重写（用写文件工具，保留 `<head>`），不要对压成一行的 HTML 连环 `sed -i`，一处 `sed` 写错就破坏整页；想知道页面哪里错了，运行 `popost page check --dir P`（或直接看 `render` 输出里的 `problems`），不要用 `sed -n`、`tail`、`od`、`cat -A` 去一段段读文件，每一次读都是一整轮模型调用；要读多个文件，合成一条命令。公共字库与两端编辑器菜单都由 `<skill>/assets/fonts/palette.json` 驱动，必须从库中选用并安装实际字体；按内容检查字形覆盖。
 8. **看图和检查。** `render` 之后用 `sheet --dir P --compare` 一张图看完整篇：每页一格并标页 id，多页即整组缩略图，复刻时参考排在上一行、成品在下一行。只有要核对细节（小字、商品还原、手机阅读尺度）时，才单独打开某一页 PNG。打开的每张图都会留在对话里，让之后的每一步更慢，所以先看总览，再按需看单页。按 [quality-review.md](quality-review.md) 修正并记录逐页与整组审核。技术检查证明工程可运行，实际看图判断信息、审美与还原效果。
-9. **交付编辑器。** 运行 `present --dir P --host <当前宿主>`，实际调用宿主工具把返回的 `open.url` 打开在聊天旁的侧栏。Codex 使用返回的 `open_in_codex` 操作，其他 Agent 见 [宿主侧栏与交付协议](host-editor.md)。`transport=web-http` 时，作品已同步到 Key 所属账号的「我的资产 → 我的项目」，直接打开网页版画布。遇到登录页时，请用户使用 Key 对应的 Popost 账号登录，登录后继续进入作品。`transport=loopback-http` 时，打开本地画布，并告诉用户可以用右上角的「保存到云端」登录后上传（`cloud.mode=anonymous`）。有 `cloud.error` 时说明为什么打开了本地画布；遇到网页版本冲突，保留各自的改动，等待用户选择。不要在聊天里索要 Key。确认作品、文字/图片和编辑入口已加载，再告诉用户画布已打开，并交付 PNG 与完整工程。画布是图文交付的一部分，不是可选项：由你主动在侧栏打开（不要让用户自己去找），最终回复里必须写出画布的可点击链接（`open.url`），和 PNG、工程 ZIP 一起交付；页面显示报错或 JSON（如 `{"ok":false,…}`）不算画布已打开，先按 [host-editor.md](host-editor.md) 排查再交付。编辑器升级或集成变更时验证编辑、保存、重开、下载与 ZIP 恢复。内部参考、提示、审核资料留在制作工程，不额外交付 Replay、图层展开展示或 PPTX。
+9. **交付编辑器。** 运行 `present --dir P --host <当前宿主>`，实际调用宿主工具把返回的 `open.url` 打开在聊天旁的侧栏。Codex 使用返回的 `open_in_codex` 操作，其他 Agent 见 [宿主侧栏与交付协议](host-editor.md)。已连接账号且账号的云端同步开关打开时，上一步的 `export --final` 已经把作品同步到「我的资产 → 我的项目」（输出里的 `cloud.state` 是 `saved`，`cloud.webUrl` 是云端项目；`failed` 时照常交付本地成果并转述原因；`paused` 表示用户在 popost.ai「连接与 API Key」关掉了云端同步，告诉用户一次可以到 `cloud.manageUrl` 打开，不要另想办法上传）。`transport=web-http` 时，作品已同步到所连接账号的「我的资产 → 我的项目」，直接打开网页版画布。遇到登录页时，请用户使用所连接的 Popost 账号登录，登录后继续进入作品。`transport=loopback-http` 时，打开本地画布：`cloud.mode=anonymous` 时告诉用户可以用右上角的「保存到云端」连接账号，连接后作品自动同步，按钮显示「已打开云端同步」；`cloud.mode=paused` 时右上角显示「云端同步已关闭」，不同步。有 `cloud.error` 时说明为什么打开了本地画布；遇到网页版本冲突，保留各自的改动，等待用户选择。不要在聊天里索要 Key。确认作品、文字/图片和编辑入口已加载，再告诉用户画布已打开，并交付 PNG 与完整工程。画布是图文交付的一部分，不是可选项：由你主动在侧栏打开（不要让用户自己去找），最终回复里必须写出画布的可点击链接（`open.url`），和 PNG、工程 ZIP 一起交付；页面显示报错或 JSON（如 `{"ok":false,…}`）不算画布已打开，先按 [host-editor.md](host-editor.md) 排查再交付。编辑器升级或集成变更时验证编辑、保存、重开、下载与 ZIP 恢复。内部参考、提示、审核资料留在制作工程，不额外交付 Replay、图层展开展示或 PPTX。
 
 ## 保持效果的提速方式
 
@@ -69,10 +69,10 @@ popost account   # Verify the account and read balance/purchase page; never char
 popost pricing [--config PRIVATE_CONFIG]   # Read the dynamic link tariff and balance; never creates a task
 popost link quote [--config PRIVATE_CONFIG]   # Same read-only tariff query; image fees are separate
 popost inspiration quote [--config PRIVATE_CONFIG]   # Read the live link import tariff and balance; no charge
-popost inspiration add URL --confirm --max-credits N [--note "备注"] [--timeout 600] [--dry-run]   # Parse and save a supported post directly to this account's My Inspirations
-popost inspiration status TASK_ID [--timeout 600]   # Resume an existing save task; no new charge
+popost inspiration add URL --confirm --max-credits N [--note "备注"] [--timeout 900] [--dry-run]   # Parse and save a supported post directly to this account's My Inspirations
+popost inspiration status TASK_ID [--timeout 900]   # Resume an existing save task; no new charge
 popost inspiration import --file bundle.json [--note "收藏理由"] [--dry-run]
-popost link parse URL --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 600] [--no-download] [--no-video] [--dry-run]   # popost.ai 解析帖子链接（用平台积分）；图片和 postbundle.json 存到 inputs/link-<任务 id 前 8 位>/
+popost link parse URL --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 900] [--no-download] [--no-video] [--dry-run]   # popost.ai 解析帖子链接（用平台积分）；图片和 postbundle.json 存到 inputs/link-<任务 id 前 8 位>/
 popost link status TASK_ID [--out DIR] [--no-download]   # parse 超时或被打断后继续等待并下载；不新建任务、不扣积分
 popost template search --query "关键词" [--platform tiktok] [--category shoes] [--limit 5]   # 检索随 Skill 附带的 Skill 模板；只列候选，不选定
 popost template-profile --dir P --file scene-profile.json
@@ -93,7 +93,7 @@ popost package --dir P
 popost unpack --file project.popost.zip --dir NEW_DIRECTORY
 popost serve --dir P [--port 8765]
 popost present --dir P --host codex|claude-code|workbuddy|doubao|generic|web   # 省略 --host 即 auto
-popost cloud push --dir P [--force]   # 需要 popost Key：把工程同步到用户的 popost.ai 账号并输出 webUrl；网页端改过时需确认后 --force 覆盖
+popost cloud push --dir P [--force]   # 需要已连接账号：把工程同步到用户的 popost.ai 账号并输出 webUrl；网页端改过时需确认后 --force 覆盖；账号关了云端同步时返回 CLOUD_SYNC_OFF（export --final 会自动同步，通常不需要手动运行）
 ```
 
 `setup` 的 spec 是一份 JSON（路径相对 spec 文件；新工程目录不要放 spec）：

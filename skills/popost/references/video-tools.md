@@ -56,6 +56,35 @@ terminated through that owned process handle. Screenshot capture waits for the b
 | `POPOST_RENDER_PAGES` | how many browser pages draw frames side by side | by the size of the job |
 | `POPOST_VIDEO_WORK` | where caches and scratch files go (a voice's measured pace, test renders) | `.popost/video` under the working directory |
 | `TMPDIR` | temporary files (frames, audio); point it at a disk when `/tmp` is small | the system's |
+| `POPOST_VIDEO_CACHE_MAX_MB` | the size cap of one project's frame cache (`.cache/video`), in MB | `2048` |
+
+## What a project keeps on disk, and what cleans it
+
+A project keeps three things only to save work. Each is made again when a command needs it, so none of them is part
+of the project: leave `.cache/` out when you copy, archive or hand over a project.
+
+| Where | What | How it is bounded |
+|---|---|---|
+| `.cache/video/<key>/` | the frames of each video material the timeline shows, as pictures (a long clip at full size takes gigabytes) | every build removes the frames of clips the project no longer has (another file, size or date); a whole `render` removes what it extracted once the MP4 is written; above the cap the least recently used directories go; anything unused for a day goes |
+| `.cache/render-chunks/<set>/` | the shots of the last render with each size and setting | each render keeps only the shots it used; a set no render used for a day goes |
+| `.studio/drafts/<hash>/` | the media of a draft made for a desktop editor | removed by `popost video clean` |
+
+Nothing is removed that an open Studio or a running render shows, and after a render the next `render`, `frame` or
+Studio extracts what it needs again by itself (the kept shots are still reused). When the frames one timeline shows
+are alone larger than the cap they stay, and the command says so once as a `warning` in `problems`: nothing is to
+correct. `popost video doctor`, run in a project, prints what its caches take (`cache`).
+
+```bash
+popost video clean project                 # remove this project's caches now
+popost video clean --all ~/videos --dry-run   # every project below a directory: what would go, and its size
+popost video clean --all ~/videos             # the same, removed
+```
+
+`clean` prints one JSON document with the bytes freed per project. It removes only the three caches above (each
+directory only when it holds nothing but what the engine wrote there): never a video, a material, `ref/`, a receipt
+or `.studio/cloud.json`. `--all` looks up to six levels below the directory, passes over `node_modules` and `.git`
+and follows no link. Projects made with a version before the automatic clean-up may hold many gigabytes of old
+frames: run `clean --all` on the directory that holds them once.
 
 ## Paying for popost.ai under the shared authorization
 
@@ -293,9 +322,14 @@ built-in generator").
 
 ```json
 [{ "file": "assets/walk.mp4", "prompt": "a woman walks briskly through a market, handheld, the camera follows",
-   "seconds": 5, "aspect": "9:16", "images": ["assets/product.png"], "note": "the walk through the market" }]
+   "seconds": 5, "aspect": "9:16", "images": ["assets/market.png"], "note": "the walk through the market" }]
 ```
 
+- `products`: in a project with a product sheet (`production/product.json`), the ids of the user's products the file
+  shows, or `[]` for none; required on every request. Each product's pictures (all the user gave) are added to the
+  reference pictures and its product block to the prompt, and `--check` refuses a list that names the product
+  without it, a model that cannot take the pictures, or a first frame that is not the real product
+  ([video-product.md](video-product.md)).
 - `file`: where it goes in the project; `.mp4` is a clip, `.png`, `.jpg` or `.webp` a picture. `seconds`: whole
   seconds of a clip. `aspect`: the canvas's ratio. `images`, `videos`, `audios`: reference files of the project, which
   the prompt names in order as `@image1`, `@video1`, `@audio1`. `note`: what it shows, for `materials.json`
@@ -343,7 +377,7 @@ picture does not change the price.
 
 | Option | What it does |
 |---|---|
-| `--anchor-image <file>` | a picture of the user's (the person, the product) is the anchor of every clip; no clip is made first |
+| `--anchor-image <file>` | a picture of the user's (the person, the place) is the anchor of every clip; no clip is made first. The user's product goes through the product sheet and `"products"`, not through the anchor: an anchor is one picture among the references of clips without a cast, with a sentence that asks for likeness; it does not carry the product's facts and is the first picture left out when a model takes few |
 | `--character <id>` | a character of the user's popost.ai character library is the anchor: its picture is downloaded to `assets/character-<id>.png` and every clip that shows a person shows that one. Needs the account (`popost auth login`) |
 | `"anchor": false` in a request | this clip neither gives nor takes the picture. For a clip that shares nothing with the others (another place and subject, a cutaway, an abstract ground): a reference picture pulls a clip towards what it shows |
 | `--no-anchor` | no anchor at all: unrelated clips, or a generator that takes no reference pictures |
@@ -374,11 +408,13 @@ one piece under those shots instead of being cut and re-timed with each (`video-
 
 **Reference pictures or frames.** A clip is steered in one of two ways, never both in one request:
 
-- Reference pictures (`"images"`, the anchor): who or what is in the clip. The model composes the shot itself and
-  keeps the person or the product of the pictures. This is the default, and the way to keep identity across clips.
+- Reference pictures (`"images"`, the anchor, the cast's identity pictures, the product's pictures): who or what is
+  in the clip. The model composes the shot itself and keeps the person or the product of the pictures. This is the
+  default, and the way to keep identity across clips. Their order when a model takes few (`maxReferenceImages` in
+  `--models`): the product's, the cast's, the request's own, the anchor.
 - Frames: `"firstFrame"` is the exact picture the clip starts from, `"lastFrame"` (only with it) the one it ends on.
-  Use them for an exact composition (the clip must begin on this still: a product photo, the last picture of the
-  scene before it), and for a shot longer than one clip: `"continues": "assets/part-1.mp4"` makes a clip start from
+  Use them for an exact composition (the clip must begin on this still: the user's product picture or a still
+  composed from it, the last picture of the scene before it), and for a shot longer than one clip: `"continues": "assets/part-1.mp4"` makes a clip start from
   the last frame of that clip (of the list, or already in the project), made after it. `template save --max-shot
   <seconds>` cuts such a shot into parts, and each later part takes the clip that continues the part before it. A
   clip with frames takes no `"images"`, `"videos"` or `"audios"` and no anchor: what it shows is
@@ -559,4 +595,4 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `capture` notes: `does not enlarge` or `the zoom stops at 3` | Zoom to a smaller element (a card, not its section) or a larger one (a card, not one word). |
 | `capture`: `nothing on ... matches` | Copy the selector from `--outline` exactly, or record the page that has the element. |
 | `render` is slow or runs out of memory | `--scale 0.5` for a draft, or `POPOST_RENDER_PAGES=1`. |
-| `No space left on device` | Set `TMPDIR` to a directory on a disk with room. |
+| `No space left on device` | `popost video clean --all <the directory with your video projects> --dry-run` says what the caches take; without `--dry-run` it removes them. For temporary files, set `TMPDIR` to a directory on a disk with room. |

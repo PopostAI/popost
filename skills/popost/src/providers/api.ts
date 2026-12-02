@@ -156,7 +156,7 @@ export class PopostClient {
   readonly keyEnv: string;
   readonly timeoutSec: number;
   lastMeta: unknown = null;
-  /** An explicit credential (the cloud-save upload ticket) that is used instead of the environment key. */
+  /** An explicit credential (the access token of a device connection being verified) used instead of the environment key. */
   private readonly bearer: string;
 
   constructor(

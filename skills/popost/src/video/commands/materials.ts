@@ -26,6 +26,9 @@ import { loadTemplate } from '../template/save';
 import { beatTimesOf } from '../template/speech-rules';
 import { modeContextOf } from '../sound/modes';
 import type { ClipMusicUse } from '../generate/clip-sound';
+import { castPictureCount, productRequestProblems } from '../product/requests';
+import { readProductSheet } from '../product/sheet';
+import { builtInGenerator, referenceLimits } from './product';
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
 
@@ -143,16 +146,16 @@ const toAgree = (materials: readonly MadeMaterial[], clipMusic: readonly ClipMus
 };
 
 export const materials = command(
-  'makes the clips and pictures a list asks for, from prompts; a file that exists is not made again, and what each shows goes to materials.json for plan. Two or more clips keep what they share the same through one reference picture (the anchor). Needs POPOST_GEN_CMD; --check only reads the list. Paid generation is priced first (exit code 3, nothing charged) and made with --confirm --max-credits N; a clip that is not among the agreed clips needs --approve-unplanned <key>',
+  'makes the clips and pictures a list asks for, from prompts; a file that exists is not made again, and what each shows goes to materials.json for plan. Two or more clips keep what they share the same through one reference picture (the anchor). Needs POPOST_GEN_CMD; --check only reads the list (and, for a list that shows a product, the reference limits of the video models). Paid generation is priced first (exit code 3, nothing charged) and made with --confirm --max-credits N; a clip that is not among the agreed clips needs --approve-unplanned <key>',
   {
-    positionals: [{ name: 'requests', help: 'a JSON list of material requests: file, prompt, seconds, aspect, references; visible people list cast role ids from cast.json ([] for no people), and visible speech declares speech {mode:"native",language,lines:[{speaker,text,beat}]} (timed lines; needs --template) or {mode,speaker,text,audio?}. New single-appearance people may be defined directly; recurring roles reuse a completed image. Frames/continues cannot be combined with references.' }],
+    positionals: [{ name: 'requests', help: 'a JSON list of material requests: file, prompt, seconds, aspect, references; in a project with a product sheet (production/product.json) every request lists "products": the ids it shows, or [] (popost video product); visible people list cast role ids from cast.json ([] for no people), and visible speech declares speech {mode:"native",language,lines:[{speaker,text,beat}]} (timed lines; needs --template) or {mode,speaker,text,audio?}. New single-appearance people may be defined directly; recurring roles reuse a completed image. Frames/continues cannot be combined with references.' }],
     options: [
       { flag: '--out', required: true, metavar: 'DIR', help: 'the project directory the files go into' },
       { flag: '--check', kind: 'flag', help: 'only say what is wrong with the list; nothing is made' },
       { flag: '--template', metavar: 'DIR', help: 'the template the clips are for: a line of "speech.lines" that names a beat gets its time from it, and every beat the reference said on camera must be said by one clip' },
       { flag: '--anchor', kind: 'flag', help: 'the default for two or more clips: one of them is made first and a frame of it goes to the others as a reference picture, so that they keep the same person, product and place; given, it is done for a single clip too. A request with "anchor": false stays out' },
       { flag: '--no-anchor', kind: 'flag', help: 'no shared reference picture: every clip is made from its own request alone' },
-      { flag: '--anchor-image', metavar: 'FILE', help: 'a picture of yours as the anchor of every clip (the person, the product); no clip is made first' },
+      { flag: '--anchor-image', metavar: 'FILE', help: 'a picture of yours as the anchor of every clip (the person, the place); no clip is made first. The user\'s product goes through the product sheet and "products" instead' },
       { flag: '--character', metavar: 'ID', help: 'a character of your popost.ai character library as the anchor: its picture is downloaded into the project and every clip keeps that person' },
       ...CREDIT_OPTIONS,
       { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'apply user authorization to this exact clip outside the recorded plan (key from confirm.clip); reuse existing scope/account/budget and repair coverage when valid, otherwise obtain authorization first; repeat only for covered keys' },
@@ -167,11 +170,18 @@ export const materials = command(
     const times = pkg ? beatTimesOf(pkg) : undefined;
     // What the reading says of the reference's speech and places: a clip under a narrator whose places are not heard is silent by default.
     const modes = pkg ? modeContextOf(pkg.template) : undefined;
+    // The product sheet of the project (production/product.json) holds every request to it; the model's reference
+    // limits are read only for a list that shows a product.
+    const sheet = await readProductSheet(rt, dir);
+    const showsProduct = Array.isArray(requests) && requests.some((r) => Array.isArray(r?.products) && r.products.length > 0);
+    const limits = sheet.sheet && showsProduct ? await referenceLimits(rt) : {};
     if (args.flag('check')) {
       const wrong = await checkRequests(rt, requests, dir, {selectedIdentity:!!(args.string('character')||args.string('anchor-image')), ...(times ? { times } : {}), clipMusic: await clipMusicExceptions(rt, dir)});
+      const product = Array.isArray(requests) ? await productRequestProblems(rt, requests, dir, { loaded: sheet, castPictures: await castPictureCount(rt, dir), hint: true, ...limits }) : [];
+      const stops = wrong.length + errorsIn(product);
       // Advice on how the list is cut into calls is a warning: the list can be made as it is.
-      printJson(rt, { ok: wrong.length === 0, requests: Array.isArray(requests) ? requests.length : 0, problems: [...wrong, ...groupingAdvice(requests)] });
-      return wrong.length ? 2 : 0;
+      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, problems: [...wrong, ...product, ...groupingAdvice(requests)] });
+      return stops ? 2 : 0;
     }
     const [image, character, off] = [args.string('anchor-image'), args.string('character'), args.flag('no-anchor')];
     if ([image !== undefined, character !== undefined, off].filter(Boolean).length > 1) throw new VideoCommandError('Give one of --anchor-image, --character and --no-anchor: a video has one anchor picture, or none.');
@@ -180,10 +190,13 @@ export const materials = command(
     if (!generator) throw new VideoCommandError('No generator is configured: set POPOST_GEN_CMD to a tool of yours (skills/popost/tools/video/ has examples), or to "popost video generate" (popost.ai, paid in credits), or use --check.');
     const picture = image !== undefined ? await givenAnchor(rt, dir, image) : character !== undefined ? await characterOf(rt, dir, character) : undefined;
     const wallet = max !== undefined ? new Wallet(max) : undefined;
+    // Without a budget the built-in generator only prices the list; anything else makes files now.
+    const pricedOnly = wallet === undefined && builtInGenerator(rt) && !rt.env.POPOST_GEN_MAX_CREDITS && !/\s--yes\b/.test(rt.env.POPOST_GEN_CMD ?? '');
     const noWait = args.flag('no-wait');
     const musicTrack = await hasMusicTrack(rt, dir);
     const r = await allRuns(rt, () => makeMaterials(rt, {
       requests, dir, generator: payingPending(budgeted(generator, wallet, args.list('approve-unplanned')), wallet), plan: wallet !== undefined, submitOnly: true,
+      product: { ...limits, paying: !pricedOnly },
       // The template's beats give spoken lines their times; a video with a music track of its own gets clips without music.
       ...(times ? { times } : {}), ...(modes ? { modes } : {}), music: musicTrack,
       ...(off ? { anchor: false } : args.flag('anchor') ? { anchor: true } : {}), ...(picture ? { picture } : {}),

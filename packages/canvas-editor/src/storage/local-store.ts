@@ -49,7 +49,7 @@ export function saveBlob(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }
 
-/** The cloud-save routes of the skill server (`/api/cloud/*`). A `push` that needs a login answers 409 with a status body. */
+/** The cloud-sync routes of the skill server (`/api/cloud/*`). A `push` that cannot run answers 409 with a status body. */
 function createCloudAdapter(mode: CloudAdapter['mode'], fetchImpl: typeof fetch): CloudAdapter {
   const call = async (url: string, body?: unknown): Promise<{ status: number; data: Record<string, unknown> }> => {
     const response = await fetchImpl(url, {
@@ -61,7 +61,7 @@ function createCloudAdapter(mode: CloudAdapter['mode'], fetchImpl: typeof fetch)
     return { status: response.status, data: (await response.json()) as Record<string, unknown> };
   };
   const failure = (reply: { status: number; data: Record<string, unknown> }): HttpError =>
-    new HttpError(typeof reply.data.error === 'string' ? reply.data.error : `HTTP ${reply.status}`, reply.status);
+    Object.assign(new HttpError(typeof reply.data.error === 'string' ? reply.data.error : `HTTP ${reply.status}`, reply.status), typeof reply.data.code === 'string' ? { code: reply.data.code } : {});
   const asStatus = (reply: { status: number; data: Record<string, unknown> }): CloudStatus => {
     if (typeof reply.data.state !== 'string') throw failure(reply);
     return reply.data as unknown as CloudStatus;
@@ -71,10 +71,12 @@ function createCloudAdapter(mode: CloudAdapter['mode'], fetchImpl: typeof fetch)
     async status() {
       return asStatus(await call('/api/cloud/status'));
     },
-    async start(lang) {
-      const reply = await call('/api/cloud/start', { lang });
-      if (reply.status !== 200 || reply.data.ok === false || typeof reply.data.authorizeUrl !== 'string') throw failure(reply);
-      return { authorizeUrl: reply.data.authorizeUrl, expiresAt: String(reply.data.expiresAt ?? '') };
+    async start(lang, opts = {}) {
+      const reply = await call('/api/cloud/start', { lang, ...(opts.open ? { open: true } : {}) });
+      if (reply.status !== 200 || reply.data.ok === false) throw failure(reply);
+      if (reply.data.connected === true) return { connected: true };
+      if (typeof reply.data.authorizeUrl !== 'string' || typeof reply.data.userCode !== 'string') throw failure(reply);
+      return { connected: false, authorizeUrl: reply.data.authorizeUrl, userCode: reply.data.userCode, expiresAt: String(reply.data.expiresAt ?? ''), ...(typeof reply.data.opened === 'boolean' ? { opened: reply.data.opened } : {}) };
     },
     async push(opts = {}) {
       return asStatus(await call('/api/cloud/push', { force: opts.force === true, ...(opts.lang ? { lang: opts.lang } : {}) }));

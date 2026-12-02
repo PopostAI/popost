@@ -60,17 +60,42 @@ describe.skipIf(!chrome)('Studio linked selection and cloud controls (Chrome)',(
   expect(await page.locator('#edit-form textarea').first().inputValue()).toBe('Later caption');expect(await page.locator('.studio-sentence.selected textarea').inputValue()).toBe('Later caption');
   await page.locator('.caption-lane .blk').first().click();expect(await page.locator('.studio-sentence.selected textarea').inputValue()).toBe('First caption');expect(await page.locator('#edit-form textarea').first().inputValue()).toBe('First caption');expect(errors).toEqual([]);
  });
- it('matches anonymous authorization, blocked-popup copying, retained-ticket retry and saved links',async()=>{
+ it('connects the account from Save to Cloud: device code, blocked-popup copying, then Cloud sync is on, and off when the switch is',async()=>{
+  const connect={authorizeUrl:'https://popost.ai/workspace/device?code=BBBB-2222',userCode:'BBBB-2222',expiresAt:'2026-12-02T12:10:00Z'};
   let status:CloudStatus={ok:true,mode:'anonymous',state:'idle',dirty:true};let starts=0,pushes=0;
   await page.route('**/api/cloud/status',route=>route.fulfill({json:status}));
-  await page.route('**/api/studio/cloud/start',route=>{starts++;status={...status,state:'waiting'};return route.fulfill({json:{ok:true,result:{authorizeUrl:'https://popost.ai/en/workspace/cloud-save?v=1'}}});});
-  await page.route('**/api/studio/cloud/push',route=>{pushes++;status={ok:true,mode:'anonymous',state:'saved',dirty:false,webUrl:'https://popost.ai/en/workspace/projects/video'};return route.fulfill({json:{ok:true,result:status}});});
+  await page.route('**/api/studio/cloud/start',route=>{starts++;status={...status,state:'waiting',connect};return route.fulfill({json:{ok:true,result:{connected:false,...connect}}});});
+  await page.route('**/api/studio/cloud/push',route=>{pushes++;return route.fulfill({json:{ok:true,result:status}});});
   await page.reload();await page.waitForSelector('body[data-ready="1"]');
   await page.evaluate(()=>{window.open=()=>null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Clipboard blocked');}}});});
-  await page.locator('#studio-cloud-save').click();await page.getByRole('button',{name:'Copy link',exact:true}).waitFor();await page.getByRole('button',{name:'Copy link',exact:true}).click();
-  const login=page.getByRole('textbox',{name:'Login link'});expect(await login.inputValue()).toContain('/workspace/cloud-save');await login.focus();await page.waitForTimeout(2200);expect(await login.evaluate(el=>document.activeElement===el)).toBe(true);
-  status={...status,state:'failed',error:{code:'NETWORK',message:'offline'}};await page.getByRole('button',{name:'Retry',exact:true}).waitFor();await page.getByRole('button',{name:'Retry',exact:true}).click();
-  await page.locator('#studio-cloud a').waitFor();expect(starts).toBe(1);expect(pushes).toBe(1);expect(await page.locator('#studio-cloud').textContent()).toContain('Saved to cloud');
+  expect(await page.locator('#studio-cloud-save').getAttribute('title')).toBe('Manage all your assets on the Popost website');
+  await page.locator('#studio-cloud-save').click();await page.getByRole('button',{name:'Copy link',exact:true}).waitFor();
+  expect(await page.locator('#studio-cloud').textContent()).toContain('Waiting for approval…');expect(await page.locator('#studio-cloud code').textContent()).toBe('BBBB-2222');
+  await page.getByRole('button',{name:'Copy link',exact:true}).click();
+  const login=page.getByRole('textbox',{name:'Approval link'});expect(await login.inputValue()).toBe(connect.authorizeUrl);await login.focus();await page.waitForTimeout(2200);expect(await login.evaluate(el=>document.activeElement===el)).toBe(true);
+  // approved on popost.ai: the service is keyed, uploads, and the control says so without a click
+  const manageUrl='https://popost.ai/account/api-keys';
+  status={ok:true,mode:'keyed',state:'saved',dirty:false,webUrl:'https://popost.ai/en/workspace/projects/video',manageUrl};
+  await page.locator('#studio-cloud a').waitFor();expect(starts).toBe(1);expect(pushes).toBe(0);
+  const on=page.locator('#studio-cloud .studio-cloud-state');expect(await on.textContent()).toBe('Cloud sync is on');expect(await on.getAttribute('title')).toBe('To turn it off, go to Connections & API Key on the platform');
+  expect(await page.locator('#studio-cloud code').count()).toBe(0);expect(await page.locator('#studio-cloud a').getAttribute('href')).toBe('https://popost.ai/en/workspace/projects/video');
+  // the account's switch goes off: a link to the page with the switch, nothing to sync or retry
+  status={ok:true,mode:'paused',state:'idle',dirty:true,manageUrl,webUrl:'https://popost.ai/en/workspace/projects/video'};
+  const off=page.locator('#studio-cloud a.studio-cloud-off');await off.waitFor({timeout:8000});
+  expect(await off.textContent()).toBe('Cloud sync is off');expect(await off.getAttribute('href')).toBe(manageUrl);expect(await off.getAttribute('target')).toBe('_blank');
+  expect(await off.getAttribute('title')).toBe('To turn it on, go to Connections & API Key on the platform');expect(await page.locator('#studio-cloud button').count()).toBe(0);expect(pushes).toBe(0);
+ });
+ it('shows the cloud control in Chinese with the owner\'s words',async()=>{
+  let status:CloudStatus={ok:true,mode:'keyed',state:'saved',dirty:false,webUrl:'https://popost.ai/zh/workspace/projects/video',manageUrl:'https://popost.ai/account/api-keys'};
+  await page.route('**/api/cloud/status',route=>route.fulfill({json:status}));
+  await page.evaluate(()=>localStorage.setItem('popost-studio-language','zh'));await page.reload();await page.waitForSelector('body[data-ready="1"]');
+  const on=page.locator('#studio-cloud .studio-cloud-state');await on.waitFor();
+  expect(await on.textContent()).toBe('已打开云端同步');expect(await on.getAttribute('title')).toBe('如需取消请到平台「连接与 API Key」处设置关闭');
+  status={...status,mode:'paused',state:'idle'};const off=page.locator('#studio-cloud a.studio-cloud-off');await off.waitFor({timeout:8000});
+  expect(await off.textContent()).toBe('云端同步已关闭');expect(await off.getAttribute('title')).toBe('如需开启请到平台「连接与 API Key」处设置打开');
+  status={ok:true,mode:'anonymous',state:'idle',dirty:true};await page.locator('#studio-cloud-save').waitFor({timeout:8000});
+  expect(await page.locator('#studio-cloud-save').getAttribute('aria-label')).toBe('保存到云端');
+  await page.evaluate(()=>localStorage.setItem('popost-studio-language','en'));await page.reload();await page.waitForSelector('body[data-ready="1"]');
  });
  it('offers keyed conflict overwrite and blocks an upload with invalid local JSON',async()=>{
   let status:CloudStatus={ok:true,mode:'keyed',state:'conflict',dirty:true,webUrl:'https://popost.ai/en/workspace/projects/video'};const forces:boolean[]=[];
@@ -81,10 +106,10 @@ describe.skipIf(!chrome)('Studio linked selection and cloud controls (Chrome)',(
   await expect.poll(()=>page.locator('#studio-cloud').textContent()).toContain('Could not save local edits');expect(forces).toEqual([true]);
   await page.locator('#studio-json').fill('{}');await page.getByRole('button',{name:'Reload JSON',exact:true}).click();expect(errors).toEqual([]);
  });
- it('restarts expired authorization, flushes the focused caption, and honors cloud off',async()=>{
-  let status:CloudStatus={ok:true,mode:'anonymous',state:'failed',dirty:true,error:{code:'UNAUTHORIZED',message:'expired'}};let startedSource='';
+ it('starts a new connection after an expired one, flushes the focused caption, and honors cloud off',async()=>{
+  let status:CloudStatus={ok:true,mode:'anonymous',state:'failed',dirty:true,error:{code:'CONNECT_EXPIRED',message:'expired'}};let startedSource='';
   await page.route('**/api/cloud/status',route=>route.fulfill({json:status}));
-  await page.route('**/api/studio/cloud/start',async route=>{startedSource=JSON.stringify(await (await page.request.get(preview.url+'api/state')).json());status={ok:true,mode:'anonymous',state:'waiting',dirty:true};await route.fulfill({json:{ok:true,result:{authorizeUrl:'https://popost.ai/en/workspace/cloud-save?v=1'}}});});
+  await page.route('**/api/studio/cloud/start',async route=>{startedSource=JSON.stringify(await (await page.request.get(preview.url+'api/state')).json());status={ok:true,mode:'anonymous',state:'waiting',dirty:true};await route.fulfill({json:{ok:true,result:{connected:false,authorizeUrl:'https://popost.ai/workspace/device?code=BBBB-2222',userCode:'BBBB-2222',expiresAt:''}}});});
   await page.reload();await page.locator('[data-panel="script"]').click();await page.evaluate(()=>{window.open=()=>null;});
   const caption=page.getByRole('textbox',{name:'Subtitles 2',exact:true});await caption.fill('Latest focused caption');await page.getByRole('button',{name:'Retry',exact:true}).click();
   await page.getByRole('button',{name:'Copy link',exact:true}).waitFor();expect(startedSource).toContain('Latest focused caption');

@@ -5,6 +5,7 @@
  */
 import type { Runtime } from '../../runtime';
 import { buildPage, compilePage, type BuiltPage } from '../compile/index';
+import type { FootageHold } from '../cache/holds';
 import type { DraftNote } from '../draft/build';
 import { scoreMeasures } from '../score/index';
 import type { Measure, Problem, Resolved } from '../types';
@@ -21,6 +22,8 @@ export interface SourceOptions {
   referenceMeasure?: string;
   /** Edit mode: the state carries video.json as written ("source"), which the page's form edits. */
   edit?: boolean;
+  /** The server's hold on the frame directories its page shows (cache/holds.ts), kept current by every load. */
+  hold?: FootageHold;
 }
 
 /** File names looked up in the project directory, in this order. The round trip writes measure.json and truth.json. */
@@ -148,8 +151,8 @@ const pageOf = async (resolved: Resolved | undefined, problems: Problem[], dir: 
   resolved ? { status: 200, html: await compilePage(withProjectUrls(resolved), { nativeFootage: true }) } : { status: 422, html: errorPageHtml(problems, dir) };
 
 /** buildPage, with an unexpected failure (a bug, not a problem of the project) reported as a problem instead of a 500. */
-const safeBuild = (rt: Runtime, dir: string): Promise<BuiltPage> =>
-  buildPage(rt, dir, { fetchEffects: true, nativeFootage: true }).catch((e: unknown): BuiltPage => ({
+const safeBuild = (rt: Runtime, dir: string, hold?: FootageHold): Promise<BuiltPage> =>
+  buildPage(rt, dir, { fetchEffects: true, nativeFootage: true, ...(hold ? { hold } : {}) }).catch((e: unknown): BuiltPage => ({
     problems: [{ level: 'error', at: '(root)', message: 'Building the page failed: ' + (e instanceof Error ? e.message : String(e)), fix: 'Run "popost video check ' + dir + '" and report the failure if check passes.' }],
   }));
 
@@ -158,7 +161,7 @@ export const loadAll = async (rt: Runtime, o: SourceOptions, generation: number)
   const dir = rt.path.resolve(rt.cwd, o.projectDir);
   const messages: string[] = [];
   const [built, raw, measure, referenceMeasure, notes] = await Promise.all([
-    safeBuild(rt, dir),
+    safeBuild(rt, dir, o.hold),
     readJson(rt, rt.path.join(dir, PROJECT_FILE)),
     loadMeasure(rt, dir, o.measure, RENDER_MEASURE_NAMES, 'render', messages),
     loadMeasure(rt, dir, o.referenceMeasure, REFERENCE_MEASURE_NAMES, 'reference', messages),

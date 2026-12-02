@@ -3,9 +3,11 @@
  * and is a thin Node `http` adapter: every route is a plain function over `rt.fs` (`routes-get.ts`, `routes-post.ts`), so
  * the same code answers a test without a socket. The editor routes read no key and open no connection. The one exception is
  * cloud save (`../cloud/`, `routes-cloud.ts`): through `PopostClient`, the public popost.ai HTTP API only, it syncs the
- * project when the user has a popost key or has just logged in on popost.ai (`--cloud off` turns it off entirely).
+ * project when the user's popost.ai account is connected and its cloud-sync switch is on, and its button connects the
+ * account (`--cloud off` turns it off entirely).
  */
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { ExportEntitlement } from '../cloud/entitlement';
 import { CloudService, type CloudOptions } from '../cloud/service';
 import { Project } from '../core/project';
 import { errorText, printJson } from '../core/util';
@@ -31,7 +33,8 @@ const encoder = new TextEncoder();
 
 /** The state of one service: the served project, its previews and its cloud-save state. */
 export const createServiceState = (rt: Runtime, root: string, cloud: CloudOptions = {}): ServiceState => {
-  const state: ServiceState = { root, previews: new Map(), cloud: new CloudService(rt, () => state.root, cloud) };
+  const service = new CloudService(rt, () => state.root, cloud);
+  const state: ServiceState = { root, previews: new Map(), cloud: service, entitlement: new ExportEntitlement(rt, service.mode) };
   return state;
 };
 

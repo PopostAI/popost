@@ -9,7 +9,8 @@ import { parseProject } from '../project/schema';
 import { checkProject, readProjectFiles } from '../project/check';
 import { resolve } from '../timeline/resolve';
 import { compilePage } from './page';
-import { extractFootage, probeFootage, type FootageStats } from './footage';
+import { extractFootage, probeFootage, releaseFootage, type FootageStats } from './footage';
+import type { FootageHold } from '../cache/holds';
 import { loadWords } from './words';
 import { checkSpeechLocks } from '../generate/speech-lock';
 import { clipMusicRecords, musicBreakProblems, musicEndingProblems, musicOverlap, nativeSpeechSplices, soundRecords, speakingCuts, speechOverlap } from '../project/check-sound';
@@ -39,7 +40,19 @@ export interface BuildOptions {
   source?: unknown;
   /** Fetch the effects of the catalogue the project names and does not have yet (render, preview, draft export). */
   fetchEffects?: boolean;
+  /** The caller shows the page for longer than the build: the frame directories it shows are named in this hold (cache/holds.ts). */
+  hold?: FootageHold;
 }
+
+/** Said once by the command when the frames a timeline shows are larger than the cache's cap: nothing is wrong, and nothing is to do. */
+const overCapProblem = (o: { neededBytes: number; capBytes: number }): Problem => {
+  const gb = (n: number): string => (n / 1024 ** 3).toFixed(1) + ' GB';
+  return {
+    level: 'warning', at: '.cache/video',
+    message: 'The video frames this timeline shows take ' + gb(o.neededBytes) + ' in the project\'s .cache/video, more than the cache\'s ' + gb(o.capBytes) + ' cap. They are kept while the video is worked on and removed once the final video is rendered.',
+    fix: 'Nothing to correct. To free the space at once run "popost video clean <project>"; POPOST_VIDEO_CACHE_MAX_MB sets another cap.',
+  };
+};
 
 /** shown: the file as the user's path names it, for the message. */
 const readJson = async (rt: Runtime, file: string, shown: string): Promise<{ json?: unknown; problem?: Problem }> => {
@@ -75,6 +88,9 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   if (problems.some(p => p.level === 'error')) return { problems, project };
   const shows = Object.keys(plain.footage ?? {}).length > 0;
   const native = opts.nativeFootage && Object.keys(plain.footage ?? {}).every(id => probed.native?.[id] === true);
-  const { resolved, stats } = shows && !native ? await extractFootage(rt, plain, projectDir, probed, { scale: opts.scale }) : { resolved: plain, stats: undefined };
+  const extract = shows && !native;
+  const { resolved, stats } = extract ? await extractFootage(rt, plain, projectDir, probed, { scale: opts.scale, ...(opts.hold ? { hold: opts.hold } : {}) }) : { resolved: plain, stats: undefined };
+  if (!extract) await releaseFootage(rt, plain, projectDir, opts.hold ? { hold: opts.hold } : {}).catch(() => undefined);
+  if (stats?.overCap) problems.push(overCapProblem(stats.overCap));
   return { html: await compilePage(resolved, opts), resolved, project, problems, ...(stats ? { footage: stats } : {}) };
 };

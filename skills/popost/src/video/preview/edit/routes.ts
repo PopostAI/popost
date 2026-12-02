@@ -4,6 +4,7 @@
  *   POST /api/edit    one operation (ops.ts) -> { ok, op, label, history, state } or { ok: false, problems, history }
  *   POST /api/undo    the step before -> the same answer
  *   POST /api/redo    the step undone last -> the same answer
+ *   POST /api/open-pricing  opens the pricing page in the system browser (cloud/entitlement.ts) -> { ok, opened, url }
  *   POST /api/render  starts a render into out.mp4; progress and result come as "render" events
  *   GET  /api/schema  the JSON schema of the parts of video.json the page edits (allowed values and ranges)
  */
@@ -27,6 +28,8 @@ export interface EditContext {
   editor: Editor;
   exportAccess?: () => Promise<ExportAccess>;
   studio?: (path: string, body: Record<string, unknown>) => Promise<unknown>;
+  /** Opens the pricing page of the configured site in the system browser; the request chooses the language only. */
+  openPricing?: (lang: unknown) => Promise<{ opened: boolean; url: string }>;
   render: RenderJob;
   /** Origins a request from the page itself carries: "http://127.0.0.1:<port>" and the other loopback names. */
   origins: ReadonlySet<string>;
@@ -107,6 +110,8 @@ export const handlePost = async (ctx: EditContext, pathname: string, req: Incomi
     try { const parsed: unknown = JSON.parse(body); if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(); value = parsed as Record<string, unknown>; }
     catch { return refuse(res, 400, 'Expected a JSON object.', 'Correct the request body.'); }
   }
+  // Not a change of the project: nothing is reloaded.
+  if (pathname === '/api/open-pricing' && ctx.openPricing) return json(res, 200, { ok: true, ...(await ctx.openPricing(value.lang)) });
   if (pathname === '/api/source') return answer(ctx, res, await ctx.editor.replace(value.source, value.base));
   if (pathname.startsWith('/api/studio/') && ctx.studio) {
     try { const result = await ctx.studio(pathname, value); return json(res, 200, { ok: true, result, state: await ctx.reloaded() }); }

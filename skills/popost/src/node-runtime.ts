@@ -1,7 +1,7 @@
 /** The runtime of the npm CLI: the real disk, the network, a local Chrome, and detached processes for the editor. */
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync } from 'node:fs';
+import { accessSync, closeSync, constants as fsConstants, existsSync, openSync, readFileSync, realpathSync, renameSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism, constants as osConstants, homedir, hostname, platform, setPriority, tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { applyStoredCredentials, credentialsFile, parseCredentials } from './cre
 import { deviceLocation, deviceTokenProvider, parseDeviceGrant } from './device-login';
 import { launchChromium } from './render/browser';
 import { readTerminalSecret } from './node-secret';
-import type { FileSystem, LocalPrograms, ProgramOptions, ProgramResult, Runtime } from './runtime';
+import type { FileSystem, LocalPrograms, ProgramOptions, ProgramResult, Runtime, SelfInstall } from './runtime';
 import { msg } from './i18n';
 import { macDefaultBrowser, openSystemBrowser, type BrowserHost } from './system-browser';
 
@@ -124,9 +124,18 @@ const runProgram = (argv: readonly string[], options: ProgramOptions = {}): Prom
       err += chunk.toString('utf8');
       if (err.length > STDERR_KEPT * 2) err = err.slice(-STDERR_KEPT);
     });
-    child.on('error', reject);
+    // The program is killed and the caller told at once: something it started may still hold its output open.
+    const timer = options.timeoutMs === undefined ? undefined : setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(Object.assign(new Error(`${exe} did not end within ${Math.round((options.timeoutMs ?? 0) / 1000)} s and was stopped`), { code: 'ETIMEDOUT' }));
+    }, options.timeoutMs);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.on('close', (code) => {
       closed = true;
+      clearTimeout(timer);
       if (inputError !== undefined) reject(inputError);
       else resolve({ code: code ?? -1, stdout: new Uint8Array(Buffer.concat(out)), stderr: err.slice(-STDERR_KEPT) });
     });
@@ -205,6 +214,64 @@ export const nodePrograms: LocalPrograms = {
 
 /** The package directory: `dist/cli.js` (built) and `src/*.ts` (tests) both sit one level below it. */
 const packageRoot = () => path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const resolved = (dir: string): string => {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return dir;
+  }
+};
+
+/** This installation and process, for the update check and `popost update` (update/). */
+const selfInstall = (): SelfInstall => ({
+  execPath: process.execPath,
+  packageRoot: resolved(packageRoot()),
+  realPath: (dir) => fsp.realpath(dir),
+  pid: process.pid,
+  ...(typeof process.getuid === 'function' ? { uid: process.getuid() } : {}),
+  isAlive: (pid) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException)?.code === 'EPERM'; // alive, and someone else's
+    }
+  },
+  canWrite: async (dir) => {
+    try {
+      await fsp.access(dir, fsConstants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  createExclusive: async (file, text) => {
+    await fsp.mkdir(path.dirname(file), { recursive: true });
+    try {
+      await fsp.writeFile(file, text, { flag: 'wx' });
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'EEXIST') return false;
+      throw error;
+    }
+  },
+  // Synchronous on purpose: nothing else runs in this process between the two renames, so the gap is two system calls.
+  replaceDir: async (from, to, aside) => {
+    renameSync(to, aside);
+    try {
+      renameSync(from, to);
+    } catch (error) {
+      let restored = true;
+      try {
+        renameSync(aside, to);
+      } catch {
+        restored = false;
+      }
+      throw Object.assign(error instanceof Error ? error : new Error(String(error)), { restored });
+    }
+  },
+});
 
 /** The user's home directory; `undefined` when the OS cannot tell (a service account without one). */
 const userHome = (): string | undefined => {
@@ -347,6 +414,7 @@ export const createNodeRuntime = (profile?: string): Runtime => {
     fetch: globalThis.fetch,
     launchBrowser: (browserProfile) => launchChromium(process.env, browserProfile, { rasterThreads: nodeCpuBudget().cpus }),
     programs: nodePrograms,
+    install: selfInstall(),
     now: () => new Date(),
     randomUUID,
     processes: {

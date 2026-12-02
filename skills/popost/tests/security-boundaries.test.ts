@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createNodeRuntime } from '../src/node-runtime';
 import { readProjectFile } from '../src/render/offline';
 import { originAllowed } from '../src/editor/request-security';
-import { cloudEditor } from './cloud-helpers';
+import { cloudEditor, deviceEditor } from './cloud-helpers';
 import { bodyJson, editorFixture, get, ORIGIN, post, PORT } from './editor-helpers';
 
 describe('local editor security boundaries', () => {
@@ -56,28 +56,24 @@ describe('local editor security boundaries', () => {
 });
 
 describe('cloud save boundaries', () => {
-  const CODE = 'C'.repeat(43);
-
-  it('the callback needs a state this service issued, whatever else the request carries', async () => {
-    const { rt, state, stub } = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const callback = async (query: string, headers: Record<string, string> = {}) => get(rt, state, '/api/cloud/callback', { query, headers });
-    expect((await callback(`code=${CODE}`)).status).toBe(400);
-    expect((await callback(`code=${CODE}&state=${'A'.repeat(43)}`)).status).toBe(400);
-    expect((await callback(`code=${CODE}&state=${'A'.repeat(43)}`, { origin: 'https://evil.test' })).status).toBe(400);
-    expect(stub.requests).toHaveLength(0);
-  });
-
-  it('rejects rebound hosts on every cloud route, including the callback of a live login', async () => {
-    const { rt, state } = await cloudEditor({ env: { POPOST_API_KEY: '' } });
-    const started = bodyJson(await post(rt, state, '/api/cloud/start', {})) as { authorizeUrl: string };
-    const live = new URL(started.authorizeUrl).searchParams.get('state')!;
+  it('rejects rebound hosts on every cloud route, and a rejected request does not end a waiting connection', async () => {
+    const e = await deviceEditor();
+    const { rt, state } = e;
+    expect((await post(rt, state, '/api/cloud/start', {})).status).toBe(200);
     const headers = { host: `foreign.example:${PORT}`, origin: `http://foreign.example:${PORT}` };
     expect((await get(rt, state, '/api/cloud/status', { headers })).status).toBe(403);
-    expect((await get(rt, state, '/api/cloud/callback', { query: `code=${CODE}&state=${live}`, headers })).status).toBe(403);
-    expect((await get(rt, state, '/cloud-done.html', { headers })).status).toBe(403);
     for (const route of ['/api/cloud/start', '/api/cloud/push']) expect((await post(rt, state, route, {}, headers)).status).toBe(403);
-    // the live login was not consumed by the rejected callback
     expect(bodyJson(await get(rt, state, '/api/cloud/status')).state).toBe('waiting');
+    expect(e.site.starts).toBe(1);
+    state.cloud.dispose();
+  });
+
+  it('starting a connection is a write: a cross-site page cannot make the editor ask the site for a code', async () => {
+    const e = await deviceEditor();
+    expect((await post(e.rt, e.state, '/api/cloud/start', {}, {})).status).toBe(403);
+    expect((await post(e.rt, e.state, '/api/cloud/start', {}, { origin: 'https://evil.test' })).status).toBe(403);
+    expect(e.site.starts).toBe(0);
+    expect(await e.rt.fs.stat(`${e.grantFile}.pending`)).toBeNull();
   });
 
   it('the writing cloud routes still require a same-origin Origin header', async () => {
@@ -94,6 +90,8 @@ describe('cloud save boundaries', () => {
     expect((await get(rt, state, '/api/cloud/start')).status).toBe(404);
     expect((await get(rt, state, '/api/cloud/push')).status).toBe(404);
     expect((await post(rt, state, '/api/cloud/status', {})).status).toBe(404);
+    // the callback of the removed one-project upload login answers nothing on either method
     expect((await post(rt, state, '/api/cloud/callback', {})).status).toBe(404);
+    expect((await get(rt, state, '/api/cloud/callback')).status).toBe(404);
   });
 });

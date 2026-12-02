@@ -21,13 +21,13 @@ import { editSchemas, handlePost, type EditContext } from './edit/routes';
 import { createLoader, type Loader, type SourceOptions } from './project';
 import { RELOAD_EVENT, RENDER_EVENT, type PreviewState } from './protocol';
 import { watchSources } from './watch';
-import { exportAccess } from './export-settings';
+import { entitlementLang, ExportEntitlement } from '../../cloud/entitlement';
 import { studioMetadata } from './studio-data';
 import { studioAction } from './studio-actions';
-import { cloudDone } from '../../editor/routes-cloud';
 import { createVideoCloud } from './cloud';
 import { prepareReference, savedReference } from './reference';
 import { createThumbnails } from './thumbnails';
+import { holdFootage } from '../cache/holds';
 
 export interface PreviewOptions extends SourceOptions {
   /** 0 or absent: any free port. */
@@ -67,7 +67,7 @@ const createEventHub = (): EventHub => {
   };
 };
 
-interface Context { rt: Runtime; projectDir: string; reference?: string; loader: Loader; hub: EventHub; hosts: Set<string> | undefined; edit?: EditContext; cloud?: ReturnType<typeof createVideoCloud>; thumbnails?: ReturnType<typeof createThumbnails> }
+interface Context { rt: Runtime; projectDir: string; reference?: string; loader: Loader; hub: EventHub; hosts: Set<string> | undefined; edit?: EditContext; cloud?: ReturnType<typeof createVideoCloud>; entitlement?: ExportEntitlement; thumbnails?: ReturnType<typeof createThumbnails> }
 
 const text = (res: ServerResponse, status: number, body: string, extra: Record<string, string> = {}): void => {
   res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...extra }).end(body);
@@ -103,10 +103,10 @@ const route = async (ctx: Context, req: IncomingMessage, res: ServerResponse): P
     return;
   }
   if (pathname === '/api/cloud/status' && ctx.cloud) { res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify(await ctx.cloud.status())); return; }
-  if (pathname === '/api/cloud/callback' && ctx.cloud) { const url=new URL(req.url??'', 'http://localhost'); const result=ctx.cloud.callback(url.searchParams.get('code'),url.searchParams.get('state')); res.writeHead(result.ok?303:400,{'location':'/cloud-done.html','cache-control':'no-store','referrer-policy':'no-referrer'}).end(result.ok?'':result.error);return; }
-  if (pathname === '/cloud-done.html' && ctx.cloud) { const answer=cloudDone();res.writeHead(answer.status,answer.headers).end(answer.body);return; }
   if (pathname === '/api/export-options' && ctx.edit) {
-    const access = await exportAccess(ctx.rt);
+    // What the account may export (cloud/entitlement.ts): ?lang= chooses the pricing page, ?fresh=1 reads the plan again.
+    const query = new URL(req.url ?? '', 'http://localhost').searchParams;
+    const access = await entitlementOf(ctx).status(entitlementLang(query.get('lang')), query.get('fresh') === '1');
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(access)); return;
   }
   if (pathname === '/api/studio' && ctx.edit) {
@@ -139,6 +139,9 @@ const route = async (ctx: Context, req: IncomingMessage, res: ServerResponse): P
   if (pathname === '/favicon.ico') return void res.writeHead(204).end();
   return text(res, 404, 'Not found: ' + pathname + '. The preview serves /, /page, /project/<file>, /reference, /api/state and /api/events.');
 };
+
+/** One per server: the plan is read from the platform once for every window of the Studio. */
+const entitlementOf = (ctx: Context): ExportEntitlement => (ctx.entitlement ??= new ExportEntitlement(ctx.rt, () => ctx.cloud?.mode() ?? 'off'));
 
 /** The state with the edit session's history and render, in edit mode. */
 const withEdit = (ctx: Context, state: PreviewState): PreviewState =>
@@ -203,9 +206,11 @@ const allowedHosts = (host: string, port: number): Set<string> | undefined => {
 /** The edit routes' context: the session's editor, the render job, and how to reload after a write. */
 const editContext = async (ctx: Context, hosts: ReadonlySet<string>): Promise<EditContext> => ({
   editor: await createEditor(ctx.rt, ctx.projectDir),
-  exportAccess: () => exportAccess(ctx.rt),
+  // The render route decides on a plan read just now: a user who has just paid is not refused by an answer of minutes ago.
+  exportAccess: () => entitlementOf(ctx).status('en', true),
+  openPricing: (lang) => entitlementOf(ctx).openPricing(entitlementLang(lang)),
   studio: async (path, body) => {
-    if(path==='/api/studio/cloud/start' && ctx.cloud){if(ctx.cloud.mode()!=='anonymous')throw new Error('Browser authorization is only needed when no key is configured.');return ctx.cloud.start(body.lang==='en'?'en':'zh',Number([...ctx.hosts!][0]!.split(':').pop()));}
+    if(path==='/api/studio/cloud/start' && ctx.cloud){if(ctx.cloud.mode()!=='anonymous')throw new Error('The account is already connected.');return ctx.cloud.start(body.lang==='en'?'en':'zh',body.open===true);}
     if(path==='/api/studio/cloud/push' && ctx.cloud){if(ctx.cloud.mode()==='off')throw new Error('Cloud save is disabled.');return ctx.cloud.push({lang:body.lang==='en'?'en':'zh',force:body.force===true});}
     const { state } = await ctx.loader.load();
     if (!ctx.edit) throw new Error('Studio is read-only.');
@@ -247,13 +252,21 @@ export const startPreview = async (rt: Runtime, opts: PreviewOptions): Promise<P
   if (opts.edit && !LOOPBACK.has(host))
     throw new PreviewInputError('preview: edit mode is offered on the loopback address only (127.0.0.1); "' + host + '" would let other machines change the project. Leave out --host, or leave out --edit.');
   const reference = opts.edit ? await prepareReference(rt, projectDir, opts.reference) : opts.reference ? rt.path.resolve(rt.cwd, opts.reference) : await savedReference(rt, projectDir);
-  const sources: SourceOptions = { ...opts, projectDir, ...(reference ? { reference } : {}) };
+  // While the server runs, no render or clean-up takes the extracted frames its page shows.
+  const hold = holdFootage(rt, projectDir, 'preview');
+  const sources: SourceOptions = { ...opts, projectDir, ...(reference ? { reference } : {}), hold };
   const loader = createLoader(rt, sources);
-  await loader.load();
+  await loader.load().catch(async (e: unknown) => {
+    await hold.release();
+    throw e;
+  });
   const hub = createEventHub();
   const ctx: Context = { rt, projectDir, ...(sources.reference ? { reference: sources.reference } : {}), loader, hub, hosts: undefined };
   const server = processes.createServer(handle(ctx));
-  const address = await listen(server, opts.port ?? 0, host);
+  const address = await listen(server, opts.port ?? 0, host).catch(async (e: unknown) => {
+    await hold.release();
+    throw e;
+  });
   ctx.hosts = allowedHosts(host, address.port);
   if (opts.edit && ctx.hosts) ctx.edit = await editContext(ctx, ctx.hosts);
   if(opts.edit) { ctx.cloud=createVideoCloud(rt,projectDir,async()=>withEdit(ctx,(await loader.load()).state),opts.cloud!==false);ctx.cloud.autoStart(); }
@@ -269,6 +282,7 @@ export const startPreview = async (rt: Runtime, opts: PreviewOptions): Promise<P
       watcher.close();
       ctx.cloud?.dispose();
       await ctx.thumbnails?.close();
+      await hold.release();
       hub.close();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());

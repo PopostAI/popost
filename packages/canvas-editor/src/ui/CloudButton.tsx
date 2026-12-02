@@ -9,10 +9,10 @@ const POLL_MS = 2000;
 export interface CloudViewProps {
   mode: CloudMode;
   status: CloudStatus | null;
-  /** The login address of a started login, shown when no window could be opened. */
+  /** The approval page of a started connection, shown in a field when no window could be opened. */
   link: string | null;
   copied: boolean;
-  /** `push`: an upload is running; `start`: the login address is being prepared. */
+  /** `push`: an upload is running; `start`: the connection is being started. */
   busy: 'push' | 'start' | null;
   onStart(): void;
   onPush(force: boolean): void;
@@ -40,16 +40,30 @@ export function CloudView({ mode, status, link, copied, busy, onStart, onPush, o
     return <span className="cloud-state" role="status"><i className="spinner small" />{t(mode === 'keyed' ? 'cloud.syncing' : 'cloud.uploading')}</span>;
   if (state === 'starting')
     return <span className="cloud-state" role="status"><i className="spinner small" />{t('cloud.waiting')}</span>;
+  // Paused: connected, but the account's switch is off. Nothing is in progress (an upload still running was shown above);
+  // the control leads to the switch.
+  if (mode === 'paused')
+    return status?.manageUrl ? (
+      <a className="tb-btn outlined cloud-btn cloud-off" href={status.manageUrl} target="_blank" rel="noopener noreferrer" title={t('cloud.offTitle')} aria-label={t('cloud.off')}><Icon name="cloudOff" />{label('cloud.off')}</a>
+    ) : (
+      <span className="cloud-state cloud-off" role="status" title={t('cloud.offTitle')}><Icon name="cloudOff" size={14} /><span className="cloud-text">{t('cloud.off')}</span></span>
+    );
   if (state === 'waiting')
     return (
       <>
-        <span className="cloud-state" role="status"><i className="spinner small" />{t('cloud.waiting')}</span>
+        <span className="cloud-state" role="status"><i className="spinner small" /><span className="cloud-text">{t('cloud.waiting')}</span></span>
+        {status?.connect?.userCode && <code className="cloud-code" title={t('cloud.codeTitle')}>{status.connect.userCode}</code>}
         <button type="button" className="tb-btn outlined cloud-copy" onClick={onCopy}>{copied ? t('cloud.linkCopied') : t('cloud.copyLink')}</button>
         {link && <input className="cloud-link-input" readOnly value={link} aria-label={t('cloud.loginLink')} onFocus={(e) => e.currentTarget.select()} />}
       </>
     );
   if (state === 'saved')
-    return <span className="cloud-state" role="status"><Icon name="check" size={14} />{t(mode === 'keyed' ? 'cloud.synced' : 'cloud.saved')}<OpenLink href={status?.webUrl} t={t} /></span>;
+    return (
+      <>
+        <span className="cloud-state" role="status" title={mode === 'keyed' ? t('cloud.onTitle') : undefined}><Icon name="check" size={14} /><span className="cloud-text">{t(mode === 'keyed' ? 'cloud.on' : 'cloud.saved')}</span></span>
+        <OpenLink href={status?.webUrl} t={t} />
+      </>
+    );
   if (state === 'failed')
     return (
       <>
@@ -61,7 +75,6 @@ export function CloudView({ mode, status, link, copied, busy, onStart, onPush, o
     return (
       <>
         <span className="cloud-state cloud-error" role="status">{t('cloud.conflict')}<OpenLink href={status?.webUrl} t={t} /></span>
-        {/* Overwriting edits made on the web needs the user's key: a one-time upload credential may not do it. */}
         {mode === 'keyed' ? <button type="button" className="tb-btn outlined" title={t('cloud.overwriteTitle')} onClick={() => onPush(true)}>{t('cloud.overwrite')}</button> : null}
       </>
     );
@@ -76,11 +89,16 @@ export function CloudView({ mode, status, link, copied, busy, onStart, onPush, o
   );
 }
 
-const failureOf = (error: unknown): CloudStatus['error'] => ({ code: error instanceof Error && 'status' in error ? 'ERROR' : 'NETWORK', message: error instanceof Error ? error.message : String(error) });
+/** A refusal of the local server carries its HTTP status and, when it has one, a code; anything else never reached it. */
+const failureOf = (error: unknown): CloudStatus['error'] => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return { code: typeof code === 'string' ? code : error instanceof Error && 'status' in error ? 'ERROR' : 'NETWORK', message: error instanceof Error ? error.message : String(error) };
+};
 
 /**
- * "Save to Cloud" (no popost key) or the sync indicator (key configured) at the right of the top bar. Rendered only when the
- * store offers cloud save. It polls the local server every 2 s while a login or upload is in progress.
+ * The cloud control at the right of the top bar: "Save to Cloud" connects the user's popost.ai account (no account yet),
+ * "Cloud sync is on" once it is connected, "Cloud sync is off" when the account's switch is off. Rendered only when the
+ * store offers cloud sync. It polls the local server every 2 s while a connection or an upload is in progress.
  */
 export function CloudButton({ cloud, saveState, saveLocal }: {
   cloud: CloudAdapter;
@@ -95,7 +113,6 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
   const [showLink, setShowLink] = useState(false);
   const [copied, setCopied] = useState(false);
   const alive = useRef(true);
-  const lastAction = useRef<'start' | 'push'>('push');
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -113,8 +130,16 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
   }, [cloud]);
   // after every save of the editor: the local server marks the project as having changes (and a keyed one starts syncing)
   useEffect(() => void refresh(), [refresh, saveState]);
+  // back from popost.ai (the approval page, or the switch): what the user did there shows without another edit
+  useEffect(() => {
+    const onFocus = () => void refresh();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refresh]);
 
-  const active = busy !== null || status?.state === 'waiting' || status?.state === 'uploading' || (cloud.mode === 'keyed' && status?.state === 'idle' && status.dirty);
+  // The mode of the page's boot object is the one at load; connecting the account or the switch changes it while it runs.
+  const mode: CloudMode = status && status.mode !== 'off' ? status.mode : cloud.mode;
+  const active = busy !== null || status?.state === 'waiting' || status?.state === 'uploading' || (mode === 'keyed' && status?.state === 'idle' && status.dirty);
   useEffect(() => {
     if (!active) return undefined;
     const timer = setInterval(() => void refresh(), POLL_MS);
@@ -122,9 +147,11 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
   }, [active, refresh]);
 
   const start = useCallback(async () => {
-    // Opened inside the click so a popup blocker allows it; pointed at the login page once the address is known.
-    const win = window.open('about:blank', '_blank');
-    lastAction.current = 'start';
+    // The local service opens the approval page in the system browser when it can: the editor may be shown in an agent's
+    // side panel, where a new window would open inside the panel and the user would not be signed in. Otherwise a window is
+    // opened inside the click, so a popup blocker allows it, and pointed at the approval page once the address is known.
+    const viaService = status?.canOpenExternal === true;
+    const win = viaService ? null : window.open('about:blank', '_blank');
     setFailure(undefined);
     setCopied(false);
     setBusy('start');
@@ -134,14 +161,18 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
         setFailure({ code: 'LOCAL_SAVE_FAILED', message: '' });
         return;
       }
-      const { authorizeUrl } = await cloud.start(lang);
-      setLink(authorizeUrl);
-      setShowLink(!win);
+      const started = await (viaService ? cloud.start(lang, { open: true }) : cloud.start(lang));
+      if (started.connected) {
+        win?.close(); // an approval given earlier was found: nothing to open
+        await refresh();
+        return;
+      }
+      setLink(started.authorizeUrl);
+      setShowLink(viaService ? started.opened !== true : !win);
       if (win) {
         win.opener = null;
-        win.location.href = authorizeUrl;
+        win.location.href = started.authorizeUrl;
       }
-      lastAction.current = 'push'; // a later failure comes from the upload, which keeps its credential for a retry
       await refresh();
     } catch (error) {
       win?.close();
@@ -149,10 +180,9 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
     } finally {
       setBusy(null);
     }
-  }, [cloud, lang, refresh, saveLocal]);
+  }, [cloud, lang, refresh, saveLocal, status?.canOpenExternal]);
 
   const push = useCallback(async (force: boolean) => {
-    lastAction.current = 'push';
     setFailure(undefined);
     setBusy('push');
     try {
@@ -174,22 +204,24 @@ export function CloudButton({ cloud, saveState, saveLocal }: {
     }
   }, [cloud, lang, saveLocal, start]);
 
+  // A page loaded while a connection is waiting (a reload, a second editor) learns its address from the status.
+  const address = status?.connect?.authorizeUrl ?? link;
   const copy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(link ?? '');
+      await navigator.clipboard.writeText(address ?? '');
       setCopied(true);
     } catch {
       setShowLink(true); // the address is shown in a field for a manual copy
     }
-  }, [link]);
+  }, [address]);
 
-  const base: CloudStatus = status ?? { ok: false, mode: cloud.mode, state: 'idle', dirty: true };
+  const base: CloudStatus = status ?? { ok: false, mode, state: 'idle', dirty: true };
   const shown: CloudStatus | null = failure ? { ...base, state: 'failed', error: failure } : status;
-  const needsLogin = cloud.mode === 'anonymous' && (shown?.error?.code === 'UNAUTHORIZED' || shown?.error?.code === 'LOGIN_REQUIRED');
-  const retry = () => void (needsLogin || lastAction.current === 'start' ? start() : push(false));
+  // Without an account nothing can be pushed: every retry is a new connection. With one, a retry is a push.
+  const retry = () => void (mode === 'anonymous' ? start() : push(false));
   return (
     <div className="cloud">
-      <CloudView mode={cloud.mode} status={shown} link={showLink && status?.state === 'waiting' ? link : null} copied={copied} busy={busy} onStart={() => void start()} onPush={(force) => void push(force)} onRetry={retry} onCopy={() => void copy()} />
+      <CloudView mode={mode} status={shown} link={showLink && status?.state === 'waiting' ? address : null} copied={copied} busy={busy} onStart={() => void start()} onPush={(force) => void push(force)} onRetry={retry} onCopy={() => void copy()} />
     </div>
   );
 }

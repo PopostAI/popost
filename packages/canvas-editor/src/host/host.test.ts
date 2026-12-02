@@ -89,7 +89,7 @@ describe('local boot and sizes', () => {
   });
 
   it('reads the cloud mode the server offers and ignores anything else', () => {
-    for (const mode of ['keyed', 'anonymous']) {
+    for (const mode of ['keyed', 'paused', 'anonymous']) {
       window.__POPOST_LOCAL__ = { projectId: 'abc', width: 1, height: 2, cloud: { mode } };
       expect(readLocalBoot()?.cloud).toEqual({ mode });
     }

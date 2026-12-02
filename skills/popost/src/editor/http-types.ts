@@ -2,6 +2,7 @@
  * What the editor service exchanges with a transport: a plain request and a plain response, so every route is an
  * ordinary async function over `rt.fs` that a test can call without a socket (`server.ts` adapts Node's `http` to it).
  */
+import type { ExportEntitlement } from '../cloud/entitlement';
 import type { CloudService } from '../cloud/service';
 import { errorText } from '../core/error-text';
 import type { Project } from '../core/project';
@@ -38,8 +39,10 @@ export interface ServiceState {
   root: string;
   /** `/_preview/<id>.html` -> sanitized document, kept in memory for a few minutes. */
   readonly previews: Map<string, Preview>;
-  /** Cloud save: login flows, the upload credential, the button's phase and the background pushes. */
+  /** Cloud sync: the account connection being approved, the button's phase and the background pushes. */
   readonly cloud: CloudService;
+  /** What the connected account may export: the paid options of the export panel. */
+  readonly entitlement: ExportEntitlement;
 }
 
 export interface Ctx {

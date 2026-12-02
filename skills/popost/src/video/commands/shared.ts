@@ -10,6 +10,7 @@ import { inProject } from '../../providers/task';
 import type { Runtime } from '../../runtime';
 import { failureText, isExpectedFailure } from '../../workflow/errors';
 import type { Subcommand } from '../../workflow/subcommands';
+import { ageProjectCaches } from '../cache/project';
 import { VideoUnavailableError } from '../host';
 import { FfmpegError } from '../media/ffmpeg';
 import { CONFIRM_EXIT, PriceNotAgreed } from '../wallet';
@@ -57,9 +58,20 @@ export const command = (
       }
       if (!expected(error)) throw error;
       return fail(rt, failureText(error));
+    } finally {
+      // Whatever the command did in a project, on its way out the caches nothing used for a day go (cache/project.ts).
+      const dir = project ?? projectArg(args);
+      if (dir !== undefined) await ageProjectCaches(rt, userPath(rt, dir));
     }
   },
 });
+
+/** The project directory of the commands that take it as an argument (PROJECT in make.ts and its like). */
+const projectArg = (args: ParsedArgs): string | undefined => {
+  const name = ['project-dir', 'project', 'dir'].find((n) => args.has(n));
+  const given = name === undefined ? [] : args.list(name);
+  return given.length === 1 && given[0] ? given[0] : undefined;
+};
 
 /** --project of the commands that may pay before the project has files of its own (describe, transcript, voice create). */
 export const PROJECT_OPTION: OptionSpec = { flag: '--project', metavar: 'DIR', help: 'the video project this is for: what popost.ai charges for it joins the project\'s line on the account page' };

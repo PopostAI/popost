@@ -50,6 +50,34 @@ export interface LocalProcesses {
   selfCommand: readonly string[];
 }
 
+/**
+ * Desktop-only: what the CLI knows about its own installation and process, for `popost update` and the update check
+ * (update/). A host that runs the CLI in-process omits it and is never checked or updated.
+ */
+export interface SelfInstall {
+  /** The Node executable that runs this CLI. */
+  readonly execPath: string;
+  /** The package directory (`skillRoot`) with symbolic links resolved: where npm really put it. */
+  readonly packageRoot: string;
+  /** A path with every symbolic link and junction on the way resolved. Rejects when the path does not exist. */
+  realPath(path: string): Promise<string>;
+  /** This process, and whether another one is still alive (the update lock, the list of running commands). */
+  readonly pid: number;
+  /** The numeric user the process runs as; 0 is root. `undefined` on Windows, which has none. */
+  readonly uid?: number;
+  isAlive(pid: number): boolean;
+  /** True when the current user may add and replace entries in the directory. */
+  canWrite(dir: string): Promise<boolean>;
+  /** Creates the file only when nothing is at the path; false when something is. Parent directories are created. */
+  createExclusive(file: string, text: string): Promise<boolean>;
+  /**
+   * Puts the directory `from` in the place of `to`: `to` is renamed to `aside` and `from` to `to`, one directly after
+   * the other, so `to` is missing for as short a time as the platform allows. When the second rename fails the first is
+   * undone and the error is thrown with `restored: true`; `restored: false` means `to` could not be put back.
+   */
+  replaceDir(from: string, to: string, aside: string): Promise<void>;
+}
+
 /** How a local program ended. */
 export interface ProgramResult {
   /** The exit code; -1 when a signal ended the program. */
@@ -74,6 +102,11 @@ export interface ProgramOptions {
    * a host that cannot lower a program runs it as usual.
    */
   readonly lowPriority?: boolean;
+  /**
+   * The program may run this long. After it the program is killed and `run` rejects with an error whose `code` is
+   * `ETIMEDOUT`. Without it a program runs until it ends.
+   */
+  readonly timeoutMs?: number;
 }
 
 /**
@@ -172,6 +205,12 @@ export interface Runtime {
   /** Desktop-only, interactive terminal input without echo. Never falls back to visible input. */
   readonly readSecret?: () => Promise<string>;
   readonly editorHost?: EditorHost;
+  readonly install?: SelfInstall;
+  /**
+   * Set by the CLI for one command (update/session.ts): fields to add to the JSON object the command prints through
+   * `printJson`, e.g. `update`. It answers once; arrays and other non-object documents are never changed.
+   */
+  readonly jsonExtras?: () => Readonly<Record<string, unknown>> | undefined;
 }
 
 /** One CLI command group: parses its own argv, prints JSON to stdout, returns the exit code. */

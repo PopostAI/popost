@@ -139,6 +139,11 @@ The cost overview and the one budget, now that the reference is read (leave out 
   unless the user asks for one in their own words.
 - Generated clips and pictures: their price per second or per picture (`popost video generate --models`) times what
   you plan. Every on-camera stretch is a clip in which a person speaks, as long as the stretch (`video-performers.md`).
+- The user's product, when they supplied one: write the product sheet now (`popost video product init`, then its
+  facts; [video-product.md](video-product.md)) and put the `confirm` line of `popost video product check project`
+  into this overview: what you read from their picture and from how such a product is used, for them to correct or
+  agree to in the same answer. Say which shots use their real picture and which are generated with it as reference.
+  Record the answer with `popost video product confirm`; paid generation of product shots waits for it.
 - The transcription already paid (`chargedCredits` of `describe`).
 - The music plan: `popost video music plan --project project --reading ref` proposes it from the reading of the
   reference's sound (one bed: the user's file first; else the reference's own music, kept as it is, when nobody speaks

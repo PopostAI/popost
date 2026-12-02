@@ -3,7 +3,7 @@ import { main as pricingMain } from './pricing';
 import type { OptionSpec } from '../args';
 import { msg } from '../i18n';
 import { platformNameList } from '../workflow/post-bundle';
-import { linkStatus, parseLink } from '../providers/link';
+import { linkStatus, parseLink, TIMEOUT_DEFAULT_SEC } from '../providers/link';
 import { linkPlatforms } from './link-platforms';
 import { runSubcommand } from '../providers/cli-args';
 import { aroundPath } from '../providers/task';
@@ -19,10 +19,10 @@ const out = (): OptionSpec => ({
 const timeout = (): OptionSpec => ({
   flag: '--timeout',
   kind: 'int',
-  default: 600,
+  default: TIMEOUT_DEFAULT_SEC,
   help: msg(
-    'longest wait in seconds (1–3600); after a timeout the parse may still finish on the platform: continue with link status',
-    '最长等待秒数（1–3600）；超时后解析可能仍会在平台完成，用 link status 继续',
+    'longest wait in seconds (1–3600, default 900: the 15 minutes the platform gives a parse); after a timeout the parse may still finish on the platform: continue with link status',
+    '最长等待秒数（1–3600，默认 900，即平台给一次解析的 15 分钟）；超时后解析可能仍会在平台完成，用 link status 继续',
   ),
 });
 const noDownload = (): OptionSpec => ({
