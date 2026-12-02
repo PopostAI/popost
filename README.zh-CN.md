@@ -4,9 +4,9 @@
 
 <p align="center">支持复刻视频和图文类型</p>
 
-<p align="center">支持 Instagram（ins）、TikTok、YouTube、X、小红书、抖音等平台链接</p>
+<p align="center">支持全球 10+ 主流社媒，包括 Instagram（ins）、TikTok、YouTube、X、Threads、LinkedIn、Reddit、Lemon8、小红书、抖音、微信、微博、B站、快手等平台</p>
 
-<p align="center">粘贴链接，一键做<strong>同款百万爆款</strong></p>
+<p align="center">粘贴链接，一键做<strong>同款百万爆款视频和图文</strong></p>
 
 <p align="center"><strong>Higgsfield、Canva 与剪映的开源最佳平替</strong><br>200+ 爆款模板开箱即用</p>
 
@@ -21,30 +21,23 @@
 
 <p align="center">
   <a href="./skills/popost/templates/"><img src="https://img.shields.io/badge/Templates-200%2B-ef476f?style=flat-square" alt="200+ templates" width="127" height="24"></a>
-  <a href="./skills/popost/references/post-bundle.md"><img src="https://img.shields.io/badge/Platforms-6-6d5bd0?style=flat-square" alt="Six supported social link platforms" width="96" height="24"></a>
+  <a href="#supported-platforms"><img src="https://img.shields.io/badge/Platforms-10%2B-6d5bd0?style=flat-square" alt="支持 10+ 社媒平台链接" width="96" height="24"></a>
   <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/Remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" width="190" height="24"></a>
   <a href="https://popost.ai"><img src="https://img.shields.io/badge/Website-popost.ai-1f2328?style=flat-square" alt="Popost website" width="137" height="24"></a>
 </p>
 
 <p align="center"><em>⭐ 点个 <a href="https://github.com/PopostAI/popost"><strong>Star</strong></a>，让更多人发现 Popost，一起把社媒创作变得更简单。</em></p>
 
-## 先看 10 秒：把咖啡店主角换成爷爷
-
-原片里从容的时髦奶奶，换成穿搭大胆的爷爷；旁边人的惊讶反应继续构成笑点。
-
-<a id="case-08"></a>
-
-**原帖 1,394.4 万次视频播放** · 10.04s
-
-<!-- video-case:08 -->
-<table align="center" width="67%">
-<tr><th width="50%">参考：时髦奶奶</th><th width="50%">Popost：大胆穿搭的爷爷</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="320" alt="参考：时髦奶奶"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="320" alt="Popost：大胆穿搭的爷爷"></a></td></tr>
+<table width="100%">
+<tr>
+<td width="50%" valign="top"><strong>视频复刻</strong>：Motion 动效、知识讲解、带货视频、产品宣传、品牌创意短片、动漫、数字人口播等，所有社媒爆款视频类型都支持。</td>
+<td width="50%" valign="top"><strong>图文复刻</strong>：Instagram（ins）、TikTok 带货图文、X、LinkedIn、小红书、抖音图文等，一键做同款爆款图文。</td>
+</tr>
+<tr>
+<td width="50%"><a href="https://static.popost.ai/readme/readme-platforms-20261202/video-zh-e412b3643c8a.webp"><img src="https://static.popost.ai/readme/readme-platforms-20261202/video-zh-e412b3643c8a.webp" width="540" alt="Popost 官网视频复刻示例：给巨龙刷牙，要多久？"></a></td>
+<td width="50%"><a href="https://static.popost.ai/readme/readme-platforms-20261202/image-zh-9dc4a4ed000a.webp"><img src="https://static.popost.ai/readme/readme-platforms-20261202/image-zh-9dc4a4ed000a.webp" width="540" alt="Popost 官网图文复刻示例：把礼物，讲成一个故事"></a></td>
+</tr>
 </table>
-
-> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把时髦奶奶换成穿搭大胆的外国白人爷爷，他淡定地整理衣服和手袋，身后两个人都看呆了。
-
-[原帖与作者](https://www.tiktok.com/@grannyspills/video/7701040240282111245) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4)
 
 <h2 align="center">逆向一切社媒爆款<br>视频、图文都能复刻，粘贴链接，一键做<strong>同款百万爆款</strong></h2>
 
@@ -52,33 +45,17 @@
 
 ## 把爆款图文、视频创作，统统搬进你的 Agent
 
-Popost 是社媒内容复刻与创作 Skill，支持包括 **Codex、Claude Code（CC）、DSH、WorkBuddy 在内的 20+ AI Agent**。直接在原来的对话里提出需求，把参考链接、主题和素材交给 Agent，让它完成参考分析与制作，交付成品和可继续修改的工程。
+Popost 是社媒内容复刻与创作 Skill，支持包括 **Codex、Claude Code（CC）、DSH、WorkBuddy 在内的 20+ AI Agent**。你可以直接在 Agent 里提出需求，把参考链接、主题和素材交给 Agent，支持视频和图文类型的复刻。它会基于你的要求完成参考分析与制作，交付成品和可继续修改的工程。
 
-**在对话里创作，也能直接打开编辑器修改。** 视频和图文都有编辑器：继续告诉 Agent 要改哪里，或自己调整文字、图层与时间线，让社媒内容创作像写文档一样简单。
+最终 Agent 交付的是一个可以继续编辑修改的产物。我们提供图文和视频编辑器，你可以继续告诉 Agent 要改哪里，或自己在编辑器里调整文字、图层与时间线。
 
-<table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>视频做同款</sub></strong><br><sub>换主角、商品或主题，参考原片的画风、结构、节奏与动效。</sub></td><td width="34%" valign="top"><strong><sub>图文做同款</sub></strong><br><sub>换成自己的文案与素材，文字、图片和版式还能继续修改。</sub></td><td width="33%" valign="top"><strong><sub>灵感随手存</sub></strong><br><sub>把六个平台的帖子链接收进「我的灵感」，下次接着创作。</sub></td></tr></table>
+**Post to code**，任何帖子都是代码元素。我们希望社媒视频和图文创作可以像写文档一样简单。
+
+<table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>视频做同款</sub></strong><br><sub>换主角、商品或主题，参考原片的画风、结构、节奏与动效。</sub></td><td width="34%" valign="top"><strong><sub>图文做同款</sub></strong><br><sub>换成自己的文案与素材，文字、图片和版式还能继续修改。</sub></td><td width="33%" valign="top"><strong><sub>灵感随手存</sub></strong><br><sub>把受支持平台的帖子链接收进「我的灵感」，下次接着创作。</sub></td></tr></table>
 
 <!-- homepage-demo:start -->
 <p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-550b8395c939.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-ebd8886eb167.gif" width="100%" alt="官网演示：复刻视频、复刻图文、收藏灵感"></a><br><sub>官网演示：复刻视频、复刻图文、收藏灵感</sub></p>
 <!-- homepage-demo:end -->
-
-**你只需要说改什么。** Agent 会分析参考里的开场钩子、画面风格、镜头顺序、转场、字幕和口播方式，再围绕你的内容制作；图文则参考封面、页序与排版。
-
-<table class="readme-types-table" width="100%">
-<tr><th>类型</th><th>你想做的内容</th><th width="9999">可以这样告诉 Agent</th></tr>
-<tr><td rowspan="7" width="12%" align="center" valign="middle"><strong>视频</strong></td><td width="27%"><sub>Motion 动效</sub></td><td rowspan="7" width="61%" valign="middle"><sub>用popost复刻，生产同款风格、结构、钩子，我的内容是：XX</sub></td></tr>
-<tr><td width="27%"><sub>数字人口播</sub></td></tr>
-<tr><td width="27%"><sub>品牌创意广告</sub></td></tr>
-<tr><td width="27%"><sub>产品宣传片</sub></td></tr>
-<tr><td width="27%"><sub>动漫</sub></td></tr>
-<tr><td width="27%"><sub>带货视频</sub></td></tr>
-<tr><td width="27%"><sub>知识讲解</sub></td></tr>
-<tr><td rowspan="5" width="12%" align="center" valign="middle"><strong>图文</strong></td><td width="27%"><sub>TikTok 带货图文</sub></td><td rowspan="5" width="61%" valign="middle"><sub>用popost复刻，生产同款风格、结构、钩子，我的内容是：XX</sub></td></tr>
-<tr><td width="27%"><sub>ins 图文</sub></td></tr>
-<tr><td width="27%"><sub>X 图文</sub></td></tr>
-<tr><td width="27%"><sub>小红书图文</sub></td></tr>
-<tr><td width="27%"><sub>抖音图文</sub></td></tr>
-</table>
 
 <a id="quick-start"></a>
 
@@ -109,6 +86,8 @@ XXX
 
 用自己的商品做同款时，把商品图一起发给 Agent。没有链接，也可以上传本地参考视频、图片或截图；没有参考，就从创作需求或 [200+ 爆款模板](#templates) 开始。
 
+Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己的账号与费用。使用图片、视频、TTS（语音合成）等服务时，可以选择 Popost 官方托管的模型服务，也可以配置受支持的自带 API Key 服务，或使用宿主 Agent 自带的模型服务。把服务名称和 API 文档告诉 Agent，它会据此配置合适的连接。[模型接入说明](./skills/popost/references/providers.md)
+
 <details>
 <summary>运行环境与其他 Agent 的安装方式</summary>
 
@@ -122,9 +101,9 @@ XXX
 
 ## 真实案例
 
-[带货视频](#case-08) · [品牌创意广告](#case-18) · [产品宣传片](#case-22) · [Motion 动效](#case-14) · [数字人口播](#case-17) · [动漫](#case-24) · [知识讲解](#case-04)
+[品牌创意广告](#case-18) · [产品宣传片](#case-22) · [Motion 动效](#case-14) · [数字人口播](#case-17) · [动漫](#case-24) · [知识讲解](#case-04)
 
-上方已展示带货视频，下面是另外六类。每组都附参考、复刻成片和一句改编要求。左右动图为开场节选，点击可看完整视频。
+下面是六种视频复刻案例。每组都附参考、复刻成片和一句改编要求。左右动图为开场节选，点击可看完整视频。
 
 <a id="case-18"></a>
 
@@ -288,15 +267,17 @@ XXX
 
 **用起来收费吗？**
 
-开源 Skill、本地排版、画布编辑和基础导出免费。视频、图片模型服务可以使用 Popost 云端服务，也可以配置受支持的自带服务或宿主 Agent 自带的模型服务。[模型接入说明](./skills/popost/references/providers.md)
+Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己的账号与费用。使用图片、视频、TTS（语音合成）等服务时，可以选择 Popost 官方托管的模型服务，也可以配置受支持的自带 API Key 服务，或使用宿主 Agent 自带的模型服务。把服务名称和 API 文档告诉 Agent，它会据此配置合适的连接。[模型接入说明](./skills/popost/references/providers.md)
 
 **支持哪些 Agent？**
 
 支持包括 Codex、Claude Code（CC）、DSH、WorkBuddy 在内的 20+ AI Agent。Agent 需要能够读取 Skill、运行命令行工具；安装命令会自动识别本机受支持的 Agent，识别不到时装到共享目录 <code>~/.agents/skills</code>；把 skills 放在别处的 Agent 使用 <code>popost install --dir &lt;skills 目录&gt;</code>。继续使用你熟悉的对话和素材即可。
 
-**六个平台的链接都支持吗？**
+<a id="supported-platforms"></a>
 
-支持 TikTok、抖音、小红书、Instagram、X、YouTube、Threads、LinkedIn、Reddit、哔哩哔哩、Lemon8、快手、微信和微博的链接；平台会陆续增加，`popost link platforms` 可查看当前列表。可提取的内容取决于帖子公开性与平台解析能力。本地视频、图片与截图也可作为参考。
+**主流的社媒平台的视频、图文链接都支持吗？**
+
+当前支持 TikTok、抖音、小红书、Instagram、X、YouTube、Threads、LinkedIn、Reddit、哔哩哔哩、Lemon8、快手、微信和微博的链接；平台会陆续增加，`popost link platforms` 可查看当前列表。可提取的内容取决于帖子公开性与平台解析能力。本地视频、图片与截图也可作为参考。
 
 **生成之后，所有内容都能直接改吗？**
 
@@ -316,10 +297,15 @@ XXX
 
 也欢迎把参考与复刻对比、想要的新模板或可复现的问题发到 [Issues](https://github.com/PopostAI/popost/issues)。案例、模板和文档改进都欢迎贡献。
 
-<details>
-<summary>开发者：源码、许可证与贡献</summary>
+## 贡献指南
 
-仓库包含 [Popost Skill 与 CLI](./skills/popost/) 和 [画布编辑器](./packages/canvas-editor/)。网站、账号、算力和云端工程由 [popost.ai](https://popost.ai) 提供。
+欢迎提交 Pull Request。代码、文档、示例、模板和翻译都欢迎贡献。你可以从已有的 Issue 入手，也可以新开一个 Issue 说明想解决的问题或想实现的功能。提交 PR 时请说明改动内容、验证方式，并关联相关 Issue。每个提交都需要签署 `Signed-off-by`，可用 `git commit -s` 添加。提交要求与贡献者条款见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
+仓库包含 [Popost Skill 与 CLI](./skills/popost/)、[视频引擎](./skills/popost/src/video/) 和 [画布编辑器](./packages/canvas-editor/)。网站、账号、算力和云端工程由 [popost.ai](https://popost.ai/zh) 提供。
+
+### 本地开发
+
+需要 Node.js `^20.19.0 || >=22.12.0` 和 npm。在仓库根目录运行以下命令。编辑器和 Skill 的类型检查、Lint 和测试由 `npm run check` 执行，其余构建和检查见 [GitHub Actions CI](./.github/workflows/ci.yml)。
 
 ```bash
 npm ci
@@ -328,6 +314,21 @@ npm run build
 npm run build:skill
 ```
 
-源码采用 [Apache 2.0 + 附加条款](./LICENSE)，具体使用条件以 LICENSE 为准。开发与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)，展示素材来源见 [案例署名](./docs/readme-showcase-credits.md)。
+仓库结构和常用命令见 [开发说明](./AGENTS.md)。视频引擎的开发和验证流程见 [视频开发指南](./docs/video/DEVELOPMENT.zh.md)。
 
-</details>
+| 你想做什么 | 从哪里开始 |
+| --- | --- |
+| 报告缺陷 | [提交 Issue](https://github.com/PopostAI/popost/issues/new)，附版本、复现步骤和预期结果 |
+| 请求功能或新模板 | [提交 Issue](https://github.com/PopostAI/popost/issues/new)，描述使用场景 |
+| 贡献代码、文档、案例或模板 | Fork 仓库，从 `develop` 建分支，验证后向 `develop` 提交 [Pull Request](https://github.com/PopostAI/popost/pulls) |
+| 咨询账号、账单或网页版 | [联系 Popost](https://popost.ai/zh/contact) |
+
+## 许可证
+
+Popost 的源码采用 [Popost 许可证（Apache 2.0 + 附加条款）](./LICENSE)。
+
+- **自用与组织内部商用。** 你可以自行运行和修改 Popost，用于内部工具、自己组织的商业工作或替客户交付成果，也可以由单一组织为自身运营部署。在遵守同一许可证的前提下，可以发布分支或修改版，前提是该发布不用于商业获利。
+- **对外托管与商业分发。** 向组织外部提供托管、代管或 SaaS 服务，运行供两个或更多外部主体各自使用独立工作区的部署，或出售、收费许可及以其他方式为商业收益分发 Popost 或其衍生软件，需要 CLIPCAT AI LTD 的书面商业授权。[商业授权咨询](https://popost.ai/zh/contact)
+- **创作产物归你所有。** 你可以使用和商业化自己用 Popost 创作的视频、图文、HTML 和其他产物。第三方模型或服务可能有各自条款，使用参考素材也需拥有对应权利。
+
+完整条款见 [LICENSE](./LICENSE)。第三方组件与展示素材分别见 [NOTICE](./NOTICE) 和 [案例署名](./docs/readme-showcase-credits.md)。
