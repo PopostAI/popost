@@ -105,7 +105,7 @@ const runCommand = async (argv: readonly string[], rt: Runtime): Promise<number>
     return 2;
   }
   // What is known about a newer version is told with the command's own output; the registry is asked beside it (update/).
-  const updates = await openUpdateSession(rt, name);
+  const updates = await openUpdateSession(rt, name, rest);
   const own = updates.rt;
   try {
     const main = await group.load();

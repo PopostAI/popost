@@ -144,3 +144,45 @@ export const releaseLock = async (rt: Runtime, paths: UpdatePaths): Promise<void
   const held = await readState<LockState>(rt, paths.lock);
   if (held?.pid === rt.install?.pid) await removeState(rt, paths.lock);
 };
+
+export interface RunningState {
+  readonly pid: number;
+  /** The package directory the process runs from: only processes of the same installation count. */
+  readonly root: string;
+  readonly command: string;
+  readonly at: string;
+}
+
+const runningFile = (rt: Runtime, paths: UpdatePaths, pid: number): string => rt.path.join(paths.running, `${pid}.json`);
+
+/** Notes that this process is running a command, until `unregisterRunning`. A process that dies leaves a file that is cleared later. */
+export const registerRunning = async (rt: Runtime, paths: UpdatePaths, command: string): Promise<void> => {
+  const install = rt.install;
+  if (!install) return;
+  await writeState(rt, runningFile(rt, paths, install.pid), { pid: install.pid, root: install.packageRoot, command, at: rt.now().toISOString() } satisfies RunningState);
+};
+
+export const unregisterRunning = async (rt: Runtime, paths: UpdatePaths): Promise<void> => {
+  if (rt.install) await removeState(rt, runningFile(rt, paths, rt.install.pid));
+};
+
+/** The other live popost processes of this installation (a long render, an editor or Studio service); clears leftovers. */
+export const othersRunning = async (rt: Runtime, paths: UpdatePaths): Promise<RunningState[]> => {
+  const install = rt.install;
+  if (!install) return [];
+  let names: string[];
+  try {
+    names = (await rt.fs.stat(paths.running)) ? await rt.fs.readdir(paths.running) : [];
+  } catch {
+    return [];
+  }
+  const others: RunningState[] = [];
+  for (const name of names) {
+    if (!name.endsWith('.json')) continue;
+    const file = rt.path.join(paths.running, name);
+    const entry = await readState<RunningState>(rt, file);
+    if (!entry || typeof entry.pid !== 'number' || !install.isAlive(entry.pid)) await removeState(rt, file);
+    else if (entry.pid !== install.pid && entry.root === install.packageRoot) others.push(entry);
+  }
+  return others;
+};

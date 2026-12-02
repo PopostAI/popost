@@ -24,9 +24,10 @@ describe('popost update --check', () => {
     const m = machine({ latest: NEWER_PATCH });
     const r = await m.cli('update', '--check');
     expect(r.code).toBe(0);
-    expect(m.rt.json()).toEqual({ ok: true, current: VERSION, latest: NEWER_PATCH, updateAvailable: true, install: 'global', canUpdate: true, command: 'popost update' });
+    expect(m.rt.json()).toEqual({ ok: true, current: VERSION, latest: NEWER_PATCH, updateAvailable: true, install: 'global', canUpdate: true, command: 'popost update', auto: { enabled: true } });
     expect(m.programs.calls).toEqual([]);
-    expect(await m.rt.fs.stat(STATE)).toBeNull();
+    expect(m.spawned).toEqual([]);
+    for (const name of ['check.json', 'attempt.json', 'settings.json', 'update.lock']) expect(await m.state(name)).toBeNull();
   });
   it('says so when this is the newest, and marks a major version', async () => {
     const same = machine();

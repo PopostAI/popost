@@ -109,9 +109,12 @@ describe('the check', () => {
   });
 });
 
+/** Without the automatic update (tests/update-auto.test.ts), which would install these versions instead of announcing them. */
+const NOTICE_ONLY = { POPOST_NO_AUTO_UPDATE: '1' };
+
 describe('the notice', () => {
   it('comes with the next command: one line on stderr and an update field, and stdout stays one JSON document', async () => {
-    const m = machine({ latest: NEWER_MINOR });
+    const m = machine({ latest: NEWER_MINOR, env: NOTICE_ONLY });
     const first = await m.cli(...ANY);
     expect(first.stderr).toBe('');
     const second = await m.cli(...ANY);
@@ -123,7 +126,7 @@ describe('the notice', () => {
   });
 
   it('is in Chinese for a Chinese locale, with the same fields', async () => {
-    const m = machine({ latest: NEWER_MINOR, env: { POPOST_LANG: 'zh' } });
+    const m = machine({ latest: NEWER_MINOR, env: { ...NOTICE_ONLY, POPOST_LANG: 'zh' } });
     await m.cli(...ANY);
     const r = await m.cli(...ANY);
     expect(r.stderr).toBe(`popost ${NEWER_MINOR} 已发布（当前是 ${VERSION}）；运行：popost update\n`);
@@ -131,7 +134,7 @@ describe('the notice', () => {
   });
 
   it('is told once a day for one version, and again for the next version', async () => {
-    const m = machine({ latest: NEWER_PATCH });
+    const m = machine({ latest: NEWER_PATCH, env: NOTICE_ONLY });
     await m.cli(...ANY);
     expect((await m.cli(...ANY)).stderr).toBe(notice(NEWER_PATCH));
     const quiet = await m.cli(...ANY);

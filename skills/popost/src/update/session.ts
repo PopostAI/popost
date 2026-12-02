@@ -1,21 +1,25 @@
 /**
  * What every command does about updates, around its own work (main.ts): before it runs, tell what is already known
- * (a newer version exists); while it runs, ask the registry in the background when the last answer is a day old; when
- * it ends, give that request a moment and drop it. A command never waits for the registry, so a version learnt during
- * one command is announced by the next.
+ * (a newer version exists; an automatic update happened or failed); while it runs, ask the registry in the background
+ * when the last answer is a day old; when it ends, give that request a moment and drop it, then start the automatic
+ * update when one is due and allowed (update/auto.ts). A command never waits for the registry or for an update, so
+ * what one command learns or starts is told by the next.
  *
- * The notice is one line on stderr and an `update` field in the JSON object the command prints, at most once a day for
- * one version. Nothing happens in a host (the web workbench), without a popost home, in CI, with
+ * The news is one line on stderr and an `update` field in the JSON object the command prints: a newer version at most
+ * once a day for one version, the outcome of an automatic update once. While it runs, each command also keeps a small
+ * file in the popost home (`update/running/`), so an update never starts under another running popost process.
+ * Nothing else happens in a host (the web workbench), without a popost home, in CI, with
  * `POPOST_NO_UPDATE_CHECK=1`, or for any installation other than the published package installed globally with npm
  * (update/install-kind.ts). Nothing here can fail a command.
  */
 import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
 import { VERSION } from '../version';
+import { startAutoUpdate } from './auto';
 import { checkIsFresh, refreshCheck, runningPublished } from './check';
-import { installKind } from './install-kind';
-import { offer } from './semver';
-import { DAY_MS, readState, since, switchedOn, updatePaths, writeState, type CheckState, type UpdatePaths } from './state';
+import { PACKAGE_NAME, installKind } from './install-kind';
+import { compareVersions, offer, parseVersion } from './semver';
+import { DAY_MS, STALE_MS, lockHolder, readState, registerRunning, since, switchedOn, unregisterRunning, updatePaths, writeState, type AttemptState, type CheckState, type UpdatePaths } from './state';
 
 export const NO_CHECK_ENV = 'POPOST_NO_UPDATE_CHECK';
 export const UPDATE_COMMAND = 'popost update';
@@ -47,6 +51,47 @@ interface News {
   readonly fields: Record<string, unknown>;
 }
 
+export const updatedMessage = (version: string): string => msg(`popost was updated to ${version}`, `popost 已更新到 ${version}`);
+
+export const autoFailedMessage = (version: string, reason: string): string =>
+  msg(`an automatic update to ${version} failed: ${reason}; run ${UPDATE_COMMAND}`, `自动更新到 ${version} 失败：${reason}；请运行 ${UPDATE_COMMAND}`);
+
+const SKILL_COMMAND = 'popost install';
+
+/**
+ * The outcome of the last automatic update, told once. A started attempt that never finished (its process is gone)
+ * counts as failed. Returns the version whose update is running or just ran, which is not announced as available.
+ */
+const outcomeNews = async (rt: Runtime, paths: UpdatePaths, found: AttemptState | null, news: News): Promise<string | undefined> => {
+  let attempt = found;
+  if (!attempt || attempt.reported || typeof attempt.version !== 'string') return undefined;
+  if (attempt.status === 'started') {
+    if (since(rt, attempt.startedAt) < STALE_MS || (await lockHolder(rt, paths))) return attempt.version;
+    attempt = { ...attempt, status: 'failed', reason: msg('it did not finish', '没有运行完') };
+  }
+  const { version, from } = attempt;
+  if (attempt.status === 'failed') {
+    news.lines.push(autoFailedMessage(version, attempt.reason ?? ''));
+    Object.assign(news.fields, { failed: { version, reason: attempt.reason ?? '' }, command: UPDATE_COMMAND });
+  } else {
+    // Told by the new version only. A command of the old one (it was already running, or another copy is first on
+    // PATH) says nothing for a day; after that the newer version is announced again.
+    const now = parseVersion(VERSION);
+    const target = parseVersion(version);
+    if (!now || !target || compareVersions(now, target) < 0) return since(rt, attempt.startedAt) < DAY_MS ? version : undefined;
+    Object.assign(news.fields, { updated: { from, to: version } });
+    if (attempt.status === 'skill-failed') {
+      news.lines.push(msg(
+        `${updatedMessage(version)}, but the agents' Skill copies could not be refreshed: ${attempt.reason ?? ''}; run ${SKILL_COMMAND}`,
+        `${updatedMessage(version)}，但各 Agent 的 Skill 副本没有更新成功：${attempt.reason ?? ''}；请运行 ${SKILL_COMMAND}`,
+      ));
+      Object.assign(news.fields, { skill: { reason: attempt.reason ?? '' }, command: SKILL_COMMAND });
+    } else news.lines.push(updatedMessage(version));
+  }
+  await writeState(rt, paths.attempt, { ...attempt, reported: true });
+  return undefined;
+};
+
 /** A newer published version that was not announced today. Records the announcement. */
 const noticeNews = async (rt: Runtime, paths: UpdatePaths, check: CheckState | null, news: News): Promise<void> => {
   const latest = check?.latest;
@@ -73,30 +118,52 @@ const settleWithin = async (work: Promise<unknown>, ms: number): Promise<void> =
   clearTimeout(timer);
 };
 
-const IDLE = (rt: Runtime): UpdateSession => ({ rt, close: async () => undefined });
+/** The package sits where npm puts packages, so it may be one that is updated: only then is the process noted as running. */
+const looksInstalled = (rt: Runtime): boolean => {
+  const root = rt.install?.packageRoot ?? '';
+  return rt.path.basename(root) === PACKAGE_NAME && rt.path.basename(rt.path.dirname(root)) === 'node_modules';
+};
 
-export const openUpdateSession = async (rt: Runtime, command: string): Promise<UpdateSession> => {
+export const openUpdateSession = async (rt: Runtime, command: string, args: readonly string[] = []): Promise<UpdateSession> => {
+  let leave = async (): Promise<void> => undefined;
+  const idle = (): UpdateSession => ({ rt, close: () => leave().catch(() => undefined) });
   try {
+    const home = rt.editorHost || !rt.install || !looksInstalled(rt) ? undefined : updatePaths(rt);
+    if (home) {
+      await registerRunning(rt, home, command);
+      leave = () => unregisterRunning(rt, home);
+    }
     const paths = activePaths(rt, command);
-    if (!paths) return IDLE(rt);
+    if (!paths) return idle();
     const check = await readState<CheckState>(rt, paths.check);
+    const attempt = await readState<AttemptState>(rt, paths.attempt);
     const due = !checkIsFresh(rt, check);
-    if (!due && offer(VERSION, check?.latest) === 'none') return IDLE(rt); // the usual run: one small file read
-    if ((await installKind(rt)).kind !== 'global') return IDLE(rt);
+    // The usual run: two small files read, nothing to say and nothing to ask.
+    if (!due && offer(VERSION, check?.latest) === 'none' && (!attempt || attempt.reported)) return idle();
+    const target = await installKind(rt);
+    if (target.kind !== 'global') return idle();
     const news: News = { lines: [], fields: { current: VERSION } };
-    await noticeNews(rt, paths, check, news);
+    const underway = await outcomeNews(rt, paths, attempt, news);
+    if (!news.lines.length && underway !== check?.latest) await noticeNews(rt, paths, check, news);
     for (const line of news.lines) rt.stderr(`${line}\n`);
     const stop = new AbortController();
     const pending = due ? refreshCheck(rt, paths, stop.signal).catch(() => null) : undefined;
     return {
       rt: news.lines.length ? { ...rt, jsonExtras: once({ ...news.fields, message: news.lines.join(' ') }) } : rt,
       close: async () => {
-        if (!pending) return;
-        await settleWithin(pending, GRACE_MS);
-        stop.abort();
+        try {
+          await leave();
+          if (pending) {
+            await settleWithin(pending, GRACE_MS);
+            stop.abort();
+          }
+          await startAutoUpdate(rt, paths, target, command, args);
+        } catch {
+          // nothing about updates may fail the command
+        }
       },
     };
   } catch {
-    return IDLE(rt);
+    return idle();
   }
 };

@@ -1,30 +1,34 @@
 /**
- * `popost update [--check] [--dry-run]`: installs the newest published package with npm, then runs the new package's
- * `popost install` so every agent's Skill copy matches. Only the published package installed globally with npm is
- * updated; a source checkout, a supplied build, a copy inside a project and a host say why they are left alone.
+ * `popost update [--check] [--dry-run] [--auto on|off]`: installs the newest published package with npm, then runs the
+ * new package's `popost install` so every agent's Skill copy matches. Only the published package installed globally
+ * with npm is updated; a source checkout, a supplied build, a copy inside a project and a host say why they are left
+ * alone. `--background --to VERSION` is how the automatic update (update/auto.ts) runs this same command: detached,
+ * for one exact version, writing its outcome to the popost home for the next command to report.
  */
 import { withArgs, type CommandSpec, type ParsedArgs } from '../args';
 import { errorText, fail, printJson } from '../core/util';
 import { msg } from '../i18n';
 import type { CommandMain, Runtime } from '../runtime';
+import { autoBlocker } from '../update/auto';
 import { fetchLatest, fetchPublished, registryUrl, runningPublished } from '../update/check';
 import { installKind, type InstallKind } from '../update/install-kind';
 import { MANUAL_COMMAND, performUpdate, restartHint, skillFailedMessage, updateCommands, type GlobalInstall } from '../update/perform';
 import { offer } from '../update/semver';
-import { lockHolder, readState, releaseLock, takeLock, updatePaths, type CheckState, type UpdatePaths } from '../update/state';
+import { lockHolder, readState, releaseLock, takeLock, updatePaths, writeState, type AttemptState, type CheckState, type SettingsState, type UpdatePaths } from '../update/state';
 import { VERSION } from '../version';
 
 const OUTPUT = `output: {"ok": true, "previous", "version", "updated": true|false, "install": what popost install reported ({"installed": [{"agent", "skillDir", "status"}], "skipped"}), "next"}
---check: {"ok": true, "current", "latest", "updateAvailable", "major" (a new major version), "install": "global|source|pinned|local|host", "canUpdate", "reason" (why not)}
+--check: {"ok": true, "current", "latest", "updateAvailable", "major" (a new major version), "install": "global|source|pinned|local|host", "canUpdate", "reason" (why not), "auto": {"enabled", "reason" (why not)}}
+--auto on|off: {"ok": true, "auto": "on|off"}
 --dry-run: {"ok": true, "dryRun": true, "current", "latest", "wouldRun": [[npm command], [install command]]}
 failure: {"ok": false, "error", "manual": the commands to run by hand} exit 1; nothing is left half installed by popost itself`;
 
 const description = (): string =>
   msg(
-    `Update popost: install the newest published package with npm (npm install -g popost@latest, into the npm prefix this copy is in), then run the new package's popost install, so the command line and every agent's Skill copy are the same version. Projects, sign-in and settings are kept. --check only compares this version with the published one and changes nothing; --dry-run shows the commands that would run. Only the published package installed globally with npm is updated: a source checkout, a supplied or pre-release build, a copy inside a project or the npx cache, and popost inside a host are left alone, and the output says why.
+    `Update popost: install the newest published package with npm (npm install -g popost@latest, into the npm prefix this copy is in), then run the new package's popost install, so the command line and every agent's Skill copy are the same version. Projects, sign-in and settings are kept. --check only compares this version with the published one and changes nothing; --dry-run shows the commands that would run. A standard installation also updates itself: when a command learns of a newer patch or minor version it starts this update in the background as it ends, and the next command says "popost was updated to X"; a new major version is only announced. --auto off turns that off for this user (--auto on turns it back on); the environment variable POPOST_NO_AUTO_UPDATE=1 does the same for one environment, and POPOST_NO_UPDATE_CHECK=1 also stops the daily question to the npm registry. Only the published package installed globally with npm is updated: a source checkout, a supplied or pre-release build, a copy inside a project or the npx cache, and popost inside a host are left alone, and the output says why.
 
 ${OUTPUT}`,
-    `更新 popost：用 npm 安装最新发布的包（npm install -g popost@latest，装到当前这份所在的 npm prefix），再运行新包的 popost install，让命令行和各 Agent 的 Skill 副本是同一个版本。工程、登录和设置都保留。--check 只比较当前版本和已发布版本，不做任何改动；--dry-run 显示将要运行的命令。只更新用 npm 全局安装的发布版：源码目录、随附的固定版本或预发布版本、工程内或 npx 缓存里的副本、宿主里的 popost 都不动，并在输出里说明原因。
+    `更新 popost：用 npm 安装最新发布的包（npm install -g popost@latest，装到当前这份所在的 npm prefix），再运行新包的 popost install，让命令行和各 Agent 的 Skill 副本是同一个版本。工程、登录和设置都保留。--check 只比较当前版本和已发布版本，不做任何改动；--dry-run 显示将要运行的命令。标准安装还会自动更新：某条命令得知有新的补丁或次版本时，会在结束时于后台启动这个更新，下一条命令会说明“popost 已更新到 X”；新的主版本只提示，不自动安装。--auto off 为当前用户关闭自动更新（--auto on 重新打开）；环境变量 POPOST_NO_AUTO_UPDATE=1 对单个环境起同样作用，POPOST_NO_UPDATE_CHECK=1 还会停止每天一次对 npm registry 的询问。只更新用 npm 全局安装的发布版：源码目录、随附的固定版本或预发布版本、工程内或 npx 缓存里的副本、宿主里的 popost 都不动，并在输出里说明原因。
 
 ${OUTPUT}`,
   );
@@ -35,6 +39,9 @@ const spec = (): CommandSpec => ({
   options: [
     { flag: '--check', kind: 'flag', help: msg('compare this version with the published one; change nothing', '只比较当前版本和已发布版本，不做改动') },
     { flag: '--dry-run', kind: 'flag', help: msg('show the commands that would run; change nothing', '只显示将要运行的命令，不做改动') },
+    { flag: '--auto', choices: ['on', 'off'], help: msg('turn the automatic update on or off for this user, and do nothing else', '为当前用户打开或关闭自动更新，不做其他事') },
+    { flag: '--background', kind: 'flag', help: msg('internal: the automatic update runs the command this way', '内部使用：自动更新以这种方式运行本命令') },
+    { flag: '--to', metavar: 'VERSION', help: msg('internal, with --background: the exact version to install', '内部使用，配合 --background：要安装的确切版本') },
   ],
 });
 
@@ -78,7 +85,7 @@ const updatable = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<{
 const check = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<number> => {
   const { latest, error } = await latestNow(rt);
   if (!latest) return fail(rt, error ?? '', 1, { current: VERSION });
-  const { kind, reason } = await updatable(rt, paths);
+  const { kind, reason, target } = await updatable(rt, paths);
   const offered = offer(VERSION, latest);
   printJson(rt, {
     ok: true,
@@ -90,8 +97,54 @@ const check = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<numbe
     canUpdate: kind === 'global',
     ...(reason ? { reason } : {}),
     ...(offered !== 'none' && kind === 'global' ? { command: 'popost update' } : {}),
+    auto: await autoState(rt, paths, target, reason),
   }, true);
   return 0;
+};
+
+/** Whether this installation updates itself, and why not. */
+const autoState = async (rt: Runtime, paths: UpdatePaths | undefined, target: GlobalInstall | undefined, reason: string | undefined): Promise<{ enabled: boolean; reason?: string }> => {
+  const blocker = target && paths ? await autoBlocker(rt, paths, target) : (reason ?? '');
+  return blocker === null ? { enabled: true } : { enabled: false, reason: blocker };
+};
+
+const setAuto = async (rt: Runtime, paths: UpdatePaths | undefined, value: string): Promise<number> => {
+  const on = value === 'on';
+  const saved = paths !== undefined && (await writeState(rt, paths.settings, { ...((await readState<SettingsState>(rt, paths.settings)) ?? {}), auto: on }));
+  if (!saved) return fail(rt, msg('the setting could not be saved: there is no writable popost home here', '设置无法保存：这里没有可写的 popost 主目录'), 1);
+  printJson(rt, {
+    ok: true,
+    auto: value,
+    note: on
+      ? msg('popost updates itself to new patch and minor versions (a standard global npm installation only).', 'popost 会自动更新到新的补丁和次版本（仅限标准的 npm 全局安装）。')
+      : msg('popost no longer updates itself; a newer version is still announced, and popost update installs it.', 'popost 不再自动更新；有新版本时仍会提示，用 popost update 安装。'),
+  }, true);
+  return 0;
+};
+
+/**
+ * The automatic update: one exact version, the outcome written for the next command to report. What it prints goes to
+ * the log in the popost home. It installs only a newer patch or minor version than the one that is running.
+ */
+const background = async (rt: Runtime, paths: UpdatePaths | undefined, version: string): Promise<number> => {
+  if (!paths) return 1;
+  const finish = async (status: AttemptState['status'], reason?: string): Promise<number> => {
+    const started = await readState<AttemptState>(rt, paths.attempt);
+    const base = started?.version === version ? started : { version, from: VERSION, startedAt: rt.now().toISOString() };
+    await writeState(rt, paths.attempt, { ...base, status, finishedAt: rt.now().toISOString(), ...(reason ? { reason } : {}), reported: false });
+    printJson(rt, { ok: status === 'ok', at: rt.now().toISOString(), from: VERSION, to: version, status, ...(reason ? { reason } : {}) });
+    return status === 'ok' ? 0 : 1;
+  };
+  if (offer(VERSION, version) !== 'compatible') return finish('failed', msg(`${version} is not a newer patch or minor version of ${VERSION}`, `${version} 不是 ${VERSION} 之后的补丁或次版本`));
+  const { target, reason } = await updatable(rt, paths);
+  if (!target) return finish('failed', reason ?? '');
+  if (!(await takeLock(rt, paths))) return 0; // another update is at work and will write the outcome
+  try {
+    const outcome = await performUpdate(rt, target, version);
+    return await finish(outcome.status, outcome.status === 'ok' ? undefined : outcome.reason);
+  } finally {
+    await releaseLock(rt, paths);
+  }
 };
 
 const refuse = (rt: Runtime, kind: string, reason: string): number =>
@@ -99,6 +152,11 @@ const refuse = (rt: Runtime, kind: string, reason: string): number =>
 
 const run = async (rt: Runtime, args: ParsedArgs): Promise<number> => {
   const paths = updatePaths(rt);
+  const to = args.string('to');
+  if (args.flag('background') !== (to !== undefined)) return fail(rt, msg('--background and --to VERSION are used together, by the automatic update', '--background 和 --to VERSION 要一起使用，由自动更新调用'));
+  const auto = args.string('auto');
+  if (auto !== undefined) return setAuto(rt, paths, auto);
+  if (to !== undefined) return background(rt, paths, to);
   if (args.flag('check')) return check(rt, paths);
   const { target, kind, reason } = await updatable(rt, paths);
   if (!target || !paths) return refuse(rt, kind, reason ?? '');
