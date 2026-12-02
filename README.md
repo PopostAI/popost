@@ -92,7 +92,7 @@ npm install -g popost && popost install — help me install Popost and remake vi
 ```
 <!-- install:end -->
 
-A standard npm install then keeps itself up to date in the background (new patch and minor releases; `popost update` does it on request, `POPOST_NO_AUTO_UPDATE=1` turns it off).
+A standard npm install then keeps itself up to date in the background (new patch and minor releases, checked against the registry before they are installed; only Skill copies that already exist are refreshed; `popost update` does it on request, `POPOST_NO_AUTO_UPDATE=1` turns it off).
 
 Then send a reference and a simple brief:
 

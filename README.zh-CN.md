@@ -92,7 +92,7 @@ npm install -g popost && popost install，帮我安装popost并复刻爆款内�
 ```
 <!-- install:end -->
 
-标准的 npm 安装之后会在后台自动保持最新（新的补丁和次版本；也可以随时运行 `popost update`，设置 `POPOST_NO_AUTO_UPDATE=1` 可关闭）。
+标准的 npm 安装之后会在后台自动保持最新（新的补丁和次版本，安装前先对照 registry 校验；只刷新已经存在的 Skill 副本；也可以随时运行 `popost update`，设置 `POPOST_NO_AUTO_UPDATE=1` 可关闭）。
 
 然后发参考链接和一句改编要求：
 

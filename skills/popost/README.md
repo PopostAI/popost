@@ -10,7 +10,7 @@ Install from npm:
 npm install -g popost && popost install
 ```
 
-This standard installation keeps itself up to date: new patch and minor releases are installed in the background and the Skill copies are refreshed with them; `popost update` does it on request, and `POPOST_NO_AUTO_UPDATE=1` or `popost update --auto off` turns it off ([details](references/onboarding.md#updates)).
+This standard installation keeps itself up to date: new patch and minor releases are checked against the registry (integrity and signature) and installed in the background, and the Skill copies that already exist are refreshed with them; `popost update` does it on request, and `POPOST_NO_AUTO_UPDATE=1` or `popost update --auto off` turns it off ([details](references/onboarding.md#updates)).
 
 A supplied test/archive build includes a pinned companion package: install that file instead (`npm install -g ./popost-<version>.tgz`, then `popost install`) and keep using its executable rather than silently replacing it with a global/latest release.
 
