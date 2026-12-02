@@ -211,6 +211,29 @@ Speech and sound follow what the reference has, and what was not asked for is re
   that gives way to speech a `duck` (spans, dB, ramp), the render writes it as an ffmpeg volume expression
   (`render/encode.ts`, `duckFilter`), the Studio applies it per frame, and a draft export bakes it into the audio file.
 
+The user's product (in a selling video the product must be the one in the user's picture):
+
+- The product sheet `production/product.json` (`src/video/product/sheet.ts`): every picture the user gave (copied
+  unchanged, sha256 kept) and each fact (what it is, printed text, shape, size, size against a hand, colour,
+  material, parts, use, quantity, what stays constant) with its source: `user` (with the user's words), `picture`
+  or `usage`. The last two are inferred: `confirmLine` is the one line shown to the user, and the confirmation is
+  bound to those facts by `inferredHash`. `productBlock` is built from the sheet alone, so one sheet gives the same
+  text, byte for byte, in every clip.
+- Material requests (`src/video/product/requests.ts`): in a project with a sheet every request says `"products"`;
+  `withProducts` adds all the product's pictures to the reference pictures and the block to the prompt, and writes
+  the receipt `<clip>.product.json` beside the clip. `productRequestProblems` runs in `materials --check` and before
+  every run: a request that does not say, a model that takes no reference pictures or fewer than the product has, a
+  first frame that is not the real product, a sheet with errors, and, before paying, inferred facts not confirmed.
+  The order of reference pictures: the product's, the cast's identity pictures, the request's own, the anchor
+  frame; only the anchor is left out when there is no room, with a note, and everything else is an error: no
+  picture is dropped silently. The model's limit comes from `GET /videos/models` (`referenceLimits` in
+  `commands/product.ts`), read only for a list that shows a product.
+- The product check (`src/video/product/review.ts`, `popost video product sheet|review|check --deliver`): the
+  user's picture beside frames from the opening, middle and end of a clip (or of the finished video) on one sheet,
+  the verdict bound to the bytes that were looked at (`production/product-review.json`). Only `passed` delivers;
+  `unseen` (an agent that cannot look at pictures) does not pass, only the user's own verdict does. The program
+  does not judge likeness: this step is done by eye.
+
 The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-sound.md`; where each one lives:
 
 - R1, one lead voice: the layers of `timeline/mix.ts` and `resolve.ts`; `speechOverlap` in `project/check-sound.ts`.

@@ -1,6 +1,6 @@
 # Strict video replication
 
-Use this workflow when a reference supplies the video's format and the user replaces its subject, product, characters, or text. The user's brief can remain short. The agent must do the reference reading, event inventory, production mapping, and evidence review internally before spending on new media. A request to preserve the reference is not satisfied by matching its duration and broad layout alone.
+Use this workflow when a reference supplies the video's format and the user replaces its subject, product, characters, or text. A replaced product follows [the user's product](video-product.md): the contract's events say what happens to a product, the product sheet says which product it is, and neither a passed inventory nor a review of events is a product check. The user's brief can remain short. The agent must do the reference reading, event inventory, production mapping, and evidence review internally before spending on new media. A request to preserve the reference is not satisfied by matching its duration and broad layout alone.
 
 This workflow extends [video.md](video.md), [video-elements.md](video-elements.md), [video-templates.md](video-templates.md), and [video-scenes.md](video-scenes.md). It does not replace their editable-project, generation, audio, budget, or delivery rules.
 

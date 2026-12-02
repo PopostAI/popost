@@ -21,6 +21,24 @@ popost video render project --out final.mp4
 popost video compare reference.mp4 final.mp4
 ```
 
+**The product check comes before any other review** when the user supplied a product
+([video-product.md](video-product.md), "The product check"). None of `compare`, `replication check` or a valid
+materials list looks at it. Build the sheet of the finished video at the opening, middle and end of every shot that
+shows the product, open each sheet, and compare every frame with the user's picture (orange frame): shape,
+proportions, size against the hand or body, printed text, colours, parts, count, use.
+
+```bash
+popost video product sheet project --file final.mp4 --product <id> --at <seconds>
+popost video product review project --file final.mp4 --passed|--failed --note "<what was compared and found>"
+popost video product check project --deliver --final final.mp4
+```
+
+`product check --deliver` must exit with 0: every clip the video uses that shows the product, and the video itself,
+passed for the bytes as they are. A mismatch is a failed clip: make it again within the agreed repair allowance or
+replace the shot with one composed from the real picture, render again and check again; it is never delivered with a
+note. An agent that cannot look at pictures cannot pass this check: it records `--unseen`, tells the user so and
+gives them the sheets; only the user's own verdict passes it then.
+
 `compare` scores the whole video per dimension from 0 to 1 (1 is the same), then prints `shots` (each shot of the
 reference against the matching part of yours), `motionAmount` (how much the picture moves in both videos; `less` and
 `more` list the shots that move less than half or more than twice as much as the reference's, and its `note` says what
@@ -98,7 +116,10 @@ keeps on disk").
 
 When a template deliberately drops trailing platform shots, `compare` reports the retained reference interval and `omittedShots` after checking its sampled visual fingerprint. An unrelated reference or an older project without that provenance is compared in full; do not read the omitted endcard as a failure of the new closing.
 
-Deliver `final.mp4`, its editable Studio URL, the `project/` directory and the delivery notes (`NOTES.md`): what is as in
+Deliver `final.mp4`, its editable Studio URL, the `project/` directory and the delivery notes (`NOTES.md`): for the
+user's product, how many pictures they gave and that all went with every product clip, which shots use the real
+picture and which are generated, each product check's verdict, what was made again or replaced, and any inferred
+fact they did not confirm; what is as in
 the reference, what differs and why (no voice, a missing tool, a source that did not have something), each shot of
 the last `worst` that was not fixed, with its reason, and under "Not recovered" every entry of `compare`'s
 `notRecovered` (the reading's list and what you added to `elements.json`): what was not recovered and what the video

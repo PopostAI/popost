@@ -322,9 +322,14 @@ built-in generator").
 
 ```json
 [{ "file": "assets/walk.mp4", "prompt": "a woman walks briskly through a market, handheld, the camera follows",
-   "seconds": 5, "aspect": "9:16", "images": ["assets/product.png"], "note": "the walk through the market" }]
+   "seconds": 5, "aspect": "9:16", "images": ["assets/market.png"], "note": "the walk through the market" }]
 ```
 
+- `products`: in a project with a product sheet (`production/product.json`), the ids of the user's products the file
+  shows, or `[]` for none; required on every request. Each product's pictures (all the user gave) are added to the
+  reference pictures and its product block to the prompt, and `--check` refuses a list that names the product
+  without it, a model that cannot take the pictures, or a first frame that is not the real product
+  ([video-product.md](video-product.md)).
 - `file`: where it goes in the project; `.mp4` is a clip, `.png`, `.jpg` or `.webp` a picture. `seconds`: whole
   seconds of a clip. `aspect`: the canvas's ratio. `images`, `videos`, `audios`: reference files of the project, which
   the prompt names in order as `@image1`, `@video1`, `@audio1`. `note`: what it shows, for `materials.json`
@@ -372,7 +377,7 @@ picture does not change the price.
 
 | Option | What it does |
 |---|---|
-| `--anchor-image <file>` | a picture of the user's (the person, the product) is the anchor of every clip; no clip is made first |
+| `--anchor-image <file>` | a picture of the user's (the person, the place) is the anchor of every clip; no clip is made first. The user's product goes through the product sheet and `"products"`, not through the anchor: an anchor is one picture among the references of clips without a cast, with a sentence that asks for likeness; it does not carry the product's facts and is the first picture left out when a model takes few |
 | `--character <id>` | a character of the user's popost.ai character library is the anchor: its picture is downloaded to `assets/character-<id>.png` and every clip that shows a person shows that one. Needs the account (`popost auth login`) |
 | `"anchor": false` in a request | this clip neither gives nor takes the picture. For a clip that shares nothing with the others (another place and subject, a cutaway, an abstract ground): a reference picture pulls a clip towards what it shows |
 | `--no-anchor` | no anchor at all: unrelated clips, or a generator that takes no reference pictures |
@@ -403,11 +408,13 @@ one piece under those shots instead of being cut and re-timed with each (`video-
 
 **Reference pictures or frames.** A clip is steered in one of two ways, never both in one request:
 
-- Reference pictures (`"images"`, the anchor): who or what is in the clip. The model composes the shot itself and
-  keeps the person or the product of the pictures. This is the default, and the way to keep identity across clips.
+- Reference pictures (`"images"`, the anchor, the cast's identity pictures, the product's pictures): who or what is
+  in the clip. The model composes the shot itself and keeps the person or the product of the pictures. This is the
+  default, and the way to keep identity across clips. Their order when a model takes few (`maxReferenceImages` in
+  `--models`): the product's, the cast's, the request's own, the anchor.
 - Frames: `"firstFrame"` is the exact picture the clip starts from, `"lastFrame"` (only with it) the one it ends on.
-  Use them for an exact composition (the clip must begin on this still: a product photo, the last picture of the
-  scene before it), and for a shot longer than one clip: `"continues": "assets/part-1.mp4"` makes a clip start from
+  Use them for an exact composition (the clip must begin on this still: the user's product picture or a still
+  composed from it, the last picture of the scene before it), and for a shot longer than one clip: `"continues": "assets/part-1.mp4"` makes a clip start from
   the last frame of that clip (of the list, or already in the project), made after it. `template save --max-shot
   <seconds>` cuts such a shot into parts, and each later part takes the clip that continues the part before it. A
   clip with frames takes no `"images"`, `"videos"` or `"audios"` and no anchor: what it shows is

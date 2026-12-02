@@ -2,7 +2,10 @@
 
 Step 3 of [making a video](video.md), whose rules for every step hold here; before it: [step 2, Keep its structure](video-step-2-structure.md); after it: [step 4, Write the lines and the fill](video-step-4-lines.md).
 
-The user's topic decides what the video shows. Before designing any scene, collect every source the request names (a
+The user's topic decides what the video shows. A product the user supplied comes first: its sheet is written and its
+inferred facts confirmed before any clip or picture is generated, and every shot is planned by how the product is
+carried in it ([video-product.md](video-product.md): the real picture in a scene for packshots, close-ups and label
+shots; generated clips only where it is held or used). Before designing any scene, collect every source the request names (a
 page, a README, a file), each with:
 
 ```bash
@@ -101,10 +104,14 @@ its clips the agreed clips; any other paid clip later is "unplanned" (the money 
 - A clip is never slowed down to fill a shot (the checks warn about a `"speed"` under 0.9): ask for a clip as long as
   the shot needs (`footage.seconds` in `template show`), make a second clip, or start earlier. A clip that moves less
   than its shot may be sped up with a `"speed"` above 1 when it is long enough.
-- The clips of one video keep the same person, product and place through one anchor picture, which `materials`
+- The user's product is not carried by the anchor or by words: in a project with a product sheet every request says
+  `"products": ["<id>"]` (or `[]`), and `materials` sends each product request with all the user's pictures of it and
+  the same product block, or refuses the list (`video-product.md`). One request per product action; look at each
+  product clip beside the user's picture as soon as it is made (`popost video product sheet`, then `product review`).
+- The clips of one video keep the same person and place through one anchor picture, which `materials`
   takes care of by itself. When the request names a character of the user's popost.ai library, pass it with
-  `--character <id>`; when it gives a photo of the person or the product, with `--anchor-image <file>`. A clip that
-  shares nothing with the others says `"anchor": false` (`video-tools.md`).
+  `--character <id>`; when it gives a photo of the person, with `--anchor-image <file>` (the product's picture goes
+  through the product sheet, not here). A clip that shares nothing with the others says `"anchor": false` (`video-tools.md`).
 - A shot longer than the longest clip the model makes: `template save --max-shot <seconds>` cuts it into parts, and
   the clip of each later part says `"continues"` with the file of the part before it, so it starts from that clip's
   last frame. Reference pictures stay the default; frames are for that and for a clip
@@ -113,5 +120,6 @@ its clips the agreed clips; any other paid clip later is "unplanned" (the money 
 Then write `project/materials.json`, one entry per file, saying what it shows:
 `{ "assets/page-01.mp4": "the pricing page: zooms to the Pro plan, boxes its price, the pointer clicks Buy" }`.
 
-Done when: every footage or picture shot you plan has its file in `project/assets/`, listed in `materials.json`, and
-you have looked at two frames of every recording.
+Done when: every footage or picture shot you plan has its file in `project/assets/`, listed in `materials.json`,
+you have looked at two frames of every recording, and every generated file that shows the user's product has a
+passed product check (`popost video product check project` lists them under `review`).
