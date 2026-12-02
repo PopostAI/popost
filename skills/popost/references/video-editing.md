@@ -46,6 +46,15 @@ Export is a compact settings dialog for MP4 or an editable desktop draft. Select
 and pricing link when the account has no entitlement; the server verifies the entitlement before rendering. Completed
 exports remain in the project folder.
 
+## Narrow windows (an agent's side panel)
+
+Below 820 px of width the Studio has no column for the side panel: a rail button (Media, Elements, Subtitles, Code)
+opens its panel as a drawer over the stage, and the close button, Escape, a click outside or the same rail button
+closes it. Below 640 px the properties are a drawer too, opened with the Properties button above the stage once
+something is selected, so a selection never takes the stage away. The top bar, the stage, the transport and the
+timeline stay inside the window from 360 px up; the timeline's tools scroll sideways. At 820 px and wider the layout
+is the three-column one.
+
 ## Reference comparison and account synchronization
 
 Open a remake with `popost video preview P --edit --reference <original-video>`. The Studio preserves this reference inside the project and includes it in cloud synchronization, so reopening locally or in hosted Studio retains the side-by-side comparison. The reference appears on the left and the current editable video on the right, driven by the same timeline. A project without reference footage shows a clear message when Compare is clicked; a cover image is not reference footage. Keep default cloud synchronization enabled. Authorized accounts sync automatically at startup and after edits, including when authorization completes after Studio opened. Without an account, Save to Cloud opens the same browser authorization flow as the image canvas.
