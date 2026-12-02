@@ -582,3 +582,117 @@ describe('link in the command table', () => {
     expect(stdout).toMatch(/sources:.*\blink\b/);
   });
 });
+
+describe('link parse of a video post', () => {
+  const DOUYIN = 'https://www.douyin.com/video/7580266174642965779';
+  /** The first bytes of an MP4: a 24-byte `ftyp` box (brand isom), then some payload. */
+  const MP4 = new Uint8Array([0, 0, 0, 24, ...Buffer.from('ftypisom'), 0, 0, 2, 0, ...Buffer.from('isomiso2'), ...new Array(32).fill(7)]);
+  const videoPost = () => postOf(['pic1.png'], { platform: 'douyin', sourceUrl: DOUYIN, kind: 'video', title: '秋冬穿搭' });
+  const videoScene = async (answer: Reply | null = ok({ url: signed('clip.mp4'), mimeType: 'video/mp4', bytes: MP4.length, expiresAt: '2026-11-10T01:00:00Z' })) => {
+    const t = await linkScene({ post: videoPost() });
+    t.stub.files.set('clip.mp4', MP4);
+    if (answer) t.stub.set('GET', '/inspirations/insp_1/video', () => answer);
+    return t;
+  };
+  const videoCalls = (t: Scene) => t.stub.calls('GET', '/inspirations/insp_1/video');
+
+  it('downloads the original video beside the cover and lists it as the bundle video resource', async () => {
+    const t = await videoScene();
+    const { code, data } = await t.run('parse', DOUYIN);
+    expect(code, JSON.stringify(data)).toBe(0);
+    expect(data).toMatchObject({ ok: true, images: [`${OUT}/01.png`], video: `${OUT}/video.mp4`, post: { platform: 'douyin', kind: 'video', imageCount: 1 } });
+    expect(data).not.toHaveProperty('videoMissing');
+    expect(data.note).toContain(`--reference ${OUT}/video.mp4`);
+    expect(videoCalls(t)).toHaveLength(1);
+    expect(videoCalls(t)[0]!.headers.authorization).toBe(`Bearer ${KEY}`);
+    const download = t.stub.requests.find((r) => r.path === '/files/clip.mp4');
+    expect(download?.headers.authorization).toBeUndefined(); // the storage host never sees the platform key
+    expect(await t.rt.fs.readFile(`${OUT}/video.mp4`)).toEqual(MP4);
+    const bundle = JSON.parse(await t.rt.fs.readText(`${OUT}/postbundle.json`));
+    expect(validateBundle(bundle)).toEqual([true, []]);
+    expect(bundle).toMatchObject({ parseStatus: 'ready', pageOrder: [1] });
+    expect(bundle.resources).toEqual([
+      expect.objectContaining({ id: 'img1', kind: 'image', path: '01.png' }),
+      { id: 'video', kind: 'video', path: 'video.mp4', mimeType: 'video/mp4', sha256: expect.stringMatching(/^[0-9a-f]{64}$/), bytes: MP4.length },
+    ]);
+    expect(JSON.stringify(bundle)).not.toContain('SECRETSIG');
+    expect((await cli(t.rt, 'import', '--file', `${OUT}/postbundle.json`)).data).toMatchObject({ ok: true, buildable: true });
+    const plan = await cli(t.rt, 'inspiration', 'import', '--file', `${OUT}/postbundle.json`, '--dry-run');
+    expect(plan.code, JSON.stringify(plan.data)).toBe(0);
+    expect(plan.data.uploads).toHaveLength(1); // the cover only: the video is not re-uploaded as a picture
+    await noKey(t);
+  });
+
+  it('keeps the cover and text and says why when the platform gives no video, without failing the parse', async () => {
+    const t = await videoScene(err(422, 'LINK_VIDEO_UNAVAILABLE', 'The platform did not provide a playable video file for this post.'));
+    const { code, data } = await t.run('parse', DOUYIN);
+    expect(code, JSON.stringify(data)).toBe(0);
+    expect(data).toMatchObject({ ok: true, images: [`${OUT}/01.png`], videoMissing: { code: 'LINK_VIDEO_UNAVAILABLE' } });
+    expect(data.videoMissing.error).toContain('did not provide a playable video');
+    expect(data).not.toHaveProperty('video');
+    expect(data.note).toContain('ask the user for the video file');
+    const bundle = JSON.parse(await t.rt.fs.readText(`${OUT}/postbundle.json`));
+    expect(bundle.resources.map((r: Json) => r.kind)).toEqual(['image']);
+    expect(await files(t, OUT)).toEqual(['01.png', 'postbundle.json']);
+  });
+
+  it('refuses a download that is not a video, never trusting the server or the URL', async () => {
+    const t = await videoScene();
+    t.stub.files.set('clip.mp4', new TextEncoder().encode('<html>expired</html>'));
+    const { code, data } = await t.run('parse', DOUYIN);
+    expect(code, JSON.stringify(data)).toBe(0);
+    expect(data).toMatchObject({ videoMissing: { code: 'BAD_RESPONSE' } });
+    expect(data.videoMissing.error).toContain('not an MP4/MOV/WebM');
+    expect(await files(t, OUT)).toEqual(['01.png', 'postbundle.json']);
+  });
+
+  it('does not ask for the video with --no-video, nor for a picture post', async () => {
+    const t = await videoScene();
+    const { code, data } = await t.run('parse', DOUYIN, '--no-video');
+    expect(code, JSON.stringify(data)).toBe(0);
+    expect(data).not.toHaveProperty('video');
+    expect(data).not.toHaveProperty('videoMissing');
+    expect(videoCalls(t)).toHaveLength(0);
+
+    const pictures = await linkScene({ post: postOf(['pic1.png'], { kind: 'images' }) });
+    expect((await pictures.run('parse', LINK)).code).toBe(0);
+    expect(pictures.stub.requests.some((r) => r.path.includes('/video'))).toBe(false);
+  });
+
+  it('fetches the video again with link status after an interrupted download', async () => {
+    const t = await videoScene();
+    t.stub.files.delete('clip.mp4');
+    const first = await t.run('parse', DOUYIN);
+    expect(first.data).toMatchObject({ ok: true, videoMissing: { code: 'DOWNLOAD_FAILED' } });
+    t.stub.files.set('clip.mp4', MP4);
+    const again = await t.run('status', TASK);
+    expect(again.code, JSON.stringify(again.data)).toBe(0);
+    expect(again.data).toMatchObject({ video: `${OUT}/video.mp4` });
+  });
+});
+
+describe('sniffVideoMime', () => {
+  it('reads MP4, QuickTime and WebM from the header and nothing else', async () => {
+    const { sniffVideoMime } = await import('../src/providers/link-video');
+    const box = (type: string, brand = '') => new Uint8Array([0, 0, 0, 20, ...Buffer.from(type), ...Buffer.from(brand.padEnd(4)), 0, 0, 0, 0]);
+    expect(sniffVideoMime(box('ftyp', 'isom'), 'video/mp4')).toBe('video/mp4');
+    expect(sniffVideoMime(box('ftyp', 'qt'), 'video/mp4')).toBe('video/quicktime');
+    expect(sniffVideoMime(box('moov'), 'video/quicktime')).toBe('video/quicktime');
+    expect(sniffVideoMime(box('wide'), 'video/mp4')).toBe('video/mp4');
+    expect(sniffVideoMime(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4, 5, 6, 7, 8]), 'video/mp4')).toBe('video/webm');
+    expect(sniffVideoMime(tinyPng([0, 0, 0], 2), 'video/mp4')).toBeNull();
+    expect(sniffVideoMime(new Uint8Array([0, 0, 0]), 'video/mp4')).toBeNull();
+  });
+});
+
+describe('link parse of a video post in the web Agent', () => {
+  it('has no video and says nothing about it when the platform refuses video endpoints to the caller', async () => {
+    const t = await linkScene({ post: postOf(['pic1.png'], { platform: 'douyin', sourceUrl: 'https://www.douyin.com/video/1', kind: 'video' }) });
+    t.stub.set('GET', '/inspirations/insp_1/video', () => err(403, 'VIDEO_GENERATION_DISABLED', 'Video is not available in the web Agent'));
+    const { code, data } = await t.run('parse', 'https://www.douyin.com/video/1');
+    expect(code, JSON.stringify(data)).toBe(0);
+    expect(data).not.toHaveProperty('video');
+    expect(data).not.toHaveProperty('videoMissing');
+    expect(data.note).not.toContain('video');
+  });
+});

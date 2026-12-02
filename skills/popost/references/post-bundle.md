@@ -36,16 +36,17 @@ inspiration import --file bundle.json [--note "为什么收藏"] [--dry-run] [--
 
 ## 解析帖子链接（link parse）
 
-`popost link parse <URL>` 让 popost.ai 把 X、Instagram、TikTok、抖音、小红书、YouTube、Threads、LinkedIn、Reddit、哔哩哔哩、Lemon8、快手、微信公众号文章、微信视频号、微博之一的帖子链接解析成图片和文字（YouTube、哔哩哔哩和微信视频号链接可保存可用的封面和帖子信息），等到结果，把图片下载到本地，并写出 PostBundle。需要先连接账户（运行 `popost auth login`；开发者也可使用环境变量 `POPOST_API_KEY` 或 `popost auth set` 保存的 Key；凭据与地址同官方通道，见 [providers.md](providers.md)）；没有 Key 时仍走上面的 `ticket` 和本地参考。Before submission run `link quote` for the current tariff and show the stage ceiling. Obtain fee authorization, then pass `--confirm --max-credits N`. The server rechecks the actual deduction against N; saved/active results may cost less. `task.chargedCredits` is the current net actual charge, not an advance quote. If the pricing service is unavailable, do not guess a price or parse to find it; use local reference images.
+`popost link parse <URL>` 让 popost.ai 把 X、Instagram、TikTok、抖音、小红书、YouTube、Threads、LinkedIn、Reddit、哔哩哔哩、Lemon8、快手、微信公众号文章、微信视频号、微博之一的帖子链接解析成图片和文字，等到结果，把图片下载到本地，并写出 PostBundle；视频帖还会取回原视频文件（`video.mp4`，不另扣积分），用于分镜、字幕和声音分析（YouTube、哔哩哔哩和微信视频号只有封面和帖子信息）。需要先连接账户（运行 `popost auth login`；开发者也可使用环境变量 `POPOST_API_KEY` 或 `popost auth set` 保存的 Key；凭据与地址同官方通道，见 [providers.md](providers.md)）；没有 Key 时仍走上面的 `ticket` 和本地参考。Before submission run `link quote` for the current tariff and show the stage ceiling. Obtain fee authorization, then pass `--confirm --max-credits N`. The server rechecks the actual deduction against N; saved/active results may cost less. `task.chargedCredits` is the current net actual charge, not an advance quote. If the pricing service is unavailable, do not guess a price or parse to find it; use local reference images.
 
 ```text
 link quote [--config PRIVATE_CONFIG]
-link parse <URL> --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 600] [--no-download] [--dry-run] [--config PRIVATE_CONFIG]
-link status <task id> [--out DIR] [--timeout 600] [--no-download] [--config PRIVATE_CONFIG]
+link parse <URL> --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 600] [--no-download] [--no-video] [--dry-run] [--config PRIVATE_CONFIG]
+link status <task id> [--out DIR] [--timeout 600] [--no-download] [--no-video] [--config PRIVATE_CONFIG]
 ```
 
 1. Run `link quote` (free read-only platform tariff/balance query), show the parsing charge separately from image fees and obtain authorization. `--dry-run` only describes the request locally; it does not query a price. Then submit with `--confirm --max-credits N`.
 2. 成功输出 `{ok, task{id,status,created,chargedCredits}, bundle, images, post, next}`：图片按帖子顺序存为 `01.jpg`、`02.webp`…（类型取自文件头），和 `postbundle.json` 一起放在 `--out`（默认 `inputs/link-<任务 id 前 8 位>/`）。bundle 的 `resources[].path` 相对 bundle 文件，不保存图片的签名地址；`parseStatus=ready`，帖子没有图片时是 `missing_resources`（能 validate，不能 build）。`next` 是接着跑的 `validate`、`import`；复刻时再用 `attach-bundle` 登记为工程来源。
+   视频帖（`post.kind=video`）的图片只有封面；原视频另存为 `video.mp4`（`.mov`、`.webm`，类型取自文件头），输出里是 `video`，bundle 里是 `resources` 中 `kind=video` 的一项（不进 `pageOrder`）。这一步不另扣积分；`--no-video` 跳过。平台给不出视频（YouTube、哔哩哔哩、微信视频号，或平台已不再提供这条视频）、或下载失败时解析照样成功，输出带 `videoMissing{code,error}`（如 `LINK_VIDEO_UNAVAILABLE`）：bundle 只有封面和文字，要做视频分析时再请用户提供视频文件或录屏；下载失败可重跑 `link status` 再取。
 3. 链接已在用户的灵感库里时直接复用：`task.created=false`、`chargedCredits=0`。平台解析时已把这条帖子存入「我的灵感」，不要再对这个 bundle 跑 `inspiration import`，那会重复保存。
 4. 任务失败输出 `{ok:false, code, error, task}`，退出码 1，The platform attempts a refund; `chargedCredits` is the current net charge. A positive value on a failed task means refund pending, not refunded. Query status to reconcile.常见 code：`LINK_UNSUPPORTED`（不是五平台的帖子链接）、`LINK_POST_NOT_FOUND`（帖子不存在或不公开）、`LINK_PARSE_FAILED`、`LINK_IMAGES_FAILED`、`LINK_PARSE_UNAVAILABLE`。`LINK_UNSUPPORTED`、`INSUFFICIENT_CREDITS`、`RATE_LIMITED` 在建任务前就拒绝，没有任务，也没扣积分。
 5. 等待：每 2 秒查询一次，最长 `--timeout` 秒（平台约 10 分钟仍未完成的任务会判失败）；个别查询失败（网络、5xx）会容忍，连续 5 次失败才停；被限流时按平台给的时间等待后再查，不算失败。超时、停止等待或命令被打断时，解析可能仍在平台进行：用输出里的 `popost link status <task id>` 继续等待并下载，它不会新建任务、也不会再扣积分。图片下载失败时已下载的保留，同样重跑 `link status`（图片地址每次查询都会重新签发）。`--no-download` 不下载，只打印帖子和图片地址，地址是短期签名链接。
