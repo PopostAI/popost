@@ -16,7 +16,7 @@ export const DEFAULT_REGISTRY = 'https://registry.npmjs.org';
 /** One request may take this long; a command never waits for it (update/session.ts). */
 export const REQUEST_TIMEOUT_MS = 2500;
 
-const httpUrl = (value: string | undefined): string | undefined => {
+export const httpUrl = (value: string | undefined): string | undefined => {
   const text = (value ?? '').trim().replace(/^["']|["']$/g, '');
   if (!/^https?:\/\//i.test(text) || text.includes('${')) return undefined;
   try {
@@ -49,10 +49,10 @@ export const registryUrl = async (rt: Runtime): Promise<string> => {
 };
 
 /** The request with its own time limit, joined to the caller's abort signal. */
-const get = async (rt: Runtime, url: string, signal?: AbortSignal): Promise<Response> => {
+export const registryGet = async (rt: Runtime, url: string, signal?: AbortSignal, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Response> => {
   const limit = new AbortController();
   const stop = () => limit.abort();
-  const timer = setTimeout(stop, REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(stop, timeoutMs);
   signal?.addEventListener('abort', stop, { once: true });
   if (signal?.aborted) stop();
   try {
@@ -74,7 +74,7 @@ export const isDeprecated = (value: unknown): boolean => (typeof value === 'stri
 
 /** What the `latest` tag names. Throws when the registry cannot be reached or answers with anything else. */
 export const fetchLatestRelease = async (rt: Runtime, signal?: AbortSignal): Promise<Published> => {
-  const response = await get(rt, `${await registryUrl(rt)}/${PACKAGE_NAME}/latest`, signal);
+  const response = await registryGet(rt, `${await registryUrl(rt)}/${PACKAGE_NAME}/latest`, signal);
   if (!response.ok) throw new Error(`registry answered ${response.status}`);
   const data = (await response.json()) as { name?: unknown; version?: unknown; deprecated?: unknown };
   if (data?.name !== PACKAGE_NAME || !parseVersion(data.version)) throw new Error('registry answer is not a popost version');
@@ -86,7 +86,7 @@ export const fetchLatest = async (rt: Runtime, signal?: AbortSignal): Promise<st
 
 /** Whether the registry has `version`: false only on a clear "no such version" (404). Throws when it cannot tell. */
 export const fetchPublished = async (rt: Runtime, version: string, signal?: AbortSignal): Promise<boolean> => {
-  const response = await get(rt, `${await registryUrl(rt)}/${PACKAGE_NAME}/${encodeURIComponent(version)}`, signal);
+  const response = await registryGet(rt, `${await registryUrl(rt)}/${PACKAGE_NAME}/${encodeURIComponent(version)}`, signal);
   if (response.status === 404) return false;
   if (!response.ok) throw new Error(`registry answered ${response.status}`);
   const data = (await response.json()) as { name?: unknown; version?: unknown };

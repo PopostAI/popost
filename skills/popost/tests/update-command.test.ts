@@ -1,21 +1,31 @@
 /** `popost update`: npm installs the newest package, the NEW package's `popost install` refreshes the Skill copies. */
 import { describe, expect, it } from 'vitest';
 import { VERSION } from '../src/version';
-import { HOME, NEWER_MAJOR, NEWER_PATCH, NODE, NPM_CLI, OLDER, PREFIX, ROOT, STATE, installed, machine, stagingOf, working, type Machine } from './update-helpers';
+import { HOME, NEWER_MAJOR, NEWER_PATCH, NODE, NPM_CLI, OLDER, PREFIX, ROOT, STATE, installed, machine, stagingOf, stepOf, working, workingExcept, type Machine } from './update-helpers';
 
 const MODULES = `${PREFIX}/lib/node_modules`;
 const INSTALL = [NODE, `${ROOT}/dist/cli.js`, 'install', '--existing'];
 const REPORT = { ok: true, version: NEWER_PATCH, dryRun: false, installed: [{ agent: 'claude-code', skillDir: `${HOME}/.claude/skills/popost`, status: 'updated', previousVersion: VERSION, files: 3 }], skipped: [{ agent: 'codex', reason: 'Codex is not installed here' }], next: 'a long text about how to use popost' };
 
-/** The three programs of an update, with the staging directory npm was given. */
-const expectRun = (m: Machine, spec = 'popost@latest') => {
-  const staging = stagingOf(m.programs.calls[0]!);
+const QUIET = ['--no-fund', '--no-audit', '--loglevel=error'];
+/** The programs of an update, in order, for a staging directory. */
+const steps = (staging: string, spec: string, version: string) => {
+  const file = `${staging}/pack/popost-${version}.tgz`;
+  return {
+    view: [NODE, NPM_CLI, 'view', spec, 'name', 'version', 'deprecated', 'dist', '--json', '--loglevel=error'],
+    pack: [NODE, NPM_CLI, 'pack', `popost@${version}`, '--pack-destination', `${staging}/pack`, '--json', '--loglevel=error'],
+    file,
+    registry: [NODE, NPM_CLI, 'config', 'get', 'registry'],
+    npm: [NODE, NPM_CLI, 'install', '-g', '--prefix', staging, file, ...QUIET],
+    version: [NODE, `${staging}/lib/node_modules/popost/dist/cli.js`, '--version'],
+  };
+};
+
+const expectRun = (m: Machine, spec = 'popost@latest', version = NEWER_PATCH) => {
+  const staging = stagingOf(m.programs.calls.find((argv) => stepOf(argv) === 'npm-install')!);
   expect(staging).toMatch(new RegExp(`^${MODULES}/\\.popost-update-[0-9a-f]{8}$`));
-  expect(m.programs.calls).toEqual([
-    [NODE, NPM_CLI, 'install', '-g', '--prefix', staging, spec, '--no-fund', '--no-audit', '--loglevel=error'],
-    [NODE, `${staging}/lib/node_modules/popost/dist/cli.js`, '--version'],
-    INSTALL,
-  ]);
+  const run = steps(staging, spec, version);
+  expect(m.programs.calls).toEqual([run.view, run.pack, run.registry, run.npm, run.version, INSTALL]);
 };
 
 describe('popost update --check', () => {
@@ -55,15 +65,11 @@ describe('popost update --dry-run', () => {
   it('shows the steps and runs none', async () => {
     const m = machine({ latest: NEWER_PATCH });
     expect((await m.cli('update', '--dry-run')).code).toBe(0);
-    const out = m.rt.json() as { wouldRun: { step: string; command?: string[]; from?: string; to?: string }[] };
+    const out = m.rt.json() as { wouldRun: { step: string; command?: string[]; file?: string; from?: string; to?: string }[] };
     expect(out).toMatchObject({ ok: true, dryRun: true, current: VERSION, latest: NEWER_PATCH, updateAvailable: true });
-    const staging = stagingOf(out.wouldRun[0]!.command!);
-    expect(out.wouldRun.map((step) => step.command ?? [step.from, step.to])).toEqual([
-      [NODE, NPM_CLI, 'install', '-g', '--prefix', staging, 'popost@latest', '--no-fund', '--no-audit', '--loglevel=error'],
-      [NODE, `${staging}/lib/node_modules/popost/dist/cli.js`, '--version'],
-      [`${staging}/lib/node_modules/popost`, ROOT],
-      INSTALL,
-    ]);
+    const staging = stagingOf(out.wouldRun[3]!.command!);
+    const run = steps(staging, 'popost@latest', NEWER_PATCH);
+    expect(out.wouldRun.map((step) => step.command ?? step.file ?? [step.from, step.to])).toEqual([run.view, run.pack, run.file, run.npm, run.version, [`${staging}/lib/node_modules/popost`, ROOT], INSTALL]);
     expect(m.programs.calls).toEqual([]);
     expect(await m.rt.fs.stat(`${STATE}/update.lock`)).toBeNull();
   });
@@ -71,7 +77,7 @@ describe('popost update --dry-run', () => {
     const m = machine({ latest: NEWER_PATCH });
     await m.rt.fs.rm(NPM_CLI);
     await m.cli('update', '--dry-run');
-    expect((m.rt.json().wouldRun as { command: string[] }[])[0]!.command.slice(0, 3)).toEqual(['npm', 'install', '-g']);
+    expect((m.rt.json().wouldRun as { command: string[] }[])[3]!.command.slice(0, 3)).toEqual(['npm', 'install', '-g']);
   });
 });
 
@@ -83,7 +89,7 @@ describe('popost update', () => {
     expect(r.code).toBe(0);
     expectRun(m);
     const { next: _next, skipped: _skipped, ...report } = REPORT;
-    expect(m.rt.json()).toEqual({ ok: true, previous: VERSION, version: NEWER_PATCH, updated: true, install: { ...report, skipped: ['codex'] }, next: 'Restart the agent or start a new chat if it does not see the new Skill.' });
+    expect(m.rt.json()).toEqual({ ok: true, previous: VERSION, version: NEWER_PATCH, updated: true, checked: 'integrity+signature', install: { ...report, skipped: ['codex'] }, next: 'Restart the agent or start a new chat if it does not see the new Skill.' });
     expect(JSON.parse(r.stdout)).toEqual(m.rt.json()); // one JSON document
     expect(await installed(m)).toEqual({ version: NEWER_PATCH, cli: `cli ${NEWER_PATCH}`, entries: ['npm', 'popost'] }); // swapped in, nothing left beside it
     expect(await m.rt.fs.stat(`${ROOT}/node_modules/dep/index.js`)).not.toBeNull(); // with its dependencies
@@ -95,7 +101,7 @@ describe('popost update', () => {
     working(m, NEWER_PATCH);
     await m.cli('update');
     expect(m.programs.calls.flat().join(' ')).not.toContain('evil.example');
-    expect(m.programs.calls[0]!.filter((a) => a.startsWith('popost'))).toEqual(['popost@latest']);
+    expect(m.programs.calls.flat().filter((a) => a.startsWith('popost'))).toEqual(['popost@latest', `popost@${NEWER_PATCH}`]);
   });
 
   it('skips npm when this is already the newest, and still makes the Skill copies match', async () => {
@@ -121,17 +127,18 @@ describe('popost update', () => {
       expect((await m.cli('update')).code).toBe(0);
       expect(m.rt.json()).toMatchObject({ ok: true, version: VERSION, updated: false });
       expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] });
+      expect(m.programs.calls.map(stepOf)).toEqual(['view', 'skill-install']); // nothing was downloaded
     }
   });
 
   it('leaves the installation untouched when npm fails, and reports it with the manual commands', async () => {
     const m = machine({ latest: NEWER_PATCH });
-    m.programs.run = async (argv) => {
-      await m.rt.fs.writeFile(`${stagingOf(argv)}/lib/node_modules/popost/package.json`, '{"name":"popost","version":"9'); // half a download
+    workingExcept(m, NEWER_PATCH, 'npm-install', async (argv) => {
+      await m.rt.fs.writeFile(`${stagingOf(argv)}/lib/node_modules/popost/package.json`, '{"name":"popost","version":"9'); // half an install
       return { code: 243, stderr: 'npm ERR! code EACCES\nnpm ERR! syscall mkdir\n' };
-    };
+    });
     expect((await m.cli('update')).code).toBe(1);
-    expect(m.programs.calls).toHaveLength(1); // no install after it
+    expect(m.programs.calls.map(stepOf)).toEqual(['view', 'pack', 'registry', 'npm-install']); // nothing after it
     const out = m.rt.json();
     expect(out).toMatchObject({ ok: false, current: VERSION, manual: 'npm install -g popost@latest && popost install --existing' });
     expect(out.error).toContain('cannot be written by this user');
@@ -142,8 +149,7 @@ describe('popost update', () => {
 
   it('leaves the installation untouched when the new command line does not start with this Node', async () => {
     const m = machine({ latest: NEWER_PATCH });
-    working(m, NEWER_PATCH);
-    m.programs.run = ((inner) => async (argv: readonly string[]) => (argv.at(-1) === '--version' ? { code: 1, stderr: 'SyntaxError: Unexpected token' } : inner(argv)))(m.programs.run);
+    workingExcept(m, NEWER_PATCH, 'version', () => ({ code: 1, stderr: 'SyntaxError: Unexpected token' }));
     expect((await m.cli('update')).code).toBe(1);
     expect(m.rt.json().error).toContain(`popost ${NEWER_PATCH} does not start with this Node: SyntaxError`);
     expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] });
@@ -151,12 +157,83 @@ describe('popost update', () => {
 
   it('leaves the installation untouched when what npm installed is not popost', async () => {
     const m = machine({ latest: NEWER_PATCH });
-    m.programs.run = async (argv) => {
+    workingExcept(m, NEWER_PATCH, 'npm-install', async (argv) => {
       await m.rt.fs.writeFile(`${stagingOf(argv)}/lib/node_modules/popost/package.json`, JSON.stringify({ name: 'not-popost', version: '9.9.9' }));
       return { code: 0 };
-    };
+    });
     expect((await m.cli('update')).code).toBe(1);
     expect((await installed(m)).version).toBe(VERSION);
+  });
+
+  describe('checks the package against the registry before the swap', () => {
+    const refused = async (m: Machine, text: string, ran: string[]) => {
+      expect((await m.cli('update')).code).toBe(1);
+      expect(m.rt.json()).toMatchObject({ ok: false, current: VERSION });
+      expect(m.rt.json().error).toContain(text);
+      expect(m.programs.calls.map(stepOf)).toEqual(ran);
+      expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] }); // untouched, staging removed
+    };
+
+    it('refuses a downloaded file whose hash is not the registry\'s integrity, before npm installs anything', async () => {
+      const m = machine({ latest: NEWER_PATCH });
+      working(m, NEWER_PATCH);
+      m.registry.tampered = true;
+      await refused(m, `the downloaded popost ${NEWER_PATCH} does not match the registry's integrity`, ['view', 'pack']);
+    });
+
+    it('refuses when the registry names no integrity', async () => {
+      const m = machine({ latest: NEWER_PATCH });
+      working(m, NEWER_PATCH);
+      m.registry.integrity = false;
+      await refused(m, 'names no sha512 integrity', ['view']);
+    });
+
+    it.each([
+      ['has no registry signature', 'missing', 'gives no registry signature'],
+      ['has a signature that is not valid for the registry\'s keys', 'wrong', 'is not valid for the keys'],
+    ] as const)('refuses a version that %s', async (_name, signature, text) => {
+      const m = machine({ latest: NEWER_PATCH });
+      working(m, NEWER_PATCH);
+      m.registry.signature = signature;
+      await refused(m, text, ['view', 'pack', 'registry']);
+    });
+
+    it('refuses with the official registry when its key list is missing; uses npm\'s published keys when it cannot be reached', async () => {
+      const none = machine({ latest: NEWER_PATCH });
+      working(none, NEWER_PATCH);
+      none.registry.keys = 'none';
+      await refused(none, 'signing keys of https://registry.npmjs.org could not be read', ['view', 'pack', 'registry']);
+      const offline = machine({ latest: NEWER_PATCH });
+      working(offline, NEWER_PATCH);
+      offline.registry.keys = 'unreachable'; // the test key is not one of npm's: the signature does not hold
+      await refused(offline, 'is not valid for the keys', ['view', 'pack', 'registry']);
+    });
+
+    it('checks the integrity only for a registry of the user\'s own that has no key list, and the signature when it has one', async () => {
+      const mirror = machine({ latest: NEWER_PATCH, env: { npm_config_registry: 'https://mirror.example/npm' } });
+      working(mirror, NEWER_PATCH);
+      Object.assign(mirror.registry, { url: 'https://mirror.example/npm/', keys: 'none', signature: 'missing' });
+      expect((await mirror.cli('update')).code).toBe(0);
+      expect(mirror.rt.json()).toMatchObject({ ok: true, version: NEWER_PATCH, checked: 'integrity' });
+      expect(mirror.requests).toContain('https://mirror.example/npm/-/npm/v1/keys');
+      const tampered = machine({ latest: NEWER_PATCH });
+      working(tampered, NEWER_PATCH);
+      Object.assign(tampered.registry, { url: 'https://mirror.example/npm/', keys: 'none', tampered: true });
+      await refused(tampered, 'does not match the registry\'s integrity', ['view', 'pack']);
+      const signing = machine({ latest: NEWER_PATCH });
+      working(signing, NEWER_PATCH);
+      Object.assign(signing.registry, { url: 'https://company.example/', signature: 'missing' });
+      await refused(signing, 'https://company.example gives no registry signature', ['view', 'pack', 'registry']);
+    });
+
+    it('ends an npm that does not finish, and says so', async () => {
+      const m = machine({ latest: NEWER_PATCH });
+      workingExcept(m, NEWER_PATCH, 'pack', () => {
+        throw Object.assign(new Error('npm did not end within 600 s and was stopped'), { code: 'ETIMEDOUT' });
+      });
+      await refused(m, 'npm did not finish within 10 minutes and was stopped', ['view', 'pack']);
+      expect(m.programs.options.find((o) => o.step === 'pack')).toMatchObject({ timeoutMs: 600_000 });
+    });
   });
 
   it('puts the old package back when the swap fails half way', async () => {

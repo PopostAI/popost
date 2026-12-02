@@ -2,11 +2,15 @@
  * The update itself, for `popost update` and for the automatic update, which runs the same command in the background.
  * The installation that is in use is never half replaced:
  *
- * 1. npm installs the new package and its dependencies into a staging directory beside the installed one:
- *    `npm install -g --prefix <global node_modules>/.popost-update-<id> popost@latest`, with the npm of the running Node
- *    when it is there (npm's own script, started with this Node), else the `npm` on PATH. A download that fails, a
- *    registry that is down or a full disk ends here, with the installation untouched.
- * 2. The staged package is checked: it is `popost`, its version is newer than the running one, and its command line
+ * 1. The registry's entry for the version is read with npm (`npm view popost@<latest or version>`), and the package is
+ *    downloaded as one file into a staging directory beside the installed one (`npm pack popost@<version>`), with the
+ *    npm of the running Node when it is there (npm's own script, started with this Node), else the `npm` on PATH. The
+ *    file's sha512 must be the registry's `dist.integrity`, and the registry's signature over it must be valid
+ *    (update/verify.ts). The automatic update also stops here for a version the registry marks as deprecated.
+ * 2. npm installs that file and its dependencies into the staging directory:
+ *    `npm install -g --prefix <global node_modules>/.popost-update-<id> <the file>`. A download that fails, a check
+ *    that fails, a registry that is down, a full disk or an npm that runs longer than ten minutes ends here, with the
+ *    installation untouched. Then the staged package is checked: it is `popost` in that version, and its command line
  *    starts under this Node (`--version`).
  * 3. The swap: the installed directory is renamed aside and the staged one renamed into its place (two renames in one
  *    directory, one directly after the other; the first is undone when the second fails). The `popost` link npm made in
@@ -21,16 +25,17 @@
  *
  * The command line is replaced first and the Skill copies second. When step 4 fails, the new command line stays (it is
  * complete and works with the older Skill text, which is at most one release behind) and the result says to run
- * `popost install --existing`. The package name and the registry are never taken from a registry answer: the name is fixed and
- * npm uses the registry it is configured for.
+ * `popost install --existing`. The package name and the registry are never taken from a registry answer: the name is
+ * fixed and npm uses the registry it is configured for.
  */
 import { errorText } from '../core/util';
 import { msg } from '../i18n';
-import type { Runtime } from '../runtime';
+import type { ProgramResult, Runtime } from '../runtime';
 import { VERSION } from '../version';
 import { PACKAGE_NAME, REFRESH_COMMAND, type InstallKind } from './install-kind';
-import { npmCommand } from './npm';
+import { NPM_INSTALL_TIMEOUT_MS, NPM_QUERY_TIMEOUT_MS, npmCommand } from './npm';
 import { compareVersions, parseVersion } from './semver';
+import { checkSignature, fileIntegrity, npmRegistry, readRelease } from './verify';
 
 export type GlobalInstall = Extract<InstallKind, { kind: 'global' }>;
 
@@ -40,16 +45,29 @@ const STAGING = '.popost-update-';
 const ASIDE = '.popost-old-';
 
 export interface UpdatePlan {
-  /** Where npm installs the new package before the swap. */
+  /** Where the package is downloaded, checked and installed before the swap. */
   readonly staging: string;
   /** The package inside the staging directory. */
   readonly staged: string;
-  readonly npm: string[];
+  /** The directory the package file is downloaded into. */
+  readonly packDir: string;
+  /** How npm is started; the registry is asked with it too. */
+  readonly npmBase: string[];
+  /** `npm view`: the registry's entry for the version (its number, integrity, signatures, deprecation). */
+  readonly view: string[];
+  /** `npm pack`: the exact version as one file in `packDir`. */
+  readonly pack: (version: string) => string[];
+  /** The downloaded file, whose hash must be the registry's. */
+  readonly tarball: (version: string) => string;
+  /** `npm install` of that file into the staging directory. */
+  readonly npm: (version: string) => string[];
   /** The new command line's `--version`, run from the staging directory before the swap. */
   readonly verify: string[];
-  /** The new package's `popost install`, run after the swap. */
+  /** The new package's `popost install --existing`, run after the swap. */
   readonly install: string[];
 }
+
+const QUIET = ['--no-fund', '--no-audit', '--loglevel=error'];
 
 /** `spec` is `latest` or an exact version that was read as plain semver; nothing else is ever put on the command line. */
 export const updatePlan = async (rt: Runtime, target: GlobalInstall, spec: string): Promise<UpdatePlan> => {
@@ -57,20 +75,31 @@ export const updatePlan = async (rt: Runtime, target: GlobalInstall, spec: strin
   const node = target.install.execPath;
   const staging = rt.path.join(rt.path.dirname(target.root), `${STAGING}${rt.randomUUID().slice(0, 8)}`);
   const staged = rt.platform === 'win32' ? rt.path.join(staging, 'node_modules', PACKAGE_NAME) : rt.path.join(staging, 'lib', 'node_modules', PACKAGE_NAME);
+  const packDir = rt.path.join(staging, 'pack');
+  const npmBase = await npmCommand(rt, target.install);
+  const tarball = (version: string): string => rt.path.join(packDir, `${PACKAGE_NAME}-${version}.tgz`);
   return {
     staging,
     staged,
-    npm: [...(await npmCommand(rt, target.install)), 'install', '-g', '--prefix', staging, `${PACKAGE_NAME}@${wanted}`, '--no-fund', '--no-audit', '--loglevel=error'],
+    packDir,
+    npmBase,
+    view: [...npmBase, 'view', `${PACKAGE_NAME}@${wanted}`, 'name', 'version', 'deprecated', 'dist', '--json', '--loglevel=error'],
+    pack: (version) => [...npmBase, 'pack', `${PACKAGE_NAME}@${version}`, '--pack-destination', packDir, '--json', '--loglevel=error'],
+    tarball,
+    npm: (version) => [...npmBase, 'install', '-g', '--prefix', staging, tarball(version), ...QUIET],
     verify: [node, rt.path.join(staged, 'dist', 'cli.js'), '--version'],
     install: [node, rt.path.join(target.root, 'dist', 'cli.js'), 'install', '--existing'],
   };
 };
 
+/** How the package was checked before it replaced the installation (update/verify.ts). */
+export type Checked = 'integrity+signature' | 'integrity';
+
 export type UpdateOutcome =
   /** `version` is what is installed now: the running version when the registry had nothing newer. */
-  | { readonly status: 'ok'; readonly version: string; readonly install: Record<string, unknown> }
+  | { readonly status: 'ok'; readonly version: string; readonly install: Record<string, unknown>; readonly checked?: Checked }
   /** The command line is new; the Skill copies are not. */
-  | { readonly status: 'skill-failed'; readonly version: string; readonly reason: string; readonly install?: Record<string, unknown> }
+  | { readonly status: 'skill-failed'; readonly version: string; readonly reason: string; readonly install?: Record<string, unknown>; readonly checked?: Checked }
   | { readonly status: 'failed'; readonly reason: string };
 
 const tail = (text: string, max = 600): string => {
@@ -107,28 +136,67 @@ const clearLeftovers = async (rt: Runtime, modules: string): Promise<void> => {
   }
 };
 
-/** Steps 1 and 2: the new package, complete and checked, in the staging directory. Returns its version, or why not. */
-const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string): Promise<{ version: string } | { reason: string }> => {
+/** A program of the update, with its time limit. A failure to start or a program that ran too long is the reason. */
+const runStep = async (rt: Runtime, argv: readonly string[], cwd: string, timeoutMs: number): Promise<ProgramResult | { reason: string }> => {
   try {
-    const result = await rt.programs!.run(plan.npm, { cwd });
-    if (result.code !== 0) return { reason: npmFailure(result.code, result.stderr) };
+    return await rt.programs!.run(argv, { cwd, timeoutMs });
   } catch (error) {
-    const notFound = (error as { code?: unknown })?.code === 'ENOENT';
-    return { reason: notFound ? msg('npm was not found for this Node', '没有找到这个 Node 对应的 npm') : errorText(error) };
-  }
-  const version = await packageVersion(rt, plan.staged);
-  if (!version || (spec !== 'latest' && version !== spec))
-    return { reason: msg(`npm finished, but what it installed is not popost${spec === 'latest' ? '' : ` ${spec}`}`, `npm 已结束，但装下来的不是 popost${spec === 'latest' ? '' : ` ${spec}`}`) };
-  if (compareVersions(parseVersion(version)!, parseVersion(VERSION)!) <= 0) return { version };
-  try {
-    const started = await rt.programs!.run(plan.verify, { cwd });
-    const said = new TextDecoder().decode(started.stdout).trim();
-    if (started.code !== 0 || said !== version)
-      return { reason: msg(`popost ${version} does not start with this Node: ${tail(started.stderr) || said || `exit code ${started.code}`}`, `popost ${version} 在当前 Node 下无法启动：${tail(started.stderr) || said || `退出码 ${started.code}`}`) };
-  } catch (error) {
+    const code = (error as { code?: unknown })?.code;
+    if (code === 'ENOENT') return { reason: msg('npm was not found for this Node', '没有找到这个 Node 对应的 npm') };
+    if (code === 'ETIMEDOUT') return { reason: msg(`npm did not finish within ${Math.round(timeoutMs / 60_000)} minutes and was stopped`, `npm 在 ${Math.round(timeoutMs / 60_000)} 分钟内没有结束，已被终止`) };
     return { reason: errorText(error) };
   }
-  return { version };
+};
+
+interface Staged {
+  readonly version: string;
+  readonly checked?: Checked;
+}
+
+/**
+ * Steps 1 to 3: the registry's entry, the package file with the registry's hash and signature, and the package
+ * installed from that file, complete and starting, in the staging directory. Returns its version, or why not; a
+ * version that is not newer than the running one is returned without anything downloaded.
+ */
+const stage = async (rt: Runtime, plan: UpdatePlan, spec: string, cwd: string, background: boolean): Promise<Staged | { reason: string }> => {
+  const viewed = await runStep(rt, plan.view, cwd, NPM_QUERY_TIMEOUT_MS);
+  if ('reason' in viewed) return viewed;
+  if (viewed.code !== 0) return { reason: npmFailure(viewed.code, viewed.stderr) };
+  const release = readRelease(viewed.stdout);
+  if (!release || (spec !== 'latest' && release.version !== spec))
+    return { reason: msg(`the registry has no entry for popost${spec === 'latest' ? '' : ` ${spec}`} that can be read`, `registry 上没有可读取的 popost${spec === 'latest' ? '' : ` ${spec}`} 条目`) };
+  const { version } = release;
+  if (compareVersions(parseVersion(version)!, parseVersion(VERSION)!) <= 0) return { version };
+  if (background && release.deprecated)
+    return { reason: msg(`the registry marks popost ${version} as deprecated, and a deprecated version is never installed automatically`, `registry 把 popost ${version} 标记为已弃用，已弃用的版本不会自动安装`) };
+  if (!release.integrity)
+    return { reason: msg(`the registry names no sha512 integrity for popost ${version}, so the download cannot be checked`, `registry 没有给出 popost ${version} 的 sha512 校验值，无法校验下载内容`) };
+  await rt.fs.mkdir(plan.packDir);
+  const packed = await runStep(rt, plan.pack(version), cwd, NPM_INSTALL_TIMEOUT_MS);
+  if ('reason' in packed) return packed;
+  if (packed.code !== 0) return { reason: npmFailure(packed.code, packed.stderr) };
+  const tarball = plan.tarball(version);
+  let found: string;
+  try {
+    found = await fileIntegrity(rt, tarball);
+  } catch {
+    return { reason: msg(`npm finished, but the package file ${rt.path.basename(tarball)} is not there`, `npm 已结束，但没有得到包文件 ${rt.path.basename(tarball)}`) };
+  }
+  if (found !== release.integrity)
+    return { reason: msg(`the downloaded popost ${version} does not match the registry's integrity (expected ${release.integrity.slice(0, 23)}…, got ${found.slice(0, 23)}…); nothing was installed`, `下载到的 popost ${version} 与 registry 的校验值不符（应为 ${release.integrity.slice(0, 23)}…，实际 ${found.slice(0, 23)}…）；没有安装任何东西`) };
+  const signature = await checkSignature(rt, await npmRegistry(rt, plan.npmBase, cwd), release);
+  if (!signature.ok) return { reason: signature.reason };
+  const installed = await runStep(rt, plan.npm(version), cwd, NPM_INSTALL_TIMEOUT_MS);
+  if ('reason' in installed) return installed;
+  if (installed.code !== 0) return { reason: npmFailure(installed.code, installed.stderr) };
+  if ((await packageVersion(rt, plan.staged)) !== version)
+    return { reason: msg(`npm finished, but what it installed is not popost ${version}`, `npm 已结束，但装下来的不是 popost ${version}`) };
+  const started = await runStep(rt, plan.verify, cwd, NPM_QUERY_TIMEOUT_MS);
+  if ('reason' in started) return started;
+  const said = new TextDecoder().decode(started.stdout).trim();
+  if (started.code !== 0 || said !== version)
+    return { reason: msg(`popost ${version} does not start with this Node: ${tail(started.stderr) || said || `exit code ${started.code}`}`, `popost ${version} 在当前 Node 下无法启动：${tail(started.stderr) || said || `退出码 ${started.code}`}`) };
+  return { version, checked: signature.checked };
 };
 
 /** Step 3. Throws when the installed directory could not be replaced; the error says whether it is the old one again. */
@@ -148,7 +216,7 @@ const swap = async (rt: Runtime, plan: UpdatePlan, target: GlobalInstall): Promi
 /** Step 4: the new package's `popost install --existing`, and what it reported (without its long how-to-use text). */
 const refreshSkill = async (rt: Runtime, argv: readonly string[], cwd: string): Promise<{ ok: boolean; report?: Record<string, unknown>; reason?: string }> => {
   try {
-    const result = await rt.programs!.run(argv, { cwd });
+    const result = await rt.programs!.run(argv, { cwd, timeoutMs: NPM_INSTALL_TIMEOUT_MS });
     let report: Record<string, unknown> | undefined;
     try {
       const { next: _next, skipped, ...rest } = JSON.parse(new TextDecoder().decode(result.stdout)) as Record<string, unknown>;
@@ -173,15 +241,16 @@ export const performUpdate = async (
   rt: Runtime,
   target: GlobalInstall,
   spec: string,
-  options: { skipNpm?: boolean; holdSwap?: () => Promise<string | null> } = {},
+  options: { skipNpm?: boolean; background?: boolean; holdSwap?: () => Promise<string | null> } = {},
 ): Promise<UpdateOutcome> => {
   const plan = await updatePlan(rt, target, spec);
   const cwd = rt.homeDir ?? rt.cwd; // never inside the package directory, which is replaced
   let version = VERSION;
+  let checked: Checked | undefined;
   if (!options.skipNpm) {
     await clearLeftovers(rt, rt.path.dirname(target.root));
     try {
-      const staged = await stage(rt, plan, spec, cwd);
+      const staged = await stage(rt, plan, spec, cwd, options.background === true);
       if ('reason' in staged) return { status: 'failed', reason: staged.reason };
       if (staged.version !== VERSION && compareVersions(parseVersion(staged.version)!, parseVersion(VERSION)!) > 0) {
         // npm took its time: what was true when the update started (no other popost process) is asked again now.
@@ -193,14 +262,16 @@ export const performUpdate = async (
           return { status: 'failed', reason: msg(`${target.root} could not be replaced: ${errorText(error)}`, `无法替换 ${target.root}：${errorText(error)}`) };
         }
         version = staged.version;
+        checked = staged.checked;
       }
     } finally {
       await rt.fs.rm(plan.staging).catch(() => undefined);
     }
   }
   const skill = await refreshSkill(rt, plan.install, cwd);
-  if (!skill.ok) return { status: 'skill-failed', version, reason: skill.reason ?? '', ...(skill.report ? { install: skill.report } : {}) };
-  return { status: 'ok', version, install: skill.report ?? {} };
+  const how = checked ? { checked } : {};
+  if (!skill.ok) return { status: 'skill-failed', version, reason: skill.reason ?? '', ...(skill.report ? { install: skill.report } : {}), ...how };
+  return { status: 'ok', version, install: skill.report ?? {}, ...how };
 };
 
 export const restartHint = (): string =>

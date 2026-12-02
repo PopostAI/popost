@@ -1,7 +1,7 @@
 /** The automatic update: when it starts, every rule that holds it back, and how its outcome is told once. */
 import { describe, expect, it } from 'vitest';
 import { VERSION } from '../src/version';
-import { ANY, DAY, HOME, HOUR, NEWER_MAJOR, NEWER_MINOR, NEWER_PATCH, NODE, PREFIX, ROOT, STATE, installed, machine, working, type Machine, type MachineOptions } from './update-helpers';
+import { ANY, DAY, HOME, HOUR, NEWER_MAJOR, NEWER_MINOR, NEWER_PATCH, NODE, PREFIX, ROOT, STATE, installed, machine, stepOf, working, type Machine, type MachineOptions } from './update-helpers';
 
 const BACKGROUND = (version: string) => [NODE, `${ROOT}/dist/cli.js`, 'update', '--background', '--to', version];
 
@@ -221,6 +221,7 @@ describe('the background update', () => {
     const r = await m.cli(...m.spawned[0]!.argv.slice(2));
     expect(r.code).toBe(0);
     expect(m.programs.calls[0]).toContain(`popost@${NEWER_PATCH}`); // not "latest": the version that was checked
+    expect(m.programs.calls.flat()).not.toContain('popost@latest');
     expect(m.programs.calls.at(-1)).toEqual([NODE, `${ROOT}/dist/cli.js`, 'install', '--existing']);
     expect((await installed(m)).version).toBe(NEWER_PATCH);
     expect(await m.state('attempt.json')).toMatchObject({ version: NEWER_PATCH, from: VERSION, status: 'ok', reported: false });
@@ -243,7 +244,7 @@ describe('the background update', () => {
     working(m, NEWER_PATCH);
     const download = m.programs.run;
     m.programs.run = async (argv) => {
-      if (argv.includes('-g')) {
+      if (stepOf(argv) === 'npm-install') {
         // An editor service started after the update did, and is still running when npm is done.
         m.alive.add(555);
         await m.putState('running/555.json', { pid: 555, root: ROOT, command: 'serve', at: new Date(m.clock.now).toISOString() });
@@ -252,7 +253,7 @@ describe('the background update', () => {
     };
     expect((await m.cli('update', '--background', '--to', NEWER_PATCH)).code).toBe(1);
     expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] }); // nothing swapped, staging removed
-    expect(m.programs.calls).toHaveLength(2); // npm and the staged --version; no install of the new package
+    expect(m.programs.calls.map(stepOf).at(-1)).toBe('version'); // npm and the staged --version; no install of the new package
     expect(await m.state('attempt.json')).toMatchObject({ status: 'failed', reported: false });
     expect((await m.state<{ reason: string }>('attempt.json'))!.reason).toContain('another popost command (serve) started');
     expect(await m.state('update.lock')).toBeNull();
@@ -264,6 +265,31 @@ describe('the background update', () => {
     await m.cli('update', '--background', '--to', NEWER_PATCH);
     expect(await m.state('attempt.json')).toMatchObject({ status: 'failed' });
     expect((await installed(m)).version).toBe(VERSION);
+  });
+
+  it('installs nothing when the registry has marked the version as deprecated since the check', async () => {
+    const m = await knowing(NEWER_PATCH);
+    await m.cli(...ANY);
+    expect(m.spawned).toHaveLength(1); // the check of this morning knew nothing of it
+    m.registry.deprecated.set(NEWER_PATCH, 'do not use');
+    working(m, NEWER_PATCH);
+    expect((await m.cli(...m.spawned[0]!.argv.slice(2))).code).toBe(1);
+    expect(m.programs.calls.map(stepOf)).toEqual(['view']); // nothing downloaded
+    expect((await m.state<{ reason: string }>('attempt.json'))!.reason).toContain('marks popost');
+    expect((await installed(m)).version).toBe(VERSION);
+    // By hand it is the user's decision.
+    expect((await m.cli('update')).code).toBe(0);
+    expect((await installed(m)).version).toBe(NEWER_PATCH);
+  });
+
+  it('installs nothing when the package does not match the registry, and records why', async () => {
+    const m = await knowing(NEWER_PATCH);
+    working(m, NEWER_PATCH);
+    m.registry.tampered = true;
+    expect((await m.cli('update', '--background', '--to', NEWER_PATCH)).code).toBe(1);
+    expect(await m.state('attempt.json')).toMatchObject({ status: 'failed', reported: false });
+    expect((await m.state<{ reason: string }>('attempt.json'))!.reason).toContain('does not match the registry');
+    expect(await installed(m)).toEqual({ version: VERSION, cli: 'cli', entries: ['npm', 'popost'] });
   });
 
   it('records a command line that was updated while the Skill copies were not', async () => {
