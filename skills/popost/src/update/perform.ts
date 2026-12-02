@@ -27,25 +27,12 @@ import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
 import { VERSION } from '../version';
 import { PACKAGE_NAME, type InstallKind } from './install-kind';
+import { npmCommand } from './npm';
 import { compareVersions, parseVersion } from './semver';
 
 export type GlobalInstall = Extract<InstallKind, { kind: 'global' }>;
 
 export const MANUAL_COMMAND = `npm install -g ${PACKAGE_NAME}@latest && popost install`;
-
-/** How npm is started: its own script with the running Node, or the `npm` on PATH. */
-export const npmCommand = async (rt: Runtime, target: GlobalInstall): Promise<string[]> => {
-  const bin = rt.path.dirname(target.install.execPath);
-  const script = rt.platform === 'win32'
-    ? rt.path.join(bin, 'node_modules', 'npm', 'bin', 'npm-cli.js')
-    : rt.path.join(bin, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  try {
-    if ((await rt.fs.stat(script))?.isFile) return [target.install.execPath, script];
-  } catch {
-    // not readable: the npm on PATH
-  }
-  return ['npm'];
-};
 
 const STAGING = '.popost-update-';
 const ASIDE = '.popost-old-';
@@ -71,7 +58,7 @@ export const updatePlan = async (rt: Runtime, target: GlobalInstall, spec: strin
   return {
     staging,
     staged,
-    npm: [...(await npmCommand(rt, target)), 'install', '-g', '--prefix', staging, `${PACKAGE_NAME}@${wanted}`, '--no-fund', '--no-audit', '--loglevel=error'],
+    npm: [...(await npmCommand(rt, target.install)), 'install', '-g', '--prefix', staging, `${PACKAGE_NAME}@${wanted}`, '--no-fund', '--no-audit', '--loglevel=error'],
     verify: [node, rt.path.join(staged, 'dist', 'cli.js'), '--version'],
     install: [node, rt.path.join(target.root, 'dist', 'cli.js'), 'install'],
   };

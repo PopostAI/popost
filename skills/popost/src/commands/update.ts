@@ -18,7 +18,7 @@ import { lockHolder, othersRunning, readState, releaseLock, takeLock, updatePath
 import { VERSION } from '../version';
 
 const OUTPUT = `output: {"ok": true, "previous", "version", "updated": true|false, "install": what popost install reported ({"installed": [{"agent", "skillDir", "status"}], "skipped"}), "next"}
---check: {"ok": true, "current", "latest", "updateAvailable", "major" (a new major version), "install": "global|source|pinned|local|host", "canUpdate", "reason" (why not), "auto": {"enabled", "reason" (why not)}}
+--check: {"ok": true, "current", "latest", "updateAvailable", "major" (a new major version), "install": "global|managed|source|pinned|local|host", "canUpdate", "reason" (why not), "auto": {"enabled", "reason" (why not)}}
 --auto on|off: {"ok": true, "auto": "on|off"}
 --dry-run: {"ok": true, "dryRun": true, "current", "latest", "wouldRun": [{"step", "command" or "from"/"to"}]}
 failure: {"ok": false, "error", "manual": the commands to run by hand} exit 1; the installed copy is unchanged unless "version" says otherwise`;
@@ -75,8 +75,9 @@ const unpublishedReason = (): string =>
   );
 
 /** The global installation that may be updated, or why this one is left alone. */
-const updatable = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<{ target?: GlobalInstall; kind: InstallKind['kind']; reason?: string }> => {
+const updatable = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<{ target?: GlobalInstall; kind: InstallKind['kind']; reason?: string; command?: string }> => {
   const found = await installKind(rt);
+  if (found.kind === 'managed') return { kind: found.kind, reason: found.reason, command: found.command };
   if (found.kind !== 'global') return { kind: found.kind, reason: found.reason };
   if (await unpublished(rt, paths)) return { kind: 'pinned', reason: unpublishedReason() };
   return { kind: 'global', target: found };
@@ -85,7 +86,7 @@ const updatable = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<{
 const check = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<number> => {
   const { latest, error } = await latestNow(rt);
   if (!latest) return fail(rt, error ?? '', 1, { current: VERSION });
-  const { kind, reason, target } = await updatable(rt, paths);
+  const { kind, reason, target, command } = await updatable(rt, paths);
   const offered = offer(VERSION, latest);
   printJson(rt, {
     ok: true,
@@ -97,6 +98,7 @@ const check = async (rt: Runtime, paths: UpdatePaths | undefined): Promise<numbe
     canUpdate: kind === 'global',
     ...(reason ? { reason } : {}),
     ...(offered !== 'none' && kind === 'global' ? { command: 'popost update' } : {}),
+    ...(offered !== 'none' && command ? { command } : {}),
     auto: await autoState(rt, paths, target, reason),
   }, true);
   return 0;

@@ -124,9 +124,18 @@ const runProgram = (argv: readonly string[], options: ProgramOptions = {}): Prom
       err += chunk.toString('utf8');
       if (err.length > STDERR_KEPT * 2) err = err.slice(-STDERR_KEPT);
     });
-    child.on('error', reject);
+    // The program is killed and the caller told at once: something it started may still hold its output open.
+    const timer = options.timeoutMs === undefined ? undefined : setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(Object.assign(new Error(`${exe} did not end within ${Math.round((options.timeoutMs ?? 0) / 1000)} s and was stopped`), { code: 'ETIMEDOUT' }));
+    }, options.timeoutMs);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.on('close', (code) => {
       closed = true;
+      clearTimeout(timer);
       if (inputError !== undefined) reject(inputError);
       else resolve({ code: code ?? -1, stdout: new Uint8Array(Buffer.concat(out)), stderr: err.slice(-STDERR_KEPT) });
     });
@@ -218,6 +227,7 @@ const resolved = (dir: string): string => {
 const selfInstall = (): SelfInstall => ({
   execPath: process.execPath,
   packageRoot: resolved(packageRoot()),
+  realPath: (dir) => fsp.realpath(dir),
   pid: process.pid,
   isAlive: (pid) => {
     try {

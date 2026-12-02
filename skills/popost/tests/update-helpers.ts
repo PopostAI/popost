@@ -51,6 +51,8 @@ export interface MachineOptions {
   readonly platform?: string;
   readonly host?: boolean;
   readonly latest?: string | Error;
+  /** Directories that are links: the path, and where it really is. */
+  readonly links?: Record<string, string>;
 }
 
 export const machine = (options: MachineOptions = {}): Machine => {
@@ -100,6 +102,7 @@ export const machine = (options: MachineOptions = {}): Machine => {
     install: {
       execPath: NODE,
       packageRoot: root,
+      realPath: async (dir: string) => options.links?.[dir] ?? dir,
       pid: 100,
       isAlive: (pid: number) => alive.has(pid),
       canWrite: async (dir: string) => !readOnly.has(dir),

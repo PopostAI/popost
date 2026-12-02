@@ -6,7 +6,7 @@ import { registryUrl } from '../src/update/check';
 import { installKind } from '../src/update/install-kind';
 import { offer } from '../src/update/semver';
 import { VERSION } from '../src/version';
-import { ANY, DAY, HOME, HOUR, NEWER_MAJOR, NEWER_MINOR, NEWER_PATCH, OLDER, PREFIX, ROOT, machine } from './update-helpers';
+import { ANY, DAY, HOME, HOUR, NEWER_MAJOR, NEWER_MINOR, NEWER_PATCH, NODE, NPM_CLI, OLDER, PREFIX, ROOT, machine, type Machine } from './update-helpers';
 
 const LATEST_URL = 'https://registry.npmjs.org/popost/latest';
 const notice = (latest: string) => `popost ${latest} is available (this is ${VERSION}); run: popost update\n`;
@@ -212,11 +212,92 @@ describe('printJson', () => {
 });
 
 describe('the kind of installation', () => {
-  it('knows the global npm installation and its prefix', async () => {
-    expect(await installKind(machine().rt)).toMatchObject({ kind: 'global', root: ROOT, prefix: PREFIX });
-    const windows = machine({ platform: 'win32', root: '/Users/u/AppData/Roaming/npm/node_modules/popost' });
-    expect(await installKind(windows.rt)).toMatchObject({ kind: 'global', prefix: '/Users/u/AppData/Roaming/npm' });
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  /** npm answers `npm root -g` with `dir`. */
+  const npmRoot = (m: Machine, dir: string) => {
+    m.programs.run = (argv) => (argv.slice(-2).join(' ') === 'root -g' ? { code: 0, stdout: bytes(`${dir}\n`) } : { code: 1 });
+  };
+  const WIN_NPM = '/Users/u/AppData/Roaming/npm';
+
+  it('knows the global npm installation and its prefix, without asking npm', async () => {
+    const m = machine();
+    expect(await installKind(m.rt)).toMatchObject({ kind: 'global', root: ROOT, prefix: PREFIX });
+    const windows = machine({ platform: 'win32', root: `${WIN_NPM}/node_modules/popost`, env: { APPDATA: '/Users/u/AppData/Roaming' } });
+    expect(await installKind(windows.rt)).toMatchObject({ kind: 'global', prefix: WIN_NPM });
+    expect([...m.programs.calls, ...windows.programs.calls]).toEqual([]);
   });
+
+  it.each([
+    ['npm_config_prefix', { env: { npm_config_prefix: '/home/u/.npm-global' } }],
+    ['the prefix line of ~/.npmrc', { files: { [`${HOME}/.npmrc`]: 'registry=https://registry.npmjs.org/\nprefix=/home/u/.npm-global\n' } }],
+  ])('knows the prefix npm is configured with: %s', async (_name, options) => {
+    const m = machine({ ...options, root: '/home/u/.npm-global/lib/node_modules/popost' });
+    expect(await installKind(m.rt)).toMatchObject({ kind: 'global', prefix: '/home/u/.npm-global' });
+    expect(m.programs.calls).toEqual([]);
+  });
+
+  it('asks npm where global packages are when the package is nowhere it knows, once', async () => {
+    const m = machine({ root: '/opt/homebrew/lib/node_modules/popost' });
+    npmRoot(m, '/opt/homebrew/lib/node_modules');
+    expect(await installKind(m.rt)).toMatchObject({ kind: 'global', prefix: '/opt/homebrew' });
+    expect(await installKind(m.rt)).toMatchObject({ kind: 'global' });
+    expect(m.programs.calls).toEqual([[NODE, NPM_CLI, 'root', '-g']]); // asked once; the answer is kept
+    m.clock.now += 31 * DAY;
+    await installKind(m.rt);
+    expect(m.programs.calls).toHaveLength(2);
+  });
+
+  it('resolves a linked global directory, and takes a link into another store for what it is', async () => {
+    const linked = machine({ root: '/data/node/lib/node_modules/popost', links: { [`${PREFIX}/lib/node_modules`]: '/data/node/lib/node_modules' } });
+    expect(await installKind(linked.rt)).toMatchObject({ kind: 'global', root: '/data/node/lib/node_modules/popost', prefix: '/data/node' });
+    // <npm root>/popost is a link or junction into a store: the running package resolves to the store, not to npm's directory.
+    const store = machine({ root: '/data/store/v3/lib/node_modules/popost' });
+    npmRoot(store, `${PREFIX}/lib/node_modules`);
+    expect(await installKind(store.rt)).toMatchObject({ kind: 'local' });
+  });
+
+  it.each([
+    ['pnpm', 'linux', '/home/u/.local/share/pnpm/global/5/.pnpm/popost@4.6.10/node_modules/popost', 'pnpm add -g popost@latest'],
+    ['pnpm', 'win32', '/Users/u/AppData/Local/pnpm/global/5/.pnpm/popost@4.6.10/node_modules/popost', 'pnpm add -g popost@latest'],
+    ['pnpm', 'win32', '/Users/u/AppData/Local/pnpm/global/5/node_modules/popost', 'pnpm add -g popost@latest'],
+    ['Yarn', 'linux', '/home/u/.config/yarn/global/node_modules/popost', 'yarn global add popost@latest'],
+    ['Yarn', 'win32', '/Users/u/AppData/Local/Yarn/Data/global/node_modules/popost', 'yarn global add popost@latest'],
+    ['Bun', 'darwin', '/Users/u/.bun/install/global/node_modules/popost', 'bun add -g popost@latest'],
+    ['Volta', 'darwin', '/Users/u/.volta/tools/image/packages/popost/lib/node_modules/popost', 'volta install popost@latest'],
+    ['Volta', 'win32', '/Users/u/AppData/Local/Volta/tools/image/packages/popost/node_modules/popost', 'volta install popost@latest'],
+  ])('a copy kept by %s (%s) is managed elsewhere: %s', async (manager, platform, root, command) => {
+    const m = machine({ platform, root, latest: NEWER_PATCH });
+    expect(await installKind(m.rt)).toMatchObject({ kind: 'managed', manager, command: `${command} && popost install --existing` });
+    expect(m.programs.calls).toEqual([]);
+    // The newer version is announced with that manager's command, and nothing is ever started or replaced.
+    await m.cli(...ANY);
+    const told = await m.cli(...ANY);
+    expect(told.stderr).toBe(`popost ${NEWER_PATCH} is available (this is ${VERSION}); run: ${command} && popost install --existing\n`);
+    expect(JSON.parse(told.stdout).update).toMatchObject({ latest: NEWER_PATCH, command: `${command} && popost install --existing` });
+    expect(m.spawned).toEqual([]);
+    expect((await m.cli('update')).code).toBe(1);
+    expect(m.rt.json()).toMatchObject({ ok: false, install: 'managed' });
+    expect(m.rt.json().error).toContain(command);
+    expect(m.programs.calls).toEqual([]);
+  });
+
+  it('on Windows, a layout that is not npm\'s global directory is not updated', async () => {
+    const m = machine({ platform: 'win32', root: '/tools/store/node_modules/popost', env: { APPDATA: '/Users/u/AppData/Roaming' }, latest: NEWER_PATCH });
+    npmRoot(m, `${WIN_NPM}/node_modules`);
+    expect(await installKind(m.rt)).toMatchObject({ kind: 'local' });
+    await m.cli(...ANY);
+    expect((await m.cli(...ANY)).stderr).toBe('');
+    expect(m.spawned).toEqual([]);
+  });
+
+  it('is not a global installation when npm cannot be asked', async () => {
+    const m = machine({ root: '/opt/odd/lib/node_modules/popost' });
+    m.programs.run = () => {
+      throw Object.assign(new Error('spawn npm ENOENT'), { code: 'ENOENT' });
+    };
+    expect(await installKind(m.rt)).toMatchObject({ kind: 'local' });
+  });
+
   it.each([
     ['host', { host: true }],
     ['host', { homeDir: undefined }],

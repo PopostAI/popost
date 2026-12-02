@@ -59,6 +59,8 @@ export interface SelfInstall {
   readonly execPath: string;
   /** The package directory (`skillRoot`) with symbolic links resolved: where npm really put it. */
   readonly packageRoot: string;
+  /** A path with every symbolic link and junction on the way resolved. Rejects when the path does not exist. */
+  realPath(path: string): Promise<string>;
   /** This process, and whether another one is still alive (the update lock, the list of running commands). */
   readonly pid: number;
   isAlive(pid: number): boolean;
@@ -98,6 +100,11 @@ export interface ProgramOptions {
    * a host that cannot lower a program runs it as usual.
    */
   readonly lowPriority?: boolean;
+  /**
+   * The program may run this long. After it the program is killed and `run` rejects with an error whose `code` is
+   * `ETIMEDOUT`. Without it a program runs until it ends.
+   */
+  readonly timeoutMs?: number;
 }
 
 /**

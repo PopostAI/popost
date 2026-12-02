@@ -9,8 +9,9 @@
  * once a day for one version, the outcome of an automatic update once. While it runs, each command also keeps a small
  * file in the popost home (`update/running/`), so an update never starts under another running popost process.
  * Nothing else happens in a host (the web workbench), without a popost home, in CI, with
- * `POPOST_NO_UPDATE_CHECK=1`, or for any installation other than the published package installed globally with npm
- * (update/install-kind.ts). Nothing here can fail a command.
+ * `POPOST_NO_UPDATE_CHECK=1`, or for any installation other than the published package installed globally: with npm it
+ * is announced and updated, with another package manager (pnpm, Yarn, Bun, Volta) it is announced with that manager's
+ * command and never replaced (update/install-kind.ts). Nothing here can fail a command.
  */
 import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
@@ -43,8 +44,9 @@ export const activePaths = (rt: Runtime, command: string): UpdatePaths | undefin
   return updatePaths(rt);
 };
 
-export const availableMessage = (latest: string): string =>
-  msg(`popost ${latest} is available (this is ${VERSION}); run: ${UPDATE_COMMAND}`, `popost ${latest} 已发布（当前是 ${VERSION}）；运行：${UPDATE_COMMAND}`);
+/** `command`: what installs it: `popost update`, or the command of the package manager that keeps this copy. */
+export const availableMessage = (latest: string, command: string = UPDATE_COMMAND): string =>
+  msg(`popost ${latest} is available (this is ${VERSION}); run: ${command}`, `popost ${latest} 已发布（当前是 ${VERSION}）；运行：${command}`);
 
 interface News {
   readonly lines: string[];
@@ -93,12 +95,12 @@ const outcomeNews = async (rt: Runtime, paths: UpdatePaths, found: AttemptState 
 };
 
 /** A newer published version that was not announced today. Records the announcement. */
-const noticeNews = async (rt: Runtime, paths: UpdatePaths, check: CheckState | null, news: News): Promise<void> => {
+const noticeNews = async (rt: Runtime, paths: UpdatePaths, check: CheckState | null, news: News, command: string): Promise<void> => {
   const latest = check?.latest;
   if (!check || !latest || offer(VERSION, latest) === 'none' || runningPublished(check) !== true) return;
   if (check.noticed?.version === latest && since(rt, check.noticed.at) < DAY_MS) return;
-  news.lines.push(availableMessage(latest));
-  Object.assign(news.fields, { latest, command: UPDATE_COMMAND });
+  news.lines.push(availableMessage(latest, command));
+  Object.assign(news.fields, { latest, command });
   await writeState(rt, paths.check, { ...check, noticed: { version: latest, at: rt.now().toISOString() } });
 };
 
@@ -141,10 +143,11 @@ export const openUpdateSession = async (rt: Runtime, command: string, args: read
     // The usual run: two small files read, nothing to say and nothing to ask.
     if (!due && offer(VERSION, check?.latest) === 'none' && (!attempt || attempt.reported)) return idle();
     const target = await installKind(rt);
-    if (target.kind !== 'global') return idle();
+    // A copy another package manager keeps is told of a newer version, with that manager's command, and never replaced.
+    if (target.kind !== 'global' && target.kind !== 'managed') return idle();
     const news: News = { lines: [], fields: { current: VERSION } };
-    const underway = await outcomeNews(rt, paths, attempt, news);
-    if (!news.lines.length && underway !== check?.latest) await noticeNews(rt, paths, check, news);
+    const underway = target.kind === 'global' ? await outcomeNews(rt, paths, attempt, news) : undefined;
+    if (!news.lines.length && underway !== check?.latest) await noticeNews(rt, paths, check, news, target.kind === 'managed' ? target.command : UPDATE_COMMAND);
     for (const line of news.lines) rt.stderr(`${line}\n`);
     const stop = new AbortController();
     const pending = due ? refreshCheck(rt, paths, stop.signal).catch(() => null) : undefined;
@@ -157,7 +160,7 @@ export const openUpdateSession = async (rt: Runtime, command: string, args: read
             await settleWithin(pending, GRACE_MS);
             stop.abort();
           }
-          await startAutoUpdate(rt, paths, target, command, args);
+          if (target.kind === 'global') await startAutoUpdate(rt, paths, target, command, args);
         } catch {
           // nothing about updates may fail the command
         }
