@@ -156,8 +156,8 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
       if (mine !== token) return;
       page = p;
       const resolved = store.get().state?.resolved;
-      if (resolved && iframe.contentDocument) footage = nativeFootage(iframe.contentDocument, resolved);
       if (error !== store.get().pageError) store.set({ pageError: error });
+      if (resolved && iframe.contentDocument) footage = nativeFootage(iframe.contentDocument, resolved, file => { if (mine === token) store.set({ pageError: file }); });
       apply();
       document.body.dataset.ready = '1';
       document.dispatchEvent(new Event('studio:page-ready'));
