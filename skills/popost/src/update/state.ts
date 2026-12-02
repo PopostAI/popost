@@ -114,3 +114,33 @@ export const since = (rt: Runtime, iso: string | undefined): number => {
 
 /** An environment switch that is on: set to anything but nothing, `0`, `false`, `no` or `off`. */
 export const switchedOn = (value: string | undefined): boolean => !['', '0', 'false', 'no', 'off'].includes((value ?? '').trim().toLowerCase());
+
+/**
+ * The update lock: one process updates at a time. Taken by creating the file exclusively; a lock whose process is gone,
+ * or that is older than half an hour, is a leftover and is replaced. False when another update holds it.
+ */
+export const takeLock = async (rt: Runtime, paths: UpdatePaths): Promise<boolean> => {
+  const install = rt.install;
+  if (!install) return false;
+  const mine = JSON.stringify({ pid: install.pid, at: rt.now().toISOString() } satisfies LockState);
+  try {
+    if (await install.createExclusive(paths.lock, mine)) return true;
+    if (await lockHolder(rt, paths)) return false;
+    await removeState(rt, paths.lock);
+    return await install.createExclusive(paths.lock, mine);
+  } catch {
+    return false;
+  }
+};
+
+/** The live process that holds the lock, or null (no lock, or a leftover). */
+export const lockHolder = async (rt: Runtime, paths: UpdatePaths): Promise<LockState | null> => {
+  const held = await readState<LockState>(rt, paths.lock);
+  if (!held || typeof held.pid !== 'number' || !rt.install?.isAlive(held.pid) || since(rt, held.at) >= STALE_MS) return null;
+  return held;
+};
+
+export const releaseLock = async (rt: Runtime, paths: UpdatePaths): Promise<void> => {
+  const held = await readState<LockState>(rt, paths.lock);
+  if (held?.pid === rt.install?.pid) await removeState(rt, paths.lock);
+};

@@ -28,6 +28,7 @@ register(
 );
 register(['auth'], async () => (await import('./commands/auth')).main, false);
 register(['install'], async () => (await import('./commands/install')).main, false);
+register(['update'], async () => (await import('./commands/update')).main, false);
 register(['setup'], async () => (await import('./commands/setup')).main, false);
 register(['render', 'export', 'serve', 'present'], async () => (await import('./commands/render')).main, true);
 register(['sheet'], async () => (await import('./commands/sheet')).main, true);
@@ -52,7 +53,7 @@ const usage = () =>
       '',
       'usage: popost <command> [options]   (popost <command> --help for its options)',
       '',
-      'install:   install (the Skill into your coding agents), auth (the popost.ai API key: set, status, clear)',
+      'install:   install (the Skill into your coding agents), update (the newest popost and its Skill), auth (the popost.ai API key: set, status, clear)',
       'project:   setup, init, page, settings, plan, series, reference, design, template-profile, attach-template',
       'images:    image (prepare, quote, run, complete, status, info), provider, concept, import-concept',
       'fonts:     font',
@@ -68,7 +69,7 @@ const usage = () =>
       '',
       'usage: popost <command> [options]   （popost <command> --help 查看该命令的选项）',
       '',
-      '安装:      install（把 Skill 装进编程 Agent）、auth（popost.ai API Key：set、status、clear）',
+      '安装:      install（把 Skill 装进编程 Agent）、update（更新 popost 和它的 Skill）、auth（popost.ai API Key：set、status、clear）',
       '工程:      setup、init、page、settings、plan、series、reference、design、template-profile、attach-template',
       '图片:      image（prepare、quote、run、complete、status、info）、provider、concept、import-concept',
       '字体:      font',
