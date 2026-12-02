@@ -147,7 +147,7 @@ const frame = command(
 );
 
 const render = command(
-  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied',
+  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied. The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again',
   {
     positionals: [PROJECT],
     options: [
@@ -171,7 +171,7 @@ const render = command(
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
     // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.
     const cloud = cloudArg === 'off' ? undefined : await syncVideoProject(rt, projectDir, currentLang());
-    printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...review,
+    printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...(r.framesFreedBytes ? { framesFreedBytes: r.framesFreedBytes } : {}), ...review,
       ...(r.problems.length ? { problems: r.problems } : {}),
       ...(cloud ? { cloud } : {}),
       ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out } : {}),

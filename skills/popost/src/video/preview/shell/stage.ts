@@ -26,13 +26,26 @@ const viewer = (id: string, content: HTMLElement): Viewer => {
 /** The largest scale of a w x h picture inside an aw x ah box. */
 const fitScale = (w: number, hgt: number, aw: number, ah: number): number => Math.max(0.01, Math.min(aw / w, ah / hgt));
 
+/** The compare cards' own frame around a picture (padding and border), across and down. */
+const CARD = { x: 18, y: 32 };
+/** Stacked only when the pictures come out this much larger than side by side: no flipping at the edge. */
+const STACK_GAIN = 1.15;
+
 const fit = (p: Parts, v: View): void => {
   const withReference = p.reference.root.isConnected;
   const style = getComputedStyle(p.root);
   const comparing = p.root.classList.contains('comparing');
-  const aw = (p.root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - (withReference ? parseFloat(style.gap) || 16 : 0)) / (withReference ? 2 : 1) - (comparing ? 18 : 0);
-  const ah = p.root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - p.render.caption.offsetHeight - p.render.note.offsetHeight - (comparing ? 32 : 8);
+  const gap = withReference ? parseFloat(style.gap) || 16 : 0;
+  const width = p.root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const height = p.root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const labels = p.render.caption.offsetHeight + p.render.note.offsetHeight;
   const c = v.state?.resolved?.canvas;
+  // Side by side: half the width each. Stacked (a narrow, tall stage): the whole width, half the height each.
+  const beside = { aw: (width - gap) / (withReference ? 2 : 1) - (comparing ? CARD.x : 0), ah: height - labels - (comparing ? CARD.y : 8) };
+  const above = { aw: width - CARD.x, ah: (height - gap) / 2 - labels - CARD.y };
+  const stacked = comparing && Boolean(c) && fitScale(c?.width ?? 1, c?.height ?? 1, above.aw, above.ah) > fitScale(c?.width ?? 1, c?.height ?? 1, beside.aw, beside.ah) * STACK_GAIN;
+  p.root.classList.toggle('stacked', stacked);
+  const { aw, ah } = stacked ? above : beside;
   // The page of problems is a document to read and scroll; the video page only ever receives applyFrame.
   p.render.box.classList.toggle('problems', !c);
   if (c) {

@@ -138,3 +138,14 @@ fix. The file keeps its indentation and final newline.
 - In the project directory it writes video.json and video.json.bak (each through a temporary file renamed over it) and,
   only when you press Render, out.mp4 (through out.mp4.partial.mp4). The frame cache of video materials under
   `.cache/` is written by the build, as in the read-only preview.
+
+## How the Studio opens, and what a host can tell it
+
+The shell decides the opening view itself (`shell/studio/compare.ts`), so a local preview and a page that embeds the
+shell behave alike: a project whose state has a `reference` opens with the comparison on (reference left, video
+right; stacked when that shows them larger), one without opens with it off. The user's own switch is kept in
+`localStorage` under `popost-studio-compare`, a map from project to `on` / `off` (the 50 switched last), and wins the
+next time. A project is known by `state.project.dir`. A host that serves a project from a different directory every
+session names it instead: before the shell's script runs, it sets `sessionStorage['popost-studio-project']` to an id
+of the project that does not change. Without that the default still applies on every open; only the user's switch is
+not carried from one session to the next.

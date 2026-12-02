@@ -123,6 +123,29 @@ sampling loop running beside it (likely the idle virtual processors waking soone
 from the budget (now the default) Chrome used 28.6 s, and the render took 61 s alone and 49.6 s beside the loop;
 pinned to one processor it is unchanged (51 s).
 
+### The lifetime of caches
+
+Everything that can be made again must be bounded: the frame cache of projects once grew to 46 GB on one machine. The
+rules are in `src/cache/`:
+
+- `.cache/video/<key>/` (the frames `compile/footage.ts` extracts): each directory carries a mark, `.used` (the clip
+  it came from and when a build last used it; the time is the mark's content, not the file's date). At the end of
+  every build (`sweepFrames`) the directories of clips the project no longer has and the ones unused for a day are
+  removed, and above the cap (2 GB, `POPOST_VIDEO_CACHE_MAX_MB`) the least recently used ones this build does not
+  show; frames the current timeline needs stay even when they alone exceed the cap, with one `warning`. A whole
+  render removes the frames it extracted once the MP4 is written (`framesFreedBytes` of `renderVideo`).
+- Who shows frames right now: the preview server and every render page keep a file in `.cache/video/.holds/`
+  (`cache/holds.ts`) that lists their directories and is rewritten every 30 seconds; one not rewritten for 2 minutes
+  belongs to a killed process. Another process never removes those directories, nor one that somebody used after it
+  started, one behind a symbolic link, or one whose name or content is not what the engine writes.
+- `.cache/render-chunks/<set>/`: a render keeps only the shots it used (`prune` in `render/chunked.ts`); a whole set
+  no render used for a day is removed by `ageProjectCaches`, which every command that takes a project directory runs
+  on its way out (`commands/shared.ts`).
+- `popost video clean` and the `cache` of `popost video doctor` are in `cache/project.ts`; `.studio/drafts/` is
+  removed by `clean` only.
+- A new cache states its bound in the commit that adds it, and joins the list at the head of `cache/project.ts` and
+  the table in `references/video-tools.md`.
+
 ## 4. Tests
 
 - Test files are named by half: `tests/make-*.test.ts`, `tests/read-*.test.ts`, `tests/loop-*.test.ts`.

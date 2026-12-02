@@ -2,20 +2,41 @@ import type { Store, Actions } from '../app';
 import type { EditActions } from '../edit/controller';
 import { h, icon, type IconName } from '../dom';
 import { copy, type CopyKey } from './copy';
-import { iconButton, title, notify } from './ui';
+import { button, iconButton, title, notify } from './ui';
 import { checksPanel, elementsPanel, loadMetadata, mediaPanel, scriptPanel, shotPanel, versionsPanel, type Panel, type Sidebar } from './sidebar';
 import { createCodeEditor } from './code';
+import { rememberCompare } from './compare';
 import { mountCloud } from './cloud';
 import { targetOf } from '../edit/source';
 import { sceneSlotFrames } from './scene-selection';
 import { mountStudioTimeline } from './timeline';
 import { openExport } from './export';
 
+/** Below this width the side panel is a drawer over the stage (the same number as the style's narrow layout). */
+export const NARROW = '(max-width:820px)';
+const TIGHT = '(max-width:640px)';
 const NAV: readonly [Panel, CopyKey, IconName][] = [['media','media','media'],['elements','elements','layers'],['script','subtitles','text'],['code','code','code']];
 export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions, edit: EditActions) => {
  let active: Panel = 'media';
+ // A narrow window (an agent's side panel) has no column for the panel: a rail button opens it as a drawer over the stage.
+ const narrow = matchMedia(NARROW);
+ let open = false;
+ // Below 640 px there is no column for the properties either: a button over the stage opens them as a drawer.
+ const tight = matchMedia(TIGHT);
+ let inspector = false;
  const rail = h('nav', { class: 'studio-rail', attrs: { 'aria-label': 'Studio' } });
  const content = h('aside', { id: 'studio-content', class: 'studio-content' });
+ const closeDrawer = (): void => { if (!open) return; open = false; draw(); rail.querySelector<HTMLButtonElement>('button[data-panel="' + active + '"]')?.focus(); };
+ const closeButton = iconButton(copy(store, 'closePanel'), 'close', closeDrawer); closeButton.classList.add('studio-drawer-close'); closeButton.id = 'studio-drawer-close';
+ const overlays = (): void => {
+  if (!store.get().pinned) inspector = false;
+  document.body.classList.toggle('drawer-open', open && narrow.matches);
+  document.body.classList.toggle('inspector-open', inspector && tight.matches);
+ };
+ const closeInspector = (): void => { if (!inspector) return; inspector = false; overlays(); inspectorToggle.focus(); };
+ const inspectorToggle = button(copy(store, 'properties'), () => { inspector = !inspector; if (inspector && open) { open = false; draw(); } overlays(); if (inspector) inspectorClose.focus({ preventScroll: true }); }, 'studio-inspector-toggle'); inspectorToggle.id = 'studio-inspector-toggle';
+ const inspectorClose = iconButton(copy(store, 'closePanel'), 'close', closeInspector); inspectorClose.classList.add('studio-inspector-close'); inspectorClose.id = 'studio-inspector-close';
+ const scrim = h('div', { class: 'studio-drawer-scrim', on: { click: () => { closeDrawer(); closeInspector(); } } });
  const codeEditor = createCodeEditor(store, edit); const code = codeEditor.root;
  const ctx: Sidebar = { store, actions, edit, meta: { hash: '', slots: [], versions: [], comments: [] }, refresh: () => undefined };
  const draw = (): void => {
@@ -23,13 +44,30 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
   const valid=new Map([...new Set(ctx.meta.slots.map(s=>s.segment))].map(id=>[id,sceneSlotFrames(frame,store,id)]));
   const slots=ctx.meta.slots.filter(s=>valid.get(s.segment)?.has(s.name));
   if(JSON.stringify(slots)!==JSON.stringify(store.get().slots))store.set({slots});
-  rail.querySelectorAll<HTMLButtonElement>('button').forEach(b => { b.classList.toggle('active', b.dataset.panel === active); b.setAttribute('aria-pressed', String(b.dataset.panel === active)); });
+  // In a narrow window a button is lit only while its panel is on screen: a lit button over a hidden panel reads as broken.
+  const shown = !narrow.matches || open;
+  rail.querySelectorAll<HTMLButtonElement>('button').forEach(b => { const on = shown && b.dataset.panel === active; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+  overlays();
   document.body.classList.toggle('panel-code', active === 'code');
-  if (active === 'code') { if (!content.contains(code)) content.replaceChildren(code); return; }
+  if (active === 'code') { if (!content.contains(code)) content.replaceChildren(code, closeButton); return; }
   const panels = { shots: shotPanel, media: mediaPanel, script: scriptPanel, elements: elementsPanel, checks: checksPanel, versions: versionsPanel };
-  content.replaceChildren(panels[active](ctx));
+  content.replaceChildren(panels[active](ctx), closeButton);
  };
- const choose = (panel: Panel): void => { active = panel; draw(); };
+ /** A button of the rail or the top bar: shows the panel; in a narrow window the same button again closes its drawer. */
+ const choose = (panel: Panel): void => {
+  if (narrow.matches && open && active === panel) return closeDrawer();
+  active = panel; open = narrow.matches; if (open) inspector = false; draw();
+  if (open) closeButton.focus({ preventScroll: true });
+ };
+ narrow.addEventListener('change', () => { open = false; draw(); });
+ tight.addEventListener('change', () => { inspector = false; overlays(); });
+ // Before the edit keys (capture): Escape closes the drawer first, and only then clears a selection.
+ document.addEventListener('keydown', e => {
+  const drawer = open && narrow.matches, sheet = inspector && tight.matches;
+  if (e.key !== 'Escape' || !(drawer || sheet) || document.querySelector('[role="dialog"]')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (drawer) closeDrawer(); else closeInspector();
+ }, true);
  for (const [panel, key, image] of NAV) {
   const b = h('button', { data: { panel }, attrs: { type: 'button', title: copy(store, key) }, on: { click: () => choose(panel) } }, [icon(image), h('span', { text: copy(store, key) })]); rail.append(b);
  }
@@ -42,7 +80,7 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
   } catch { /* Read-only previews have no editing metadata. */ }
  };
  ctx.refresh = () => { void refresh(); };
- root.prepend(rail, content);
+ root.prepend(rail, content, scrim);
  const top = document.querySelector<HTMLElement>('.studio-topbar')!;
  const brand = h('strong', { class: 'studio-brand', text: 'popost' });
  const project = h('span', { class: 'studio-project' }); const saved = h('span', { class: 'studio-save' });
@@ -50,10 +88,11 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
  const compare = iconButton(copy(store, 'compare'), 'compare', () => {
   if (!store.get().state?.reference) { notify(store, copy(store, 'noReference')); return; }
   if (store.get().edit.playRender) edit.togglePlayRender();
-  store.set({ compare: !store.get().compare });
+  const on = !store.get().compare; store.set({ compare: on });
+  const state = store.get().state; if (state) rememberCompare(state, on);
  });
  compare.id='studio-compare';
- const layout = iconButton(copy(store, 'layout'), 'layout', () => { const focused = document.body.classList.toggle('focus-preview'); layout.setAttribute('aria-pressed', String(focused)); }); layout.setAttribute('aria-pressed', 'false');
+ const layout = iconButton(copy(store, 'layout'), 'layout', () => { const focused = document.body.classList.toggle('focus-preview'); layout.setAttribute('aria-pressed', String(focused)); }); layout.setAttribute('aria-pressed', 'false'); layout.id = 'studio-layout';
  const theme = iconButton(copy(store, 'theme'), 'theme', () => { const dark = document.documentElement.classList.toggle('dark'); theme.setAttribute('aria-pressed', String(dark)); localStorage.setItem('popost-studio-theme', dark ? 'dark' : 'light'); }); theme.setAttribute('aria-pressed', String(localStorage.getItem('popost-studio-theme') === 'dark'));
  const lang = iconButton(store.get().lang === 'zh' ? 'English' : '中文', 'language', () => { const next = store.get().lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('popost-studio-language', next); actions.setLang(next); location.reload(); }); lang.id = 'lang-toggle';
  const version = iconButton(copy(store, 'versions'), 'history', () => choose('versions'));
@@ -66,7 +105,8 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
  playAudio.addEventListener('change', () => store.set({ muted: !playAudio.checked }));
  stageBar.append(h('span', { text: copy(store, 'preview') }), h('label', { class: 'studio-check', title: copy(store, 'onlyPreview') }, [playAudio, copy(store, 'audio')]));
  const props = document.querySelector<HTMLElement>('.panel')!;
- props.prepend(title(copy(store, 'properties')));
+ props.prepend(title(copy(store, 'properties')), inspectorClose);
+ stageBar.append(inspectorToggle);
  const update = (): void => {
   const v = store.get(); document.body.setAttribute('aria-busy',String(Boolean(v.edit.saving))); project.textContent = v.state?.project.name ?? 'Popost Video Studio';
   saved.textContent = v.connected ? v.state?.edit ? copy(store, 'saved') : copy(store, 'readOnly') : copy(store, 'offline');
@@ -75,6 +115,7 @@ export const mountWorkspace = (root: HTMLElement, store: Store, actions: Actions
   compare.classList.toggle('selected', Boolean(v.compare)); compare.setAttribute('aria-pressed', String(Boolean(v.compare))); exportButton.disabled = !v.state?.edit || !v.state.resolved;
   props.hidden = !v.pinned;
   document.body.classList.toggle('inspecting', Boolean(v.pinned));
+  overlays();
  };
  store.subscribe((v, prev) => {
   if (v.state !== prev.state || v.pinned !== prev.pinned || v.compare !== prev.compare || v.connected !== prev.connected || v.edit.status !== prev.edit.status || v.edit.saving !== prev.edit.saving) update();

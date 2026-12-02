@@ -90,6 +90,12 @@ output and use its `url`; do not guess a port. Fetch `api/state` under that URL 
 text edit saves, undo restores it, a reload keeps the saved state, and the editor can render. Use the same project
 that produced the delivered video. The URL is a local editor on this computer while that service runs.
 
+The project's caches clean themselves: `render` removes the video frames it extracted once the MP4 is written
+(`framesFreedBytes`), and a later render or Studio extracts them again. Never copy, archive or hand over `.cache/`
+with a project, and when the user is short of disk space run `popost video clean project` (or
+`popost video clean --all <dir> --dry-run` to size every project below a directory; video-tools.md, "What a project
+keeps on disk").
+
 When a template deliberately drops trailing platform shots, `compare` reports the retained reference interval and `omittedShots` after checking its sampled visual fingerprint. An unrelated reference or an older project without that provenance is compared in full; do not read the omitted endcard as a failure of the new closing.
 
 Deliver `final.mp4`, its editable Studio URL, the `project/` directory and the delivery notes (`NOTES.md`): what is as in

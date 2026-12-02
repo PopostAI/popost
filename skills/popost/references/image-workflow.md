@@ -69,10 +69,10 @@ popost account   # Verify the account and read balance/purchase page; never char
 popost pricing [--config PRIVATE_CONFIG]   # Read the dynamic link tariff and balance; never creates a task
 popost link quote [--config PRIVATE_CONFIG]   # Same read-only tariff query; image fees are separate
 popost inspiration quote [--config PRIVATE_CONFIG]   # Read the live link import tariff and balance; no charge
-popost inspiration add URL --confirm --max-credits N [--note "备注"] [--timeout 600] [--dry-run]   # Parse and save a supported post directly to this account's My Inspirations
-popost inspiration status TASK_ID [--timeout 600]   # Resume an existing save task; no new charge
+popost inspiration add URL --confirm --max-credits N [--note "备注"] [--timeout 900] [--dry-run]   # Parse and save a supported post directly to this account's My Inspirations
+popost inspiration status TASK_ID [--timeout 900]   # Resume an existing save task; no new charge
 popost inspiration import --file bundle.json [--note "收藏理由"] [--dry-run]
-popost link parse URL --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 600] [--no-download] [--no-video] [--dry-run]   # popost.ai 解析帖子链接（用平台积分）；图片和 postbundle.json 存到 inputs/link-<任务 id 前 8 位>/
+popost link parse URL --confirm --max-credits N [--note "备注"] [--out DIR] [--timeout 900] [--no-download] [--no-video] [--dry-run]   # popost.ai 解析帖子链接（用平台积分）；图片和 postbundle.json 存到 inputs/link-<任务 id 前 8 位>/
 popost link status TASK_ID [--out DIR] [--no-download]   # parse 超时或被打断后继续等待并下载；不新建任务、不扣积分
 popost template search --query "关键词" [--platform tiktok] [--category shoes] [--limit 5]   # 检索随 Skill 附带的 Skill 模板；只列候选，不选定
 popost template-profile --dir P --file scene-profile.json

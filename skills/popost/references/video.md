@@ -78,6 +78,9 @@ video again: only the shots the fix touched are drawn, the others are copied, an
 many were reused. A scene may load any file of `assets/`, so changing one re-draws the shots with scenes.
 A change to a shared scene file invalidates every chunk that uses it; split independently edited scenes into
 separate files. Cache-key calculation does not render the scenes. The result is the same picture as a full redraw; `--no-reuse` (or `POPOST_VIDEO_CACHE=off`) draws everything again.
+The frames of video materials (`.cache/video/`) are large and are cleaned automatically: a whole render removes the
+ones it extracted once the MP4 is written, and the next command that needs them extracts them again. `popost video
+clean` removes a project's caches at once (video-tools.md, "What a project keeps on disk").
 
 Visually confirmed caption roles remain authoritative when a template later checks them against speech. Page text
 that a reading excluded cannot become a subtitle again merely because the narrator mentions similar words. Keep

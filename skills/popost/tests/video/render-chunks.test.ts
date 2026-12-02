@@ -56,7 +56,7 @@ describe.skipIf(!ready)('render chunks: a render after a fix draws only the shot
   const render = (name: string, more: Partial<RenderVideoOptions> = {}) => renderVideo(rt, { projectDir: dir, out: path.join(dir, 'out', name + '.mp4'), pages: 1, ...more });
   const kept = async (): Promise<string[]> => {
     const sets = await readdir(path.join(dir, CHUNK_DIR));
-    return (await Promise.all(sets.map(async (s) => (await readdir(path.join(dir, CHUNK_DIR, s))).map((f) => s + '/' + f)))).flat().sort();
+    return (await Promise.all(sets.map(async (s) => (await readdir(path.join(dir, CHUNK_DIR, s))).filter((f) => f !== '.used').map((f) => s + '/' + f)))).flat().sort();
   };
   const sums = (name: string): Promise<string[]> => frameSums(path.join(dir, 'out', name + '.mp4'));
   beforeAll(async () => {

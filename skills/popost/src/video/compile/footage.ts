@@ -3,7 +3,9 @@
  * exact frame count, size, sound, colour tags). After resolve: extract the frames the timeline shows into
  * <project>/.cache/video/<key>/ and record that directory in the resolved timeline, so the page finds them.
  * The key hashes the file's path, size and modification time and the extraction size: a second build reuses the
- * pictures, and a changed file or size gets a new directory.
+ * pictures, and a changed file or size gets a new directory. What the build no longer needs of the cache is removed at
+ * its end (cache/frames.ts): the directories of files the project no longer has, the ones unused for a day, and the
+ * least recently used ones above the size cap.
  */
 import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
@@ -13,9 +15,10 @@ import { isOutside } from '../project/check';
 import { cameraPeak } from '../timeline/frame';
 import { usedFrames } from '../timeline/footage';
 import { EXTRACT_VERSION, extractFrames, readFootage, type FootageColour } from '../media/footage';
+import { FOOTAGE_CACHE, markUsed, sweepFrames } from '../cache/frames';
+import type { FootageHold } from '../cache/holds';
 
-/** Where frame pictures go, relative to the project directory. */
-export const FOOTAGE_CACHE = '.cache/video';
+export { FOOTAGE_CACHE } from '../cache/frames';
 
 export interface FootageProbe {
   /** Codecs that common browsers decode directly; other sources keep extracted frame pictures. */
@@ -30,6 +33,18 @@ export interface FootageStats {
   extracted: number;
   reused: number;
   ms: number;
+  /** The size of the frame cache after the build, and what the build removed from it. */
+  cacheBytes?: number;
+  freedBytes?: number;
+  /** Set when the frames this timeline shows are alone larger than the cache's size cap: they stay. */
+  overCap?: { neededBytes: number; capBytes: number };
+}
+
+export interface ExtractOptions {
+  /** The render scale, so a half-size render extracts half-size pictures. */
+  scale?: number;
+  /** The caller shows the pictures for longer than the build (a render page, the preview): the directories are named in it before anything is removed. */
+  hold?: FootageHold;
 }
 
 /** Reads every video material whose file lies inside the project and exists (check reports the others). */
@@ -90,33 +105,62 @@ const cacheDir = async (rt: Runtime, projectDir: string, rel: string): Promise<s
   return dir;
 };
 
-const keyOf = async (rt: Runtime, projectDir: string, src: string, size: { width: number; height: number }): Promise<string> => {
+/** The directory of a clip at an extraction size, and the clip itself (its path, size and date) whatever the size. */
+const keyOf = async (rt: Runtime, projectDir: string, src: string, size: { width: number; height: number }): Promise<{ key: string; source: string }> => {
   const file = rt.path.resolve(rt.cwd, projectDir, src);
   const info = await rt.fs.stat(file);
   if (!info) throw new Error('The video material ' + src + ' disappeared while the page was built. Build it again.');
-  return sha256(JSON.stringify([EXTRACT_VERSION, src, info.size, info.mtimeMs, size.width, size.height])).slice(0, 16);
+  return {
+    key: sha256(JSON.stringify([EXTRACT_VERSION, src, info.size, info.mtimeMs, size.width, size.height])).slice(0, 16),
+    source: sha256(JSON.stringify([EXTRACT_VERSION, src, info.size, info.mtimeMs])).slice(0, 16),
+  };
 };
 
 /**
- * Extracts the frames the timeline shows (missing ones only) and returns the timeline with each footage's dir set.
- * opts.scale: the render scale, so a half-size render extracts half-size pictures.
+ * Extracts the frames the timeline shows (missing ones only) and returns the timeline with each footage's dir set,
+ * then removes from the cache what this state of the project no longer needs (never a failure of the build).
  */
-export const extractFootage = async (rt: Runtime, r: Resolved, projectDir: string, probed: FootageProbe, opts: { scale?: number } = {}): Promise<{ resolved: Resolved; stats: FootageStats }> => {
+export const extractFootage = async (rt: Runtime, r: Resolved, projectDir: string, probed: FootageProbe, opts: ExtractOptions = {}): Promise<{ resolved: Resolved; stats: FootageStats }> => {
   const t0 = performance.now();
+  const started = rt.now().getTime();
   const used = usedFrames(r);
   const stats = { extracted: 0, reused: 0 };
-  const footage: Resolved['footage'] = {};
-  // One material at a time: each ffmpeg run already uses every core.
-  for (const [id, f] of Object.entries(r.footage ?? {})) {
+  const jobs = await Promise.all(Object.entries(r.footage ?? {}).map(async ([id, f]) => {
     const facts = probed.info[id];
     const colour = probed.colour[id];
     if (!facts || 'error' in facts || !colour) throw new Error('extractFootage: video material "' + id + '" was not probed. Pass the result of probeFootage for this project.');
     const size = extractSize(r, id, facts, opts.scale);
-    const rel = FOOTAGE_CACHE + '/' + (await keyOf(rt, projectDir, f.src, size));
-    const res = await extractFrames(rt, { file: rt.path.resolve(rt.cwd, projectDir, f.src), dir: await cacheDir(rt, projectDir, rel), frames: used.get(id) ?? [], ...size, colour });
+    return { id, f, size, colour, ...(await keyOf(rt, projectDir, f.src, size)) };
+  }));
+  // The directories first: a cache that links out of the project is refused before the hold writes anything into it.
+  const dirs = new Map<string, string>();
+  for (const j of jobs) dirs.set(j.key, await cacheDir(rt, projectDir, FOOTAGE_CACHE + '/' + j.key));
+  await opts.hold?.keep(jobs.map((j) => j.key));
+  const footage: Resolved['footage'] = {};
+  // One material at a time: each ffmpeg run already uses every core.
+  for (const j of jobs) {
+    const rel = FOOTAGE_CACHE + '/' + j.key;
+    const dir = dirs.get(j.key) as string;
+    const res = await extractFrames(rt, { file: rt.path.resolve(rt.cwd, projectDir, j.f.src), dir, frames: used.get(j.id) ?? [], ...j.size, colour: j.colour });
+    await markUsed(rt, dir, j.source, rt.now().getTime());
     stats.extracted += res.extracted;
     stats.reused += res.reused;
-    footage[id] = { ...f, dir: rel };
+    footage[j.id] = { ...j.f, dir: rel };
   }
-  return { resolved: { ...r, footage }, stats: { ...stats, ms: Math.round(performance.now() - t0) } };
+  const swept = await sweepFrames(rt, rt.path.resolve(rt.cwd, projectDir), { needed: jobs.map((j) => j.key), sources: jobs.map((j) => j.source), started, ...(opts.hold ? { ownHold: opts.hold.id } : {}) }).catch(() => undefined);
+  const cache = swept ? { cacheBytes: swept.bytes, freedBytes: swept.freedBytes, ...(swept.over ? { overCap: swept.over } : {}) } : {};
+  return { resolved: { ...r, footage }, stats: { ...stats, ms: Math.round(performance.now() - t0), ...cache } };
+};
+
+/**
+ * A build that shows no extracted frames (no video, or the Studio playing the clips themselves): the caller's hold
+ * names nothing, and the cache loses the directories of clips the project no longer has.
+ */
+export const releaseFootage = async (rt: Runtime, r: Resolved, projectDir: string, opts: ExtractOptions = {}): Promise<void> => {
+  const started = rt.now().getTime();
+  await opts.hold?.keep([]);
+  const root = rt.path.resolve(rt.cwd, projectDir);
+  if (!(await rt.fs.stat(rt.path.join(root, FOOTAGE_CACHE)))) return;
+  const sources = await Promise.all(Object.values(r.footage ?? {}).map(async (f) => (await keyOf(rt, projectDir, f.src, { width: 0, height: 0 })).source));
+  await sweepFrames(rt, root, { sources, started });
 };
