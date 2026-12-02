@@ -12,6 +12,7 @@ import { downloadResult, EXTENSIONS, sniffImageMime } from './api';
 import { isInt, isRecord, type JsonRecord } from './base';
 import { ImageProviderError, PopostApiError } from './errors';
 import { authorOf, LIMITS, publishedAt, statsOf } from './inspiration-plan';
+import type { SavedVideo } from './link-video';
 import { msg } from '../i18n';
 import { errorText } from '../core/error-text';
 
@@ -25,6 +26,8 @@ export interface RemoteImage {
 
 export interface PostPlan {
   readonly platform: string;
+  /** `video`: the pictures are the cover only, the file is fetched separately (link-video.ts); null when the server did not say */
+  readonly kind: 'images' | 'video' | null;
   readonly sourceUrl: string;
   readonly title: string;
   readonly text: string;
@@ -85,6 +88,7 @@ export const planPost = (post: JsonRecord, fallbackUrl: string | undefined, note
   const serverNote = text(post.note) || (note ?? '').trim();
   return {
     platform: post.platform as string,
+    kind: post.kind === 'images' || post.kind === 'video' ? post.kind : null,
     sourceUrl,
     title: text(post.title),
     text: text(post.text),
@@ -101,6 +105,7 @@ export const planPost = (post: JsonRecord, fallbackUrl: string | undefined, note
 /** The post with its pictures' remote URLs, for `--no-download` (the URLs are short-lived). */
 export const remoteView = (plan: PostPlan): JsonRecord => ({
   platform: plan.platform,
+  ...(plan.kind ? { kind: plan.kind } : {}),
   title: plan.title,
   text: plan.text,
   tags: plan.tags,
@@ -179,8 +184,23 @@ export const downloadPictures = async (rt: Runtime, images: readonly RemoteImage
 /** UTC time to the second with a `+00:00` offset, as the pending ticket writes `createdAt`. */
 const utcNow = (rt: Runtime): string => `${rt.now().toISOString().slice(0, 19)}+00:00`;
 
-/** The PostBundle for a downloaded post; its resources are the files in `saved`, as paths relative to the bundle file. */
-export const buildBundle = (rt: Runtime, plan: PostPlan, saved: readonly SavedImage[]): JsonRecord => {
+const pictureResource = (s: SavedImage): JsonRecord => ({
+  id: `img${s.index}`,
+  kind: 'image',
+  path: s.file,
+  mimeType: s.mimeType,
+  sha256: s.sha256,
+  ...(s.width && s.height ? { width: s.width, height: s.height } : {}),
+  ...(s.alt ? { alt: s.alt } : {}),
+});
+
+const videoResource = (v: SavedVideo): JsonRecord => ({ id: 'video', kind: 'video', path: v.file, mimeType: v.mimeType, sha256: v.sha256, bytes: v.bytes });
+
+/**
+ * The PostBundle for a downloaded post; its resources are the files in `saved` and the post's `video`, as paths relative
+ * to the bundle file. Pages (`pageOrder`) are the pictures only: a video post's one picture is its cover.
+ */
+export const buildBundle = (rt: Runtime, plan: PostPlan, saved: readonly SavedImage[], video?: SavedVideo): JsonRecord => {
   const first = saved[0];
   const complete = saved.length > 0;
   return {
@@ -193,15 +213,7 @@ export const buildBundle = (rt: Runtime, plan: PostPlan, saved: readonly SavedIm
     music: { title: '', url: '' },
     pageOrder: saved.map((s) => s.index),
     ratio: first?.width && first.height ? ratioOf(first.width, first.height) : null,
-    resources: saved.map((s) => ({
-      id: `img${s.index}`,
-      kind: 'image',
-      path: s.file,
-      mimeType: s.mimeType,
-      sha256: s.sha256,
-      ...(s.width && s.height ? { width: s.width, height: s.height } : {}),
-      ...(s.alt ? { alt: s.alt } : {}),
-    })),
+    resources: [...saved.map(pictureResource), ...(video ? [videoResource(video)] : [])],
     parseStatus: complete ? 'ready' : 'missing_resources',
     auth: {
       required: false,

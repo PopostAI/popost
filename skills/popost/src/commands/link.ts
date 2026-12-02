@@ -1,4 +1,4 @@
-/** `popost link parse URL [--note …] [--out DIR] [--timeout SEC] [--no-download] [--dry-run]` and `popost link status TASK_ID`. */
+/** `popost link parse URL [--note …] [--out DIR] [--timeout SEC] [--no-download] [--no-video] [--dry-run]` and `popost link status TASK_ID`. */
 import { main as pricingMain } from './pricing';
 import type { OptionSpec } from '../args';
 import { msg } from '../i18n';
@@ -32,6 +32,14 @@ const noDownload = (): OptionSpec => ({
     '不下载图片，只打印帖子内容和图片地址（地址是短期签名链接，很快失效）',
   ),
 });
+const noVideo = (): OptionSpec => ({
+  flag: '--no-video',
+  kind: 'flag',
+  help: msg(
+    'for a video post, keep the cover and text only: do not fetch the original video file',
+    '视频帖只保留封面和文字，不取原视频文件',
+  ),
+});
 const config = (): OptionSpec => ({ flag: '--config', help: msg('private config JSON (popost.baseUrl / popost.auth.envVar)', '私有配置 JSON（popost.baseUrl / popost.auth.envVar）') });
 
 export const main: CommandMain = (argv, rt) =>
@@ -48,8 +56,8 @@ export const main: CommandMain = (argv, rt) =>
       parse: {
         spec: {
           description: msg(
-            `Have popost.ai parse a social post link (${platformNameList('or')}; YouTube, Bilibili and WeChat Channels video links provide the cover and post details when available), wait for the result, download the pictures and write a PostBundle (postbundle.v1). Get the live price with link quote first, then submit with --confirm --max-credits N, the ceiling the user authorized; the actual net charge is task.chargedCredits; a link already saved is reused without a new charge. The parsed post is also saved to My Inspirations.`,
-            `让 popost.ai 解析一条社媒帖子链接（${platformNameList('or')}；YouTube、哔哩哔哩和微信视频号链接可保存可用的封面和帖子信息），等待结果，把图片下载到本地并写出 PostBundle（postbundle.v1）。先 link quote 查询动态价格，再带 --confirm --max-credits N 按已授权上限提交；实际净扣见 task.chargedCredits；已保存过的链接直接复用、不再扣。解析结果同时存入「我的灵感」。`,
+            `Have popost.ai parse a social post link (${platformNameList('or')}), wait for the result, download the pictures and write a PostBundle (postbundle.v1). A video post also gets its original video file (video.mp4, free) for shot, subtitle and sound analysis; YouTube, Bilibili and WeChat Channels give the cover and post details only. Get the live price with link quote first, then submit with --confirm --max-credits N, the ceiling the user authorized; the actual net charge is task.chargedCredits; a link already saved is reused without a new charge. The parsed post is also saved to My Inspirations.`,
+            `让 popost.ai 解析一条社媒帖子链接（${platformNameList('or')}），等待结果，把图片下载到本地并写出 PostBundle（postbundle.v1）。视频帖还会取回原视频文件（video.mp4，不另扣积分），用于分镜、字幕和声音分析；YouTube、哔哩哔哩和微信视频号只有封面和帖子信息。先 link quote 查询动态价格，再带 --confirm --max-credits N 按已授权上限提交；实际净扣见 task.chargedCredits；已保存过的链接直接复用、不再扣。解析结果同时存入「我的灵感」。`,
           ),
           positionals: [{ name: 'url', help: msg('the post link (http/https)', '帖子链接（http/https）') }],
           options: [
@@ -59,12 +67,13 @@ export const main: CommandMain = (argv, rt) =>
             out(),
             timeout(),
             noDownload(),
+            noVideo(),
             { flag: '--dry-run', kind: 'flag', help: msg('offline, no key, no charge: only show the requests that would be sent', '不联网、不需要密钥、不扣积分，只展示将发出的请求') },
             config(),
           ],
         },
         // Into a project (--out inside one): the parse is charged under the project's task (providers/task.ts).
-        run: async (a) => parseLink(await aroundPath(rt, a.string('out')), { url: a.req('url'), note: a.string('note'), out: a.string('out'), timeoutSec: a.number('timeout') as number, noDownload: a.flag('no-download'), dryRun: a.flag('dry-run'), confirm: a.flag('confirm'), maxCredits: a.number('max-credits'), config: a.string('config') }),
+        run: async (a) => parseLink(await aroundPath(rt, a.string('out')), { url: a.req('url'), note: a.string('note'), out: a.string('out'), timeoutSec: a.number('timeout') as number, noDownload: a.flag('no-download'), noVideo: a.flag('no-video'), dryRun: a.flag('dry-run'), confirm: a.flag('confirm'), maxCredits: a.number('max-credits'), config: a.string('config') }),
       },
       status: {
         spec: {
@@ -73,9 +82,9 @@ export const main: CommandMain = (argv, rt) =>
             '继续等待一个已存在的解析任务并下载结果（用于 link parse 超时或被打断之后）。不新建任务、不扣积分。',
           ),
           positionals: [{ name: 'task-id', help: msg('the task.id printed by link parse', 'link parse 输出的 task.id') }],
-          options: [out(), timeout(), noDownload(), config()],
+          options: [out(), timeout(), noDownload(), noVideo(), config()],
         },
-        run: (a) => linkStatus(rt, { taskId: a.req('task-id'), out: a.string('out'), timeoutSec: a.number('timeout') as number, noDownload: a.flag('no-download'), config: a.string('config') }),
+        run: (a) => linkStatus(rt, { taskId: a.req('task-id'), out: a.string('out'), timeoutSec: a.number('timeout') as number, noDownload: a.flag('no-download'), noVideo: a.flag('no-video'), config: a.string('config') }),
       },
     },
     argv,

@@ -10,8 +10,9 @@
  *   a row failed; the last two leave the task running on the platform and say how to resume with `link status`, which
  *   never creates or charges anything.
  * - on success the pictures go to `--out` (default `inputs/link-<task id start>/`) as `01.jpg`, `02.webp`, ... beside a
- *   `postbundle.json` that `validate`, `import`, `attach-bundle` read. `--no-download` prints the post with its
- *   short-lived picture URLs instead.
+ *   `postbundle.json` that `validate`, `import`, `attach-bundle` read; a video post also gets its original video
+ *   (`video.mp4`, link-video.ts) unless `--no-video`. `--no-download` prints the post with its short-lived picture URLs
+ *   instead.
  *
  * Credentials and base URL are those of the popost channel (the key from `POPOST_API_KEY` or the one `popost auth set`
  * saved, `popost.baseUrl` / `POPOST_BASE_URL`);
@@ -25,7 +26,8 @@ import { DEFAULT_KEY_ENV, PopostClient } from './api';
 import { isRecord, type JsonRecord } from './base';
 import { loadConfig, providerConfig } from './cli-config';
 import { AmbiguousSubmitError, CliReject, ImageProviderError, LOCAL_ERROR_CODES, PopostApiError } from './errors';
-import { badResponse, buildBundle, downloadPictures, planPost, remoteView } from './link-bundle';
+import { badResponse, buildBundle, downloadPictures, planPost, remoteView, type PostPlan } from './link-bundle';
+import { downloadVideo, type SavedVideo } from './link-video';
 import { MAX_POLL_FAILURES, TASK_ID, taskOf, waitForTask, type LinkTask } from './link-task';
 import { resolvePath } from './paths';
 import { scrub, secretValues } from './secrets';
@@ -39,6 +41,8 @@ export interface LinkOptions {
   readonly out?: string;
   readonly timeoutSec: number;
   readonly noDownload: boolean;
+  /** keep a video post to its cover and text: do not fetch the original video */
+  readonly noVideo?: boolean;
   readonly libraryOnly?: boolean;
   readonly config?: string;
 }
@@ -165,7 +169,38 @@ const unfinishedOutcome = (code: string, what: string, id: string, task: LinkTas
   return { exit: 1, body: { ok: false, code, error, task: { id, status: task?.status ?? null, chargedCredits: task?.chargedCredits ?? null }, resume } };
 };
 
-const succeededOutcome = async (rt: Runtime, task: LinkTask, call: LinkOptions, fallback: { url?: string; note?: string }): Promise<Outcome> => {
+interface VideoPart {
+  readonly saved?: SavedVideo;
+  readonly fields: JsonRecord;
+  readonly note: string;
+}
+
+/** A video post's original video, or why there is none; nothing for a picture post or with --no-video. */
+const videoPart = async (rt: Runtime, client: PopostClient, plan: PostPlan, call: LinkOptions, outDir: string, retry: string): Promise<VideoPart> => {
+  if (plan.kind !== 'video' || call.noVideo || !plan.inspirationId) return { fields: {}, note: '' };
+  const outcome = await downloadVideo(rt, client, plan.inspirationId, outDir, retry);
+  if ('skipped' in outcome) return { fields: {}, note: '' };
+  if ('saved' in outcome) {
+    const path = shellArg(outcome.saved.path);
+    return {
+      saved: outcome.saved,
+      fields: { video: outcome.saved.path },
+      note: msg(
+        `; the post's original video is ${path}: use it as the reference video (for example popost video replication init <project> --reference ${path})`,
+        `；帖子原视频在 ${path}：用它作参考视频（例如 popost video replication init <项目> --reference ${path}）`,
+      ),
+    };
+  }
+  return {
+    fields: { videoMissing: outcome.missing },
+    note: msg(
+      `; the original video could not be fetched (${outcome.missing.code}): the bundle has the cover and text only; for shot, subtitle or sound analysis ask the user for the video file or a screen recording`,
+      `；没能取到帖子原视频（${outcome.missing.code}）：bundle 只有封面和文字；要做分镜、字幕或声音分析，请用户提供视频文件或录屏`,
+    ),
+  };
+};
+
+const succeededOutcome = async (rt: Runtime, client: PopostClient, task: LinkTask, call: LinkOptions, fallback: { url?: string; note?: string }): Promise<Outcome> => {
   if (!task.post) throw badResponse(msg('the task succeeded but the answer has no post', '任务已成功，但响应里没有 post'));
   const plan = planPost(task.post, fallback.url, fallback.note);
   const info = { id: task.id, status: task.status, created: task.created, chargedCredits: task.chargedCredits };
@@ -192,7 +227,8 @@ const succeededOutcome = async (rt: Runtime, task: LinkTask, call: LinkOptions, 
   const { saved, failure } = await downloadPictures(rt, plan.images, outDir, retry);
   const images = saved.map((s) => s.path);
   if (failure) return { exit: 1, body: { ok: false, code: 'DOWNLOAD_FAILED', error: failure, task: { id: task.id, status: task.status, chargedCredits: task.chargedCredits }, images, resume: resumeCommand(task.id, call) } };
-  const bundle = buildBundle(rt, plan, saved);
+  const video = await videoPart(rt, client, plan, call, outDir, retry);
+  const bundle = buildBundle(rt, plan, saved, video.saved);
   const [valid, errors] = validateBundle(bundle);
   if (!valid) throw badResponse(msg(`the parsed result does not make a valid PostBundle: ${errors.join('; ')}`, `解析结果无法组成合法的 PostBundle：${errors.join('；')}`));
   const bundlePath = rt.path.join(outDir, 'postbundle.json');
@@ -204,8 +240,8 @@ const succeededOutcome = async (rt: Runtime, task: LinkTask, call: LinkOptions, 
         'the post has no pictures: the bundle is marked missing_resources and cannot be built directly; the platform saved this post to My Inspirations',
         '帖子里没有图片：bundle 标为 missing_resources，不能直接 build；平台已把这条帖子存入「我的灵感」',
       );
-  const post = { platform: plan.platform, title: plan.title, sourceUrl: plan.sourceUrl, imageCount: saved.length, ...(plan.inspirationId ? { inspirationId: plan.inspirationId } : {}) };
-  return { exit: 0, body: { ok: true, task: info, bundle: bundlePath, images, post, next: `popost validate --file ${file} && popost import --file ${file}`, note } };
+  const post = { platform: plan.platform, ...(plan.kind ? { kind: plan.kind } : {}), title: plan.title, sourceUrl: plan.sourceUrl, imageCount: saved.length, ...(plan.inspirationId ? { inspirationId: plan.inspirationId } : {}) };
+  return { exit: 0, body: { ok: true, task: info, bundle: bundlePath, images, ...video.fields, post, next: `popost validate --file ${file} && popost import --file ${file}`, note: note + video.note } };
 };
 
 /** Waits for the task, then delivers it. `first` is the task the POST returned, if there was one. */
@@ -222,7 +258,7 @@ const finish = async (rt: Runtime, client: PopostClient, state: State, first: Li
     );
     return unfinishedOutcome('POLL_FAILED', what, id, waited.task, call);
   }
-  return waited.task.status === 'failed' ? failedOutcome(waited.task) : succeededOutcome(rt, waited.task, call, fallback);
+  return waited.task.status === 'failed' ? failedOutcome(waited.task) : succeededOutcome(rt, client, waited.task, call, fallback);
 };
 
 interface Failure {
