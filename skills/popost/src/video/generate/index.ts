@@ -692,7 +692,7 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
     m.confirm
       ? m.confirm.reason === 'unplanned'
         ? error(m.file, 'It was not made: it is outside the recorded clip plan and costs ' + m.confirm.credits + ' credits. Nothing was charged for it.', unplannedNext(m.confirm.clip?.key))
-        : error(m.file, 'It was not made: it costs ' + m.confirm.credits + ' credits, and the user has not agreed to that price. Nothing was charged.', 'Show the user the price (confirm has the total). Only after they agree, or when it fits what is left of the agreed budget, run again with --confirm --max-credits N.')
+        : error(m.file, 'It was not made: it costs ' + m.confirm.credits + ' credits, and the user has not agreed to that price. Nothing was charged.', 'Show the user the price with what it buys (confirm has the total and each clip\'s model, resolution, seconds and aspect ratio). Only after they agree, or when it fits what is left of the agreed budget, run again with --confirm --max-credits N.')
       : error(m.file, 'It could not be made: ' + m.error, afterFailure(m.error ?? '') + (source && m.file !== anchorFile && takesAnchor(o.requests.find((r) => r.file === m.file) as MaterialRequest) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : '')),
   );
   const held = materials.filter((m) => m.waiting && !m.confirm && !m.queued).map((m) =>

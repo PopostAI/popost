@@ -14,7 +14,7 @@ import type { Runtime } from '../../runtime';
 import { readUserJson } from '../../workflow/io';
 import { characterAnchor } from '../generate/character';
 import { unplannedNext } from '../generate/approved';
-import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport } from '../generate/index';
+import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport, type PriceToConfirm } from '../generate/index';
 import { sleep } from '../../providers/time';
 import type { Problem } from '../types';
 import { CONFIRM_EXIT, Wallet } from '../wallet';
@@ -117,7 +117,15 @@ const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait
 };
 
 const PRICE_NEXT =
-  'Nothing was charged for these files. When the credits fit what is left of the budget the user agreed to for this video, run the same command again with --confirm --max-credits <what is left>; otherwise show the user the credits (and the balance) and run it so once they agree.';
+  'Nothing was charged for these files. When the credits fit what is left of the budget the user agreed to for this video, run the same command again with --confirm --max-credits <what is left>; otherwise show the user the model, resolution, seconds, aspect ratio and credits of every item (and the balance) and run it so once they agree.';
+
+/** What a price buys, shown with it: the user agrees to a model, a resolution, a length and an aspect ratio, not to a number. */
+const specOf = (c: PriceToConfirm | undefined) => ({
+  ...(c?.model ? { model: c.model } : {}),
+  ...(c?.resolution ? { resolution: c.resolution } : {}),
+  ...(c?.seconds !== undefined ? { seconds: c.seconds } : {}),
+  ...(c?.aspectRatio ? { aspectRatio: c.aspectRatio } : {}),
+});
 
 /** What the user has to agree to before the files that wait are made: unplanned clips first, then prices. clipMusic: the exceptions the clips use (R4), shown with the price. */
 const toAgree = (materials: readonly MadeMaterial[], clipMusic: readonly ClipMusicUse[] = []): { confirm: Record<string, unknown>; next: string } | undefined => {
@@ -125,7 +133,7 @@ const toAgree = (materials: readonly MadeMaterial[], clipMusic: readonly ClipMus
   if (!asked.length) return undefined;
   const sum = (list: readonly MadeMaterial[]): number => list.reduce((n, m) => n + (m.confirm?.credits ?? 0), 0);
   const balance = asked.map((m) => m.confirm?.balance).find((b): b is number => typeof b === 'number');
-  const items = asked.map((m) => ({ kind: m.kind, what: m.file, credits: m.confirm?.credits ?? 0, ...(m.confirm?.seconds !== undefined ? { seconds: m.confirm.seconds } : {}) }));
+  const items = asked.map((m) => ({ kind: m.kind, what: m.file, credits: m.confirm?.credits ?? 0, ...specOf(m.confirm) }));
   const unplanned = asked.filter((m) => m.confirm?.reason === 'unplanned');
   const clips = unplanned.map((m) => ({ ...m.confirm?.clip, credits: m.confirm?.credits ?? 0 }));
   const music = clipMusic.length ? { clipMusic } : {};

@@ -148,7 +148,16 @@ The cost overview and the one budget, now that the reference is read (leave out 
   its music, ask for their own file first. When it says generated music is not available, say that one line and plan
   without a generated bed.
 
-Show the remaining items, estimated total and balance, including any proposed quality-repair allowance. Apply the
+Show the remaining items, estimated total and balance, including any proposed quality-repair allowance, in the one
+message that asks for the budget. The user must not have to ask which model or settings the money buys: for every
+generated clip or picture that message names the model (its name and its `id` from `popost video generate --models`),
+the resolution, the length of each generated clip (the seconds the model makes, which can differ from the finished
+cut: say "an 8 s clip for a 7.5 s video" when they differ), the aspect ratio, how many, how it is billed (per second
+or per picture) and its credits; then every other paid item with its credits, and the total that becomes the cap. For
+example: "<model name> (`<model id>`), 1 clip of 8 s, 9:16, 720p, billed per second: 72 credits; reference sound
+analysis: 7 credits; total at most 79 credits, balance 88." When the user changes a setting (resolution, model,
+length, count), quote again before running anything at the old price: show the new price, what has already been
+charged and what is still to come, and use the new total as the cap from then on. Apply the
 existing commission/batch allocation when it covers them; agree a new scope/budget only where coverage is missing
 (the shared money rule above). Do not make every video in an already authorized batch repeat the same fee interview.
 The user agrees once; do not ask per command after that. When speaking people cost more than the user wants to spend,

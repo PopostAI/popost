@@ -133,8 +133,8 @@ export const agreeToPrice = (s: CloudSettings, price: PriceToConfirm, unplanned?
   throw new ConfirmNeeded(
     price,
     s.maxCredits !== undefined
-      ? 'This costs ' + price.credits + ' credits, more than the budget of this call (' + s.maxCredits + ' credits), so nothing was charged. Show the user the price; only if they agree, run again with --confirm --max-credits N (N: what is left of the agreed budget).'
-      : 'This costs ' + price.credits + ' credits and nothing was charged: show the user the price, and run again with --confirm --max-credits N only after they agree.',
+      ? 'This costs ' + price.credits + ' credits, more than the budget of this call (' + s.maxCredits + ' credits), so nothing was charged. Show the user the price with what it buys (confirm: model, resolution, seconds, aspect ratio); only if they agree, run again with --confirm --max-credits N (N: what is left of the agreed budget).'
+      : 'This costs ' + price.credits + ' credits and nothing was charged: show the user the price with what it buys (confirm: model, resolution, seconds, aspect ratio), and run again with --confirm --max-credits N only after they agree.',
   );
 };
 
