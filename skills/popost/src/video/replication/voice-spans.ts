@@ -2,9 +2,9 @@
 import type { Problem, Project, Resolved } from '../types';
 import { error } from '../project/check-common';
 
-export const voiceSpanProblems = (project: Pick<Project, 'tracks'>, resolved: Pick<Resolved, 'audio' | 'frames'>): Problem[] => {
+export const voiceSpanProblems = (project: Partial<Pick<Project, 'tracks'>>, resolved: Pick<Resolved, 'audio' | 'frames'>): Problem[] => {
   const problems: Problem[] = [];
-  for (const track of project.tracks) {
+  for (const track of project.tracks ?? []) {
     if (track.type !== 'audio' || track.role !== 'voice') continue;
     const route = resolved.audio.find(a => a.id === track.id);
     const at = 'tracks.' + track.id + '.lines';

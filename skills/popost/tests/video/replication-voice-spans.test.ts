@@ -7,6 +7,9 @@ const resolved = (start = 90, end: number | undefined = 110): Pick<Resolved, 'au
   audio: [{ id: 'speaker', src: 'assets/voice.wav', start, ...(end === undefined ? {} : { end }), gain: 0 }],
 });
 describe('strict voice intervals on a displaced audio track', () => {
+  it('treats an omitted tracks list as empty, matching the project schema', () => {
+    expect(voiceSpanProblems({}, resolved())).toEqual([]);
+  });
   it('rejects global timeline coordinates that would silently remove the declared speech', () => {
     const found = voiceSpanProblems({ tracks: [track([[90, 110]])] }, resolved());
     expect(found).toHaveLength(1);
