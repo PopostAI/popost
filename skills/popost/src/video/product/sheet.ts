@@ -10,8 +10,12 @@
  * inferred: they are shown to the user in one line with the plan and its cost, and paid generation waits for the
  * answer (confirmation, bound to the inferred facts by a hash: an edited fact is asked about again).
  *
- * The pictures are the files the user gave, byte for byte (sha256 kept): never a crop, a cut-out, a redraw or a
- * selection of them. A crop made to look closer is for looking, not a reference.
+ * A picture is the user's file, byte for byte (sha256 kept), or a crop of it (popost video product crop): the picture
+ * that is sent is then the crop, and the original stays beside it with its hash. A crop shows the whole product and
+ * removes what must not be sent with it: above all a person's face (a screenshot of someone holding the product), also
+ * player controls or other products. It is a plain rectangle of the user's pixels: never a cut-out, a redraw, a
+ * retouch or a re-compressed copy. No program here can tell a face, so every picture carries who looked ("face"): the
+ * agent that opened it, or the user when the agent cannot see pictures. A picture nobody looked at is not sent.
  */
 import { sha256 } from '../../core/util';
 import { sniffImageMime } from '../../providers/api';
@@ -30,8 +34,20 @@ export const FACT_SOURCES: readonly FactSource[] = ['user', 'picture', 'usage'];
 /** One fact of the product: what holds, and where it comes from. quote: the user's own words, for from "user". */
 export interface Fact { value: string; from: FactSource; quote?: string }
 
-/** A picture of the product as the user gave it. also: what else is in it (a person, a screen), never taken from it. */
-export interface ProductPicture { file: string; sha256: string; also?: string }
+/** Who looked at the picture that is sent and found no person's face in it. */
+export interface FaceLook { none: true; by: 'agent' | 'user'; note?: string; at?: string }
+
+/**
+ * A picture of the product as it is sent: the user's file, or a crop of it (original: the user's file and its hash;
+ * crop: the rectangle taken from it, in its pixels). also: what else is in it (a hand, a screen), never taken from it.
+ * face: who looked and found no person's face in the picture that is sent; without it the picture is not sent.
+ */
+export interface ProductPicture {
+  file: string; sha256: string; also?: string;
+  original?: { file: string; sha256: string };
+  crop?: { x: number; y: number; width: number; height: number };
+  face?: FaceLook;
+}
 
 /** A still composed from a real picture (the picture placed on a ground or in a hand, its product pixels unchanged): the first frame of a clip that starts on the product. */
 export interface ProductStill { file: string; sha256: string; made: string }
@@ -182,8 +198,25 @@ const fileProblems = async (rt: Runtime, dir: string, entry: unknown, at: string
   if (!bytes) return [error(at + '.file', what + ' "' + entry.file + '" does not exist in the project.', 'Put the file the user gave there (popost video product init <project> --picture <file> copies it), or remove the entry.')];
   if (!sniffImageMime(bytes.subarray(0, 16))) return [error(at + '.file', '"' + entry.file + '" is not a real PNG, JPEG or WebP picture.', 'Use the picture file the user gave.')];
   if (typeof entry.sha256 !== 'string' || entry.sha256.toLowerCase() !== sha256(bytes))
-    return [error(at + '.sha256', what + ' "' + entry.file + '" is not the file that was recorded: its bytes changed, or no hash was written.', 'A product picture is the user\'s file, unchanged: restore it (never crop, cut out, redraw or re-compress it), or run popost video product init again with the user\'s original.')];
+    return [error(at + '.sha256', what + ' "' + entry.file + '" is not the file that was recorded: its bytes changed, or no hash was written.', 'A product picture is the user\'s file or a crop made by popost video product crop: restore it (never cut out, redraw, retouch or re-compress it), or run popost video product init again with the user\'s original.')];
   return [];
+};
+
+export const FACE_FIX = 'Open the picture. No person\'s face in it: popost video product crop <project> --picture <file> --no-face-confirmed agent. A face in it (a screenshot of someone holding the product): popost video product crop <project> --picture <file> --box x,y,width,height --no-face-confirmed agent, with a box that holds the whole product and leaves the face out; a picture in which the two cannot be separated is not used, and the user is asked for another. When you cannot look at pictures, ask the user and record their answer with --no-face-confirmed user.';
+
+/** What is wrong with a product picture beyond its file: the original of a crop, and who looked for a face. */
+const pictureProblems = async (rt: Runtime, dir: string, pic: Record<string, unknown>, at: string): Promise<Problem[]> => {
+  const out: Problem[] = [];
+  if (pic.original !== undefined || pic.crop !== undefined) {
+    const c = pic.crop;
+    if (!isRecord(pic.original) || !isRecord(c) || !['x', 'y', 'width', 'height'].every((k) => Number.isInteger(c[k]) && (c[k] as number) >= 0))
+      out.push(error(at + '.crop', 'A cropped product picture names the user\'s original and the rectangle taken from it.', 'Run popost video product crop <project> --picture <the original> --box x,y,width,height; do not write "original" or "crop" by hand.'));
+    else out.push(...(await fileProblems(rt, dir, pic.original, at + '.original', 'The user\'s original of the cropped picture')));
+  }
+  const f = pic.face;
+  if (!(isRecord(f) && f.none === true && (f.by === 'agent' || f.by === 'user')))
+    out.push(error(at + '.face', 'Nobody has said that the product picture "' + String(pic.file) + '" shows no person\'s face. A picture with a face in it (the user\'s screenshot of someone else, a model in a shop photo) is never sent to a video model, and no program here can tell: someone has to look.', FACE_FIX));
+  return out;
 };
 
 const productProblems = async (rt: Runtime, dir: string, p: unknown, at: string): Promise<Problem[]> => {
@@ -194,8 +227,11 @@ const productProblems = async (rt: Runtime, dir: string, p: unknown, at: string)
   out.push(...lines(p, 'constant', at, 'what must be the same in every frame', 'Write each as what is there: "the long cone tip stays on, uncapped", "the wordmark runs down the front".'));
   if (Array.isArray(p.constant)) for (const [i, line] of p.constant.entries())
     if (typeof line === 'string' && /^\s*(no|not|never|don't|do not|without|不要|不能|禁止)\b/i.test(line)) out.push(warning(at + '.constant[' + i + ']', 'This line says what must not be there ("' + tidy(line) + '"); a model draws what a prompt names.', 'Say what is there instead: not "no pump", but "the tip is a long bare cone".'));
-  if (!Array.isArray(p.pictures) || !p.pictures.length) out.push(error(at + '.pictures', 'A product has at least one picture: the file(s) the user gave, all of them.', 'Run popost video product init <project> --picture <file> [--picture <file> ...]; without a picture from the user there is no product sheet, and the user is asked for one.'));
-  else for (const [i, pic] of p.pictures.entries()) out.push(...await fileProblems(rt, dir, pic, at + '.pictures[' + i + ']', 'The product picture'));
+  if (!Array.isArray(p.pictures) || !p.pictures.length) out.push(error(at + '.pictures', 'A product has at least one picture: the file(s) the user gave, each whole or cropped to the product.', 'Run popost video product init <project> --picture <file> [--picture <file> ...]; without a picture from the user there is no product sheet, and the user is asked for one.'));
+  else for (const [i, pic] of p.pictures.entries()) {
+    const found = await fileProblems(rt, dir, pic, at + '.pictures[' + i + ']', 'The product picture');
+    out.push(...found, ...(found.length || !isRecord(pic) ? [] : await pictureProblems(rt, dir, pic, at + '.pictures[' + i + ']')));
+  }
   if (p.stills !== undefined) {
     if (!Array.isArray(p.stills)) out.push(error(at + '.stills', '"stills" lists pictures composed from a real product picture.', 'Write [{ "file": "assets/product/on-desk.png", "sha256": "...", "made": "how it was composed" }], or remove it.'));
     else for (const [i, still] of p.stills.entries()) {
