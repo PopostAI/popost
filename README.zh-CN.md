@@ -1,6 +1,6 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h1 align="center">逆向一切社媒爆款视频和图文</h1>
+<h1 align="center">复刻一切社媒爆款视频和图文</h1>
 
 <p align="center">全球首个同时支持视频和图文类型复刻的项目，真正的爆款社媒复刻</p>
 
@@ -39,7 +39,7 @@
 </tr>
 </table>
 
-<h2 align="center">逆向一切社媒爆款<br>视频、图文都能复刻，粘贴链接，一键做<strong>同款百万爆款</strong></h2>
+<h2 align="center">复刻一切社媒爆款<br>视频、图文都能复刻，粘贴链接，一键做<strong>同款百万爆款</strong></h2>
 
 <p align="center"><a href="#quick-start">安装 Popost 开始复刻</a> · <a href="https://github.com/PopostAI/popost">⭐ Star 收藏，下次直接找到这个 Skill</a></p>
 
@@ -106,7 +106,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 [品牌创意广告](#case-18) · [产品宣传片](#case-22) · [Motion 动效](#case-14) · [数字人口播](#case-17) · [动漫](#case-24) · [知识讲解](#case-04)
 
-下面是六种视频复刻案例。每组都附参考、复刻成片和一句改编要求。左右动图为开场节选，点击可看完整视频。
+下面是六种视频复刻案例。每组都附参考、复刻成片和一句改编要求。左右动图为开场节选，点击可看完整视频。打开视频编辑器即可播放并修改案例副本，改动只保存在当前浏览器标签页。
 
 <a id="case-18"></a>
 
@@ -122,7 +122,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把CeraVe换成高露洁，沙虫饲养员换成龙牙医，他一本正经地抱怨一颗牙要刷半天，最后张开的是巨龙的嘴。口播是英文。
 
-[原帖与作者](https://x.com/DiscussingFilm/status/2122428691758108871) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4)
+[原帖与作者](https://x.com/DiscussingFilm/status/2122428691758108871) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-18/zh.html)
 
 <a id="case-22"></a>
 
@@ -138,7 +138,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把Grok Bot换成Popost，三个同事分别丢来Instagram、TikTok和X链接，AI Agent把它们做出同款爆款。
 
-[原帖与作者](https://x.com/bot/status/2120582957782200586) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4)
+[原帖与作者](https://x.com/bot/status/2120582957782200586) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-22/zh.html)
 
 <a id="case-14"></a>
 
@@ -154,7 +154,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把文案换成“我只看五分钟”：五分钟变成五小时，时钟转成黑眼圈，最后只剩一句“明天一定早睡”。文案是英文。
 
-[原帖与作者](https://x.com/ChrisGPT/status/2119998815856218494) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4)
+[原帖与作者](https://x.com/ChrisGPT/status/2119998815856218494) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-14/zh.html)
 
 <a id="case-17"></a>
 
@@ -170,7 +170,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把女生换成美国男生健身教练，让他说“脸是我的，声音也是我的，但今天催你起床的我，还没起床”。
 
-[原帖与作者](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4)
+[原帖与作者](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-17/zh.html)
 
 <a id="case-24"></a>
 
@@ -186,7 +186,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把小黑猫换成一只欠了鸽子黑帮三百根薯条的柯基，威尼斯追逐战变成它的还债大冒险。口播是英文。
 
-[原帖与作者](https://x.com/Pixar/status/2120924590968860697) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4)
+[原帖与作者](https://x.com/Pixar/status/2120924590968860697) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-24/zh.html)
 
 <a id="case-04"></a>
 
@@ -202,7 +202,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 > 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把主题换成Clipcat：3万多真实爆款带货视频，免费查看和复制提示词，找到灵感后直接复刻自己的带货视频。用中文男声讲解。
 
-[原帖与作者](https://www.douyin.com/video/7699110937210522915) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4)
+[原帖与作者](https://www.douyin.com/video/7699110937210522915) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-04/zh.html)
 
 <a id="carousel-examples"></a>
 

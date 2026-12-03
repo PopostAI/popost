@@ -1,6 +1,6 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h1 align="center">Reverse-engineer any viral social video or image post</h1>
+<h1 align="center">Remake any viral social video or image post</h1>
 
 <p align="center">The world’s first project that remakes both videos and image posts, built to recreate viral social content.</p>
 
@@ -39,7 +39,7 @@
 </tr>
 </table>
 
-<h2 align="center">Reverse-engineer any viral social content.<br>Videos and image posts. Paste a link to remake <strong>million-view formats</strong> in one click.</h2>
+<h2 align="center">Remake any viral social content.<br>Videos and image posts. Paste a link to remake <strong>million-view formats</strong> in one click.</h2>
 
 <p align="center"><a href="#quick-start">Install Popost and try a remake</a> · <a href="https://github.com/PopostAI/popost">⭐ Star this Skill for your next project</a></p>
 
@@ -104,7 +104,7 @@ See the [Skill instructions](./skills/popost/SKILL.md) or use the [web app](http
 
 [Creative ads](#case-18) · [Product promos](#case-22) · [Motion design](#case-14) · [AI presenters](#case-17) · [Animation](#case-24) · [Explainers](#case-04)
 
-These six video remake examples each include the reference, the Popost remake, and an adaptation brief. Animated images show opening excerpts; click to watch the full videos.
+These six video remake examples each include the reference, the Popost remake, and an adaptation brief. Click an animated preview to watch the full video. Open the video editor to play and edit a copy of the project in your browser tab.
 
 <a id="case-18"></a>
 
@@ -120,7 +120,7 @@ These six video remake examples each include the reference, the Popost remake, a
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace CeraVe with Colgate and the sandworm keeper with a dragon dentist. He complains that one tooth takes forever to brush—then a dragon opens its mouth. Spoken in English.
 
-[Source and creator](https://x.com/DiscussingFilm/status/2122428691758108871) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4)
+[Source and creator](https://x.com/DiscussingFilm/status/2122428691758108871) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-18/en.html)
 
 <a id="case-22"></a>
 
@@ -136,7 +136,7 @@ These six video remake examples each include the reference, the Popost remake, a
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace Grok Bot with Popost. Three coworkers send Instagram, TikTok, and X links, and their AI agent remakes the posts for their own content.
 
-[Source and creator](https://x.com/bot/status/2120582957782200586) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4)
+[Source and creator](https://x.com/bot/status/2120582957782200586) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-22/en.html)
 
 <a id="case-14"></a>
 
@@ -152,7 +152,7 @@ These six video remake examples each include the reference, the Popost remake, a
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the copy to “Just five minutes”: five minutes become five hours, the clock turns into dark circles, and the last line is “I’ll go to bed early tomorrow.” Text in English.
 
-[Source and creator](https://x.com/ChrisGPT/status/2119998815856218494) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4)
+[Source and creator](https://x.com/ChrisGPT/status/2119998815856218494) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-14/en.html)
 
 <a id="case-17"></a>
 
@@ -168,7 +168,7 @@ These six video remake examples each include the reference, the Popost remake, a
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the woman with an American male fitness coach: “My face. My voice. But the me telling you to get up is still in bed.”
 
-[Source and creator](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4)
+[Source and creator](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-17/en.html)
 
 <a id="case-24"></a>
 
@@ -184,7 +184,7 @@ These six video remake examples each include the reference, the Popost remake, a
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the black cat with a corgi who owes a pigeon gang 300 fries. The Venice chase becomes its adventure to repay the debt. Spoken in English.
 
-[Source and creator](https://x.com/Pixar/status/2120924590968860697) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4)
+[Source and creator](https://x.com/Pixar/status/2120924590968860697) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-24-reference-60aecdb07c13.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-24-remake-8f6519ebaa27.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-24/en.html)
 
 <a id="case-04"></a>
 
@@ -200,7 +200,7 @@ These six video remake examples each include the reference, the Popost remake, a
 
 > Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the topic to Clipcat: 30,000+ real viral commerce videos, free prompts, and a way to remake an idea for your own product. Narrated in Chinese by a male voice.
 
-[Source and creator](https://www.douyin.com/video/7699110937210522915) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4)
+[Source and creator](https://www.douyin.com/video/7699110937210522915) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-04-reference-4f0988470589.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-04-remake-0e3551ebe98a.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-94424279cb20/case-04/en.html)
 
 <a id="carousel-examples"></a>
 
