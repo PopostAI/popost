@@ -6,6 +6,7 @@
  * prompt, and it is kept beside the clip (<file>.mode.json) for the mix. Music made inside a clip is the exception:
  * only an exhibit has it by its mode; any other clip has it only on a basis recorded in the project's music plan.
  */
+import { pl } from '../prompt-lang';
 import type { Runtime } from '../../runtime';
 import { error } from '../project/check-common';
 import { SOUND_MODES, type Problem, type SoundMode } from '../types';
@@ -58,6 +59,13 @@ const NO_MUSIC_SENTENCE = 'No background music and no score in this clip: the mu
  * sentence about music out. An exhibit is left free: it is the thing shown, with whatever sound it has.
  */
 export const soundTail = (mode: SoundMode, o: { music?: ClipMusicBasis } = {}): string => {
+  if (pl('', 'zh')) {
+    const none = o.music ? '' : '本片段没有背景音乐，也没有配乐：视频的音乐是单独的一条音轨。';
+    if (mode === 'speech') return ' 声音：说话人的声音是本片段的主体，清晰、贴近，下面是场景里安静的环境声。' + none;
+    if (mode === 'ambience') return ' 声音：只有场景的环境声和画面中发生的事情的声音。没有人说话：没有对白，没有旁白，没有人声。' + none;
+    if (mode === 'silent') return ' 本片段不使用自带的声音：没有人对着镜头说话，嘴保持闭合或背对镜头。';
+    return '';
+  }
   const music = o.music ? '' : ' ' + NO_MUSIC_SENTENCE;
   if (mode === 'speech') return ' Sound: the speaker\'s voice is the lead of this clip, clear and close, over the quiet ambient sound of the scene.' + music;
   if (mode === 'ambience') return ' Sound: only the ambient sound of the scene and the sounds of what happens in it. Nobody speaks: no dialogue, no narrator, no voice.' + music;

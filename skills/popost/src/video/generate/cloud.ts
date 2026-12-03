@@ -558,6 +558,24 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
   return { ...(typeof done.credits === 'number' ? { credits: done.credits } : {}), chargedCredits: charged, key };
 };
 
+/**
+ * What a clip would cost, and nothing else: its references are uploaded as for any quote (free), the request is priced
+ * (POST /videos/quote), no task is looked up, made or waited for, and nothing is charged whatever the settings say.
+ */
+export const priceClip = async (rt: Runtime, client: PopostClient, s: CloudSettings, request: GenerateRequest): Promise<PriceToConfirm> => {
+  const seconds = request.seconds ?? DEFAULT_SECONDS;
+  const refs = await readReferences(rt, request);
+  const facts = request.audio === false || refs.some((r) => r.kind === 'audio') ? await modelFacts(client, s.videoModel) : undefined;
+  checkReferenceSounds(refs, facts);
+  const silent = request.audio === false && facts?.audioOptional === true;
+  // A record of its own: pricing never touches the record of the clip that is made later.
+  const key = 'price-' + sha256(JSON.stringify([s.videoModel ?? null, s.resolution ?? null, seconds, request.aspect ?? null, silent, refs.map((r) => [r.kind, r.frame ?? '', r.sha256])]));
+  const file = recordFile(rt, key);
+  const uploaded = await ensureUploads(rt, client, refs, await readRecord(rt, file, key), file);
+  const sent = await ensureQuote(rt, client, specOf(s, request, seconds, refs, uploaded, silent), uploaded, file);
+  return (sent.quote as Quote).price;
+};
+
 /** GET /videos/models: the models a clip can be made with, and the one used when POPOST_VIDEO_MODEL is unset. */
 export const listModels = async (client: PopostClient): Promise<JsonRecord> => {
   const data = await client.request('GET', '/videos/models');

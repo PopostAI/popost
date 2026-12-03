@@ -23,7 +23,7 @@ import { sleep } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { runFfmpegOk } from '../media/ffmpeg';
 import { agreeToPrice, GenerateError, requestKey, RETRY_HINT, type CloudSettings } from './cloud';
-import { StillMaking, type GenerateRequest } from './index';
+import { StillMaking, type GenerateRequest, type PriceToConfirm } from './index';
 
 const PICTURE_TYPES: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 /** How often a picture that is being made is looked at while a call waits for it. */
@@ -134,6 +134,15 @@ const pickUp = async (rt: Runtime, s: CloudSettings, provider: PopostProvider, s
   }
   if (s.noWait) throw stillMaking(sent.task, 0, look.unread);
   throw new GenerateError('The picture is still being made on popost.ai after ' + Math.round(GENERATION_TIMEOUT_SEC / 60) + ' minutes (task ' + (sent.task ?? taskId) + '). Run the same command again later to pick it up: it is not paid twice.');
+};
+
+/** What a picture would cost (POST /images/quote, free): nothing is sent to a model and nothing is charged. */
+export const pricePicture = async (rt: Runtime, s: CloudSettings, config: JsonRecord, request: GenerateRequest): Promise<PriceToConfirm> => {
+  const provider = new PopostProvider(rt, { config: s.imageModel ? withModel(config, s.imageModel) : config });
+  const aspect = request.aspect ?? '1:1';
+  const refs = await Promise.all((request.images ?? []).map(async (value) => ({ kind: 'local', value, sha256: await sha256File(rt, value) })));
+  const quote = (await provider.quote({ model: s.imageModel ?? null, aspect, count: 1, refs })) as PopostQuote;
+  return { credits: quote.totalCredits, model: quote.model, aspectRatio: aspect, balance: quote.balance };
 };
 
 /** Makes the picture a request asks for at out, on popost.ai; resolves with what it cost and what this call charged. */

@@ -1,3 +1,4 @@
+import { pl } from '../prompt-lang';
 import type { Runtime } from '../../runtime';
 import { sha256 } from '../../core/util';
 import { programsOf, toolCommand, withTempDir } from '../host';
@@ -22,7 +23,10 @@ export const isVisibleSpeech = (value: unknown): value is VisibleSpeech => isDia
 export const speakersOf = (speech: VisibleSpeech | SentSpeech): string[] => 'lines' in speech ? [...new Set(speech.lines.map((l) => l.speaker))] : [speech.speaker];
 /** The final audio a lip-synced clip is made to (the first form only). */
 export const speechAudio = (speech: VisibleSpeech | SentSpeech | undefined): string | undefined => (speech && !('lines' in speech) ? speech.audio : undefined);
-export const speechPrompt = (speech: SentSpeech): string => 'lines' in speech ? dialoguePrompt(speech) : speech.mode === 'native'
+export const speechPrompt = (speech: SentSpeech): string => 'lines' in speech ? dialoguePrompt(speech) : pl(plainSpeechPrompt(speech), speech.mode === 'native'
+  ? ' 出镜说话人 ' + speech.speaker + ' 一字不差地说：' + JSON.stringify(speech.text) + '。同步生成可见的口型和原生语音，停顿自然；没有其他对白、音乐、字幕、翻译配音，也没有无声的嘴部动作。生成的语音就是最终音频，之后不会被替换。'
+  : ' 出镜说话人 ' + speech.speaker + ' 表演给定的对白。最终的声音另行确定，成片会按那段音频做口型同步。');
+const plainSpeechPrompt = (speech: PlainSpeech): string => speech.mode === 'native'
   ? ' Visible speaker ' + speech.speaker + ' says exactly: ' + JSON.stringify(speech.text) + '. Generate synchronized visible articulation and native speech audio together, with natural pauses; no other dialogue, music, captions, translated dubbing or silent mouth motion. The generated speech audio is authoritative and will not be replaced afterwards.'
   : ' Visible speaker ' + speech.speaker + ' performs the supplied dialogue. The final voice is fixed separately and the result will pass through lip synchronization to that exact audio.';
 

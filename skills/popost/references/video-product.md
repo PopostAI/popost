@@ -8,8 +8,8 @@ picture draws a product of its own. A viewer who is sold one thing and shown ano
 
 Product first. Before any clip or picture is generated:
 
-1. Write the product sheet from the user's pictures and words.
-2. Show the user what you inferred, in one line, with the plan and its cost.
+1. Write the product sheet from the user's pictures and words, and look at every picture for a person's face.
+2. Show the user what you inferred and the picture that will be sent, with the plan and its cost, in one message.
 3. Plan each shot by how the product's identity is carried in it.
 4. Mark every request that shows the product; the pictures and the product block go with it by themselves.
 5. After generation, check the product in every clip and in the finished video, by eye.
@@ -21,9 +21,28 @@ popost video product init project --picture <file the user gave> [--picture <ano
 ```
 
 It copies every picture into `project/assets/product/` byte for byte and writes the skeleton of
-`project/production/product.json`. The pictures are the user's files as they sent them, **all of them**: never a
-crop, a cut-out, a redraw, a re-compressed copy or a choice among them. A crop made to read a label is for your own
-looking and stays out of the sheet. One product per `--id`; a video with two products runs `init` twice.
+`project/production/product.json`. One product per `--id`; a video with two products runs `init` twice. Give `--lang
+<code>` with the language the user writes in, and write the facts in it.
+
+**The picture that is sent.** A user's picture is often a screenshot: someone else holding the product, a video
+player's controls, other products beside it. What goes to a model is the user's picture whole, or a crop of it:
+
+```bash
+popost video product crop project --picture assets/product/flask-01.png --no-face-confirmed agent                      # sent whole
+popost video product crop project --picture assets/product/flask-01.png --box 120,340,600,900 --no-face-confirmed agent   # a crop is sent
+```
+
+- Open every picture. A person's face in it: crop it out. A picture with a face is never sent to a model; when the
+  product cannot be separated from the face, do not use that picture and ask the user for another.
+- The crop shows the **whole** product, nothing of it cut off, with a little room around it. `--box` is
+  `x,y,width,height` in pixels of the user's picture. It is a plain rectangle of their pixels: never a cut-out, a
+  redraw, a retouch or a re-compressed copy. The original stays in the project with its hash (`"original"`).
+- `--no-face-confirmed agent` says that you looked at the picture that is sent and saw no face. No program here can
+  tell a face, so this is your statement; the sheet has an error for every picture without it, and nothing that shows
+  the product is priced, uploaded or made before. When you cannot look at pictures, ask the user and record their
+  answer: `--no-face-confirmed user --note "<their words>"`.
+- All the pictures the user gave go with every clip, each whole or cropped; do not choose among them. The user sees
+  the picture exactly as it is sent, on the input sheet, before anything is generated.
 
 Open each picture, then fill in every fact. Each fact says where it comes from:
 
@@ -67,25 +86,27 @@ Open each picture, then fill in every fact. Each fact says where it comes from:
 - Invent nothing: no variant, flavour, size, accessory, packaging or label text the user's pictures and words do not
   show. When a fact cannot be read and the user did not say it, ask.
 
-`popost video product check project` validates the sheet (every picture is the recorded file, every fact filled,
+`popost video product check project` validates the sheet (every picture is the recorded file and was looked at, every fact filled,
 nothing shared between two products) and prints each product's `block`: the text every request that shows it is sent
 with. It is built from the sheet alone, so it is the same in every clip. Whether two free-text facts contradict each
 other the program cannot tell: read the block once as a whole before showing it.
 
 ## 2. The user confirms what was inferred
 
-`product check` prints `confirm`: one line with every fact that is not the user's. Put that line into the message
-that shows the plan and its cost (step 1), so the user corrects or agrees in the same answer. A correction goes into
-the sheet as `"from": "user"` with their words. Then:
+`product check` prints `confirm`: one line with every fact that is not the user's. It is part of the one message
+that shows the user the inputs and the cost (video.md, "Inputs first"): `popost video inputs show` puts the line into
+the summary and the picture as it is sent on the input sheet, so the user corrects or agrees in the same answer. A
+correction goes into the sheet as `"from": "user"` with their words. Then:
 
 ```bash
-popost video product confirm project --quote "<the user's answer>"
+popost video inputs confirm project --quote "<the user's answer>"
 ```
 
-Paid generation of anything that shows the product waits for it (`materials` prices the list before, and stops
-with an error after). The answer is bound to the facts: a fact edited later is asked about again. When nobody can be
-asked (a batch the user commissioned to run without questions), `--unattended "<who authorised that, in their words>"`
-records it, and the delivery notes list the inferred facts as unconfirmed. Never write an answer the user did not give.
+It records the answer for the inputs and for these facts at once. Paid generation of anything that shows the product
+waits for it. The answer is bound to what was shown: a fact, a picture or a crop changed later is asked about again.
+When nobody can be asked (a batch the user commissioned to run without questions), `--unattended "<who authorised
+that, in their words>"` records it, and the delivery notes list the inferred facts as unconfirmed. Never write an
+answer the user did not give. (`popost video product confirm` still records the facts alone.)
 
 ## 3. Plan the shots: real picture first
 
@@ -125,7 +146,8 @@ to the prompt, and keeps what was sent in `<clip>.product.json`. A clip from a f
   takes them (`popost video generate --models`, `maxReferenceImages`), or make the shot from the real picture
   (section 3). A picture is never left out to make a request fit;
 - a product clip whose `"firstFrame"` is not one of the user's pictures or a listed still;
-- a sheet with errors; and, once the list is to be paid for, inferred facts the user has not confirmed.
+- a sheet with errors (a picture nobody looked at for a face is one); and, once the list is to be paid for, inputs
+  or inferred facts the user has not confirmed.
 
 Reference pictures have an order when a model takes few: the product's pictures, then the cast's identity pictures,
 then the request's own `"images"`, then the shared anchor frame. The anchor is left out with a note when there is no
@@ -169,6 +191,6 @@ changes action and at each clip boundary: drift shows there first.
   `--passed|--failed --by user --note "<their words>"`. Never present such a video as checked.
 
 A verdict belongs to the bytes that were looked at: a clip made again, or a new render, is unchecked until its own
-sheet is built and judged. The delivery notes say, for the product: how many pictures the user gave and that all
-went with every product clip, which shots use the real picture and which are generated, the verdict of each check,
+sheet is built and judged. The delivery notes say, for the product: how many pictures the user gave, which were
+cropped, and that all went with every product clip, which shots use the real picture and which are generated, the verdict of each check,
 what was regenerated or replaced, and any inferred fact the user did not confirm.

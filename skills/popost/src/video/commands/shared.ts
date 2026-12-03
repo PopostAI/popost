@@ -3,6 +3,7 @@
  * (or the model driving the CLI) can fix into `{"ok": false, "error": …}` with exit code 2. Anything else is a bug and
  * is left to the generic handler in `main.ts` (exit code 1).
  */
+import { InputsPending } from '../inputs/record';
 import type { OptionSpec, ParsedArgs, PositionalSpec } from '../../args';
 import { fail, printJson } from '../../core/util';
 import { BrowserUnavailableError } from '../../render/browser';
@@ -54,6 +55,10 @@ export const command = (
       // The price of popost.ai speech, transcription or music, for the user's agreement: nothing was charged.
       if (error instanceof PriceNotAgreed) {
         printJson(rt, { ok: false, confirm: error.confirm, next: error.next });
+        return CONFIRM_EXIT;
+      }
+      if (error instanceof InputsPending) {
+        printJson(rt, { ok: false, ...error.block });
         return CONFIRM_EXIT;
       }
       if (!expected(error)) throw error;

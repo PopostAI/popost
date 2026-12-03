@@ -7,7 +7,7 @@ import { sha256 } from '../../src/core/util';
 import { mentions, withProducts, type ProductRequest } from '../../src/video/product/requests';
 import { confirmLine, inferredFacts, productBlock, productBody, readProductSheet, type Product } from '../../src/video/product/sheet';
 import { cli, type Json } from '../image-helpers';
-import { BACK, fact, flask, FRONT, messages, P, setup, sheetOf, writeSheet } from './product-fixtures';
+import { BACK, fact, flask, FRONT, LOOKED, messages, P, setup, sheetOf, writeSheet } from './product-fixtures';
 
 describe('the product sheet', () => {
   it('init copies the user\'s pictures unchanged, writes the skeleton, and check lists every fact still to fill', async () => {
@@ -23,23 +23,48 @@ describe('the product sheet', () => {
     expect(checked.code).toBe(2);
     const wrong = messages(checked.data).join('\n');
     for (const key of ['names', 'constant', 'what.value', 'label.value', 'shape.value', 'size.value', 'sizeAnchor.value', 'colour.value', 'use.value', 'material.value', 'parts.value']) expect(wrong).toContain('products[0].' + key);
-    expect((checked.data.problems as Json[]).filter((p) => String(p.at).includes('pictures'))).toEqual([]);
+    // Nobody has looked at the pictures yet: each is refused until someone says there is no face in it.
+    const unseen = (checked.data.problems as Json[]).filter((p) => String(p.at).includes('pictures'));
+    expect(unseen.map((p) => p.at)).toEqual(['products[0].pictures[0].face', 'products[0].pictures[1].face']);
+    expect(unseen[0].message).toContain('never sent to a video model');
+    expect(unseen[0].fix).toContain('--box x,y,width,height');
+    expect(unseen[0].fix).toContain('ask the user');
+    await cli(rt, 'video', 'product', 'crop', '/work/q', '--picture', 'assets/product/flask-01.png', '--no-face-confirmed', 'agent');
+    // The user's own answer needs their words.
+    expect((await cli(rt, 'video', 'product', 'crop', '/work/q', '--picture', 'assets/product/flask-02.png', '--no-face-confirmed', 'user')).code).toBe(2);
+    await cli(rt, 'video', 'product', 'crop', '/work/q', '--picture', 'assets/product/flask-02.png', '--no-face-confirmed', 'user', '--note', 'no one is in it');
+    const looked = await cli(rt, 'video', 'product', 'check', '/work/q');
+    expect((looked.data.problems as Json[]).filter((p) => String(p.at).includes('pictures'))).toEqual([]);
+    const kept = JSON.parse(await rt.fs.readText('/work/q/production/product.json')) as Json;
+    expect(kept.products[0].pictures[1].face).toMatchObject({ none: true, by: 'user', note: 'no one is in it' });
+  });
+
+  it('a list that shows the product is refused while a picture of it has not been looked at for a face', async () => {
+    const { rt, stub } = await setup();
+    await writeSheet(rt, [flask({ pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(FRONT) }] })]);
+    await rt.fs.writeFile(P + '/requests.json', JSON.stringify([{ file: 'assets/hold.mp4', prompt: 'a hand lifts the flask', seconds: 5, cast: [], products: ['flask'] }]));
+    const before = stub.requests.length;
+    const paid = await cli(rt, 'video', 'materials', P + '/requests.json', '--out', P, '--confirm', '--max-credits', '100');
+    expect(paid.code).toBe(2);
+    expect(messages(paid.data).join('\n')).toContain('pictures[0].face');
+    // Nothing of the picture left the machine: no upload, no quote.
+    expect(stub.requests.slice(before).filter((r) => r.path.includes('/videos/uploads') || r.path.includes('/videos/quote'))).toEqual([]);
   });
 
   it('refuses a picture that is missing, changed or outside the project, a user fact without their words, and names two products share', async () => {
     const { rt } = await setup();
     const problemsOf = async (products: Json[]): Promise<string> => { await writeSheet(rt, products); return (await readProductSheet(rt, P)).problems.filter((p) => p.level === 'error').map((p) => p.at + ' ' + p.message).join('\n'); };
     expect(await problemsOf([flask()])).toBe('');
-    expect(await problemsOf([flask({ pictures: [{ file: 'assets/product/none.png', sha256: sha256(FRONT) }] })])).toContain('does not exist');
-    expect(await problemsOf([flask({ pictures: [{ file: '../front.png', sha256: sha256(FRONT) }] })])).toContain('outside the project');
-    expect(await problemsOf([flask({ pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(BACK) }] })])).toContain('its bytes changed');
+    expect(await problemsOf([flask({ pictures: [{ file: 'assets/product/none.png', sha256: sha256(FRONT), face: LOOKED }] })])).toContain('does not exist');
+    expect(await problemsOf([flask({ pictures: [{ file: '../front.png', sha256: sha256(FRONT), face: LOOKED }] })])).toContain('outside the project');
+    expect(await problemsOf([flask({ pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(BACK), face: LOOKED }] })])).toContain('its bytes changed');
     expect(await problemsOf([flask({ pictures: [] })])).toContain('at least one picture');
     expect(await problemsOf([flask({ what: { value: 'a flask', from: 'user' } })])).toContain('without their words');
     expect(await problemsOf([flask({ size: { value: 'about 24 cm', from: 'picture', quote: 'x' } })])).toContain('carries a quote');
     expect(await problemsOf([flask({ quantity: fact('a few') })])).toContain('quantity starts with how many');
     expect(await problemsOf([flask({ shape: undefined })])).toContain('products[0].shape');
-    const twin = flask({ id: 'flask-red', pictures: [{ file: 'assets/product/flask-02.png', sha256: sha256(BACK) }] });
-    const both = await problemsOf([flask({ pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(FRONT) }] }), twin]);
+    const twin = flask({ id: 'flask-red', pictures: [{ file: 'assets/product/flask-02.png', sha256: sha256(BACK), face: LOOKED }] });
+    const both = await problemsOf([flask({ pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(FRONT), face: LOOKED }] }), twin]);
     expect(both).toContain('Two products are called "Northwind"');
     await writeSheet(rt, [flask({ size: fact('quite small'), constant: ['no straw'] })]);
     expect((await readProductSheet(rt, P)).problems.map((p) => p.level + ' ' + p.at)).toEqual(['warning products[0].constant[0]', 'warning products[0].size.value']);

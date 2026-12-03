@@ -320,6 +320,24 @@ that exists is never made again, so running it twice costs once, and what each f
 `project/materials.json`. Paid generation follows the money rule ("Paying for popost.ai") and the agreed clips ("The
 built-in generator").
 
+**The user sees the inputs first.** A paid run starts only once the user confirmed what is sent (video.md, "Inputs
+first"); until then `materials` (and `generate` for a file of a project, and the paid voice commands) print
+`{ "ok": false, "confirm": { "reason": "inputs", "pending": [...], "sheets": [...], "summary": "..." }, "next": "..." }`
+and exit with 3, nothing charged:
+
+```bash
+popost video inputs voice project --speaker narrator --voice popost:default-female --fill fill.json   # the voice plan, when the video has a voice
+popost video inputs show project --requests requests.json [--template template] [--lang zh]          # free: sheet, summary, voice sample
+popost video inputs confirm project --quote "<the user's words>"                                      # after they answered the one message
+```
+
+`show` takes the anchor options of `materials` (`--anchor-image`, `--character`, `--no-anchor`) and composes every
+request with the code `materials` sends it with; it writes `production/inputs/input-sheet.jpg` (needs the local
+browser; without one it names the pictures to show one by one), `summary.md` to paste and `summary.json`. Prices are
+the platform's free quotes (the reference pictures of a clip are uploaded for its quote, as `materials` without
+`--confirm` does); a generator of your own has no price here. Keys name the items: `clip:<file>`, `picture:<file>`,
+`product:<id>`, `cast:<id>`, `voice:<speaker>`, `anchor`. A file that exists is not asked about.
+
 ```json
 [{ "file": "assets/walk.mp4", "prompt": "a woman walks briskly through a market, handheld, the camera follows",
    "seconds": 5, "aspect": "9:16", "images": ["assets/market.png"], "note": "the walk through the market" }]

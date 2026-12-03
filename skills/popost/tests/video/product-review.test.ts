@@ -21,7 +21,7 @@ const project = async (name: string): Promise<string> => {
   const dir = rt.path.join(rt.cwd, name);
   await rt.fs.writeFile(rt.path.join(dir, 'assets/product/flask-01.png'), PICTURE);
   await rt.fs.writeFile(rt.path.join(dir, 'production/product.json'), JSON.stringify({ version: 1, products: [{
-    id: 'flask', names: ['flask'], pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(PICTURE) }], constant: ['the cap stays on'],
+    id: 'flask', names: ['flask'], pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(PICTURE), face: { none: true, by: 'agent' } }], constant: ['the cap stays on'],
     what: fact('a steel flask'), label: fact('NORTHWIND'), shape: fact('a straight cylinder'), size: fact('24 cm tall'), sizeAnchor: fact('longer than a hand'), colour: fact('dark blue'), use: fact('unscrew and drink'), quantity: fact('1 flask'),
   }] }));
   return dir;
@@ -34,6 +34,34 @@ const cli = async (...argv: string[]): Promise<{ code: number; data: Json }> => 
   const r = await runCli(rt, ['video', 'product', ...argv]);
   return { code: r.code, data: JSON.parse(r.stdout) as Json };
 };
+
+describe.skipIf(!ffmpeg)('a crop of the user\'s picture as the picture that is sent', () => {
+  it('keeps the original with its hash, sends the crop, and refuses a box that does not fit', async () => {
+    const dir = await project('crop');
+    const shot = rt.path.join(dir, 'assets/product/shot.png');
+    await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=400x300', '-frames:v', '1', shot]);
+    await rt.fs.writeFile(rt.path.join(dir, 'production/product.json'), JSON.stringify({ version: 1, products: [{ id: 'flask', names: ['flask'], pictures: [{ file: 'assets/product/shot.png', sha256: sha256(await rt.fs.readFile(shot)) }], constant: ['the cap stays on'],
+      what: fact('a steel flask'), label: fact('NORTHWIND'), shape: fact('a straight cylinder'), size: fact('24 cm tall'), sizeAnchor: fact('longer than a hand'), colour: fact('dark blue'), use: fact('unscrew and drink'), quantity: fact('1 flask') }], confirmation: { by: 'user', quote: 'yes', facts: 'x', at: 'now' } }));
+    expect((await cli('crop', dir, '--picture', 'assets/product/shot.png', '--box', '300,200,200,200', '--no-face-confirmed', 'agent')).code).toBe(2);
+    expect((await cli('crop', dir, '--picture', 'assets/product/shot.png', '--box', '0,0,20,20', '--no-face-confirmed', 'agent')).code).toBe(2);
+    const made = await cli('crop', dir, '--picture', 'assets/product/shot.png', '--box', '100,50,200,220', '--no-face-confirmed', 'agent');
+    expect(made.data).toMatchObject({ ok: true, picture: 'assets/product/flask-01.crop.png', original: 'assets/product/shot.png', crop: { x: 100, y: 50, width: 200, height: 220 } });
+    const sheet = JSON.parse(await rt.fs.readText(rt.path.join(dir, 'production/product.json'))) as Json;
+    const picture = sheet.products[0].pictures[0];
+    expect(picture.original).toEqual({ file: 'assets/product/shot.png', sha256: sha256(await rt.fs.readFile(shot)) });
+    expect(picture.sha256).toBe(sha256(await rt.fs.readFile(rt.path.join(dir, picture.file))));
+    expect(await probe(rt, rt.path.join(dir, picture.file))).toMatchObject({ width: 200, height: 220 });
+    // The picture that is sent changed, so an earlier answer of the user no longer stands.
+    expect(sheet.confirmation).toBeUndefined();
+    expect((await cli('check', dir)).data.products[0].pictures).toEqual(['assets/product/flask-01.crop.png']);
+    // Cropping again starts from the user's original, named by either file.
+    const again = await cli('crop', dir, '--picture', 'assets/product/flask-01.crop.png', '--box', '0,0,400,300', '--no-face-confirmed', 'agent');
+    expect(again.data).toMatchObject({ original: 'assets/product/shot.png', crop: { width: 400, height: 300 } });
+    // An original that changed is refused like any picture that changed.
+    await rt.fs.writeFile(shot, PICTURE);
+    expect(JSON.stringify((await cli('check', dir)).data.problems)).toContain('original of the cropped picture');
+  });
+});
 
 describe('what stands between a project and its delivery', () => {
   const line = (more: Partial<ReviewLine>): ReviewLine => ({ file: 'assets/hold.mp4', products: ['flask'], status: 'unchecked', used: true, ...more });

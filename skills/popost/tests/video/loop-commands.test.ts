@@ -209,7 +209,9 @@ describe('popost video materials, retarget and readback', () => {
     expect(String(json().error)).toContain('set POPOST_GEN_CMD to a tool of yours');
     await put('gen.mjs', GEN);
     const making = withEnv({ POPOST_GEN_CMD: process.execPath + ' ' + at('gen.mjs') });
-    expect((await runCli(making, ['video', 'materials', 'requests.json', '--out', 'made'])).code).toBe(0);
+    // A generator of the user's own makes files at once: the user sees the inputs first (inputs.test.ts), or the run says nobody could be asked.
+    expect((await runCli(making, ['video', 'materials', 'requests.json', '--out', 'made'])).code).toBe(3);
+    expect((await runCli(making, ['video', 'materials', 'requests.json', '--out', 'made', '--unattended', 'a test batch'])).code).toBe(0);
     expect(json()).toMatchObject({ ok: true, made: 1, kept: 0, failed: 0, credits: 20, notes: at('made/materials.json') });
     expect(await read('made/assets/logo.png')).toBe('image:a red logo');
   });

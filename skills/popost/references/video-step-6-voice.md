@@ -9,6 +9,16 @@ popost video preflight project
 popost video template check template --fill fill.json --assets project --pace <budgets.pace> --fit-tempo 1.12
 ```
 
+The voice was shown to the user with the other inputs before anything was paid (video.md, "Inputs first"): `popost
+video inputs voice project --speaker narrator --voice <voice> --fill fill.json` writes the voice plan (voice, speed,
+lines), `inputs show` adds the voice's name, its script, its price and a sample the user can hear. The sample is the
+platform's own preview of the voice (free; `production/inputs/voice-<speaker>-sample.wav`) or the recording
+registered for the speaker; a voice without one gets no sample, and the summary names what a one-sentence sample
+would cost so that the user can ask for it. Nothing is spoken to build the confirmation. `template fill --speak`,
+`retarget --speak` and `voice speak` with `--confirm` speak only the voice and the lines of the confirmed plan: when
+a line changed (shortened to fit, corrected), write the plan again, run `inputs show` and show the user the voice
+alone.
+
 `preflight` is `check --layout` and `scene check` in one call and, for a strict replication, what `replication check
 --artifact` finds before there is a video (the contract, `replication.plan.json` against the compiled timeline,
 `replication.audio.json`): it prints every problem at once, so correct them all and run it once more. Run it again

@@ -15,12 +15,15 @@ export const FRONT = tinyPng([20, 90, 160]);
 export const BACK = tinyPng([160, 90, 20]);
 export const HOST = tinyPng([180, 140, 120]);
 
+/** Someone looked at the picture and saw no person's face in it. */
+export const LOOKED = { none: true, by: 'agent' };
+
 export const fact = (value: string, from: 'user' | 'picture' | 'usage' = 'picture') => ({ value, from, ...(from === 'user' ? { quote: 'the user said: ' + value } : {}) });
 
 /** A flask, read from two pictures: its capacity is the user's, the rest inferred. */
 export const flask = (more: Json = {}): Json => ({
   id: 'flask', names: ['Northwind', 'flask', 'bottle'],
-  pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(FRONT) }, { file: 'assets/product/flask-02.png', sha256: sha256(BACK) }],
+  pictures: [{ file: 'assets/product/flask-01.png', sha256: sha256(FRONT), face: LOOKED }, { file: 'assets/product/flask-02.png', sha256: sha256(BACK), face: LOOKED }],
   constant: ['the screw cap with its steel loop stays on unless it is being opened', 'the wordmark runs down the front'],
   what: fact('a Northwind 500 ml insulated steel flask', 'user'),
   label: fact('NORTHWIND 500'),

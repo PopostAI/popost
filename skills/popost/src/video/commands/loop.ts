@@ -4,6 +4,7 @@
  * readback (a render read back against its project), look (pictures to open), and the groups template and eval. Each
  * prints one JSON document; problems a caller can fix come back with exit code 2.
  */
+import { holdVoice } from '../inputs/record';
 import type { ParsedArgs, PositionalSpec } from '../../args';
 import { isFile, printJson } from '../../core/util';
 import type { Runtime } from '../../runtime';
@@ -23,7 +24,7 @@ import { planMessages, planRules } from '../plan/prompt';
 import { pictureUrl } from '../scene/pictures';
 import { roughTokens } from '../describe/index';
 import { reflowMeasure, retarget, type RetargetPlan } from '../retarget/index';
-import { speakRetarget, spokenPrice, VOICE_FILE, WORDS_FILE } from '../retarget/speak';
+import { speakRetarget, spokenLinesOf, spokenPrice, VOICE_FILE, WORDS_FILE } from '../retarget/speak';
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, transcriberKind } from '../speech/index';
 import { keptFor } from '../eval/readback-run';
@@ -246,6 +247,7 @@ const retargetCommand = command(
       return 2;
     }
     // The lines a popost.ai voice speaks are priced before anything is written: without --confirm the price is all there is.
+    if (args.flag('speak') && speaksHosted(rt, given.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(given.voice ? { voice: given.voice } : {}), lines: spokenLinesOf(given, dialogue) });
     const wallet = args.flag('speak') ? await walletFor(rt, args, await spokenPrice(rt, given, dialogue)) : undefined;
     await rt.fs.mkdir(outDir);
     if (askedVoice && speech && !factsOfSpeech(speech).kinds.includes('narration') && voiceWanted(given, { speak: args.flag('speak') }).length) await recordVoiceAsked(rt, outDir, askedVoice);

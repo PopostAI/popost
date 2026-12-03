@@ -20,7 +20,9 @@ import type { Runtime } from '../../runtime';
 import type { Subcommand } from '../../workflow/subcommands';
 import { cloudSettings, GenerateError, listModels, makeClip } from '../generate/cloud';
 import { makePicture } from '../generate/cloud-image';
-import { CONFIRM_EXIT, ConfirmNeeded, PENDING_EXIT, StillMaking, type GenerateRequest } from '../generate/index';
+import { CONFIRM_EXIT, ConfirmNeeded, inputKey, PENDING_EXIT, StillMaking, type GenerateRequest } from '../generate/index';
+import { projectOf } from '../generate/approved';
+import { confirmBlock, readInputs } from '../inputs/record';
 import { CREDIT_OPTIONS, ceilingOf } from './credits';
 import { userPath, VideoCommandError, type Commands } from './shared';
 
@@ -96,6 +98,17 @@ const run = async (args: ParsedArgs, rt: Runtime): Promise<number> => {
     // The project the file is for (--project, the one materials names, else the one around the output file): what this
     // call charges joins the project's line on the account page.
     const inside = s.gate.project ? inProject(rt, s.gate.project, 'video') : await aroundPath(rt, target);
+    // A file of a project is paid for only once the user has seen it among the inputs (inputs/record.ts); materials checks the whole list first.
+    const home = s.gate.project ?? (await projectOf(rt, target));
+    if (home && !asked.priceOnly && (s.yes || s.maxCredits !== undefined)) {
+      const key = rt.env.POPOST_GEN_INPUT?.trim() || inputKey(rt.path.relative(home, target).split(rt.path.sep).join('/'));
+      const record = await readInputs(rt, home);
+      if (record.confirmed?.items[key] === undefined && !(await rt.fs.stat(target))) {
+        printJson(rt, confirmBlock(rt, home, record, [key], home));
+        rt.stderr('The user has not confirmed the inputs of ' + key + '; nothing was made or charged. Show them the input sheet and the summary (popost video inputs show), then popost video inputs confirm.\n');
+        return CONFIRM_EXIT;
+      }
+    }
     if (kind === 'video') printJson(rt, await makeClip(inside, (await platform(inside)).client, s, asked, target));
     else printJson(rt, await makePicture(inside, s, found.config, asked, target));
     return 0;
