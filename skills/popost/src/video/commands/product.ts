@@ -18,6 +18,7 @@ import type { Problem } from '../types';
 import { receiptFile, type ProductReceipt, type ReferenceLimits } from '../product/requests';
 import { ASPECTS, buildCheckSheets, deliveryProblems, recordVerdict, reviewStatus } from '../product/review';
 import { runFfmpeg, runFfmpegOk } from '../media/ffmpeg';
+import { keepProjectLang, readProjectLang, withPromptLang } from '../prompt-lang';
 import { confirmationOf, confirmLine, FACE_FIX, FACT_HELP, inferredFacts, inferredHash, PRODUCT_DIR, PRODUCT_FILE, productBlock, readProductSheet, skeleton, type Product, type ProductPicture, type ProductSheet } from '../product/sheet';
 import { platform } from './generate';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
@@ -80,12 +81,14 @@ const init = command(
     options: [
       { flag: '--picture', kind: 'append', required: true, metavar: 'FILE', help: 'a picture of the product as the user gave it; repeat for every picture they gave (each goes, whole or cropped to the product, with every clip that shows the product)' },
       { flag: '--id', metavar: 'ID', default: 'product', help: 'the id requests name the product by ("products": ["<id>"]); give each product of a video its own' },
+      { flag: '--lang', metavar: 'CODE', help: 'the language the user is writing in (en, zh, ja, ...), stored in the project: write the facts in it, and the product block follows it (Chinese for zh, English otherwise)' },
     ],
   },
   async (args, rt) => {
     const dir = userPath(rt, args.req('project'));
     const id = args.req('id');
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) throw new VideoCommandError('--id is lower-case letters, digits, - and _ ("serum", "bag-black"); it is "' + id + '".');
+    await keepProjectLang(rt, dir, args.string('lang')).catch((e: unknown) => { throw new VideoCommandError(e instanceof Error ? e.message : String(e)); });
     const sheet = await rawSheet(rt, dir);
     const old = sheet.products.find((p) => p.id === id);
     const pictures: ProductPicture[] = [...(old?.pictures ?? [])];
@@ -186,6 +189,7 @@ const check = command(
     const sheet = loaded.sheet;
     const state = sheet ? confirmationOf(sheet) : undefined;
     const final = args.string('final');
+    const lang = await readProjectLang(rt, dir);
     const review = sheet ? await reviewStatus(rt, dir, final ? await fileOf(rt, dir, final) : undefined) : [];
     const deliver: Problem[] = args.flag('deliver') && sheet
       ? [...deliveryProblems(review), ...(state === 'open' ? [error(PRODUCT_FILE, 'The user never confirmed what was read from the product picture. ' + confirmLine(sheet), 'Show them that line now and record the answer with popost video product confirm.')] : [])]
@@ -194,7 +198,7 @@ const check = command(
     printJson(rt, {
       ok: !problems.some((p) => p.level === 'error'), sheet: rt.path.join(dir, PRODUCT_FILE),
       ...(sheet ? {
-        products: sheet.products.map((p) => ({ id: p.id, names: p.names, pictures: p.pictures.map((x) => x.file), block: productBlock(p, p.pictures.map((_x, i) => i + 1)) })),
+        products: sheet.products.map((p) => ({ id: p.id, names: p.names, pictures: p.pictures.map((x) => x.file), block: withPromptLang(lang, 'user', () => productBlock(p, p.pictures.map((_x, i) => i + 1))) })),
         inferred: inferredFacts(sheet), confirmation: state, ...(state === 'open' ? { confirm: confirmLine(sheet), next: 'Show the user the "confirm" line with the plan and its cost. A correction goes into the sheet as "from": "user" with their words; then popost video product confirm <project> --quote "<their answer>".' } : {}),
         ...(state === 'unattended' ? { note: 'The inferred facts were never confirmed by the user (unattended: ' + sheet.confirmation?.quote + '). Say so in the delivery notes, with the "inferred" list.' } : {}),
         ...(review.length ? { review } : {}),

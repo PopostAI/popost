@@ -1,3 +1,4 @@
+import { pl } from '../prompt-lang';
 import type { Runtime } from '../../runtime';
 import { sha256 } from '../../core/util';
 import { sniffImageMime } from '../../providers/api';
@@ -65,6 +66,16 @@ export const castVisualInstruction = (role: CastRole): string => {
   if (!v) return '';
   const traits = v.archetype;
   const known = (v.evidence ?? []).filter((e) => e.kind !== 'unknown');
+  if (pl('', 'zh')) return (v.medium ? ' 视觉媒介：' + v.medium + '。' : ' 保持已有依据的视觉媒介；不要把插画、动画或 3D 转成摄影。') +
+    (v.style?.length ? ' 视觉风格：' + v.style.join('；') + '。' : '') +
+    (v.realism === 'natural-human' ? ' 摄影级真人质感：一个有辨识度、可信的个体，面部有细微自然的不对称。健康、未经修饰的皮肤在当前景别下保留细小毛孔、细绒毛、轻微的肤色变化，以及与年龄相符的眼周和唇部纹理。这些细节在表情变化和不同镜头之间保持一致，皮肤的高光和阴影符合场景光线。保持选定的年龄和面部结构；不要美颜磨皮、蜡质皮肤、夸张的毛孔、额外的年龄感或凭空添加的明显瑕疵。' : '') +
+    (traits ? ' 形象类型：' + [traits.ageFeel && '年龄感：' + traits.ageFeel, traits.build && '身材比例：' + traits.build,
+      traits.wardrobe && '服装类别：' + traits.wardrobe, traits.presence && '气质和状态：' + traits.presence,
+      traits.facialStyle && '大致的面部风格：' + traits.facialStyle].filter(Boolean).join('；') + '。' : '') +
+    (known.length ? ' 视觉依据：' + known.map((e) => e.detail).join('；') + '。' : '') +
+    (role.identity === 'user' || role.identity === 'reference' ? ' 保持选定的角色以及用户明确要求的改动。' :
+      ' 除非用户要求改动，保持观察到的年龄感、身材比例、服装类别和状态。新身份改变的是面部身份，不是这些特征。不要凭空换成更年轻、更年长、更瘦或更胖的类型。') +
+    (v.evidence?.some((e) => e.kind === 'unknown') ? ' 未确认的视觉依据不是事实；在声称与参考一致之前先确认。' : '');
   return (v.medium ? ' Visual medium: ' + v.medium + '.' : ' Keep the evidenced visual medium; do not convert illustration, animation or 3D to photography.') +
     (v.style?.length ? ' Visual style: ' + v.style.join('; ') + '.' : '') +
     (v.realism === 'natural-human' ? ' Photographic human realism: a distinctive, believable individual with subtle natural facial asymmetry. Healthy unretouched skin retains fine pores, fine facial hair, slight tonal variation and age-appropriate eye and lip texture at the visible shot scale. Preserve these details through expression changes and across shots, with physically plausible skin highlights and shadows under the scene lighting. Keep the selected age and facial structure; avoid beauty-filter smoothing, waxy skin, exaggerated pores, added age or invented prominent blemishes.' : '') +
@@ -76,7 +87,14 @@ export const castVisualInstruction = (role: CastRole): string => {
       ' Unless the user requests a change, retain the observed age impression, body proportions, wardrobe category and presentation energy. A new identity changes facial identity, not these traits. Do not invent a younger, older, thinner or heavier archetype.') +
     (v.evidence?.some((e) => e.kind === 'unknown') ? ' Unresolved visual evidence is not a fact; resolve it before claiming a reference match.' : '');
 };
-export const castPrompt = (role: CastRole): string =>
+export const castPrompt = (role: CastRole): string => pl(castPromptEn(role),
+  (role.visual?.framing === 'portrait' ? '按指定的视觉媒介和风格，生成一张干净的头肩角色身份肖像，脸部大、清晰可辨、对焦准确，纯色背景。' :
+    role.visual ? '按指定的视觉媒介和风格，生成一张干净的角色身份参考图，全身，脸部清晰可辨，纯色背景。' :
+    '生成一张干净的摄影风格角色身份参考图，全身，脸部清晰可辨，中性光线，纯色背景。') + role.description + castVisualInstruction(role) +
+  (role.identity === 'reference' ? ' 只保留用户明确要求的身份。' : role.identity === 'user' ? ' 保持用户提供的角色。' :
+    ' 创造一个独特的虚构个体，有自己的面部结构和五官。描述给出的是形象类型，绝不是参考视频创作者的身份。不要复现真实的参考人物。') +
+  ' 不要文字、水印、拼贴或额外的' + (role.visual ? '角色' : '人物') + '。之后的所有镜头都保持这个身份和服装。');
+const castPromptEn = (role: CastRole): string =>
   (role.visual?.framing === 'portrait' ? 'Create a single clean head-and-shoulders character identity portrait in the specified visual medium and style, with the face large, clearly readable and in focus, on a plain background. ' :
     role.visual ? 'Create a single clean character identity reference in the specified visual medium and style, full body and a clearly readable face, on a plain background. ' :
     'Create a single clean photographic character identity reference, full body and a clearly readable face, neutral lighting and plain background. ') + role.description + castVisualInstruction(role) +
@@ -142,14 +160,16 @@ export const castImages = async (rt: Runtime, dir: string, ids: string[], uses: 
     const recurring = uses.has(id) ? (uses.get(id) ?? 0) > 1 : (role.shots?.length ?? 0) > 1;
     if (!role.image && !recurring && (!role.identity || role.identity === 'new')) {
       const subject = role.visual ? 'character' : 'person';
+      if (pl('', 'zh')) { lines.push(id + '：创造一个独特的虚构' + (role.visual ? '角色' : '人物') + '，描述为' + role.description + '。只对应所要求的形象类型和气质，面部比例和五官是原创的。没有提供任何参考身份。在这个生成片段里从头到尾保持这同一个' + (role.visual ? '角色' : '人物') + '。' + castVisualInstruction(role)); continue; }
       lines.push(id + ': create one distinct fictional ' + subject + ' described as ' + role.description + '. Match only the requested archetype and mood, with original facial proportions and features. No reference identity is being supplied. Keep this one ' + subject + ' consistent throughout this generated clip.' + castVisualInstruction(role));
       continue;
     }
     if (!role.image || !role.sha256 || !role.provenance) throw new Error('Recurring or user-selected cast role "' + id + '" has no completed identity image. Run video cast prepare, generate/import the real image, then video cast complete.');
     const bytes = await rt.fs.readFile(inside(rt, dir, role.image));
     if (sha256(bytes) !== role.sha256) throw new Error('Cast image for "' + id + '" changed. Complete the new image before generating clips.');
-    images.push(role.image); lines.push(id + ': ' + role.description + castVisualInstruction(role));
+    images.push(role.image); lines.push(id + pl(': ', '：') + role.description + castVisualInstruction(role));
   }
+  if (pl('', 'zh')) return { images, instruction: (images.length ? '最后 ' + images.length + ' 张参考图是锁定的出镜人物。' : '这是只出现一次的出镜人物，直接为本次视频生成定义。') + lines.join('；') + '。保持所描述的身份、脸、身材、发型和服装。不要引入参考视频的创作者或别的演员。' };
   return { images, instruction: (images.length ? 'The final ' + images.length + ' reference image(s) are the locked cast. ' : 'This is a single-appearance cast, defined directly for video generation. ') + lines.join('; ') + '. Preserve the described identity, face, build, hair and wardrobe. Do not introduce a reference creator or a different actor.' };
   };
   const current = await render(cast);

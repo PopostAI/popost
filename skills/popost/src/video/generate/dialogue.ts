@@ -8,6 +8,7 @@
  * where the reference's did. Seconds written by hand ("at", "to") are for a project without a template's beats only.
  * Everything here is checked before a clip is paid for. Pure.
  */
+import { pl } from '../prompt-lang';
 import { OVERRUN, spokenChars, type Pace } from '../retarget/pace';
 import { error } from '../project/check-common';
 import type { Problem } from '../types';
@@ -212,8 +213,14 @@ export const NO_MUSIC = ' No background music and no score in this clip: only th
 const stamp = (seconds: number): string => seconds.toFixed(1);
 
 /** The dialogue block of a prompt: the language in plain words, native lip-synced speech, each line with its time, and what must not be heard or seen. English whatever the lines' language; the lines are verbatim. */
+/** NO_MUSIC in the language of the prompt. */
+export const noMusic = (): string => pl(NO_MUSIC, ' 本片段没有背景音乐，也没有配乐：只有场景的环境声、音效和对白。视频的音乐是单独的一条音轨。');
+
 export const dialoguePrompt = (d: TimedDialogue): string => {
   const speakers = [...new Set(d.lines.map((l) => l.speaker))];
+  if (pl('', 'zh')) return ' 对白：用' + languageName(d.language) + '原生说出，与画面同时录制并对好口型，' + (speakers.length === 1 ? speakers[0] + '的嘴' : '每个说话人的嘴') + '与' + (speakers.length === 1 ? '台词' : '各自的台词') + '完全同步。台词的时间线，从片段开始算起，单位为秒：'
+    + d.lines.map((l) => stamp(l.at) + '-' + stamp(l.to) + ' 秒 ' + l.speaker + ' 说 ' + JSON.stringify(l.text)).join('；')
+    + '。这些时间之外没有人说话，两句台词之间嘴保持闭合。没有其他对白，没有旁白，没有字幕或屏幕文字，没有配音，也没有翻译后的语音。生成的语音就是最终音频，之后不会被替换。';
   const lines = d.lines.map((l) => stamp(l.at) + '-' + stamp(l.to) + ' s ' + l.speaker + ' says ' + JSON.stringify(l.text)).join('; ');
   return ' Dialogue: native speech in ' + languageName(d.language) + ', recorded with the picture and lip-synced, the mouth of ' + (speakers.length === 1 ? speakers[0] : 'each speaker') + ' moving exactly with ' + (speakers.length === 1 ? 'the' : 'their own') + ' words. Timeline of the lines, in seconds from the start of the clip: ' + lines
     + '. Nobody speaks outside these times, and mouths rest closed between the lines. No other dialogue, no narrator, no captions or on-screen text, no dubbing and no translated speech. The generated speech is the final audio and is not replaced afterwards.';

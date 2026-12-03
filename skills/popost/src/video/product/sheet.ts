@@ -17,6 +17,7 @@
  * retouch or a re-compressed copy. No program here can tell a face, so every picture carries who looked ("face"): the
  * agent that opened it, or the user when the agent cannot see pictures. A picture nobody looked at is not sent.
  */
+import { pl } from '../prompt-lang';
 import { sha256 } from '../../core/util';
 import { sniffImageMime } from '../../providers/api';
 import { isRecord } from '../../providers/base';
@@ -133,6 +134,18 @@ export const confirmLine = (sheet: ProductSheet): string => {
  */
 export const productBody = (p: Product): string => {
   const label = tidy(p.label.value);
+  if (pl('', 'zh')) return [
+    '它是' + clause(p.what.value) + '。',
+    label.toLowerCase() === NO_LABEL ? '它上面没有印任何文字。' : '它上面印的文字，一字不差：“' + label + '”。',
+    '形状：' + clause(p.shape.value) + '。',
+    '尺寸：' + clause(p.size.value) + '；' + clause(p.sizeAnchor.value) + '。',
+    (p.material ? '颜色和材质：' + clause(p.colour.value) + '；' + clause(p.material.value) : '颜色：' + clause(p.colour.value)) + '。',
+    ...(p.parts ? ['部件：' + clause(p.parts.value) + '。'] : []),
+    '用法：' + clause(p.use.value) + '。',
+    '数量：' + clause(p.quantity.value) + '。',
+    '每一帧都保持不变：' + p.constant.map(clause).join('；') + '。',
+    '无论出现在哪里，从第一帧到最后一帧它都是这同一件物品，轮廓、比例、相对手和身体的大小、印刷文字、颜色、部件和数量都相同。',
+  ].join('');
   return [
     'It is ' + clause(p.what.value) + '.',
     label.toLowerCase() === NO_LABEL ? 'Nothing is printed on it.' : 'Printed on it, exactly: "' + label + '".',
@@ -149,6 +162,7 @@ export const productBody = (p: Product): string => {
 
 const imageNames = (indexes: readonly number[]): string => {
   const names = indexes.map((n) => '@image' + n);
+  if (pl('', 'zh')) return names.join('、');
   return names.length <= 2 ? names.join(' and ') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 };
 
@@ -159,6 +173,9 @@ const imageNames = (indexes: readonly number[]): string => {
  */
 export const productBlock = (p: Product, indexes: readonly number[]): string => {
   const one = indexes.length === 1;
+  if (pl('', 'zh')) return (indexes.length
+    ? '商品“' + p.id + '”：' + imageNames(indexes) + '是用户自己提供的商品图片。只从图片中取商品本身，图片里的其他内容（人物、背景、屏幕上的文字）一概不取。'
+    : '商品“' + p.id + '”：就是本片段第一帧里的那件商品。') + productBody(p);
   const lead = indexes.length
     ? 'Product "' + p.id + '": ' + imageNames(indexes) + (one ? ' is the user\'s own picture' : ' are the user\'s own pictures') + ' of it. Take the product from ' + (one ? 'it' : 'them') + ' and nothing else that is in ' + (one ? 'that picture' : 'those pictures') + ' (a person, a background, text on a screen).'
     : 'Product "' + p.id + '": it is the product in the first frame of this clip.';

@@ -7,6 +7,7 @@
  * file of the user's, from an approved clip, or has the registered voice speak a neutral line (a paid line of speech,
  * priced and agreed like any other). WAV, one channel: what the video models take as a reference sound.
  */
+import { pl } from '../prompt-lang';
 import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { runFfmpegOk } from '../media/ffmpeg';
@@ -44,7 +45,9 @@ export const sampleStart = (silences: readonly (readonly [number, number])[], se
 };
 
 /** The sentence that names the reference sounds of a clip's speakers: "host's voice is @audio1; guest's voice is @audio2". */
-export const VOICE_NAMED = (speakers: readonly string[], first: number): string =>
+export const VOICE_NAMED = (speakers: readonly string[], first: number): string => pl(VOICE_NAMED_EN(speakers, first),
+  ' ' + speakers.map((s, i) => s + '的声音是 @audio' + (first + i)).join('；') + '：' + (speakers.length === 1 ? '它' : '每一段') + '只确定声音的身份和音色。台词用' + (speakers.length === 1 ? '这个声音' : '这些声音') + '说出，绝不说参考录音里的话，并且这个声音在每个片段里保持一致。');
+const VOICE_NAMED_EN = (speakers: readonly string[], first: number): string =>
   ' ' + speakers.map((s, i) => 'The voice of ' + s + ' is @audio' + (first + i)).join('; ')
   + ': ' + (speakers.length === 1 ? 'it defines' : 'each defines') + ' the voice\'s identity and timbre only. The lines are spoken with ' + (speakers.length === 1 ? 'that voice' : 'those voices') + ', never with the words of the reference recording, and the voice stays the same through every clip.';
 

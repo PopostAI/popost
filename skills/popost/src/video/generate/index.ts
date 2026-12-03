@@ -37,7 +37,8 @@ import { sha256 } from '../../core/util';
 import { requestHash, startPlan, unplannedNext, type UnplannedClip } from './approved';
 import { castImages, personPrompt, readCast } from './cast';
 import { finalizeSpeech, isVisibleSpeech, speakersOf, speechAudio, speechPrompt, type SentSpeech, type VisibleSpeech } from './speech';
-import { coverageProblems, dialogueProblems, isDialogue, NO_MUSIC, timedDialogue, type BeatTimes } from './dialogue';
+import { coverageProblems, dialogueProblems, isDialogue, noMusic, timedDialogue, type BeatTimes } from './dialogue';
+import { pl, readProjectLang, withPromptLang, type PromptPolicy } from '../prompt-lang';
 import { readClipRecord } from './approved';
 import { voiceProfile, type VoiceProfile } from '../voice/profile';
 import { audioSeconds } from '../voice/index';
@@ -240,6 +241,9 @@ const extOf = (file: string): string => {
   return dot > 0 ? base.slice(dot) : '';
 };
 
+/** The name of a requested file among the inputs the user confirms (inputs/record.ts): "clip:assets/a.mp4", "picture:assets/a.png". */
+export const inputKey = (file: string): string => (VIDEOS.includes(extOf(file).toLowerCase()) ? 'clip:' : 'picture:') + file.replace(/\\/g, '/').replace(/^\.\//, '');
+
 const kindOf = (file: string): GenerateKind | undefined => {
   const ext = extOf(file).toLowerCase();
   return VIDEOS.includes(ext) ? 'video' : PICTURES.includes(ext) ? 'image' : undefined;
@@ -421,6 +425,13 @@ const NOTHING_ADDED = 'add nothing from it that the description above does not a
  * look the same, so it holds for a clip of a product alone as for one of a person: it never asks for a person.
  */
 export const anchorSentence = (n: number, source: AnchorSource, person?: AnchorPicture['person']): string => {
+  if (pl('', 'zh')) {
+    if (source === 'character') {
+      const who = [person?.name, person?.description].map((s) => s?.replace(/\s+/g, ' ').trim()).filter(Boolean).join('：').slice(0, 400);
+      return '@image' + n + ' 是这条视频里的人物' + (who ? '（' + who + '）' : '') + '。本片段中出现人物时就是这个人，脸、发型和身材相同；上面的描述没有要求的人物不要添加。';
+    }
+    return (source === 'clip' ? '@image' + n + ' 是同一条视频另一个片段的一帧。' : '@image' + n + ' 展示的是这条视频各片段中保持不变的人或物。') + '本片段与它共有的内容（人物及其服装、商品、场所）要和图中完全一样；上面的描述没有要求的内容，不要从图中添加。';
+  }
   if (source === 'character') {
     const who = [person?.name, person?.description].map((s) => s?.replace(/\s+/g, ' ').trim()).filter(Boolean).join(': ').slice(0, 400);
     return '@image' + n + ' is the person of this video' + (who ? ' (' + who + ')' : '') + '. When a person appears in this clip it is that person, with the same face, hair and build; add no person the description above does not ask for.';
@@ -433,7 +444,7 @@ export const anchorSentence = (n: number, source: AnchorSource, person?: AnchorP
 const anchored = (r: MaterialRequest, picture: string, source: AnchorSource, person?: AnchorPicture['person'], product = false): MaterialRequest => {
   const images = [...(r.images ?? []), picture];
   // The anchor may be a generated frame: the product is held to the user's own pictures, never to it.
-  return { ...r, images, prompt: r.prompt.trim() + ' ' + anchorSentence(images.length, source, person) + (product ? ' The product follows its own pictures named above, not @image' + images.length + '.' : '') };
+  return { ...r, images, prompt: r.prompt.trim() + ' ' + anchorSentence(images.length, source, person) + (product ? pl(' The product follows its own pictures named above, not @image' + images.length + '.', '商品以上面指明的商品图片为准，不以 @image' + images.length + ' 为准。') : '') };
 };
 
 const readNotes = (rt: Runtime, dir: string): Promise<Record<string, string>> =>
@@ -504,11 +515,16 @@ const afterFailure = (message: string): string =>
  * to (approved.ts). o.plan (materials --confirm): the clips of
  * this list become the agreed clips when the project has none yet.
  */
-export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; /** The product rules' view of the run: the model's reference limits, and whether files are paid for now (product/requests.ts). */ product?: { limits?: ReferenceLimits; unread?: string; paying?: boolean }; times?: BeatTimes; music?: boolean; modes?: ModeContext; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
+export const makeMaterials = async (rt: Runtime, o: MaterialsRun): Promise<MaterialsReport> =>
+  withPromptLang(o.lang ?? (await readProjectLang(rt, o.dir)), o.policy ?? 'user', () => makeMaterialsIn(rt, o));
+
+type MaterialsRun = Parameters<typeof makeMaterialsIn>[1] & { /** The language of the program's own prompt sentences; default: the project's (production/language.json). */ lang?: string; /** How the model in use takes prompts (prompt-lang.ts); default "user". */ policy?: PromptPolicy };
+
+const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; /** The product rules' view of the run: the model's reference limits, and whether files are paid for now (product/requests.ts). */ product?: { limits?: ReferenceLimits; unread?: string; paying?: boolean }; times?: BeatTimes; music?: boolean; modes?: ModeContext; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
   const replication = await materialReplicationProblems(rt, o.dir, o.requests);
   if (replication.problems.some(p => p.level === 'error')) return { materials: [], credits: 0, chargedCredits: 0, problems: replication.problems };
-  if (replication.forbidNewSpeech) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + ' Do not add dialogue, voice-over, spoken narration or lip-synced speech. Preserve the requested music, effects and ambience; absence of narration does not mean silence.' })) };
-  else if (replication.forbidNewNarration) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + ' Do not add a voice-over or narrator. Preserve only the planned source-role dialogue, music/vocals, effects and ambience.' })) };
+  if (replication.forbidNewSpeech) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + pl(' Do not add dialogue, voice-over, spoken narration or lip-synced speech. Preserve the requested music, effects and ambience; absence of narration does not mean silence.', ' 不要添加对白、画外音、旁白或对口型的语音。保留所要求的音乐、音效和环境声；没有旁白不等于没有声音。') })) };
+  else if (replication.forbidNewNarration) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + pl(' Do not add a voice-over or narrator. Preserve only the planned source-role dialogue, music/vocals, effects and ambience.', ' 不要添加画外音或旁白。只保留计划中的原角色对白、音乐/人声、音效和环境声。') })) };
   const before = Array.isArray(o.requests) && o.times ? await saidBefore(rt, o.dir, o.requests) : undefined;
   const problems = await checkRequests(rt, o.requests, o.dir, {selectedIdentity:!!o.picture, ...(o.times ? { times: o.times } : {}), ...(before ? { covered: before } : {}), clipMusic: await clipMusicExceptions(rt, o.dir)});
   if (problems.length) return { materials: [], credits: 0, chargedCredits: 0, problems };
@@ -661,11 +677,11 @@ export const makeMaterials = async (rt: Runtime, o: { requests: MaterialRequest[
         const references = Object.fromEntries(LISTS.flatMap((k) => (r[k]?.length ? [[k, (r[k] ?? []).map(at)]] : [])));
         const start = priceOnly ? undefined : asked.continues ? await lastFrameOf(rt, o.dir, asked.continues) : asked.firstFrame ? at(asked.firstFrame) : undefined;
         const frames = { ...(start ? { firstFrame: start } : {}), ...(start && asked.lastFrame ? { lastFrame: at(asked.lastFrame) } : {}) };
-        const tail = mode ? sound.tailOf(original, mode) : separateMusic && kind === 'video' ? NO_MUSIC : '';
+        const tail = mode ? sound.tailOf(original, mode) : separateMusic && kind === 'video' ? noMusic() : '';
         const request: GenerateRequest = { prompt: r.prompt + (sent ? speechPrompt(sent) : '') + tail, ...(mode === 'silent' ? { audio: false as const } : {}), ...(r.seconds ? { seconds: r.seconds } : {}), ...(r.aspect ? { aspect: r.aspect } : {}), ...references, ...frames, ...(priceOnly ? { priceOnly: true as const } : {}) };
         // The project (its task, for pictures too) and, for a clip, which agreed clip it is.
         // POPOST_GEN_WHAT: the clip in the request's own words, for the agreed list and the user (not the sentences added here).
-        const agreement: Record<string, string> = { POPOST_GEN_PROJECT: o.dir, ...(kind === 'video' ? { POPOST_GEN_FILE: original.file, POPOST_GEN_REQUEST: requestHash(rt, original), POPOST_GEN_WHAT: original.prompt } : {}), ...(o.submitOnly ? { POPOST_GEN_NO_WAIT: '1' } : {}) };
+        const agreement: Record<string, string> = { POPOST_GEN_PROJECT: o.dir, POPOST_GEN_INPUT: inputKey(original.file), ...(kind === 'video' ? { POPOST_GEN_FILE: original.file, POPOST_GEN_REQUEST: requestHash(rt, original), POPOST_GEN_WHAT: original.prompt } : {}), ...(o.submitOnly ? { POPOST_GEN_NO_WAIT: '1' } : {}) };
         const made = await o.generator.make(kind, request, partial, agreement);
         const charged = made.chargedCredits ?? made.credits;
         if(made.credits!==undefined)entry={...entry,credits:made.credits};
