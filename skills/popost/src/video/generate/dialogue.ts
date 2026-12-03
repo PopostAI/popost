@@ -14,11 +14,11 @@ import { error } from '../project/check-common';
 import type { Problem } from '../types';
 
 /** One line of a request: who says what, in which beat of the template (or, without beats, from when to when in the clip). */
-export interface SpeechLine { speaker: string; text: string; beat?: number; at?: number; to?: number }
+export interface SpeechLine { speaker: string; text: string; beat?: number; at?: number; to?: number; offscreen?: boolean }
 /** Native speech with timed lines: the model speaks them, lips and voice made together. */
 export interface DialogueSpeech { mode: 'native'; language: string; lines: SpeechLine[]; shot?: number }
 /** A line with its slot in the clip, in seconds from the clip's first frame. */
-export interface TimedLine { speaker: string; text: string; at: number; to: number; beat?: number }
+export interface TimedLine { speaker: string; text: string; at: number; to: number; beat?: number; offscreen?: true }
 export interface TimedDialogue { mode: 'native'; language: string; lines: TimedLine[] }
 
 /** What the times are read from: the template's shots and beats on its clock, and how fast its speaker spoke. */
@@ -100,7 +100,7 @@ export const estimatedLines = (s: DialogueSpeech): TimedLine[] => {
   return s.lines.map((l) => {
     const text = typeof l.text === 'string' ? l.text : '';
     const length = Math.max(ESTIMATE.least, spokenChars(text).length / (wideText(text) ? ORDINARY_PACE.wide : ORDINARY_PACE.latin));
-    const line = { speaker: l.speaker, text, at: r2(t), to: r2(t + length) };
+    const line: TimedLine = { speaker: l.speaker, text, at: r2(t), to: r2(t + length), ...(l.offscreen ? { offscreen: true } : {}) };
     t += length + ESTIMATE.gap;
     return line;
   });
@@ -115,7 +115,7 @@ export const timedLines = (s: DialogueSpeech, times: BeatTimes | undefined): (Ti
   const shot = times ? firstShot(s, times) : undefined;
   const zero = times && shot !== undefined ? (times.shots[shot] ?? 0) : 0;
   return s.lines.map((l): TimedLine | undefined => {
-    const said = { speaker: l.speaker, text: l.text };
+    const said = { speaker: l.speaker, text: l.text, ...(l.offscreen ? { offscreen: true as const } : {}) };
     if (l.beat !== undefined) {
       const b = times && shot !== undefined && Number.isInteger(l.beat) ? times.beats[l.beat] : undefined;
       return b && times ? { ...said, at: r2((b.start - zero) / times.fps), to: r2((b.end - zero) / times.fps), beat: l.beat } : undefined;
@@ -154,7 +154,8 @@ export const dialogueProblems = (s: DialogueSpeech, o: { at: string; cast: reado
       out.push(error(where, 'A line says who speaks and the exact words.', 'Write {"speaker": "<a role of this clip\'s cast>", "text": "The exact words", "beat": <the beat it re-makes>}.'));
       return;
     }
-    if (!o.cast.includes(l.speaker)) out.push(error(where + '.speaker', 'The speaker ' + quote(l.speaker) + ' is not in this clip\'s "cast" (' + (o.cast.join(', ') || 'empty') + ').', 'Name a role of the cast, or add the role to "cast" (cast.json has the roles).'));
+    if (l.offscreen !== undefined && typeof l.offscreen !== 'boolean') out.push(error(where + '.offscreen', 'Offscreen is a boolean.', 'Set it to true only for dialogue heard from outside the frame.'));
+    if (l.offscreen !== true && !o.cast.includes(l.speaker)) out.push(error(where + '.speaker', 'The speaker ' + quote(l.speaker) + ' is not in this clip\'s "cast" (' + (o.cast.join(', ') || 'empty') + ').', 'Name a role of the cast, or add the role to "cast" (cast.json has the roles).'));
     if (typeof s.language === 'string' && TAG.test(s.language.trim()) && spokenChars(l.text).length && wideLanguage(s.language) !== wideText(l.text))
       out.push(error(where + '.text', 'The line ' + quote(l.text) + ' is not written in the script of its language (' + languageName(s.language) + ').', 'Write the line in ' + languageName(s.language) + ', or correct "language" to the language the line is in.'));
     const timed = l.at !== undefined || l.to !== undefined;
@@ -162,7 +163,8 @@ export const dialogueProblems = (s: DialogueSpeech, o: { at: string; cast: reado
     else if (l.beat !== undefined) {
       if (!times) out.push(error(where + '.beat', 'The time of beat ' + JSON.stringify(l.beat) + ' is the template\'s, and no template was given.', 'Run the command with --template <the template directory>.'));
       else if (!Number.isInteger(l.beat) || !times.beats[l.beat]) out.push(error(where + '.beat', 'The template has no beat ' + JSON.stringify(l.beat) + ' (its beats are 0 to ' + (times.beats.length - 1) + ').', 'Write the number of the beat this line re-makes, as timeline.md and TEMPLATE.md number them.'));
-      else if (times.kinds && times.beats[l.beat]?.speech !== 'on-camera') out.push(error(where + '.beat', 'Beat ' + l.beat + ' is not said on camera in the reference: no person of a clip says it.', 'Name only beats TEMPLATE.md marks "on camera"; narration is the voice-over\'s (the fill\'s "voice").'));
+      else if (l.offscreen === true && times.beats[l.beat]?.speech === 'on-camera') out.push(error(where + '.beat', 'This reference beat has a visible speaker.', 'Use a visible cast role for this beat and move the offscreen line to its own original beat.'));
+      else if (times.kinds && !l.offscreen && times.beats[l.beat]?.speech !== 'on-camera') out.push(error(where + '.beat', 'Beat ' + l.beat + ' is not said on camera in the reference: no person of a clip says it.', 'Name only beats TEMPLATE.md marks "on camera"; narration is the voice-over\'s (the fill\'s "voice").'));
     } else if (hasBeats) out.push(error(where, 'A line of a video made from a template names the beat it re-makes; its time is the program\'s, not written by hand.', 'Write "beat": <the number of its beat> and remove "at" and "to".'));
     else if (!free && !(typeof l.at === 'number' && typeof l.to === 'number' && l.at >= 0 && l.to > l.at)) out.push(error(where, 'Without a template\'s beats the lines of a clip either all say when they are spoken ("at" and "to" in seconds, "to" after "at") or none does: the program then gives them slots by an ordinary speaking rate.', 'Write "at": 0.5, "to": 2.8 on every line, or remove "at" and "to" from all of them.'));
   });
@@ -218,6 +220,18 @@ export const noMusic = (): string => pl(NO_MUSIC, ' 本片段没有背景音乐�
 
 export const dialoguePrompt = (d: TimedDialogue): string => {
   const speakers = [...new Set(d.lines.map((l) => l.speaker))];
+  if (d.lines.some((line) => line.offscreen)) {
+    const zh = pl('', 'zh');
+    const timeline = d.lines.map((line) => {
+      const role = line.offscreen ? (zh ? '（画外，不出镜）' : ' (off camera, heard only)') : (zh ? '（出镜，对口型）' : ' (visible, lip-synced)');
+      return stamp(line.at) + '-' + stamp(line.to) + (zh ? ' 秒 ' : ' s ') + line.speaker + role + (zh ? ' 说 ' : ' says ') + JSON.stringify(line.text);
+    }).join(zh ? '；' : '; ');
+    return zh
+      ? ' 用' + languageName(d.language) + '按时间原生录制以下对白：' + timeline
+        + '。画外说话人的声音来自镜头后方，画面不出现画外说话人。出镜人物只在自己的台词时对口型，听对方时自然反应。没有额外对白、旁白、字幕或屏幕文字。'
+      : ' Record this native dialogue in ' + languageName(d.language) + ': ' + timeline
+        + '. Off-camera speakers are heard from behind the camera and are never shown in those lines. Visible speakers lip-sync only to their own lines and react naturally while listening. No extra dialogue, narrator, captions or on-screen text.';
+  }
   if (pl('', 'zh')) return ' 对白：用' + languageName(d.language) + '原生说出，与画面同时录制并对好口型，' + (speakers.length === 1 ? speakers[0] + '的嘴' : '每个说话人的嘴') + '与' + (speakers.length === 1 ? '台词' : '各自的台词') + '完全同步。台词的时间线，从片段开始算起，单位为秒：'
     + d.lines.map((l) => stamp(l.at) + '-' + stamp(l.to) + ' 秒 ' + l.speaker + ' 说 ' + JSON.stringify(l.text)).join('；')
     + '。这些时间之外没有人说话，两句台词之间嘴保持闭合。没有其他对白，没有旁白，没有字幕或屏幕文字，没有配音，也没有翻译后的语音。生成的语音就是最终音频，之后不会被替换。';

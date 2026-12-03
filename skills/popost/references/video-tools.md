@@ -388,6 +388,7 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
                         { "speaker": "host", "text": "The exact words of beat 4.", "beat": 4 }] } }
 ```
 
+- An off-camera participant in the conversation uses `"offscreen": true` on each of their lines. Keep that role out of the visible cast when the role never appears. The model hears the off-camera speaker and only lip-syncs the visible speaker on their own lines.
 - `language`: a tag such as `en-US`, `zh-CN`, `ja`; the lines are written in it. `speaker`: a role of the clip's
   `cast`; several speakers are several roles. `beat`: the template's beat the line re-makes (TEMPLATE.md marks them
   "on camera").
