@@ -1,8 +1,8 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h1 align="center">Reverse-engineer any viral social content</h1>
+<h1 align="center">Reverse-engineer any viral social video or image post</h1>
 
-<p align="center">Remake both videos and image posts</p>
+<p align="center">The world’s first project that remakes both videos and image posts, built to recreate viral social content.</p>
 
 <p align="center">Works with links from 10+ major social platforms worldwide, including Instagram, TikTok, YouTube, X, Threads, LinkedIn, Reddit, Lemon8, Xiaohongshu, Douyin, WeChat, Weibo, Bilibili, and Kuaishou</p>
 
@@ -81,10 +81,9 @@ My content: YOUR_IDEA
 
 For example:
 
-> Reference video: https://www.tiktok.com/@grannyspills/video/7701040240282111245
+> Reference video: https://x.com/ChrisGPT/status/2119998815856218494
 >
-> Use Popost to remake this viral video, following its style, structure, and hook. My content:<br>
-> Replace the stylish grandmother with a boldly dressed white grandfather, with the two people behind him staring in surprise.
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the English copy with a story called “I’ll only watch for five minutes.” Five minutes turn into five hours, a clock morphs into dark circles under the eyes, and it ends with “Tomorrow, I’m definitely going to bed early.” Keep the way the letterforms and lines pass the motion from one to the next.
 
 For a product remake, include your product photos. Local reference videos, images, and screenshots work too. Without a reference, start from your brief or one of [200+ viral content templates](#templates).
 
