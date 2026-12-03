@@ -3,6 +3,7 @@ import type { Runtime } from '../../runtime';
 import { printJson, sha256File } from '../../core/util';
 import { probe } from '../media/ffmpeg';
 import { buildPage } from '../compile/index';
+import { materialReceiptFile, readMaterialReceipt } from '../generate/provenance';
 import { REPLICATION_FILE, REPLICATION_FORMAT, REVIEW_FILE, parseReplicationReview, type ReplicationContract, type ReplicationEvidence } from '../replication/contract';
 import { assessReplication, checkReplicationReadiness, checkReplicationSource } from '../replication/check';
 import { readReplication, evidenceProblems } from '../replication/io';
@@ -110,7 +111,16 @@ const timeline = command('show actual compiled target frames, scene offsets, sou
     id: event.id, source: event.span,
     target: event.span.map(frame => clock.map ? clock.map(frame) : Math.round((frame - (c.scope?.span[0] ?? 0)) / c.source.fps * r.canvas.fps)),
   })) : undefined;
-  const data = { ...(events ? { events } : {}), canvas: r.canvas, frames: r.frames, segments: r.segments, items: r.items, audio: r.audio, speech: r.speech, footage: r.footage, words: r.words ?? [] };
+  const footageUsed = new Set([
+    ...r.segments.flatMap((s) => s.base.kind === 'video' ? [s.base.play.material] : []),
+    ...r.items.flatMap((i) => i.play ? [i.play.material] : []),
+  ]);
+  const materialSources = await Promise.all([...footageUsed].flatMap((material) => {
+    const file = r.footage?.[material]?.src;
+    return file ? [readMaterialReceipt(rt, rt.path.resolve(dir, file)).then((receipt) =>
+      receipt ? { material, file, receipt: materialReceiptFile(file), ...receipt } : { material, file, provider: 'unknown' })] : [];
+  }));
+  const data = { ...(events ? { events } : {}), canvas: r.canvas, frames: r.frames, segments: r.segments, items: r.items, audio: r.audio, speech: r.speech, footage: r.footage, materialSources, words: r.words ?? [] };
   if (args.string('out')) await writeJson(rt, userPath(rt, args.req('out')), data);
   return report(rt, [...built.problems, ...source.problems, ...clock.problems], { timeline: data });
 });

@@ -5,6 +5,8 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anchorIndex, anchorSentence, checkRequests, commandGenerator, ConfirmNeeded, lastFrameFile, makeMaterials, StillMaking, type Generator, type GenerateRequest } from '../../src/video/generate/index';
 import { createDiskRuntime } from '../../src/testing/disk';
+import { readMaterialReceipt } from '../../src/video/generate/provenance';
+import { run } from '../../src/main';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { soundTail } from '../../src/video/sound/modes';
 
@@ -339,9 +341,37 @@ describe('generate: the command behind POPOST_GEN_CMD', () => {
     expect(commandGenerator({ ...rt, env: { ...rt.env, POPOST_GEN_CMD: undefined } })).toBeUndefined();
     const generator = commandGenerator({ ...rt, env: { ...rt.env, POPOST_GEN_CMD: process.execPath + ' ' + script } });
     const out = path.join(root, 'made.mp4');
-    expect(await generator?.make('video', { prompt: 'a desk', seconds: 5 }, out)).toEqual({ credits: 45 });
+    expect(await generator?.make('video', { prompt: 'a desk', seconds: 5 }, out)).toEqual({ credits: 45, task: '1' });
     expect(await readFile(out, 'utf8')).toBe('video|a desk|5');
     await expect(generator?.make('image', { prompt: 'fail' }, path.join(root, 'no.png'))).rejects.toThrow('Paid generation is off');
+  });
+
+  it('runs an external adapter inside materials and binds the asset to its actual provider route', async () => {
+    const dir = path.join(root, 'external-materials');
+    const script = path.join(root, 'external-gen.mjs');
+    await mkdir(dir);
+    await writeFile(script, `import { writeFileSync } from 'node:fs';
+writeFileSync(process.argv.at(-1), 'external output');
+console.log(JSON.stringify({ credits: 45, task: '1' }));
+`);
+    await writeFile(path.join(dir, 'requests.json'), JSON.stringify([{ file: 'assets/one.mp4', prompt: 'a desk', seconds: 5 }]));
+    const output: string[] = [];
+    const host = { ...rt, env: { ...rt.env, POPOST_GEN_CMD: process.execPath + ' ' + script + ' video generate', POPOST_GEN_FRAMES: 'false' }, stdout: (line: string) => { output.push(line); } };
+    const args = ['video', 'materials', path.join(dir, 'requests.json'), '--out', dir, '--unattended', 'test authorization', '--confirm', '--max-credits', '50'];
+    expect(await run(args, host)).toBe(0);
+    expect(JSON.parse(output.join(''))).toMatchObject({
+      generation: { pipeline: 'popost video materials', provider: 'external' },
+      materials: [{ receipt: 'assets/one.mp4.material.json', task: '1', made: true }],
+    });
+    const clip = path.join(dir, 'assets/one.mp4');
+    expect(await readMaterialReceipt(rt, clip)).toMatchObject({ pipeline: 'popost video materials', provider: 'external' });
+    await writeFile(clip, 'a replacement imported from elsewhere');
+    expect(await readMaterialReceipt(rt, clip)).toBeUndefined();
+
+    await writeFile(path.join(dir, 'requests.json'), JSON.stringify([{ file: 'assets/two.mp4', prompt: 'same desk', continues: 'assets/one.mp4' }]));
+    output.length = 0;
+    expect(await run([...args, '--check'], host)).toBe(2);
+    expect(JSON.parse(output.join('')).problems).toContainEqual(expect.objectContaining({ at: '[0].continues', level: 'error' }));
   });
 
   it('reads a price to agree to from exit code 3, and materials lists it with the total and makes nothing', async () => {

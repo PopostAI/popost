@@ -504,7 +504,7 @@ const checkReferenceSounds = (refs: readonly Reference[], facts: ModelFacts | un
 };
 
 /** What a made clip says: what it cost, what this call charged (0 when it was paid before) and its request key. */
-export interface MadeClip { credits?: number; chargedCredits: number; key: string }
+export interface MadeClip { credits?: number; chargedCredits: number; key: string; task: string }
 
 /** Makes the clip a request asks for at out, on popost.ai; resolves with the credits it cost and was charged now. */
 export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettings, request: GenerateRequest, out: string): Promise<MadeClip> => {
@@ -555,7 +555,7 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
     throw ended(done);
   }
   await fetchClip(rt, client, done, out);
-  return { ...(typeof done.credits === 'number' ? { credits: done.credits } : {}), chargedCredits: charged, key };
+  return { ...(typeof done.credits === 'number' ? { credits: done.credits } : {}), chargedCredits: charged, key, task: done.id };
 };
 
 /**
