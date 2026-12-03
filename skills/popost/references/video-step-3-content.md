@@ -116,6 +116,14 @@ its clips the agreed clips; any other paid clip later is "unplanned" (the money 
   the clip of each later part says `"continues"` with the file of the part before it, so it starts from that clip's
   last frame. Reference pictures stay the default; frames are for that and for a clip
   that must begin on an exact picture (`video-tools.md`, "Reference pictures or frames").
+- Mark the reference's natural shot changes and the boundaries added for the generator's duration limit. At each
+  added boundary, lock the same location and lighting, camera axis, product variant, actor pose, hand/prop position
+  and direction of movement. Give the shots a common location reference when using separate reference-conditioned
+  calls. Start from the accepted previous tail only with verified exact-frame support and after reviewing that tail
+  for the real product, cast and action. Otherwise move the split to a motivated cut, such as the start of a detail
+  shot, and keep the same ambient bed and the speaker's continuous line where appropriate. Plan dialogue around
+  phrase breaks and check each generated clip's actual words before cutting. Keep the approved takes and repair the
+  affected clip or edit point.
 
 Then write `project/materials.json`, one entry per file, saying what it shows:
 `{ "assets/page-01.mp4": "the pricing page: zooms to the Pro plan, boxes its price, the pointer clicks Buy" }`.

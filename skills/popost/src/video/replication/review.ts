@@ -7,6 +7,7 @@
 import type { ReplicationAudioUse, ReplicationContract, ReplicationEvidence, ReplicationFinding, ReplicationReview } from './contract';
 import { sourceRevision } from './revision';
 import type { ReplicationPlan } from './production';
+import type { ResolvedSegment } from '../types';
 
 /** The final video as the review binds it: its path in the project, SHA-256 and clock. */
 export interface ReviewedVideo { file: string; fingerprint: string; fps: number; frames: number }
@@ -20,6 +21,24 @@ export interface BuiltReview {
   /** Required events with no frames: not in the plan and not given. */
   missing: string[];
 }
+
+/** Sample both sides of each cut and the middle of any transition between them. */
+export const joinFrames = (segments: readonly Pick<ResolvedSegment, 'start' | 'end' | 'transition'>[], fps: number) => {
+  const offset = Math.max(1, Math.round(fps / 4));
+  return segments.slice(1).map((next, index) => {
+    const before = segments[index]!;
+    const start = next.transition?.a ?? next.start;
+    const end = start + (next.transition?.frames ?? 0);
+    return {
+      at: next.start,
+      frames: [...new Set([
+        Math.max(before.start, start - offset), Math.max(before.start, start - 1),
+        ...(end > start ? [Math.floor((start + end - 1) / 2)] : []),
+        Math.min(next.end - 1, end), Math.min(next.end - 1, end + offset - 1),
+      ])].sort((a, b) => a - b),
+    };
+  });
+};
 
 /** n frames spread over total, one in the middle of each nth. */
 export const spreadFrames = (total: number, n: number): number[] =>
@@ -59,14 +78,17 @@ const rebind = (old: ReplicationFinding | undefined, bound: ReplicationEvidence[
  */
 export const buildReview = (o: {
   contract: ReplicationContract; old?: ReplicationReview; plan?: ReplicationPlan; video: ReviewedVideo;
-  visual: number[]; events: Readonly<Record<string, number[]>>; audioUses?: ReplicationAudioUse[];
+  visual: number[]; joins?: ReturnType<typeof joinFrames>; events: Readonly<Record<string, number[]>>; audioUses?: ReplicationAudioUse[];
 }): BuiltReview => {
   const { contract: c, old, video: v } = o;
   const revision = sourceRevision(c);
   const changed = !!old && (!same(old.artifactFingerprint, v.fingerprint) || !same(old.sourceRevision, revision));
   const seconds = Math.round((v.frames / v.fps) * 1000) / 1000;
   const audio = rebind(old?.audio, [{ kind: 'observed', detail: 'The sound of the final video, all ' + seconds + ' s: its voices, music and effects against the reference.', file: v.file, sha256: v.fingerprint, media: 'video', at: [0, seconds] }], v, old?.artifactFingerprint, changed);
-  const visual = rebind(old?.visual, o.visual.map((f) => frameEvidence(v, f, 'its medium, finish and layout against the reference.')), v, old?.artifactFingerprint, changed);
+  const visualFrames = o.visual.map((frame) => frameEvidence(v, frame, 'its medium, finish and layout against the reference.'));
+  const continuity = (o.joins ?? []).flatMap((join) => join.frames.map((frame) =>
+    frameEvidence(v, frame, 'the continuity of the cut or transition at frame ' + join.at + '.')));
+  const visual = rebind(old?.visual, [...visualFrames, ...continuity], v, old?.artifactFingerprint, changed);
   const missing: string[] = [];
   const events = c.events.map((e) => {
     const planned = o.plan?.events.find((p) => p.id === e.id);

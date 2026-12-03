@@ -30,7 +30,7 @@ describe('popost video generate video', () => {
     const r = await generate(rt, 'video', req, '/work/out.mp4');
     expect(r.stderr).toBe('');
     expect(r.code).toBe(0);
-    expect(r.data).toEqual({ credits: 50, chargedCredits: 50, key: expect.stringMatching(/^video-[0-9a-f]{64}$/) });
+    expect(r.data).toEqual({ credits: 50, chargedCredits: 50, task: 'vt_1', key: expect.stringMatching(/^video-[0-9a-f]{64}$/) });
     expect(await rt.fs.readFile('/work/out.mp4')).toEqual(CLIP);
     expect(stub.calls('POST', '/videos/uploads').map((c) => c.json)).toEqual([
       { kind: 'image', mimeType: 'image/png', bytes: PRODUCT.length, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) },
@@ -88,7 +88,7 @@ describe('popost video generate video', () => {
     await rt.fs.writeFile('/work/end.png', tinyPng([10, 200, 10]));
     const req = await request(rt, { prompt: 'the lid opens', seconds: 5, firstFrame: '/work/product.png', lastFrame: '/work/end.png' });
     const r = await generate(rt, 'video', req, '/work/out.mp4');
-    expect([r.code, r.data]).toEqual([0, { credits: 25, chargedCredits: 25, key: expect.any(String) }]);
+    expect([r.code, r.data]).toEqual([0, { credits: 25, chargedCredits: 25, task: 'vt_1', key: expect.any(String) }]);
     expect(stub.calls('POST', '/videos/uploads').map((c) => c.json?.kind)).toEqual(['image', 'image']);
     const quoted = { seconds: 5, frames: { first: 'vu_1', last: 'vu_2' } };
     expect(stub.calls('POST', '/videos/quote').map((c) => c.json)).toEqual([quoted]);

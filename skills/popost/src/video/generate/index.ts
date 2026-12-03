@@ -33,7 +33,7 @@ import { probe, runFfmpegOk } from '../media/ffmpeg';
 import { clipAmount } from '../measure/index';
 import { error, warning } from '../project/check-common';
 import type { Problem } from '../types';
-import { sha256 } from '../../core/util';
+import { sha256, sha256File, writeJson } from '../../core/util';
 import { requestHash, startPlan, unplannedNext, type UnplannedClip } from './approved';
 import { castImages, personPrompt, readCast } from './cast';
 import { finalizeSpeech, isVisibleSpeech, speakersOf, speechAudio, speechPrompt, type SentSpeech, type VisibleSpeech } from './speech';
@@ -43,7 +43,7 @@ import { readClipRecord } from './approved';
 import { voiceProfile, type VoiceProfile } from '../voice/profile';
 import { audioSeconds } from '../voice/index';
 import { materialReplicationProblems } from '../replication/production';
-import { materialSignatures } from './provenance';
+import { materialReceiptFile, materialSignatures, readMaterialReceipt, type MaterialProvider, type MaterialReceipt } from './provenance';
 import { clipMusicExceptions } from '../music/provenance';
 import { modeProblems, readModeReceipt, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
 import { VOICE_NAMED } from '../voice/sample';
@@ -127,7 +127,7 @@ export class StillMaking extends Error {
 export const PENDING_EXIT = 4;
 
 /** What a generator says it made: what the file cost and, when it says so, what this call charged and the request key. */
-export interface Made { credits?: number; chargedCredits?: number; key?: string }
+export interface Made { credits?: number; chargedCredits?: number; key?: string; task?: string }
 
 export interface Generator {
   /** Makes one file at out, with `env` added to its environment. Resolves with what it cost, when the command says. */
@@ -172,7 +172,7 @@ export const commandGenerator = (rt: Runtime): Generator | undefined => {
         if (r.code !== 0) throw new Error(why || 'The generator exited with ' + r.code + '.');
         const count = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
         const [credits, chargedCredits] = [count(said.credits), count(said.chargedCredits)];
-        return { ...(credits !== undefined ? { credits } : {}), ...(chargedCredits !== undefined ? { chargedCredits } : {}), ...(typeof said.key === 'string' ? { key: said.key } : {}) };
+        return { ...(credits !== undefined ? { credits } : {}), ...(chargedCredits !== undefined ? { chargedCredits } : {}), ...(typeof said.key === 'string' ? { key: said.key } : {}), ...(typeof said.task === 'string' ? { task: said.task } : {}) };
       }),
   };
 };
@@ -211,7 +211,7 @@ export interface MaterialRequest extends GenerateRequest {
  * pending: sent and paid for, still being made (submitOnly); task is its task on the platform. queued: not sent yet,
  * because what it starts from (waitsFor) is still being made; a later run sends it.
  */
-export interface MadeMaterial { file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
+export interface MadeMaterial { receipt?: string; file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
 /**
  * toConfirm: the prices the user has to agree to before the files that wait for them are made. anchor: the picture the
  * clips got as a reference, and where it came from. A material with waiting was not made because the anchor clip is
@@ -224,7 +224,7 @@ export interface MaterialsReport { materials: MadeMaterial[]; credits: number; c
  * name a beat their times (dialogue.ts); with them, every beat the reference said on camera must be said by one clip
  * of the list, or by a clip the project already has (covered).
  */
-export interface RequestPolicy { selectedIdentity?: boolean; times?: BeatTimes; covered?: ReadonlySet<number>; /** The exceptions the project records for music inside clips. */ clipMusic?: readonly RecordedException[] }
+export interface RequestPolicy { frames?: boolean; selectedIdentity?: boolean; times?: BeatTimes; covered?: ReadonlySet<number>; /** The exceptions the project records for music inside clips. */ clipMusic?: readonly RecordedException[] }
 
 const VIDEOS = ['.mp4', '.mov', '.webm'];
 const PICTURES = ['.png', '.jpg', '.jpeg', '.webp'];
@@ -350,6 +350,10 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     if (r.anchor !== undefined && typeof r.anchor !== 'boolean') out.push(error(at + '.anchor', '"anchor" is false for a clip that shares nothing with the others; it is ' + JSON.stringify(r.anchor) + '.', 'Write "anchor": false, or remove it.'));
     if (r.aspect !== undefined && !(typeof r.aspect === 'string' && ASPECT.test(r.aspect))) out.push(error(at + '.aspect', '"aspect" is a ratio such as "16:9", "9:16" or "1:1", or "adaptive"; it is ' + JSON.stringify(r.aspect) + '.', 'Write "aspect": "16:9".', ['16:9', '9:16', '1:1', 'adaptive']));
     out.push(...frameProblems(r, at, found, clips));
+    if (usesFrames(r) && policy.frames === false) {
+      const field = r.continues !== undefined ? 'continues' : r.firstFrame !== undefined ? 'firstFrame' : 'lastFrame';
+      out.push(error(at + '.' + field, 'The selected generator takes no first frame or last frame as an exact constraint.', 'Keep the action in one request, or cut at a real shot boundary and use identity, product and location references.'));
+    }
     out.push(...modeProblems(r, at, policy.clipMusic ?? [], kindOf(String(r.file)) !== 'image'));
     for (const k of LISTS) {
       for (const [j, p] of listed(r, k).entries()) {
@@ -520,13 +524,13 @@ export const makeMaterials = async (rt: Runtime, o: MaterialsRun): Promise<Mater
 
 type MaterialsRun = Parameters<typeof makeMaterialsIn>[1] & { /** The language of the program's own prompt sentences; default: the project's (production/language.json). */ lang?: string; /** How the model in use takes prompts (prompt-lang.ts); default "user". */ policy?: PromptPolicy };
 
-const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; /** The product rules' view of the run: the model's reference limits, and whether files are paid for now (product/requests.ts). */ product?: { limits?: ReferenceLimits; unread?: string; paying?: boolean }; times?: BeatTimes; music?: boolean; modes?: ModeContext; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
+const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; /** The product rules' view of the run: the model's reference limits, and whether files are paid for now (product/requests.ts). */ product?: { limits?: ReferenceLimits; unread?: string; paying?: boolean }; times?: BeatTimes; music?: boolean; modes?: ModeContext; frames?: boolean; provider?: MaterialProvider; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
   const replication = await materialReplicationProblems(rt, o.dir, o.requests);
   if (replication.problems.some(p => p.level === 'error')) return { materials: [], credits: 0, chargedCredits: 0, problems: replication.problems };
   if (replication.forbidNewSpeech) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + pl(' Do not add dialogue, voice-over, spoken narration or lip-synced speech. Preserve the requested music, effects and ambience; absence of narration does not mean silence.', ' 不要添加对白、画外音、旁白或对口型的语音。保留所要求的音乐、音效和环境声；没有旁白不等于没有声音。') })) };
   else if (replication.forbidNewNarration) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + pl(' Do not add a voice-over or narrator. Preserve only the planned source-role dialogue, music/vocals, effects and ambience.', ' 不要添加画外音或旁白。只保留计划中的原角色对白、音乐/人声、音效和环境声。') })) };
   const before = Array.isArray(o.requests) && o.times ? await saidBefore(rt, o.dir, o.requests) : undefined;
-  const problems = await checkRequests(rt, o.requests, o.dir, {selectedIdentity:!!o.picture, ...(o.times ? { times: o.times } : {}), ...(before ? { covered: before } : {}), clipMusic: await clipMusicExceptions(rt, o.dir)});
+  const problems = await checkRequests(rt, o.requests, o.dir, {selectedIdentity:!!o.picture, frames: o.frames, ...(o.times ? { times: o.times } : {}), ...(before ? { covered: before } : {}), clipMusic: await clipMusicExceptions(rt, o.dir)});
   if (problems.length) return { materials: [], credits: 0, chargedCredits: 0, problems };
   const said: string[] = [];
   // The video's music is one separate track (o.music): its clips are asked for without music of their own, unless the
@@ -690,7 +694,18 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         if (sent) await finalizeSpeech(rt, partial, sent, o.dir, target);
         // A silent clip is never heard: a model that made a sound track anyway loses it here.
         const stripped = mode === 'silent' && (await probe(rt, partial).then((p) => p.hasAudio, () => false)) ? await stripSound(rt, partial) : false;
+        const receipt = o.provider ? materialReceiptFile(asked.file) : undefined;
+        const provenance: MaterialReceipt | undefined = o.provider ? {
+          version: 1, pipeline: 'popost video materials', provider: o.provider,
+          sha256: await sha256File(rt, partial), requestHash: requestHash(rt, original),
+          ...(asked.continues ? { continues: asked.continues } : {}),
+        } : undefined;
         await rt.fs.rename(partial, target);
+        if (receipt && provenance) {
+          await writeJson(rt, rt.path.resolve(o.dir, receipt), provenance);
+          entry = { ...entry, receipt };
+        }
+        if (made.task) entry = { ...entry, task: made.task };
         if (mode) await writeModeReceipt(rt, target, { sound: mode, ...(basis ? { clipMusic: basis } : {}), ...(stripped ? { stripped: true as const } : {}) });
         if (asked.speech) for (const ext of ['.speech.wav','.speech.json']) await rt.fs.rename(partial + ext, target + ext);
         if (cast || asked.speech) await rt.fs.writeFile(target + '.generation.json', signature);
@@ -711,6 +726,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         continue;
       }
     }
+    if (!entry.made && o.provider && await readMaterialReceipt(rt, target)) entry = { ...entry, receipt: materialReceiptFile(asked.file) };
     // A clip that was there before its request named the role of its sound gets the receipt the mix reads; the file stays as it is.
     if (mode && original.sound !== undefined && !(await readModeReceipt(rt, target))) await writeModeReceipt(rt, target, { sound: mode, ...(basis ? { clipMusic: basis } : {}) });
     if (kind === 'video') {

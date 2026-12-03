@@ -302,6 +302,28 @@ by id is fetched at render. Nothing is paid. How to choose, place and level them
 
 ## Generated clips
 
+### Bring a video provider
+
+On any Agent host, keep a video provider or API key the user selected. Make its adapter a command behind
+`POPOST_GEN_CMD`; keep the API key in the adapter's credential store or environment. Use
+`popost video materials ... --check` first, then let `materials` invoke the adapter per clip. For a paid adapter, verify
+its quote, billing unit, available budget and resumable task contract before submission. Popost owns the reference,
+requests, product and cast constraints, timeline, render, final review and Studio. The adapter makes one requested
+asset at the output path. Import previously made clips as existing footage with their real source; keep them
+distinct from clips made by the CLI.
+
+Set `POPOST_GEN_FRAMES=true` only if the external adapter sends `firstFrame` and `lastFrame` as exact frame constraints
+and the selected model supports them. Set it to `false` for a references-only route. The CLI rejects exact-frame
+requests when support is disabled and warns when undeclared. A picture added to an ordinary reference list does
+not lock the first or last frame. Use a single generation for continuous action within the model's limit, or split
+at a reference cut that motivates the new framing.
+
+`materials` reports the selected route, returns a provider task when supplied, and writes
+`<clip>.material.json` when it generates footage, binding the provider route and request to the produced media hash.
+Keep these records with the project and match the clips actually used by `replication timeline` at delivery.
+Preexisting footage without a receipt has unknown generation provenance. Popost usage records Popost charges;
+verify external charges with the external provider's receipts.
+
 `popost video materials requests.json --out project --template template --confirm --max-credits <left>` makes the clips and
 pictures of a list through the generator (`POPOST_GEN_CMD`); `--check` only reads the list. The clips and pictures are
 sent all at once and made on popost.ai at the same time (a clip that starts from another, or takes a frame of the anchor

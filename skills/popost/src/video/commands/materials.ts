@@ -90,7 +90,7 @@ const LOOK_AGAIN_MS = 15_000;
 const waitLimitMs = (rt: Runtime): number => (Number(rt.env.POPOST_GEN_WAIT_MIN) > 0 ? Number(rt.env.POPOST_GEN_WAIT_MIN) : 30) * 60_000;
 
 const PENDING_NEXT =
-  'The files in "pending" are being made on popost.ai, all at once (a picture takes about a minute, a clip a few minutes) and are paid for. Go on with the steps that do not need them (scenes, captions, the voice-over, the music, the timeline with the clips\' places), then run this same command again to pick them up before they are placed or rendered: nothing is paid twice. Clips queued after another are sent once that one is there.';
+  'The files in "pending" are being made by the selected generator and have already been submitted. Go on with the steps that do not need them (scenes, captions, the voice-over, the music, the timeline with the clips\' places), then run this same command again to pick them up before they are placed or rendered: nothing is paid twice. Clips queued after another are sent once that one is there.';
 
 /** "2 clips and 1 picture": what is being made, by kind. */
 const beingMade = (pending: readonly MadeMaterial[]): string => {
@@ -113,7 +113,7 @@ const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait
   const deadline = rt.now().getTime() + waitLimitMs(rt);
   while (!noWait && r.materials.some((m) => m.pending || m.queued) && rt.now().getTime() < deadline) {
     const queued = r.materials.filter((m) => m.queued).length;
-    rt.stderr(beingMade(r.materials.filter((m) => m.pending)) + ' being made on popost.ai' + (queued ? ', ' + queued + ' queued after them' : '') + '\n');
+    rt.stderr(beingMade(r.materials.filter((m) => m.pending)) + ' being made by the selected generator' + (queued ? ', ' + queued + ' queued after them' : '') + '\n');
     await sleep(rt, LOOK_AGAIN_MS);
     r = await once();
     for (const m of r.materials) if (m.made) made.add(m.file);
@@ -163,7 +163,7 @@ export const materials = command(
       ...CREDIT_OPTIONS,
       { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'apply user authorization to this exact clip outside the recorded plan (key from confirm.clip); reuse existing scope/account/budget and repair coverage when valid, otherwise obtain authorization first; repeat only for covered keys' },
       { flag: '--unattended', metavar: 'TEXT', help: 'nobody can be asked (a batch the user commissioned to run without questions): who authorised going on without showing the inputs, in their words. Recorded as such; the delivery notes say so' },
-      { flag: '--no-wait', kind: 'flag', help: 'send every clip and picture that can be sent and return at once: they are made on popost.ai at the same time while you do the other steps; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
+      { flag: '--no-wait', kind: 'flag', help: 'send every clip and picture that can be sent and return at once when the selected generator supports it; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
     ],
   },
   async (args, rt) => {
@@ -175,16 +175,26 @@ export const materials = command(
     // What the reading says of the reference's speech and places: a clip under a narrator whose places are not heard is silent by default.
     const modes = pkg ? modeContextOf(pkg.template) : undefined;
     // The product sheet of the project (production/product.json) holds every request to it; the model's reference
-    // limits are read only for a list that shows a product.
+    // limits are read for product references or exact-frame requests.
     const sheet = await readProductSheet(rt, dir);
     const showsProduct = Array.isArray(requests) && requests.some((r) => Array.isArray(r?.products) && r.products.length > 0);
-    const limits = sheet.sheet && showsProduct ? await referenceLimits(rt) : {};
+    const internal = builtInGenerator(rt);
+    const route = internal ? 'popost.ai' : commandGenerator(rt) ? 'external' : undefined;
+    const frameRequests = Array.isArray(requests) && requests.some((r) => r?.firstFrame !== undefined || r?.lastFrame !== undefined || r?.continues !== undefined);
+    const limits = (sheet.sheet && showsProduct) || frameRequests ? await referenceLimits(rt) : {};
+    const frameSupport = limits.limits?.frames;
+    const frameAdvice: Problem[] = route === 'external' && frameRequests && frameSupport === undefined ? [{
+      level: 'warning', at: 'POPOST_GEN_FRAMES',
+      message: 'Exact frame support has not been verified for this external generator.',
+      fix: 'Confirm that the adapter sends first and last frames as exact frame constraints, then set POPOST_GEN_FRAMES=true. If it sends them as ordinary references, use POPOST_GEN_FRAMES=false and cut at an intentional change of shot.',
+    }] : [];
+    const generation = route ? { pipeline: 'popost video materials', provider: route } : undefined;
     if (args.flag('check')) {
-      const wrong = await checkRequests(rt, requests, dir, {selectedIdentity:!!(args.string('character')||args.string('anchor-image')), ...(times ? { times } : {}), clipMusic: await clipMusicExceptions(rt, dir)});
+      const wrong = await checkRequests(rt, requests, dir, {selectedIdentity:!!(args.string('character')||args.string('anchor-image')), frames: frameSupport, ...(times ? { times } : {}), clipMusic: await clipMusicExceptions(rt, dir)});
       const product = Array.isArray(requests) ? await productRequestProblems(rt, requests, dir, { loaded: sheet, castPictures: await castPictureCount(rt, dir), hint: true, ...limits }) : [];
       const stops = wrong.length + errorsIn(product);
       // Advice on how the list is cut into calls is a warning: the list can be made as it is.
-      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, problems: [...wrong, ...product, ...groupingAdvice(requests)] });
+      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests)] });
       return stops ? 2 : 0;
     }
     const [image, character, off] = [args.string('anchor-image'), args.string('character'), args.flag('no-anchor')];
@@ -195,7 +205,7 @@ export const materials = command(
     const picture = image !== undefined ? await givenAnchor(rt, dir, image) : character !== undefined ? await characterOf(rt, dir, character) : undefined;
     const wallet = max !== undefined ? new Wallet(max) : undefined;
     // Without a budget the built-in generator only prices the list; anything else makes files now.
-    const pricedOnly = wallet === undefined && builtInGenerator(rt) && !rt.env.POPOST_GEN_MAX_CREDITS && !/\s--yes\b/.test(rt.env.POPOST_GEN_CMD ?? '');
+    const pricedOnly = wallet === undefined && internal && !rt.env.POPOST_GEN_MAX_CREDITS && !/\s--yes\b/.test(rt.env.POPOST_GEN_CMD ?? '');
     // Before anything is paid for the user has seen what is sent (inputs/record.ts): every file still to make, as it stands.
     if (!pricedOnly && Array.isArray(requests) && !errorsIn(sheet.problems)) {
       const current = await currentInputs(rt, dir, { requests, ...(picture ? { anchor: picture.file } : {}) });
@@ -222,7 +232,7 @@ export const materials = command(
     const musicTrack = await hasMusicTrack(rt, dir);
     const r = await allRuns(rt, () => makeMaterials(rt, {
       requests, dir, generator: payingPending(budgeted(generator, wallet, args.list('approve-unplanned')), wallet), plan: wallet !== undefined, submitOnly: true,
-      product: { ...limits, paying: !pricedOnly }, policy,
+      product: { ...limits, paying: !pricedOnly }, frames: frameSupport, provider: route, policy,
       // The template's beats give spoken lines their times; a video with a music track of its own gets clips without music.
       ...(times ? { times } : {}), ...(modes ? { modes } : {}), music: musicTrack,
       ...(off ? { anchor: false } : args.flag('anchor') ? { anchor: true } : {}), ...(picture ? { picture } : {}),
@@ -240,7 +250,7 @@ export const materials = command(
         ...(agree ? {} : { next: PENDING_NEXT }),
       } : {}),
       credits: r.credits, chargedCredits: r.chargedCredits, ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
-      materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...groupingAdvice(requests)],
+      generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests)],
     });
     return agree ? CONFIRM_EXIT : errorsIn(r.problems) ? 2 : 0;
   },

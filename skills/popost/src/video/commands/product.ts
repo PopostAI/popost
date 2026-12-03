@@ -25,17 +25,25 @@ import { command, userPath, VideoCommandError, type Commands } from './shared';
 
 const PROJECT = { name: 'project', help: 'the video project directory' } as const;
 
-/**
- * What the model of the clips takes, from the built-in generator's own list (POPOST_VIDEO_MODEL, else the platform's
- * default). A generator of the user's own, or a list that cannot be read, gives no limits and says why: the list of
- * requests is then not held to them, and says so.
- */
-/** POPOST_GEN_CMD names the built-in generator (popost video generate, whatever comes before and after it). */
-export const builtInGenerator = (rt: Runtime): boolean => (toolCommand(rt, 'POPOST_GEN_CMD') ?? []).join(' ').includes('video generate');
+/** Recognize either Popost executable form, including profile flags. Adapter arguments may also contain these words. */
+export const builtInGenerator = (rt: Runtime): boolean => {
+  const [program = '', script = '', ...rest] = toolCommand(rt, 'POPOST_GEN_CMD') ?? [];
+  const name = rt.path.basename(program).toLowerCase();
+  const nodeCli = /^node(?:\.exe)?$/.test(name) && /(?:^|[/\\])popost[/\\]dist[/\\]cli\.js$/.test(script);
+  if (!nodeCli && !/^popost(?:\.(?:exe|cmd))?$/.test(name)) return false;
+  const args = nodeCli ? rest : [script, ...rest];
+  return args.some((word, i) => word === 'video' && args[i + 1] === 'generate');
+};
 
+/** Read the Popost model limits, or the exact-frame capability declared for an external adapter. */
 export const referenceLimits = async (rt: Runtime): Promise<{ limits?: ReferenceLimits; unread?: string }> => {
   if (!toolCommand(rt, 'POPOST_GEN_CMD')) return { unread: 'no generator is configured' };
-  if (!builtInGenerator(rt)) return { unread: 'the generator is a tool of your own' };
+  if (!builtInGenerator(rt)) {
+    const frames = rt.env.POPOST_GEN_FRAMES?.trim();
+    return frames === 'true' || frames === 'false'
+      ? { limits: { frames: frames === 'true' } }
+      : { unread: 'the generator is a tool of your own' };
+  }
   try {
     const data = await listModels((await platform(rt)).client);
     const wanted = rt.env.POPOST_VIDEO_MODEL?.trim() || (typeof data.default === 'string' ? data.default : undefined);

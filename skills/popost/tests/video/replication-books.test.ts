@@ -10,7 +10,7 @@ import { createTestRuntime, runCli, type TestRuntime } from '../../src/testing/m
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import type { ReplicationContract, ReplicationEvidence, ReplicationReview } from '../../src/video/replication/contract';
 import { readReplication } from '../../src/video/replication/io';
-import { spanFrames, spreadFrames } from '../../src/video/replication/review';
+import { joinFrames, spanFrames, spreadFrames } from '../../src/video/replication/review';
 import { fillPackage } from '../../src/video/template/fill';
 import { loadTemplate, saveTemplate } from '../../src/video/template/save';
 import type { Measure } from '../../src/video/types';
@@ -29,6 +29,18 @@ const bind = async (rt: { fs: TestRuntime['fs'] }, dir: string, c = contract()) 
   await rt.fs.writeFile(dir + '/source.mp4', sourceBytes);
   await rt.fs.writeFile(dir + '/replication.json', JSON.stringify(c));
 };
+
+it('samples both sides of every cut and samples inside a mixed transition', () => {
+  const transition = {
+    kind: 'dissolve', a: 55, frames: 10, boundary: 60, direction: 'left',
+    mode: 'reveal', via: 'black', ease: 'linear',
+  } as const;
+  const segments = [{ start: 0, end: 30 }, { start: 30, end: 60 }, { start: 60, end: 100, transition }];
+  expect(joinFrames(segments, 30)).toEqual([
+    { at: 30, frames: [22, 29, 30, 37] },
+    { at: 60, frames: [47, 54, 59, 65, 72] },
+  ]);
+});
 
 describe('replication evidence', () => {
   it('copies an outside file in, hashes it, puts it where it belongs and replaces a stale entry of the same file', async () => {

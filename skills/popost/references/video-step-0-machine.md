@@ -3,8 +3,15 @@
 Step 0 of [making a video](video.md), whose rules for every step hold here; after it: [step 1, Read the reference](video-step-1-read.md).
 
 ```bash
+popost --version
 popost video doctor
 ```
+
+Loading the Skill, finding its matching CLI, and running each required production capability are separate checks on
+every host. If `popost` is outside the host PATH, use the executable or `node <package>/dist/cli.js` at its actual
+installed path. Keep the same project if rendering needs a compatible Chromium executable (`POPOST_CHROME`) or
+another authorized runtime. The generator replaces only production of requested assets. Keep all other steps in the
+Popost project, including with a user-selected provider.
 
 - `"ok": false`: inspect `missing`. Within the existing preparation authorization, install the missing FFmpeg or
   compatible browser, or select its existing executable, then rerun `doctor` and verify the needed operation.
