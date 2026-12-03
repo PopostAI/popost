@@ -1,8 +1,8 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://static.popost.ai/readme/brand/logo-horizontal-dark-0f45507673d3.svg"><img src="https://static.popost.ai/readme/brand/logo-horizontal-light-1d5f84bd6682.svg" alt="Popost" width="210"></picture></p>
 
-<h1 align="center">逆向一切社媒爆款</h1>
+<h1 align="center">逆向一切社媒爆款视频和图文</h1>
 
-<p align="center">支持复刻视频和图文类型</p>
+<p align="center">全球首个同时支持视频和图文类型复刻的项目，真正的爆款社媒复刻</p>
 
 <p align="center">支持全球 10+ 主流社媒，包括 Instagram（ins）、TikTok、YouTube、X、Threads、LinkedIn、Reddit、Lemon8、小红书、抖音、微信、微博、B站、快手等平台</p>
 
@@ -81,10 +81,11 @@ XXX
 
 例如：
 
-> 参考视频：https://www.tiktok.com/@grannyspills/video/7701040240282111245
+> 参考视频：https://x.com/ChrisGPT/status/2119998815856218494
 >
-> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：<br>
-> 把时髦奶奶换成穿搭大胆的外国白人爷爷，身后两个人都看呆了。
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把英文文案换成「我只看五分钟」的故事。五分钟变五小时，时钟变黑眼圈，最后说「明天一定早睡」。保留字形和线条的接力动效。
+
+我们用Popost复刻的社媒爆款视频、图文，[查看更多案例](https://jcnkim8lphow.feishu.cn/docx/XJehdFYIjoYTRpxjPTocFaDUnhb?from=from_copylink)
 
 用自己的商品做同款时，把商品图一起发给 Agent。没有链接，也可以上传本地参考视频、图片或截图；没有参考，就从创作需求或 [200+ 爆款模板](#templates) 开始。
 
