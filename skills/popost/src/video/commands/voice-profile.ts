@@ -1,3 +1,4 @@
+import { holdVoice, InputsPending } from '../inputs/record';
 import { printJson } from '../../core/util';
 import { downloadVoiceAudio, hostedVoicePage, quoteHostedVoice, selectHostedVoice, speechPrice } from '../voice/hosted';
 import { PriceNotAgreed } from '../wallet';
@@ -33,10 +34,11 @@ const speak=command('generate final dialogue or voice-over from the same registe
  try{
  const project=userPath(rt,args.req('project'));const profile=await voiceProfile(rt,project,args.req('speaker'));
  const hosted=profile?.providerVoice?.startsWith('popost:');
+ if(hosted)await holdVoice(rt,project,args.req('project'),args.flag('confirm'),{speaker:args.req('speaker'),voice:profile!.providerVoice!,lines:[args.req('text')]});
  // A popost.ai voice is priced first: without --confirm the price is printed with exit code 3 and nothing is charged.
  const wallet=hosted?await walletFor(rt,args,await speechPrice(rt,[args.req('text')],profile!.providerVoice)):undefined;
  const said=await speakProfile(rt,project,args.req('speaker'),args.req('text'),userPath(rt,args.req('out')),wallet);printJson(rt,{ok:true,audio:args.req('out'),receipt:args.req('out')+'.voice.json',...(said.words?{words:args.req('out')+'.words.json'}:{}),chargedCredits:wallet?.spent??0});}
- catch(e){if(e instanceof PriceNotAgreed||e instanceof VideoCommandError)throw e;throw new VideoCommandError(String(e));}
+ catch(e){if(e instanceof PriceNotAgreed||e instanceof VideoCommandError||e instanceof InputsPending)throw e;throw new VideoCommandError(String(e));}
 },(args)=>args.string('project'));
 const complete=command('import real speech from the host voice service and bind it to the shared speaker profile',{
  positionals:[{name:'project',help:'project directory'}],options:[

@@ -7,8 +7,11 @@
  * not one of them is blocked (reason "unplanned") until its exact key is covered by user authorization and applied
  * with --approve-unplanned <key>; existing commission authorization can supply that coverage.
  */
+import { confirmBlock, currentInputs, pendingOf, readInputs, writeInputs } from '../inputs/record';
+import { promptPolicy } from '../inputs/collect';
+import { isChinese, readProjectLang } from '../prompt-lang';
 import { errorText } from '../../core/error-text';
-import { isFile, printJson } from '../../core/util';
+import { isFile, printJson, writeJson } from '../../core/util';
 import { scrub } from '../../providers/secrets';
 import type { Runtime } from '../../runtime';
 import { readUserJson } from '../../workflow/io';
@@ -27,7 +30,7 @@ import { beatTimesOf } from '../template/speech-rules';
 import { modeContextOf } from '../sound/modes';
 import type { ClipMusicUse } from '../generate/clip-sound';
 import { castPictureCount, productRequestProblems } from '../product/requests';
-import { readProductSheet } from '../product/sheet';
+import { confirmationOf, inferredHash, PRODUCT_FILE, readProductSheet } from '../product/sheet';
 import { builtInGenerator, referenceLimits } from './product';
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
@@ -35,7 +38,7 @@ const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) =
 const PICTURE_EXT = ['.png', '.jpg', '.jpeg', '.webp'];
 
 /** --anchor-image: the caller's picture as a path in the project; a file from elsewhere is copied to assets/anchor-image.<ext>. */
-const givenAnchor = async (rt: Runtime, dir: string, given: string): Promise<AnchorPicture> => {
+export const givenAnchor = async (rt: Runtime, dir: string, given: string): Promise<AnchorPicture> => {
   const from = userPath(rt, given);
   const ext = rt.path.extname(from).toLowerCase();
   if (!PICTURE_EXT.includes(ext) || !(await isFile(rt, from))) throw new VideoCommandError('--anchor-image is a PNG, JPEG or WebP picture that exists; "' + given + '" is not. Give the path of the picture every clip should keep to.');
@@ -48,7 +51,7 @@ const givenAnchor = async (rt: Runtime, dir: string, given: string): Promise<Anc
 };
 
 /** --character: a character of the user's popost.ai library, its picture downloaded into the project. A key never reaches the message. */
-const characterOf = async (rt: Runtime, dir: string, id: string): Promise<AnchorPicture> => {
+export const characterOf = async (rt: Runtime, dir: string, id: string): Promise<AnchorPicture> => {
   let secrets: string[] = [];
   try {
     const found = await platform(rt);
@@ -159,6 +162,7 @@ export const materials = command(
       { flag: '--character', metavar: 'ID', help: 'a character of your popost.ai character library as the anchor: its picture is downloaded into the project and every clip keeps that person' },
       ...CREDIT_OPTIONS,
       { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'apply user authorization to this exact clip outside the recorded plan (key from confirm.clip); reuse existing scope/account/budget and repair coverage when valid, otherwise obtain authorization first; repeat only for covered keys' },
+      { flag: '--unattended', metavar: 'TEXT', help: 'nobody can be asked (a batch the user commissioned to run without questions): who authorised going on without showing the inputs, in their words. Recorded as such; the delivery notes say so' },
       { flag: '--no-wait', kind: 'flag', help: 'send every clip and picture that can be sent and return at once: they are made on popost.ai at the same time while you do the other steps; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
     ],
   },
@@ -192,11 +196,33 @@ export const materials = command(
     const wallet = max !== undefined ? new Wallet(max) : undefined;
     // Without a budget the built-in generator only prices the list; anything else makes files now.
     const pricedOnly = wallet === undefined && builtInGenerator(rt) && !rt.env.POPOST_GEN_MAX_CREDITS && !/\s--yes\b/.test(rt.env.POPOST_GEN_CMD ?? '');
+    // Before anything is paid for the user has seen what is sent (inputs/record.ts): every file still to make, as it stands.
+    if (!pricedOnly && Array.isArray(requests) && !errorsIn(sheet.problems)) {
+      const current = await currentInputs(rt, dir, { requests, ...(picture ? { anchor: picture.file } : {}) });
+      const needed = [...current.toMake, ...(picture && current.toMake.length ? ['anchor'] : [])];
+      const unattended = args.string('unattended')?.trim();
+      let record = await readInputs(rt, dir);
+      if (unattended && pendingOf(record, current, needed).length) {
+        record = { ...record, confirmed: { by: 'unattended', quote: unattended, at: rt.now().toISOString(), items: { ...(record.confirmed?.items ?? {}), ...Object.fromEntries(needed.map((k) => [k, current.items[k] ?? ''])) } } };
+        await writeInputs(rt, dir, record);
+      }
+      // Nobody to ask: what was read from the product picture goes unconfirmed too, and is said at delivery.
+      if (unattended && sheet.sheet && confirmationOf(sheet.sheet) === 'open')
+        await writeJson(rt, rt.path.join(dir, PRODUCT_FILE), { ...sheet.sheet, confirmation: { by: 'unattended', quote: unattended, facts: inferredHash(sheet.sheet), at: rt.now().toISOString() } });
+      const pending = pendingOf(record, current, needed);
+      if (pending.length) {
+        printJson(rt, { ok: false, ...confirmBlock(rt, dir, record, pending, args.req('out')) });
+        return CONFIRM_EXIT;
+      }
+    }
     const noWait = args.flag('no-wait');
+    const lang = await readProjectLang(rt, dir);
+    // Only a Chinese project asks how the model takes prompts: every other language gets the English sentences either way.
+    const policy = isChinese(lang) ? (await promptPolicy(rt)).policy : 'user';
     const musicTrack = await hasMusicTrack(rt, dir);
     const r = await allRuns(rt, () => makeMaterials(rt, {
       requests, dir, generator: payingPending(budgeted(generator, wallet, args.list('approve-unplanned')), wallet), plan: wallet !== undefined, submitOnly: true,
-      product: { ...limits, paying: !pricedOnly },
+      product: { ...limits, paying: !pricedOnly }, policy,
       // The template's beats give spoken lines their times; a video with a music track of its own gets clips without music.
       ...(times ? { times } : {}), ...(modes ? { modes } : {}), music: musicTrack,
       ...(off ? { anchor: false } : args.flag('anchor') ? { anchor: true } : {}), ...(picture ? { picture } : {}),
