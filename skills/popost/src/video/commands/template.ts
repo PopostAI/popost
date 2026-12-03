@@ -13,7 +13,9 @@ import { budgetProblems, paceBudgets } from '../plan/ask';
 import { repairMessage } from '../plan/prompt';
 import { seeShots } from '../plan/see';
 import type { RetargetPlan } from '../retarget/index';
-import { spokenPrice, VOICE_FILE, WORDS_FILE } from '../retarget/speak';
+import { spokenLinesOf, spokenPrice, VOICE_FILE, WORDS_FILE } from '../retarget/speak';
+import { holdVoice } from '../inputs/record';
+import { speaksHosted } from '../voice/index';
 import { CREDIT_OPTIONS, walletFor } from './credits';
 import type { Transcript } from '../speech/types';
 import { checkFill } from '../template/check';
@@ -264,7 +266,10 @@ const fill = command(
     ];
     if (errorsIn(before).length) return refused(rt, 'The fill has ' + errorsIn(before).length + ' error(s); nothing was written. Correct them and run it again.', before);
     // The lines a popost.ai voice speaks are priced before anything is written: without --confirm the price is all there is.
-    const wallet = speak ? await walletFor(rt, args, await spokenPrice(rt, plan, await dialogueOf(rt, pkg, plan, assetsDir ?? outDir, voiceAsked))) : undefined;
+    const dialogue = speak ? await dialogueOf(rt, pkg, plan, assetsDir ?? outDir, voiceAsked) : [];
+    // A popost.ai voice speaks only the voice and the lines the user confirmed among the inputs (inputs/record.ts).
+    if (speak && speaksHosted(rt, plan.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(plan.voice ? { voice: plan.voice } : {}), lines: spokenLinesOf(plan, dialogue) });
+    const wallet = speak ? await walletFor(rt, args, await spokenPrice(rt, plan, dialogue)) : undefined;
     const r = await fillPackage(rt, pkg, { fill: plan, outDir, speak, ...(args.flag('keep-length') ? { hold: true } : {}), ...(args.flag('keep-pauses') ? { keepPauses: true } : {}), ...(fitTempo ? { fitTempo } : {}), ...(assetsDir ? { assetsDir } : {}), ...(wallet ? { wallet } : {}), ...(voiceAsked ? { voiceAsked } : {}) });
     if (!r.project) return refused(rt, 'The fill has ' + errorsIn(r.problems).length + ' error(s); nothing was written. Correct them and run it again.', r.problems);
     const wantsVoice = voiceWanted(plan, { speak }).length > 0;

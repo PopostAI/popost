@@ -124,6 +124,8 @@ describe('a paid run with a product sheet', () => {
     { file: 'assets/street.mp4', prompt: 'a wet street at dusk', seconds: 5, cast: [], products: [] },
   ];
   const materials = (rt: TestRuntime, ...more: string[]) => cli(rt, 'video', 'materials', P + '/requests.json', '--out', P, ...more);
+  /** These runs are about the reference pictures: the inputs gate (inputs.test.ts) is passed as a batch nobody watches. */
+  const SEEN = ['--unattended', 'a test of the reference order'];
 
   it('prices the list, stops before paying until the inferred facts are confirmed, then sends every product clip with the user\'s pictures and the same block', async () => {
     const { rt, stub, api } = await setup();
@@ -135,10 +137,14 @@ describe('a paid run with a product sheet', () => {
     // Pricing uploads the references (a quote names them); the stopped run sends nothing more and pays nothing.
     const before = stub.requests.length;
     const stopped = await materials(rt, '--no-anchor', '--confirm', '--max-credits', '100');
-    expect([stopped.code, api.balance, stub.calls('POST', '/videos/generations').length, stub.requests.length - before]).toEqual([2, 500, 0, 1]);
-    expect(messages(stopped.data)[0]).toContain('Nothing was made or charged');
+    expect([stopped.code, api.balance, stub.calls('POST', '/videos/generations').length, stub.requests.length - before]).toEqual([3, 500, 0, 1]);
+    expect(stopped.data.confirm.reason).toBe('inputs');
+    expect(stopped.data.next).toContain('Nothing was made or charged');
 
-    await cli(rt, 'video', 'product', 'confirm', P, '--quote', 'yes');
+    // One answer for the inputs and for what was read from the product picture.
+    await cli(rt, 'video', 'inputs', 'show', P, '--requests', P + '/requests.json', '--no-anchor');
+    await cli(rt, 'video', 'inputs', 'confirm', P, '--quote', 'yes');
+    expect((await sheetOf(rt)).confirmation).toMatchObject({ by: 'user', quote: 'yes' });
     const made = await materials(rt, '--no-anchor', '--confirm', '--max-credits', '100');
     expect(made.data).toMatchObject({ ok: true, made: 3, chargedCredits: 75 });
     // The user's two pictures were uploaded as they are, once each by content, and each product clip references both.
@@ -176,7 +182,7 @@ describe('a paid run with a product sheet', () => {
     await cli(rt, 'video', 'product', 'confirm', P, '--quote', 'yes');
     await rt.fs.writeFile(P + '/assets/place.png', HOST);
     await list(rt, requests.slice(0, 2));
-    const roomy = await materials(rt, '--anchor-image', P + '/assets/place.png', '--confirm', '--max-credits', '100');
+    const roomy = await materials(rt, '--anchor-image', P + '/assets/place.png', '--confirm', '--max-credits', '100', ...SEEN);
     expect(roomy.data).toMatchObject({ ok: true, made: 2 });
     const first = stub.calls('POST', '/videos/generations')[0]?.json as Json;
     expect(first.references.images.length).toBe(3);
@@ -189,7 +195,7 @@ describe('a paid run with a product sheet', () => {
     await tight.rt.fs.writeFile(P + '/assets/place.png', HOST);
     await list(tight.rt, requests.slice(0, 2));
     tight.stub.set('GET', '/videos/models', () => ok({ models: [{ ...MODEL, maxReferenceImages: 2 }], default: 'video-a' }));
-    const full = await materials(tight.rt, '--anchor-image', P + '/assets/place.png', '--confirm', '--max-credits', '100');
+    const full = await materials(tight.rt, '--anchor-image', P + '/assets/place.png', '--confirm', '--max-credits', '100', ...SEEN);
     expect(full.data).toMatchObject({ ok: true, made: 2 });
     expect((full.data.notes as string[]).join('\n')).toContain('assets/hold.mp4: made without the anchor picture: the video model takes 2 reference pictures');
     for (const q of tight.stub.calls('POST', '/videos/generations')) {
@@ -202,7 +208,7 @@ describe('a paid run with a product sheet', () => {
     await cli(same.rt, 'video', 'product', 'confirm', P, '--quote', 'yes');
     await list(same.rt, requests.slice(0, 2));
     await same.rt.fs.writeFile('/work/given-front.png', FRONT);
-    await materials(same.rt, '--anchor-image', '/work/given-front.png', '--confirm', '--max-credits', '100');
+    await materials(same.rt, '--anchor-image', '/work/given-front.png', '--confirm', '--max-credits', '100', ...SEEN);
     expect(same.stub.calls('POST', '/videos/generations').map((q) => (q.json as Json).references.images.length)).toEqual([2, 2]);
   });
 });

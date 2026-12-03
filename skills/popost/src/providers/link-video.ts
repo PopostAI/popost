@@ -4,7 +4,7 @@
  * resource, the reference that shot, subtitle and sound analysis read. The type comes from the file header, never from
  * the URL or the server's word.
  *
- * A missing video never fails the parse: platforms that give only the cover (YouTube, Bilibili, WeChat Channels), links
+ * A missing video never fails the parse: platforms that give only the cover (`coverOnly` in `link platforms`, now YouTube), links
  * the platform no longer serves or a failed download leave the pictures and text, and the outcome says why, so the agent
  * asks the user for the file instead of guessing. In the web Agent (image posts only) the platform refuses video
  * endpoints with VIDEO_GENERATION_DISABLED: then the parse quietly has no video, as a picture post would.

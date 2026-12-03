@@ -3,8 +3,8 @@
 Step 1 of [making a video](video.md), whose rules for every step hold here; before it: [step 0, What the machine has](video-step-0-machine.md); after it: [step 2, Keep its structure](video-step-2-structure.md).
 
 Put the reference at `reference.mp4` (`cp` a local file, `curl -L -o reference.mp4 <url to the file>`, or, for a post link,
-the `video` file `popost link parse` printed: it fetches a video post's original file, except on YouTube, Bilibili and
-WeChat Channels; only when it reports `videoMissing` ask the user for the file or a screen recording), then:
+the `video` file `popost link parse` printed: it fetches a video post's original file, except on the `coverOnly`
+platforms of `popost link platforms` (now YouTube); only when it reports `videoMissing` ask the user for the file or a screen recording), then:
 
 ```bash
 popost video describe reference.mp4 --out ref --project project --confirm --max-credits <left>
@@ -131,7 +131,11 @@ can be part narration, part on camera. It writes `timeline.md` again: read its b
 beat a person says; sung words and fragments are no beats). `template save` refuses a reference whose kind is
 unconfirmed.
 
-The cost overview and the one budget, now that the reference is read (leave out what this video does not use):
+The cost overview, now that the reference is read (leave out what this video does not use). It is not a question
+of its own: it goes to the user in the one message that also shows the inputs (`popost video inputs show`; video.md,
+"Inputs first"), once the product sheet, the cast, the voice plan and the request list are written. None of that
+costs anything, so prepare it first; the user answers once, for the budget and for what is sent. Ask for a budget
+alone only when paid work must run before the list can exist, and then only for that work.
 
 - Voice-over, only when the kinds include `narration`: `popost video voice quote --voice default-male --text "<a
   script as long as the reference's narration>"` (an estimate until the lines are written), and a little for pace
@@ -143,7 +147,7 @@ The cost overview and the one budget, now that the reference is read (leave out 
   facts; [video-product.md](video-product.md)) and put the `confirm` line of `popost video product check project`
   into this overview: what you read from their picture and from how such a product is used, for them to correct or
   agree to in the same answer. Say which shots use their real picture and which are generated with it as reference.
-  Record the answer with `popost video product confirm`; paid generation of product shots waits for it.
+  `inputs show` puts that line into the summary, and `popost video inputs confirm` records the answer for it too.
 - The transcription already paid (`chargedCredits` of `describe`).
 - The music plan: `popost video music plan --project project --reading ref` proposes it from the reading of the
   reference's sound (one bed: the user's file first; else the reference's own music, kept as it is, when nobody speaks
@@ -153,8 +157,8 @@ The cost overview and the one budget, now that the reference is read (leave out 
   its music, ask for their own file first. When it says generated music is not available, say that one line and plan
   without a generated bed.
 
-Show the remaining items, estimated total and balance, including any proposed quality-repair allowance, in the one
-message that asks for the budget. The user must not have to ask which model or settings the money buys: for every
+Show the remaining items, estimated total and balance, including any proposed quality-repair allowance, in that one
+message, above the input sheet and the summary (which carries the prompts, the pictures and the voice). The user must not have to ask which model or settings the money buys: for every
 generated clip or picture that message names the model (its name and its `id` from `popost video generate --models`),
 the resolution, the length of each generated clip (the seconds the model makes, which can differ from the finished
 cut: say "an 8 s clip for a 7.5 s video" when they differ), the aspect ratio, how many, how it is billed (per second
@@ -170,7 +174,8 @@ the user decides what to do: never turn a speaking person into silent footage wi
 
 Done when: you have opened every picture of `ref/`, `popost video elements check ref` prints `"ok": true` (every
 shot has an entry that says its layout, how it begins and ends as its frames show it, and which layers are the
-platform's or the author's), the speech kind is confirmed, and the user agreed a budget (or no paid work is planned).
+platform's or the author's), the speech kind is confirmed, and the cost overview is drafted for the one message
+that shows the inputs (or no paid work is planned).
 
 Before saving a new replication template, run `popost video replication init ref --reference reference.mp4`,
 complete `replication.json` from the actual source video/audio, and run

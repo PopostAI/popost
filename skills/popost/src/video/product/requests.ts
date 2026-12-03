@@ -163,7 +163,7 @@ export const productRequestProblems = async (rt: Runtime, requests: readonly unk
   if (!sheet) return [...out, error(PRODUCT_FILE, 'The product sheet has errors, so no request can be held to it and nothing that shows the product is made.', 'Fix them (popost video product check <project> lists them), then run this again.')];
   const unconfirmed = (): Problem => {
     const make = policy.paying ? error : warning;
-    return (make(PRODUCT_FILE, 'The user has not confirmed what was read from the product picture. ' + confirmLine(sheet), 'Show the user that one line with the plan and its cost; then popost video product confirm <project> --quote "<their answer>" (a correction goes into the sheet first, as "from": "user" with their words).' + (policy.paying ? ' Nothing was made or charged.' : ' Paid generation waits for it.')));
+    return (make(PRODUCT_FILE, 'The user has not confirmed what was read from the product picture. ' + confirmLine(sheet), 'It is part of the one message that shows the user the inputs and the cost (popost video inputs show); their answer is recorded once, with popost video inputs confirm <project> --quote "<their answer>" (a correction goes into the sheet first, as "from": "user" with their words).' + (policy.paying ? ' Nothing was made or charged.' : ' Paid generation waits for it.')));
   };
   const known = sheet.products.map((p) => p.id);
   let anyShown = false;

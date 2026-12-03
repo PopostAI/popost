@@ -1,6 +1,7 @@
 /**
  * `popost video product`: the user's product in a selling video. init copies the pictures the user gave into the
- * project, byte for byte, and writes the skeleton of the product sheet (production/product.json); check validates
+ * project, byte for byte, and writes the skeleton of the product sheet (production/product.json); crop records who
+ * looked at a picture for a person's face and, with --box, makes a crop of it the picture that is sent; check validates
  * the sheet, prints the product block every request that shows the product is sent with, the one line of inferred
  * facts the user confirms, and how the product check of the made files stands (--deliver: what still stands between
  * the project and its delivery); confirm records the user's answer; sheet puts the user's picture beside frames of a
@@ -16,7 +17,9 @@ import { error } from '../project/check-common';
 import type { Problem } from '../types';
 import { receiptFile, type ProductReceipt, type ReferenceLimits } from '../product/requests';
 import { ASPECTS, buildCheckSheets, deliveryProblems, recordVerdict, reviewStatus } from '../product/review';
-import { confirmationOf, confirmLine, FACT_HELP, inferredFacts, inferredHash, PRODUCT_DIR, PRODUCT_FILE, productBlock, readProductSheet, skeleton, type Product, type ProductPicture, type ProductSheet } from '../product/sheet';
+import { runFfmpeg, runFfmpegOk } from '../media/ffmpeg';
+import { keepProjectLang, readProjectLang, withPromptLang } from '../prompt-lang';
+import { confirmationOf, confirmLine, FACE_FIX, FACT_HELP, inferredFacts, inferredHash, PRODUCT_DIR, PRODUCT_FILE, productBlock, readProductSheet, skeleton, type Product, type ProductPicture, type ProductSheet } from '../product/sheet';
 import { platform } from './generate';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
 
@@ -72,18 +75,20 @@ const takePicture = async (rt: Runtime, dir: string, id: string, given: string, 
 };
 
 const init = command(
-  'starts the product sheet (production/product.json) from the pictures the user gave: each is copied into the project unchanged and the facts are left to fill in. Run it before any clip or picture is generated whenever the user supplies a product',
+  'starts the product sheet (production/product.json) from the pictures the user gave: each is copied into the project unchanged and the facts are left to fill in. Run it before any clip or picture is generated whenever the user supplies a product; then look at every picture and run product crop',
   {
     positionals: [PROJECT],
     options: [
-      { flag: '--picture', kind: 'append', required: true, metavar: 'FILE', help: 'a picture of the product as the user gave it; repeat for every picture they gave (all of them go with every clip that shows the product)' },
+      { flag: '--picture', kind: 'append', required: true, metavar: 'FILE', help: 'a picture of the product as the user gave it; repeat for every picture they gave (each goes, whole or cropped to the product, with every clip that shows the product)' },
       { flag: '--id', metavar: 'ID', default: 'product', help: 'the id requests name the product by ("products": ["<id>"]); give each product of a video its own' },
+      { flag: '--lang', metavar: 'CODE', help: 'the language the user is writing in (en, zh, ja, ...), stored in the project: write the facts in it, and the product block follows it (Chinese for zh, English otherwise)' },
     ],
   },
   async (args, rt) => {
     const dir = userPath(rt, args.req('project'));
     const id = args.req('id');
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) throw new VideoCommandError('--id is lower-case letters, digits, - and _ ("serum", "bag-black"); it is "' + id + '".');
+    await keepProjectLang(rt, dir, args.string('lang')).catch((e: unknown) => { throw new VideoCommandError(e instanceof Error ? e.message : String(e)); });
     const sheet = await rawSheet(rt, dir);
     const old = sheet.products.find((p) => p.id === id);
     const pictures: ProductPicture[] = [...(old?.pictures ?? [])];
@@ -97,7 +102,72 @@ const init = command(
     await writeJson(rt, rt.path.join(dir, PRODUCT_FILE), { version: 1, products: [...sheet.products.filter((p) => p.id !== id), product] });
     printJson(rt, {
       ok: true, sheet: rt.path.join(dir, PRODUCT_FILE), product: id, pictures: pictures.map((p) => p.file), fill: FACT_HELP,
-      next: 'Open each picture, then fill in every fact of ' + PRODUCT_FILE + ': the user\'s own words first ("from": "user" with "quote"), what they did not say from the picture ("from": "picture") or from how such a product is used ("from": "usage"); "names" (what requests call it) and "constant" (what must be the same in every frame, each said as what is there). Remove "material" or "parts" when the product has none. Then: popost video product check ' + args.req('project'),
+      look: FACE_FIX,
+      next: 'Open each picture. First say what you saw of people in it (look): a picture is not sent before that. Then fill in every fact of ' + PRODUCT_FILE + ': the user\'s own words first ("from": "user" with "quote"), what they did not say from the picture ("from": "picture") or from how such a product is used ("from": "usage"); "names" (what requests call it) and "constant" (what must be the same in every frame, each said as what is there). Remove "material" or "parts" when the product has none. Then: popost video product check ' + args.req('project'),
+    });
+  },
+  (args) => args.string('project'),
+);
+
+const BOX = /^(\d+),(\d+),(\d+),(\d+)$/;
+/** The size of a picture, as ffmpeg reads it. */
+const sizeOf = async (rt: Runtime, file: string): Promise<{ width: number; height: number }> => {
+  const m = (await runFfmpeg(rt, ['-i', file])).stderr.match(/Video: [^\n]*?, (\d{1,5})x(\d{1,5})[ ,[\n]/);
+  if (!m) throw new VideoCommandError('The size of ' + file + ' could not be read; is it a picture ffmpeg can open?');
+  return { width: Number(m[1]), height: Number(m[2]) };
+};
+/** The smallest side a crop may have: below it a model is shown too little of the product. */
+const MIN_CROP = 64;
+
+const crop = command(
+  'records that someone looked at a product picture and found no person\'s face in the picture that is sent (--no-face-confirmed agent|user); with --box x,y,width,height a crop of the user\'s picture becomes the picture that is sent (the whole product in it, a face, player controls or other things left out) and the original stays beside it with its hash. A picture is sent to no model before this. --box needs ffmpeg',
+  {
+    positionals: [PROJECT],
+    options: [
+      { flag: '--picture', required: true, metavar: 'FILE', help: 'the picture, as product init listed it (a path in the project; the original of an earlier crop works too)' },
+      { flag: '--id', metavar: 'ID', help: 'the product, when two products list a file of that name' },
+      { flag: '--box', metavar: 'X,Y,W,H', help: 'the rectangle of the user\'s original to keep, in its pixels from the top left: it holds the whole product and no face' },
+      { flag: '--no-face-confirmed', required: true, choices: ['agent', 'user'], help: 'who looked at the picture that is sent (after the crop) and saw no person\'s face in it: "agent" when you opened it yourself; "user" for the user\'s own answer when you cannot look at pictures' },
+      { flag: '--note', metavar: 'TEXT', help: 'what was seen, or the user\'s words' },
+    ],
+  },
+  async (args, rt) => {
+    const dir = userPath(rt, args.req('project'));
+    const sheet = await rawSheet(rt, dir);
+    const given = args.req('picture').replace(/\\/g, '/').replace(/^\.\//, '');
+    const named = (f: string | undefined): boolean => f !== undefined && (f === given || rt.path.resolve(dir, f) === userPath(rt, args.req('picture')));
+    const found = sheet.products.flatMap((p) => (args.string('id') && p.id !== args.string('id') ? [] : p.pictures.flatMap((x, i) => (named(x.file) || named(x.original?.file) ? [{ p, i, x }] : []))));
+    if (found.length !== 1) throw new VideoCommandError(found.length ? '"' + given + '" is a picture of several products: say which with --id.' : '"' + given + '" is not a picture of the product sheet. It lists: ' + sheet.products.flatMap((p) => p.pictures.map((x) => x.file)).join(', ') + '.');
+    const { p, i, x } = found[0] as (typeof found)[number];
+    const by = args.req('no-face-confirmed') === 'user' ? 'user' as const : 'agent' as const;
+    const note = args.string('note')?.replace(/\s+/g, ' ').trim();
+    if (by === 'user' && !note) throw new VideoCommandError('--no-face-confirmed user records the user\'s own answer: give their words with --note.');
+    const face = { none: true as const, by, ...(note ? { note } : {}), at: rt.now().toISOString() };
+    const box = args.string('box');
+    let next: ProductPicture = { ...x, face };
+    if (box !== undefined) {
+      const m = BOX.exec(box.replace(/\s+/g, ''));
+      if (!m) throw new VideoCommandError('--box is x,y,width,height in pixels of the user\'s picture, such as 120,340,600,900; it is "' + box + '".');
+      const [bx, by2, width, height] = m.slice(1).map(Number) as [number, number, number, number];
+      const original = x.original ?? { file: x.file, sha256: x.sha256 };
+      const from = rt.path.resolve(dir, original.file);
+      const size = await sizeOf(rt, from);
+      if (width < MIN_CROP || height < MIN_CROP || bx + width > size.width || by2 + height > size.height)
+        throw new VideoCommandError('The box ' + box + ' does not fit: the picture is ' + size.width + 'x' + size.height + ', and a crop is at least ' + MIN_CROP + ' pixels on each side and lies inside it. Choose a box that holds the whole product.');
+      const file = PRODUCT_DIR + '/' + p.id + '-' + String(i + 1).padStart(2, '0') + '.crop.png';
+      await rt.fs.mkdir(rt.path.join(dir, PRODUCT_DIR));
+      await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', from, '-vf', 'crop=' + width + ':' + height + ':' + bx + ':' + by2 + ':exact=1', '-frames:v', '1', rt.path.join(dir, file)]);
+      next = { ...(x.also ? { also: x.also } : {}), file, sha256: sha256(await rt.fs.readFile(rt.path.join(dir, file))), original, crop: { x: bx, y: by2, width, height }, face };
+    }
+    const product: Product = { ...p, pictures: p.pictures.map((old, k) => (k === i ? next : old)) };
+    // The picture that is sent changed: what the user confirmed before was about another picture.
+    const { confirmation: _asked, ...rest } = sheet;
+    await writeJson(rt, rt.path.join(dir, PRODUCT_FILE), { ...(box !== undefined ? rest : sheet), products: sheet.products.map((old) => (old.id === p.id ? product : old)) });
+    printJson(rt, {
+      ok: true, product: p.id, picture: next.file, ...(next.original ? { original: next.original.file, crop: next.crop } : {}), face: { none: true, by },
+      next: box !== undefined
+        ? 'Open ' + next.file + ': it must show the whole product (nothing of it cut off) and no person\'s face. If it does not, run this again with another --box. The user sees this crop in the input sheet before anything is generated (popost video inputs show).'
+        : 'Recorded. The user sees this picture in the input sheet before anything is generated (popost video inputs show).',
     });
   },
   (args) => args.string('project'),
@@ -119,6 +189,7 @@ const check = command(
     const sheet = loaded.sheet;
     const state = sheet ? confirmationOf(sheet) : undefined;
     const final = args.string('final');
+    const lang = await readProjectLang(rt, dir);
     const review = sheet ? await reviewStatus(rt, dir, final ? await fileOf(rt, dir, final) : undefined) : [];
     const deliver: Problem[] = args.flag('deliver') && sheet
       ? [...deliveryProblems(review), ...(state === 'open' ? [error(PRODUCT_FILE, 'The user never confirmed what was read from the product picture. ' + confirmLine(sheet), 'Show them that line now and record the answer with popost video product confirm.')] : [])]
@@ -127,7 +198,7 @@ const check = command(
     printJson(rt, {
       ok: !problems.some((p) => p.level === 'error'), sheet: rt.path.join(dir, PRODUCT_FILE),
       ...(sheet ? {
-        products: sheet.products.map((p) => ({ id: p.id, names: p.names, pictures: p.pictures.map((x) => x.file), block: productBlock(p, p.pictures.map((_x, i) => i + 1)) })),
+        products: sheet.products.map((p) => ({ id: p.id, names: p.names, pictures: p.pictures.map((x) => x.file), block: withPromptLang(lang, 'user', () => productBlock(p, p.pictures.map((_x, i) => i + 1))) })),
         inferred: inferredFacts(sheet), confirmation: state, ...(state === 'open' ? { confirm: confirmLine(sheet), next: 'Show the user the "confirm" line with the plan and its cost. A correction goes into the sheet as "from": "user" with their words; then popost video product confirm <project> --quote "<their answer>".' } : {}),
         ...(state === 'unattended' ? { note: 'The inferred facts were never confirmed by the user (unattended: ' + sheet.confirmation?.quote + '). Say so in the delivery notes, with the "inferred" list.' } : {}),
         ...(review.length ? { review } : {}),
@@ -230,4 +301,4 @@ const review = command(
   (args) => args.string('project'),
 );
 
-export const productCommands: Commands = { init, check, confirm, sheet, review };
+export const productCommands: Commands = { init, crop, check, confirm, sheet, review };

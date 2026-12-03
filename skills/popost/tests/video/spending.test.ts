@@ -55,7 +55,8 @@ const list = async (rt: TestRuntime, requests: Json[]): Promise<void> => {
   await rt.fs.writeFile(PROJECT + '/requests.json', JSON.stringify(requests));
 };
 
-const materials = (rt: TestRuntime, ...more: string[]) => cli(rt, 'video', 'materials', PROJECT + '/requests.json', '--out', PROJECT, '--no-anchor', ...more);
+/** A paid run here is about the money: the inputs gate (inputs.test.ts) is passed as a batch nobody watches. */
+const materials = (rt: TestRuntime, ...more: string[]) => cli(rt, 'video', 'materials', PROJECT + '/requests.json', '--out', PROJECT, '--no-anchor', ...more, ...(more.includes('--confirm') ? ['--unattended', 'a test of the budget'] : []));
 
 const record = async (rt: TestRuntime): Promise<Json> => JSON.parse(await rt.fs.readText(RECORD));
 
@@ -128,6 +129,11 @@ describe('a clip that is not among the agreed clips', () => {
     expect((await materials(rt, '--confirm', '--max-credits', '50')).code).toBe(0);
     await rt.fs.writeFile('/work/req.json', JSON.stringify({ prompt: 'a lamp', seconds: 5 }));
     const make = (...more: string[]) => cli(rt, 'video', 'generate', 'video', '/work/req.json', PROJECT + '/assets/lamp.mp4', '--confirm', '--max-credits', '100', ...more);
+    // A file of the project the user was never shown is not made, whatever the budget (inputs.test.ts).
+    expect((await make()).data.confirm).toMatchObject({ reason: 'inputs', pending: ['clip:assets/lamp.mp4'] });
+    await rt.fs.writeFile(PROJECT + '/lamp.json', JSON.stringify([{ file: 'assets/lamp.mp4', prompt: 'a lamp', seconds: 5, cast: [] }]));
+    await cli(rt, 'video', 'inputs', 'show', PROJECT, '--requests', PROJECT + '/lamp.json', '--no-anchor');
+    await cli(rt, 'video', 'inputs', 'confirm', PROJECT, '--unattended', 'a test of the agreed clips');
     const asked = await make();
     expect(asked.code).toBe(3);
     expect(asked.data.confirm).toMatchObject({ credits: 25, reason: 'unplanned', clip: { file: 'assets/lamp.mp4', what: 'a lamp', seconds: 5 } });
@@ -214,6 +220,10 @@ describe('one budget for the whole video', () => {
     await list(rt, TWO);
     const clips = await materials(rt, '--confirm', '--max-credits', String(60 - 2));
     expect(clips).toMatchObject({ code: 0, data: { made: 2, chargedCredits: 50 } });
+    // The project now keeps what its user was shown (inputs.test.ts): the voice and this line join it, as a batch nobody watches.
+    await cli(rt, 'video', 'inputs', 'voice', PROJECT, '--speaker', 'host', '--line', 'This line is long enough to cost ten credits, which is more than the eight credits that are left.');
+    await cli(rt, 'video', 'inputs', 'show', PROJECT);
+    await cli(rt, 'video', 'inputs', 'confirm', PROJECT, '--unattended', 'a test of the budget');
     // 8 are left; a line of 10 credits is asked about, and nothing is spoken or charged.
     const long = await speak('This line is long enough to cost ten credits, which is more than the eight credits that are left.', 60 - 2 - 50);
     expect(long.code).toBe(3);

@@ -23,6 +23,27 @@ keep their previous behavior; an approved repair uses a separate project and doe
   [video-sound.md](video-sound.md); before placing effects, read [video-sfx.md](video-sfx.md). These production
   checks remain required when onboarding or authorization has already been completed.
 
+- Inputs first: before the first paid generation of a video, show the user everything that was prepared as the
+  input of a model and wait for their yes. `popost video inputs show project --requests requests.json --lang <the
+  language the user writes in>` builds it without paying: the input sheet (one picture: the product picture exactly
+  as it is sent, each person's picture with their name, every clip's reference pictures and frames, with captions)
+  and a summary (every prompt as it is sent, model, resolution, seconds, aspect ratio, credits; the voice, its script
+  and a sample to hear; the total). Send both in ONE message with the cost, and record the answer with `popost video
+  inputs confirm project --quote "<their words>"`. That one answer is the budget, the inputs and what was read from
+  the product picture: the user is asked once. `materials`, `generate` and the paid voice commands refuse with exit
+  code 3 and `confirm.reason: "inputs"` until then; a request, picture or voice line changed later is asked about
+  again, alone (run `inputs show` again). Only for a batch the user commissioned to run with nobody to ask:
+  `--unattended "<who authorised that, in their words>"`, and the delivery notes say the inputs were not confirmed.
+- Language of prompts: write every clip and picture prompt, the facts of the product sheet and the voice script in
+  the language the user is writing in, and pass it once as `--lang <code>` (`product init` or `inputs show`; it is
+  stored in the project). The user then confirms exactly the text that is sent. The few sentences the program adds to
+  a prompt (product block, cast, anchor, speech and sound) are Chinese for `zh` and English for every other language.
+  Never translated: model ids, aspect ratios, file names, text printed on the product, brand names, quoted on-screen
+  text. A model whose entry in `popost video generate --models` says `"promptLanguage": "en"` is the exception: write
+  its prompts in English, and give the user a faithful version in their language first with the sent text underneath
+  (`popost video inputs translate project --item <key> --text "..."`; `inputs show` lists what is missing under
+  `displayMissing`, and a changed prompt asks for its version again). The same for a script in another language than
+  the user writes. Without `--lang` nothing changes: English sentences, one text.
 - Money: apply one commission authorization, with a budget for this video or an allocation inside an authorized batch.
   Popost voice-over, transcription, generated clips/pictures and music are paid when used; quotes are read-only.
   Cover any necessary paid reference analysis before it runs, within existing authorization or a separately agreed
