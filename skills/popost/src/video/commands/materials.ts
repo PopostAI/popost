@@ -89,8 +89,11 @@ const LOOK_AGAIN_MS = 15_000;
 /** How long materials waits for clips without --no-wait (POPOST_GEN_WAIT_MIN, as the generator). */
 const waitLimitMs = (rt: Runtime): number => (Number(rt.env.POPOST_GEN_WAIT_MIN) > 0 ? Number(rt.env.POPOST_GEN_WAIT_MIN) : 30) * 60_000;
 
-const PENDING_NEXT =
-  'The files in "pending" are being made by the selected generator and have already been submitted. Go on with the steps that do not need them (scenes, captions, the voice-over, the music, the timeline with the clips\' places), then run this same command again to pick them up before they are placed or rendered: nothing is paid twice. Clips queued after another are sent once that one is there.';
+const pendingNext = (internal: boolean): string =>
+  'The files in "pending" are being made ' +
+  (internal ? 'on popost.ai, all at once (a picture takes about a minute, a clip a few minutes) and are paid for. ' :
+    'by the selected generator and have already been submitted. ') +
+  "Go on with the steps that do not need them (scenes, captions, the voice-over, the music, the timeline with the clips' places), then run this same command again to pick them up before they are placed or rendered: nothing is paid twice. Clips queued after another are sent once that one is there.";
 
 /** "2 clips and 1 picture": what is being made, by kind. */
 const beingMade = (pending: readonly MadeMaterial[]): string => {
@@ -247,7 +250,7 @@ export const materials = command(
       ...(r.materials.some((m) => m.pending || m.queued) ? {
         pending: r.materials.filter((m) => m.pending).map((m) => ({ file: m.file, ...(m.task ? { task: m.task } : {}) })),
         ...(r.materials.some((m) => m.queued) ? { queued: r.materials.filter((m) => m.queued).map((m) => ({ file: m.file, after: m.waitsFor })) } : {}),
-        ...(agree ? {} : { next: PENDING_NEXT }),
+        ...(agree ? {} : { next: pendingNext(internal) }),
       } : {}),
       credits: r.credits, chargedCredits: r.chargedCredits, ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
       generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests)],
