@@ -44,11 +44,13 @@ link parse <URL> --confirm --max-credits N [--note "备注"] [--out DIR] [--time
 link status <task id> [--out DIR] [--timeout 900] [--no-download] [--no-video] [--config PRIVATE_CONFIG]
 ```
 
+Reddit share links (`/r/<sub>/s/<code>`) are resolved on the user's machine first: the CLI follows their redirects (free, reddit.com only) and submits the full `/comments/<id>` link, shown as `resolvedUrl` (also by `--dry-run`); if that fails the original link is submitted unchanged.
+
 1. Run `link quote` (free read-only platform tariff/balance query), show the parsing charge separately from image fees and obtain authorization. `--dry-run` only describes the request locally; it does not query a price. Then submit with `--confirm --max-credits N`.
 2. 成功输出 `{ok, task{id,status,created,chargedCredits}, bundle, images, post, next}`：图片按帖子顺序存为 `01.jpg`、`02.webp`…（类型取自文件头），和 `postbundle.json` 一起放在 `--out`（默认 `inputs/link-<任务 id 前 8 位>/`）。bundle 的 `resources[].path` 相对 bundle 文件，不保存图片的签名地址；`parseStatus=ready`，帖子没有图片时是 `missing_resources`（能 validate，不能 build）。`next` 是接着跑的 `validate`、`import`；复刻时再用 `attach-bundle` 登记为工程来源。
    视频帖（`post.kind=video`）的图片只有封面；原视频另存为 `video.mp4`（`.mov`、`.webm`，类型取自文件头），输出里是 `video`，bundle 里是 `resources` 中 `kind=video` 的一项（不进 `pageOrder`）。这一步不另扣积分；`--no-video` 跳过。平台给不出视频（YouTube、哔哩哔哩、微信视频号，或平台已不再提供这条视频）、或下载失败时解析照样成功，输出带 `videoMissing{code,error}`（如 `LINK_VIDEO_UNAVAILABLE`）：bundle 只有封面和文字，要做视频分析时再请用户提供视频文件或录屏；下载失败可重跑 `link status` 再取。
 3. 链接已在用户的灵感库里时直接复用：`task.created=false`、`chargedCredits=0`。平台解析时已把这条帖子存入「我的灵感」，不要再对这个 bundle 跑 `inspiration import`，那会重复保存。
-4. 任务失败输出 `{ok:false, code, error, task}`，退出码 1，The platform attempts a refund; `chargedCredits` is the current net charge. A positive value on a failed task means refund pending, not refunded. Query status to reconcile.常见 code：`LINK_UNSUPPORTED`（不是五平台的帖子链接）、`LINK_POST_NOT_FOUND`（帖子不存在或不公开）、`LINK_PARSE_FAILED`、`LINK_IMAGES_FAILED`、`LINK_PARSE_UNAVAILABLE`。`LINK_UNSUPPORTED`、`INSUFFICIENT_CREDITS`、`RATE_LIMITED` 在建任务前就拒绝，没有任务，也没扣积分。
+4. 任务失败输出 `{ok:false, code, error, task}`，退出码 1，The platform attempts a refund; `chargedCredits` is the current net charge. A positive value on a failed task means refund pending, not refunded. Query status to reconcile.常见 code：`LINK_UNSUPPORTED`（不是支持平台的帖子链接；或平台打不开这条分享短链接，`error` 会说明：请用户在浏览器里打开它，把地址栏里的完整帖子地址发来，或提供截图 / 录屏）、`LINK_POST_NOT_FOUND`（帖子不存在或不公开）、`LINK_PARSE_FAILED`、`LINK_IMAGES_FAILED`、`LINK_PARSE_UNAVAILABLE`。`LINK_UNSUPPORTED`、`INSUFFICIENT_CREDITS`、`RATE_LIMITED` 在建任务前就拒绝，没有任务，也没扣积分。
 5. 等待：每 2 秒查询一次，最长 `--timeout` 秒（默认 900 秒；平台约 15 分钟仍未完成的任务会判失败）；个别查询失败（网络、5xx）会容忍，连续 5 次失败才停；被限流时按平台给的时间等待后再查，不算失败。超时、停止等待或命令被打断时，解析可能仍在平台进行：用输出里的 `popost link status <task id>` 继续等待并下载，它不会新建任务、也不会再扣积分。图片下载失败时已下载的保留，同样重跑 `link status`（图片地址每次查询都会重新签发）。`--no-download` 不下载，只打印帖子和图片地址，地址是短期签名链接。
 6. 建任务的请求超时或断连，结果不确定（`UNCERTAIN`）：不自动重试，先告诉用户。重新运行同一条命令是安全的：同一链接的任务仍在进行时会并入同一个任务、不重复扣；已保存的链接直接返回、也不再扣。
 

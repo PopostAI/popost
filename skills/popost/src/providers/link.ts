@@ -16,7 +16,12 @@
  *
  * Credentials and base URL are those of the popost channel (the key from `POPOST_API_KEY` or the one `popost auth set`
  * saved, `popost.baseUrl` / `POPOST_BASE_URL`);
- * the key is read when a request is sent and is scrubbed from everything printed. `--dry-run` needs neither network nor key.
+ * the key is read when a request is sent and is scrubbed from everything printed. `--dry-run` sends nothing to the
+ * platform and needs no key.
+ *
+ * A share link that only redirects to its post (link-resolve.ts: Reddit's `/r/<sub>/s/<code>`) is first followed on this
+ * machine, free of charge, and the post link it leads to is submitted in its place and printed as `resolvedUrl` (also by
+ * `--dry-run`); when that fails the original link is submitted unchanged.
  */
 import { printJson, writeJson } from '../core/util';
 import { msg } from '../i18n';
@@ -27,6 +32,7 @@ import { isRecord, type JsonRecord } from './base';
 import { loadConfig, providerConfig } from './cli-config';
 import { AmbiguousSubmitError, CliReject, ImageProviderError, LOCAL_ERROR_CODES, PopostApiError } from './errors';
 import { badResponse, buildBundle, downloadPictures, planPost, remoteView, type PostPlan } from './link-bundle';
+import { resolveShareLink } from './link-resolve';
 import { downloadVideo, type SavedVideo } from './link-video';
 import { MAX_POLL_FAILURES, TASK_ID, taskOf, waitForTask, type LinkTask } from './link-task';
 import { resolvePath } from './paths';
@@ -70,6 +76,8 @@ interface Outcome {
 interface State {
   id: string | null;
   task: LinkTask | null;
+  /** the post link submitted in place of the share link that was given */
+  resolvedUrl?: string;
 }
 
 const shellArg = (text: string): string => (/^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`);
@@ -292,7 +300,7 @@ const failureOf = (error: unknown): Failure | null => {
 const report = async (rt: Runtime, call: LinkOptions, state: State, work: (cfg: JsonRecord) => Promise<Outcome>): Promise<number> => {
   let secrets: string[] = [];
   const show = (value: JsonRecord, code: number): number => {
-    printJson(rt, scrub(value, secrets), true);
+    printJson(rt, scrub({ ...value, ...(state.resolvedUrl ? { resolvedUrl: state.resolvedUrl } : {}) }, secrets), true);
     return code;
   };
   try {
@@ -313,9 +321,16 @@ const report = async (rt: Runtime, call: LinkOptions, state: State, work: (cfg: 
 export const parseLink = (rt: Runtime, call: ParseCall): Promise<number> => {
   const state: State = { id: null, task: null };
   return report(rt, call, state, async (cfg) => {
-    const body = parseBody(call);
+    const given = parseBody(call);
     const client = makeClient(rt, cfg);
-    if (call.dryRun) return { exit: 0, body: dryRunOf(rt, client, body, call) };
+    /** The body to send: a share link resolved on this machine is replaced by the post link it leads to. */
+    const submitted = async (): Promise<JsonRecord> => {
+      const resolved = await resolveShareLink(rt, String(given.url));
+      if (!resolved) return given;
+      state.resolvedUrl = resolved;
+      return { ...given, url: resolved };
+    };
+    if (call.dryRun) return { exit: 0, body: dryRunOf(rt, client, await submitted(), call) };
     const quoteCommand = call.libraryOnly ? 'inspiration quote' : 'link quote';
     if (!call.confirm)
       throw badArgs(
@@ -328,6 +343,7 @@ export const parseLink = (rt: Runtime, call: ParseCall): Promise<number> => {
       throw badArgs(
         msg(`--max-credits must be the authorized non-negative integer ceiling from ${quoteCommand}.`, `--max-credits 必须是 ${quoteCommand} 报价后用户授权的非负整数上限。`),
       );
+    const body = await submitted();
     const created = await createTask(client, body);
     state.id = created.id;
     state.task = created;
