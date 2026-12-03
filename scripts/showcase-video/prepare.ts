@@ -19,6 +19,7 @@ interface ShowcaseCase {
 }
 
 const writeJson = (file: string, value: unknown) => writeFile(file, JSON.stringify(value) + '\n');
+const ffmpeg = (args: string[]) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...args]);
 
 export const prepare = async (output: string, cases: ShowcaseCase[]) => {
   const rt = createNodeRuntime('codex');
@@ -57,6 +58,14 @@ export const prepare = async (output: string, cases: ShowcaseCase[]) => {
     if (Object.values(footage.native ?? {}).includes(false)) throw new Error(item.id + ' requires browser-compatible footage');
 
     const target = join(output, item.id);
+    const videos = new Map(project.materials.flatMap((material) => {
+      const info = footage.info[material.id];
+      return material.kind === 'video' && material.file && info && !('error' in info) ? [[material.file, info] as const] : [];
+    }));
+    const audioMaterials = new Set(project.materials
+      .filter((material) => material.kind === 'audio')
+      .map((material) => material.file));
+    const audioFiles: Record<string, string> = {};
     const assets = [...new Set([...files.present, ...(item.sceneAssets ?? [])])].sort();
     for (const file of assets) {
       const source = await realpath(pathResolve(root, file));
@@ -65,18 +74,35 @@ export const prepare = async (output: string, cases: ShowcaseCase[]) => {
       }
       const copy = join(target, 'project', file);
       await mkdir(dirname(copy), { recursive: true });
-      await copyFile(source, copy);
+      const video = videos.get(file);
+      if (video?.hasAudio || audioMaterials.has(file)) {
+        const audio = file + '.m4a';
+        ffmpeg(['-i', source, '-map', '0:a:0', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
+          join(target, 'project', audio)]);
+        audioFiles[file] = audio;
+      }
+      if (!video) {
+        if (!audioMaterials.has(file)) await copyFile(source, copy);
+        continue;
+      }
+      // Keep original timing and aspect ratio. Short GOPs keep public timeline seeks responsive.
+      ffmpeg(['-i', source, '-map', '0:v:0', '-map', '0:a:0?', '-vf',
+        "scale='min(768,iw)':'min(768,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p',
+        '-g', String(Math.max(1, Math.round(video.fps / 2))), '-fps_mode', 'passthrough',
+        '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
+        '-f', 'mp4', copy]);
     }
     const thumbs = join(target, 'thumbs');
     await mkdir(thumbs, { recursive: true });
     // Sample the already-published MP4 for the timeline's navigation thumbnails.
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', item.video, '-vf',
+    ffmpeg(['-i', item.video, '-vf',
       'fps=1/2:start_time=0,scale=144:96:force_original_aspect_ratio=decrease', '-c:v', 'libwebp',
       '-start_number', '0', join(thumbs, '%03d.webp')]);
     const thumbnailCount = (await readdir(thumbs)).length;
     if (thumbnailCount === 0) throw new Error(item.id + ' has no timeline thumbnails');
     await writeJson(join(target, 'sample.json'), {
-      titles: item.titles, source: raw, assets, scenes: files.scenes, footage: footage.info, words, thumbnailCount,
+      titles: item.titles, source: raw, assets, scenes: files.scenes, footage: footage.info, words, audioFiles, thumbnailCount,
     });
     await writeFile(join(target, 'zh.html'), html('zh-CN'));
     await writeFile(join(target, 'en.html'), html('en'));

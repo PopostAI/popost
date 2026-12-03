@@ -74,6 +74,13 @@ function start(sample: Sample) {
     return json({ ok: true, state: session.state() });
   }
 
+  function audioPath(input: string) {
+    if (!input.startsWith('/project/')) return input;
+    const file = decodeURIComponent(input.slice('/project/'.length));
+    const audio = sample.audioFiles[file];
+    return audio ? '/project/' + audio : input;
+  }
+
   window.fetch = async (input, init) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const method = (init?.method ?? request.method).toUpperCase();
@@ -90,7 +97,7 @@ function start(sample: Sample) {
       return unavailable();
     }
     if (method !== 'GET') return unavailable();
-    return nativeFetch(mapProjectPath(url.pathname, project.href) + url.search, { credentials: 'omit' });
+    return nativeFetch(mapProjectPath(audioPath(url.pathname), project.href) + url.search, { credentials: 'omit' });
   };
   // The event channel remains in the tab. Edits return the complete new state.
   window.EventSource = class extends EventTarget { close() {} } as unknown as typeof EventSource;
@@ -107,11 +114,11 @@ function start(sample: Sample) {
   }
   const setAttribute = Element.prototype.setAttribute;
   Element.prototype.setAttribute = function (name, value) {
-    return setAttribute.call(this, name, name === 'src' ? shellMedia(value) : value);
+    return setAttribute.call(this, name, name === 'src' ? shellMedia(this instanceof HTMLAudioElement ? audioPath(value) : value) : value);
   };
   const media = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')!;
   Object.defineProperty(HTMLMediaElement.prototype, 'src', {
-    ...media, set(value: string) { media.set!.call(this, shellMedia(value)); },
+    ...media, set(value: string) { media.set!.call(this, shellMedia(this instanceof HTMLAudioElement ? audioPath(value) : value)); },
   });
 
   const frame = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src')!;

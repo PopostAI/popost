@@ -2,7 +2,7 @@
 
 The public sample uses the same editor shell, timeline compiler, and edit operations as `popost video preview --edit`. The browser loads a published project snapshot into a tab-local draft. Cloud sync, project uploads, and server-side exports are unavailable in this host.
 
-Build the static files with Node and FFmpeg after running `npm ci`.
+The build keeps the original timeline and makes lightweight playback versions of the media. Build the static files with Node and FFmpeg after running `npm ci`.
 
 ```sh
 node scripts/showcase-video/build.mjs cases.json path/to/new-output-directory

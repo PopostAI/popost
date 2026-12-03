@@ -15,6 +15,7 @@ export interface Sample {
   scenes: Record<string, string>;
   footage: Record<string, FootageInfo>;
   words: Record<string, WordsInfo>;
+  audioFiles: Record<string, string>;
   thumbnailCount: number;
 }
 
