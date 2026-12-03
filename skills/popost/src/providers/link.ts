@@ -19,9 +19,10 @@
  * the key is read when a request is sent and is scrubbed from everything printed. `--dry-run` sends nothing to the
  * platform and needs no key.
  *
- * A share link that only redirects to its post (link-resolve.ts: Reddit's `/r/<sub>/s/<code>`) is first followed on this
- * machine, free of charge, and the post link it leads to is submitted in its place and printed as `resolvedUrl` (also by
- * `--dry-run`); when that fails the original link is submitted unchanged.
+ * A share link that only redirects to its post (link-resolve.ts: Reddit's `/r/<sub>/s/<code>`, X's `t.co`, Weibo's
+ * `t.cn`, Bilibili's `b23.tv`, LinkedIn's `lnkd.in`, Lemon8's `v.lemon8-app.com`) is first followed on this machine,
+ * free of charge, and the post link it leads to is submitted in its place and printed as `resolvedUrl` (also by
+ * `--dry-run`); when that fails the original link is submitted unchanged and the platform follows it.
  */
 import { printJson, writeJson } from '../core/util';
 import { msg } from '../i18n';
