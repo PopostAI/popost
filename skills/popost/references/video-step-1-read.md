@@ -3,8 +3,8 @@
 Step 1 of [making a video](video.md), whose rules for every step hold here; before it: [step 0, What the machine has](video-step-0-machine.md); after it: [step 2, Keep its structure](video-step-2-structure.md).
 
 Put the reference at `reference.mp4` (`cp` a local file, `curl -L -o reference.mp4 <url to the file>`, or, for a post link,
-the `video` file `popost link parse` printed: it fetches a video post's original file, except on YouTube, Bilibili and
-WeChat Channels; only when it reports `videoMissing` ask the user for the file or a screen recording), then:
+the `video` file `popost link parse` printed: it fetches a video post's original file, except on the `coverOnly`
+platforms of `popost link platforms` (now YouTube); only when it reports `videoMissing` ask the user for the file or a screen recording), then:
 
 ```bash
 popost video describe reference.mp4 --out ref --project project --confirm --max-credits <left>
