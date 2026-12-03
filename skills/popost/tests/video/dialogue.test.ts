@@ -63,6 +63,21 @@ describe('the times of the lines', () => {
   });
 });
 
+it('keeps off-camera dialogue in the same native recording without adding a visible role', () => {
+  const input: DialogueSpeech = {
+    mode: 'native', language: 'en-US',
+    lines: [{ speaker: 'interviewer', text: 'Ready?', at: 0, to: 1, offscreen: true },
+      { speaker: 'host', text: 'Yes, let us go.', at: 1.2, to: 3 }],
+  };
+  expect(dialogueProblems(input, { at: '[0]', cast: ['host'], seconds: 4 })).toEqual([]);
+  const timed = timedDialogue(input, undefined)!;
+  expect(timed.lines[0]?.offscreen).toBe(true);
+  expect(dialoguePrompt(timed)).toContain('interviewer (off camera, heard only) says "Ready?"');
+  expect(dialoguePrompt(timed)).toContain('host (visible, lip-synced) says "Yes, let us go."');
+  const onCamera: DialogueSpeech = { ...input, lines: [{ speaker: 'host', text: 'Ready?', offscreen: true, beat: 2 }] };
+  expect(dialogueProblems(onCamera, { at: '[0]', cast: ['host'], seconds: 4, times })[0]?.message).toContain('visible speaker');
+});
+
 describe('the dialogue block of a prompt', () => {
   it('names the language in plain words, native lip-synced speech, each line with its time, and what must not be heard', () => {
     const one = dialoguePrompt({ mode: 'native', language: 'zh-CN', lines: [{ speaker: 'host', text: '这个小工具改变了我的早晨。', at: 0.5, to: 2.8 }] });
