@@ -161,6 +161,9 @@ export interface EditorHost {
 export interface Runtime {
   /** Desktop operating system. Virtual hosts may omit this capability. */
   readonly platform?: string;
+  /** Desktop-only: the processor architecture and the Node version, told in a problem report (`popost feedback`). */
+  readonly arch?: string;
+  readonly nodeVersion?: string;
   readonly fs: FileSystem;
   /** `node:path` of the platform for the real disk, `node:path/posix` for a virtual one. */
   readonly path: PlatformPath;
