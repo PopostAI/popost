@@ -169,6 +169,20 @@ describe.skipIf(!(await hasFfmpeg(disk)))('replication review', () => {
     expect(broken.json.counts.replication).toBeGreaterThanOrEqual(3);
   }, 60_000);
 
+  it('accepts inspected join evidence when overview frames also include the boundary', async () => {
+    const { dir } = await strict('shared-boundary-frames');
+    await render(dir + '/final.mp4', 'blue');
+    const cli = (...args: string[]) => runCli(disk, ['video', 'replication', ...args]);
+    expect((await cli('review', dir, '--artifact', dir + '/final.mp4', '--frames', '29,30', '--join', '30')).code).toBe(0);
+    const review = JSON.parse(await disk.fs.readText(dir + '/replication.review.json')) as ReplicationReview;
+    expect(review.joins?.[0]?.evidence.some(e => e.frame === 29)).toBe(true);
+    expect(review.joins?.[0]?.evidence.some(e => e.frame === 30)).toBe(true);
+    expect((await cli('review', dir, '--artifact', dir + '/final.mp4', '--passed', 'visual,join-30')).code).toBe(0);
+    const judged = JSON.parse(await disk.fs.readText(dir + '/replication.review.json')) as ReplicationReview;
+    expect(judged.visual?.status).toBe('passed');
+    expect(judged.joins?.[0]?.status).toBe('passed');
+  });
+
   it('binds the final video and its frames, takes verdicts only after, and starts over for a new video', async () => {
     const { dir } = await strict('project');
     await render(dir + '/final.mp4', 'blue');

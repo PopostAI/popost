@@ -158,7 +158,7 @@ const review = command('bind the review of a final video to its bytes: its SHA-2
   if (judged && (typed || args.list('event').length || args.list('join').length)) throw new VideoCommandError('Give the verdicts in a call of their own, without --frames or --event: a frame bound in the same call has not been looked at yet. Nothing was written.');
   if (judged && (!old || built.changed)) throw new VideoCommandError('This video (or the source reading) is new to the review: run replication review without --passed and --failed, open its sheets and listen to it, then give the verdicts in another call. Nothing was written.');
   if (passed.includes('visual') && joins?.some(({ at, frames }) => frames.some((frame) =>
-    !old?.visual?.evidence.some((e) => e.sha256 === video.fingerprint && e.frame === frame && e.detail === 'the continuity of the cut or transition at frame ' + at + '.')))) {
+    !old?.joins?.find(join => join.at === at)?.evidence.some(e => e.sha256 === video.fingerprint && e.frame === frame)))) {
     throw new VideoCommandError('The visual review is missing join samples for this timeline. Run replication review without verdicts, then inspect the joins and record the verdict.');
   }
   for (const name of [...passed, ...failed].filter(name => name.startsWith('join-'))) {
