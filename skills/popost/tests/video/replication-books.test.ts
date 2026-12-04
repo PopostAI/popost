@@ -10,7 +10,7 @@ import { createTestRuntime, runCli, type TestRuntime } from '../../src/testing/m
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import type { ReplicationContract, ReplicationEvidence, ReplicationReview } from '../../src/video/replication/contract';
 import { readReplication } from '../../src/video/replication/io';
-import { joinFrames, spanFrames, spreadFrames } from '../../src/video/replication/review';
+import { buildReview, joinFrames, matchingReviewClock, timelineJoins, spanFrames, spreadFrames, withVerdicts } from '../../src/video/replication/review';
 import { fillPackage } from '../../src/video/template/fill';
 import { loadTemplate, saveTemplate } from '../../src/video/template/save';
 import type { Measure } from '../../src/video/types';
@@ -202,4 +202,35 @@ describe.skipIf(!(await hasFfmpeg(disk)))('replication review', () => {
     expect(again.events?.[0]?.evidence.every((e) => e.sha256 === now)).toBe(true);
     expect(again.events?.[0]?.evidence.map((e) => e.frame)).toEqual([0, 14, 29]);
   }, 60_000);
+});
+
+
+describe('continuity review regressions', () => {
+  it('maps small container drift and refuses cumulative drift or a different frame count', () => {
+    expect(matchingReviewClock({fps:30, frames:900}, {fps:30.00130213984982, frames:900})).toBe(true);
+    expect(matchingReviewClock({fps:30, frames:108000}, {fps:29.97, frames:108000})).toBe(false);
+    expect(matchingReviewClock({fps:30, frames:900}, {fps:30, frames:899})).toBe(false);
+  });
+
+  it('includes the entry and exit of an inserted still and ignores caption cues', () => {
+    const timeline = {
+      canvas:{fps:30}, frames:900,
+      segments:[{start:0,end:450},{start:450,end:900}],
+      items:[{type:'image',start:450,end:473},{type:'text',start:60,end:90}],
+    } as unknown as Parameters<typeof timelineJoins>[0];
+    expect(timelineJoins(timeline, [600]).map(join => join.at)).toEqual([450,473,600]);
+    expect(timelineJoins(timeline)[1]?.frames).toEqual([465,472,473,480]);
+  });
+
+  it('keeps join acceptance independent of the general visual verdict and invalidates it after changed bytes', () => {
+    const video = {file:'final.mp4', fingerprint:'a'.repeat(64), fps:30, frames:60};
+    const first = buildReview({contract:contract(), video, visual:[15], joins:[{at:30,frames:[22,29,30,37]}], events:{heading:[0,15,29]}});
+    const visualPassed = withVerdicts(first.review, ['visual'], []).review;
+    expect(visualPassed.joins?.[0]?.status).toBe('pending');
+    const passed = withVerdicts(visualPassed, ['join-30'], []).review;
+    expect(passed.joins?.[0]?.status).toBe('passed');
+    expect(passed.joins?.[0]?.evidence.some(e => e.at && e.at[0] < 1 && e.at[1] > 1)).toBe(true);
+    const changed = buildReview({contract:contract(), video:{...video,fingerprint:'b'.repeat(64)}, old:passed, visual:[15], joins:[{at:30,frames:[22,29,30,37]}], events:{heading:[0,15,29]}});
+    expect(changed.review.joins?.[0]?.status).toBe('pending');
+  });
 });

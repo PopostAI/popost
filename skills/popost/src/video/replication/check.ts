@@ -149,6 +149,15 @@ export const assessReplication = (c: ReplicationContract, input: unknown, actual
   };
   inspect('review.audio', r.audio, AUDIBLE);
   inspect('review.visual', r.visual, VISUAL);
+  const joinsSeen = new Set<number>();
+  for (const join of r.joins ?? []) {
+    const at = 'review.joins.' + join.at;
+    if (joinsSeen.has(join.at)) fail(at, 'A cut was reviewed more than once.');
+    joinsSeen.add(join.at);
+    inspect(at, join, ['video']);
+    if (join.status === 'passed' && !join.evidence.some(e => e.sha256 === r.artifactFingerprint && e.media === 'video' && e.at && r.target && e.at[0] < join.at / r.target.fps && e.at[1] > join.at / r.target.fps))
+      pending(at + '.evidence', 'Continuity needs an audible video window across this cut, bound to the actual artifact.');
+  }
   if (r.audioUses === undefined) pending('review.audioUses', 'Inventory every output audio route, including imported sound and native clip audio.');
   else {
     const audio = checkReplicationAudio(c, r.audioUses, { complete: true });

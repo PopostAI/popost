@@ -325,6 +325,17 @@ describe('generate: frames', () => {
       { prompt: 'the box opens' + AMB, firstFrame: path.join(dir, 'assets', 'start.png') },
       { prompt: 'the street outside ' + anchorSentence(1, 'clip') + AMB, images: [path.join(dir, 'assets', 'anchor.jpg')] },
     ]);
+    const continued = await makeMaterials(rt, { requests: [{ file:'assets/selected.mp4', prompt:'continues at the selected action phase', continues:'assets/part-1.mp4', continueAt:12 }], dir, generator, provider:'external' });
+    expect(continued.materials[0]?.file).toBe('assets/selected.mp4');
+    expect(asked.at(-1)?.firstFrame).toBe(path.join(dir, 'assets/part-1.frame-12.png'));
+    const receipt = await readMaterialReceipt(rt, path.join(dir, 'assets/selected.mp4'));
+    expect(receipt).toMatchObject({continues:'assets/part-1.mp4',continueAt:12});
+    const beforeInvalid = asked.length;
+    const invalid = await makeMaterials(rt, { requests:[{file:'assets/invalid.mp4',prompt:'invalid cut',continues:'assets/part-1.mp4',continueAt:500}],dir,generator });
+    expect(invalid.problems.some(problem => problem.message.includes('outside'))).toBe(true);
+    expect(asked.length).toBe(beforeInvalid);
+    const invalidOption = await checkRequests(rt, [{file:'assets/invalid-option.mp4',prompt:'invalid option',continueAt:12}], dir);
+    expect(invalidOption[0]?.at).toBe('[0].continueAt');
     // The clip it continues fails: the one that goes on from it is not sent.
     const failing = await makeMaterials(rt, { requests: [{ file: 'assets/x-2.mp4', prompt: 'on', continues: 'assets/x-1.mp4' }, { file: 'assets/x-1.mp4', prompt: 'refuse this', anchor: false }], dir, generator });
     expect(failing.materials.map((m) => [m.file, m.waiting === true, m.waitsFor])).toEqual([['assets/x-1.mp4', false, undefined], ['assets/x-2.mp4', true, 'assets/x-1.mp4']]);

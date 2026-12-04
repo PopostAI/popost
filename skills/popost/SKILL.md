@@ -1,7 +1,7 @@
 ---
 name: popost
 metadata:
-  version: "4.6.12"
+  version: "4.6.13"
 description: Reproduce reference videos with new content; create, reproduce and edit social image posts; save supported social links to My Inspirations. Use for video remakes, single-image posts, carousels, editable canvas/Studio projects and inspiration saving from TikTok, Instagram, X, Xiaohongshu, Douyin, YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat or Weibo links, local media and written briefs. Retrieve only the source content supported by the selected link service.
 ---
 
@@ -36,7 +36,7 @@ Prepare only what the next operation needs: an inspiration save needs no rendere
 ## Select the operation
 
 - **Save inspiration.** For a supported social link, use `inspiration quote`, then `inspiration add URL --confirm --max-credits N` within fee authorization. Return its saved ID/link and actual fee; resume an existing task with `inspiration status`. Supplied text, screenshots or a PostBundle use `inspiration import` after its dry run. Read [post-bundle.md](references/post-bundle.md). Do not start a production or download local media for a save-only request.
-- **Reproduce a video.** Read [video.md](references/video.md): its rules, then the page of each step as you reach it (reference analysis, production, review). It links the required replication, people, motion and sound contracts when relevant. The image-post workflow does not apply. Use the reference plus the user's changes; they need not prescribe transitions, layouts or engineering details.
+- **Reproduce a video.** Read [video.md](references/video.md): its rules, then the page of each step as you reach it (reference analysis, production, review). It links the required replication, people, motion and sound contracts when relevant. For multi-clip generated scenes, read [video-continuity.md](references/video-continuity.md) before generation and use its independent join review at delivery. The image-post workflow does not apply. Use the reference plus the user's changes; they need not prescribe transitions, layouts or engineering details.
 - **Edit a video.** Read [video-editing.md](references/video-editing.md). Reuse the existing project and accepted media, change only affected parts, and review the changed output. New paid media still follows the shared authorization.
 - **Reproduce an image post.** Read [image-workflow.md](references/image-workflow.md) and [reproduce.md](references/reproduce.md). Establish what stays and what changes from the target reference.
 - **Create an image post.** Read [image-workflow.md](references/image-workflow.md) and [create.md](references/create.md). Design from the brief or select a relevant bundled template. For template selection, read `<skill>/templates/community/README.md`, inspect 1–3 useful candidates in full, and choose one or none; `template search` is a shortcut, not a complete semantic search. Use an explicitly requested template directly.

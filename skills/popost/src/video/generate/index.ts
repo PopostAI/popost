@@ -204,6 +204,8 @@ export interface MaterialRequest extends GenerateRequest {
   anchor?: boolean;
   /** The file of another clip (of this list, or of the project): this clip starts from its last frame, as its firstFrame. */
   continues?: string;
+  /** A reviewed source frame to continue from; omitted means the last frame. */
+  continueAt?: number;
 }
 
 /** motionAmount: how much a clip's picture moves (measure/amount.ts), to hold against the reference shot it is for. */
@@ -253,6 +255,8 @@ const FRAME_FIX = 'Use frames for a shot that goes on from another clip or needs
 
 /** What is wrong with the frames of a request: firstFrame, lastFrame and continues. found: the files that exist; clips: the list's clips by file. */
 const frameProblems = (r: Partial<MaterialRequest>, at: string, found: ReadonlySet<string>, clips: ReadonlyMap<string, Partial<MaterialRequest>>): Problem[] => {
+  if (r.continueAt !== undefined && (!r.continues || !Number.isInteger(r.continueAt) || r.continueAt < 0))
+    return [error(at + '.continueAt', '"continueAt" needs "continues" and a nonnegative source frame index.', 'Select the actual cut-out frame of the preceding clip.')];
   if (!usesFrames(r)) return [];
   const out: Problem[] = [];
   const key = r.continues !== undefined ? 'continues' : r.firstFrame !== undefined ? 'firstFrame' : 'lastFrame';
@@ -476,13 +480,14 @@ const inOrder = (requests: MaterialRequest[], first: number): MaterialRequest[] 
 export const lastFrameFile = (clip: string): string => clip.slice(0, clip.length - extOf(clip).length) + '.last.png';
 
 /** The last frame of a clip of the project as a picture beside it, taken again when the clip is newer than the picture. */
-const lastFrameOf = async (rt: Runtime, dir: string, clip: string): Promise<string> => {
-  const from = rt.path.resolve(dir, clip), to = rt.path.resolve(dir, lastFrameFile(clip));
-  const [a, b] = [await rt.fs.stat(from), await rt.fs.stat(to)];
-  if (!b || (a && a.mtimeMs > b.mtimeMs)) {
-    const p = await probe(rt, from);
-    await extractFrame(rt, from, Math.max(0, p.frames - 1), to);
-  }
+const lastFrameOf = async (rt: Runtime, dir: string, clip: string, frame?: number): Promise<string> => {
+  const from = rt.path.resolve(dir, clip);
+  const to = rt.path.resolve(dir, frame === undefined ? lastFrameFile(clip) : lastFrameFile(clip).replace('.last.png', '.frame-' + frame + '.png'));
+  const p = await probe(rt, from);
+  const index = frame ?? Math.max(0, p.frames - 1);
+  if (index >= p.frames) throw new Error('continueAt ' + index + ' lies outside ' + clip + ' (' + p.frames + ' frames). Nothing was sent.');
+  // Re-extract the selected frame so replacing source bytes cannot reuse a stale anchor with an unchanged timestamp.
+  await extractFrame(rt, from, index, to);
   return to;
 };
 
@@ -679,7 +684,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         const r = gets && picture && source ? anchored(asked, picture, source, o.picture?.person, shown !== undefined) : asked;
         const at = (p: string): string => rt.path.resolve(o.dir, p);
         const references = Object.fromEntries(LISTS.flatMap((k) => (r[k]?.length ? [[k, (r[k] ?? []).map(at)]] : [])));
-        const start = priceOnly ? undefined : asked.continues ? await lastFrameOf(rt, o.dir, asked.continues) : asked.firstFrame ? at(asked.firstFrame) : undefined;
+        const start = priceOnly ? undefined : asked.continues ? await lastFrameOf(rt, o.dir, asked.continues, asked.continueAt) : asked.firstFrame ? at(asked.firstFrame) : undefined;
         const frames = { ...(start ? { firstFrame: start } : {}), ...(start && asked.lastFrame ? { lastFrame: at(asked.lastFrame) } : {}) };
         const tail = mode ? sound.tailOf(original, mode) : separateMusic && kind === 'video' ? noMusic() : '';
         const request: GenerateRequest = { prompt: r.prompt + (sent ? speechPrompt(sent) : '') + tail, ...(mode === 'silent' ? { audio: false as const } : {}), ...(r.seconds ? { seconds: r.seconds } : {}), ...(r.aspect ? { aspect: r.aspect } : {}), ...references, ...frames, ...(priceOnly ? { priceOnly: true as const } : {}) };
@@ -698,7 +703,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         const provenance: MaterialReceipt | undefined = o.provider ? {
           version: 1, pipeline: 'popost video materials', provider: o.provider,
           sha256: await sha256File(rt, partial), requestHash: requestHash(rt, original),
-          ...(asked.continues ? { continues: asked.continues } : {}),
+          ...(asked.continues ? { continues: asked.continues, ...(asked.continueAt !== undefined ? { continueAt: asked.continueAt } : {}) } : {}),
         } : undefined;
         await rt.fs.rename(partial, target);
         if (receipt && provenance) {

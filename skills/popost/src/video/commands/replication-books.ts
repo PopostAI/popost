@@ -6,13 +6,13 @@ import { printJson } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { buildPage } from '../compile/index';
 import { writeSheets } from '../look/sheets';
-import { probe } from '../media/ffmpeg';
+import { probe, runFfmpegOk } from '../media/ffmpeg';
 import { addEvidence, bindEventSpans, bindEvidence, boundReference, BooksError, fileOfPlace, PLACES } from '../replication/books';
 import { checkReplicationReadiness } from '../replication/check';
 import { parseReplicationReview, REPLICATION_FILE, REVIEW_FILE, type ReplicationAudioUse, type ReplicationReview } from '../replication/contract';
 import { readReplication } from '../replication/io';
 import { PLAN_FILE, planSchema, readAudio, type ReplicationPlan } from '../replication/production';
-import { buildReview, joinFrames, spreadFrames, withVerdicts, type ReviewedVideo } from '../replication/review';
+import { buildReview, matchingReviewClock, timelineJoins, spreadFrames, withVerdicts, type ReviewedVideo } from '../replication/review';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
 
 const DIR = { name: 'dir', help: 'reference, template or project directory' } as const;
@@ -103,14 +103,16 @@ const oldReview = async (rt: Runtime, dir: string): Promise<ReplicationReview | 
 };
 
 /** Scene overviews are sampled separately from the frames on either side of every join. */
-const lookFrames = async (rt: Runtime, dir: string, video: ReviewedVideo) => {
-  const built = await buildPage(rt, dir).catch(() => undefined);
-  const clock = built?.resolved;
-  const segments = clock?.frames === video.frames && clock.canvas.fps === video.fps ? clock.segments : [];
-  if (!segments.length) return { overview: spreadFrames(video.frames, 6), joins: [] };
-  const mids = segments.map((s) => Math.floor((s.start + s.end - 1) / 2));
-  const overview = mids.length <= 8 ? mids : spreadFrames(mids.length, 8).map((k) => mids[k] as number);
-  return { overview, joins: joinFrames(segments, video.fps) };
+const lookFrames = async (rt: Runtime, dir: string, video: ReviewedVideo, extra: number[]) => {
+  if (!(await rt.fs.stat(rt.path.join(dir, 'video.json')))) return { overview: spreadFrames(video.frames, 6), joins: undefined };
+  const built = await buildPage(rt, dir);
+  const clock = built.resolved;
+  if (!clock || !matchingReviewClock({ frames: clock.frames, fps: clock.canvas.fps }, video))
+    throw new VideoCommandError('The project and artifact clocks cannot be mapped safely. Render the current project before reviewing its cuts; no continuity checks were skipped.');
+  if (extra.some(frame => frame <= 0 || frame >= video.frames)) throw new VideoCommandError('--join must lie strictly inside the final artifact.');
+  const mids = clock.segments.map(s => Math.floor((s.start + s.end - 1) / 2));
+  const overview = mids.length <= 8 ? mids : spreadFrames(mids.length, 8).map(k => mids[k] as number);
+  return { overview, joins: timelineJoins(clock, extra) };
 };
 
 /** The plan, when it is there and valid (the plan's own check is replication check's). */
@@ -130,6 +132,7 @@ const review = command('bind the review of a final video to its bytes: its SHA-2
     { flag: '--artifact', required: true, help: 'the final rendered MP4' },
     { flag: '--frames', help: 'frames of the video for the look (default: the middle of each shot, at most 8)' },
     { flag: '--event', kind: 'append', metavar: 'ID=F,F', help: 'frames for one event, when the plan has no span for it or others are wanted, for example --event hook=12,30,48' },
+    { flag: '--join', kind: 'append', help: 'an internal generated-shot cut at an output frame; joins and visual-layer boundaries are included automatically' },
     { flag: '--passed', help: 'the findings you looked at (listened to) that hold: audio, visual and event ids, separated by commas' },
     { flag: '--failed', help: 'the findings that do not hold, the same way' },
     { flag: '--sheets', help: 'where the sheets of the frames go (default <dir>/review/replication)' },
@@ -144,38 +147,48 @@ const review = command('bind the review of a final video to its bytes: its SHA-2
   const video: ReviewedVideo = { file: bound.evidence.file ?? '', fingerprint: bound.evidence.sha256 ?? '', fps: p.fps, frames: p.frames };
   const old = await oldReview(rt, dir);
   const typed = args.string('frames');
-  const { overview, joins } = await lookFrames(rt, dir, video);
+  const { overview, joins } = await lookFrames(rt, dir, video, [...(old?.artifactFingerprint === video.fingerprint ? old.joins ?? [] : []).map(join => join.at), ...args.list('join').flatMap(value => framesOf(value, '--join'))]);
   const built = buildReview({
     contract: read.contract, ...(old ? { old } : {}), ...(await planOf(rt, dir).then((plan) => (plan ? { plan } : {}))), video,
-    visual: typed ? framesOf(typed, '--frames') : overview, joins, events: eventFrames(args.list('event')),
+    visual: typed ? framesOf(typed, '--frames') : overview, ...(joins ? { joins } : {}), events: eventFrames(args.list('event')),
     ...(await audioUsesOf(rt, dir).then((u) => (u ? { audioUses: u } : {}))),
   });
   const passed = namesOf(args.string('passed')), failed = namesOf(args.string('failed'));
   const judged = passed.length + failed.length > 0;
-  if (judged && (typed || args.list('event').length)) throw new VideoCommandError('Give the verdicts in a call of their own, without --frames or --event: a frame bound in the same call has not been looked at yet. Nothing was written.');
+  if (judged && (typed || args.list('event').length || args.list('join').length)) throw new VideoCommandError('Give the verdicts in a call of their own, without --frames or --event: a frame bound in the same call has not been looked at yet. Nothing was written.');
   if (judged && (!old || built.changed)) throw new VideoCommandError('This video (or the source reading) is new to the review: run replication review without --passed and --failed, open its sheets and listen to it, then give the verdicts in another call. Nothing was written.');
-  if (passed.includes('visual') && joins.some(({ at, frames }) => frames.some((frame) =>
+  if (passed.includes('visual') && joins?.some(({ at, frames }) => frames.some((frame) =>
     !old?.visual?.evidence.some((e) => e.sha256 === video.fingerprint && e.frame === frame && e.detail === 'the continuity of the cut or transition at frame ' + at + '.')))) {
     throw new VideoCommandError('The visual review is missing join samples for this timeline. Run replication review without verdicts, then inspect the joins and record the verdict.');
+  }
+  for (const name of [...passed, ...failed].filter(name => name.startsWith('join-'))) {
+    if (!old?.joins?.some(join => 'join-' + join.at === name))
+      throw new VideoCommandError('This cut is new to the review. Generate and watch its join preview before recording a verdict.');
   }
   const verdicts = withVerdicts(built.review, passed, failed);
   if (verdicts.unknown.length) throw new VideoCommandError('The review has no finding ' + verdicts.unknown.join(', ') + '; its findings are audio, visual and the events ' + read.contract.events.map((e) => e.id).join(', ') + '. Nothing was written.');
   const sheetsDir = userPath(rt, args.string('sheets') ?? rt.path.join(dir, 'review', 'replication'));
   const sheetOf = (name: string): string => (name === 'visual' ? 'visual' : 'event-' + name.replace(/[^a-z0-9_-]/gi, '_')) + '.jpg';
-  const joinSheets = joins.map(({ at, frames }) => ({ at, frames, file: 'join-' + at + '.jpg' }));
+  const joinSheets = (joins ?? []).map(({ at, frames }) => ({ at, frames, file: 'join-' + at + '.jpg' }));
   if (!judged) {
     const sheets = built.frames.filter((f) => f.frames.length).map(({ name, frames }) => ({ file: sheetOf(name), frames }));
     await writeSheets(rt, file, [...sheets, ...joinSheets], { width: 320, outDir: sheetsDir, probe: p });
+    for (const join of joinSheets) {
+      const start = Math.max(0, join.at / video.fps - 1.25);
+      const end = Math.min(video.frames / video.fps, join.at / video.fps + 1.25);
+      await runFfmpegOk(rt, ['-y', '-ss', String(start), '-i', file, '-t', String(end - start), '-map', '0:v:0', '-map', '0:a?',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-movflags', '+faststart', rt.path.join(sheetsDir, 'join-' + join.at + '.mp4')]);
+    }
   }
   await rt.fs.writeFile(rt.path.join(dir, REVIEW_FILE), JSON.stringify(verdicts.review, null, 2) + '\n');
-  const statusOf = (name: string): string => (name === 'audio' ? verdicts.review.audio?.status : name === 'visual' ? verdicts.review.visual?.status : verdicts.review.events?.find((e) => e.id === name)?.status) ?? 'pending';
+  const statusOf = (name: string): string => (name === 'audio' ? verdicts.review.audio?.status : name === 'visual' ? verdicts.review.visual?.status : name.startsWith('join-') ? verdicts.review.joins?.find(join => 'join-' + join.at === name)?.status : verdicts.review.events?.find((e) => e.id === name)?.status) ?? 'pending';
   printJson(rt, {
     ok: built.missing.length === 0, review: rt.path.join(dir, REVIEW_FILE), artifact: video, changed: built.changed,
-    ...(!judged && joinSheets.length ? { joins: joinSheets.map(({ at, frames, file }) => ({ at, frames, sheet: rt.path.join(sheetsDir, file) })) } : {}),
+    ...(!judged && joinSheets.length ? { joins: joinSheets.map(({ at, frames, file }) => ({ at, frames, sheet: rt.path.join(sheetsDir, file), preview: rt.path.join(sheetsDir, 'join-' + at + '.mp4') })) } : {}),
     findings: built.frames.map((f) => ({ name: f.name, status: statusOf(f.name), frames: f.frames, ...(!judged && f.frames.length ? { sheet: rt.path.join(sheetsDir, sheetOf(f.name)) } : {}) })),
     ...(built.missing.length ? { missing: built.missing, fix: 'The plan has no target span for these events: map them in ' + PLAN_FILE + ', or give their frames with --event <id>=F,F,F.' } : {}),
     next: judged ? 'popost video replication check ' + dir + ' --reference <the reference> --artifact ' + args.req('artifact')
-      : 'Open each sheet, watch the join windows and listen through the whole video. Then run replication review again on the same video with --passed and --failed (names: audio, visual, event ids); add what you saw elsewhere with popost video replication evidence ' + dir + ' --file … --add review:<name>.',
+      : 'Open each sheet, watch the join windows and listen through the whole video. Then run replication review again on the same video with --passed and --failed (names: audio, visual, join-<frame>, event ids); add what you saw elsewhere with popost video replication evidence ' + dir + ' --file … --add review:<name>.',
   });
   return built.missing.length ? 2 : 0;
 });

@@ -23,6 +23,7 @@ keep their previous behavior; an approved repair uses a separate project and doe
   [video-sound.md](video-sound.md); before placing effects, read [video-sfx.md](video-sfx.md). These production
   checks remain required when onboarding or authorization has already been completed.
 
+- Before planning multiple generated clips of one scene, read [video-continuity.md](video-continuity.md). Plan action and audio handoffs before generation and inspect every actual cut after rendering.
 - Inputs first: before the first paid generation of a video, show the user everything that was prepared as the
   input of a model and wait for their yes. `popost video inputs show project --requests requests.json --lang <the
   language the user writes in>` builds it without paying: the input sheet (one picture: the product picture exactly

@@ -424,6 +424,8 @@ picture does not change the price.
 | `--no-anchor` | no anchor at all: unrelated clips, or a generator that takes no reference pictures |
 | `--anchor` | the anchor also for a list of one clip, so that a later list finds `anchor.jpg` |
 
+For shared-scene clips, follow [video-continuity.md](video-continuity.md) before selecting calls and references.
+
 **How many calls.** A call's sound is continuous only inside it: shots generated one by one each bring a sound of
 their own, and the film sounds cut up. So group by the continuity of the scene, not by shot:
 
@@ -456,7 +458,7 @@ one piece under those shots instead of being cut and re-timed with each (`video-
 - Frames: `"firstFrame"` is the exact picture the clip starts from, `"lastFrame"` (only with it) the one it ends on.
   Use them for an exact composition (the clip must begin on this still: the user's product picture or a still
   composed from it, the last picture of the scene before it), and for a shot longer than one clip: `"continues": "assets/part-1.mp4"` makes a clip start from
-  the last frame of that clip (of the list, or already in the project), made after it. `template save --max-shot
+  the last frame of that clip (of the list, or already in the project), made after it. Optional `"continueAt": 347` selects a reviewed source frame instead. Select it after inspecting the actual clip and its surrounding motion. `template save --max-shot
   <seconds>` cuts such a shot into parts, and each later part takes the clip that continues the part before it. A
   clip with frames takes no `"images"`, `"videos"` or `"audios"` and no anchor: what it shows is
   in its first frame.
