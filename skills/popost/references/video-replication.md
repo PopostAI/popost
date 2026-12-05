@@ -284,10 +284,9 @@ popost video replication check project --reference inputs/reference.mp4 --artifa
 `replication review` writes `replication.review.json`: the source fingerprint and revision, the artifact's SHA-256 and
 clock, the audio inventory from `replication.audio.json`, and for the sound, the look and every required event
 evidence bound to this file (the whole sound; the middle of each shot; each event's lead-in, middle and resolved frame
-from its span in the plan, or `--event <id>=F,F,F`). When the compiled project clock matches the artifact, it also
-samples every timeline join before and after the cut and within any transition. Watch those join windows against
+from its span in the plan, or `--event <id>=F,F,F`). For an editable project, it maps the compiled frame clock to the artifact and fails explicitly when the mapping is unsafe. It samples every timeline join and image/video layer entry and exit before and after the cut and within any transition. Each has an independent `join-<frame>` finding and an audible MP4 preview. Register internal generated-shot cuts with `--join <output-frame>`. Watch those join windows against
 the reference and listen through dialogue and ambience breaks. The `join-*.jpg` sheets are part of the visual
-verdict. Each finding starts pending, with sheets of those frames in
+verdict. Independently watch and judge each join using [video-continuity.md](video-continuity.md); a general visual verdict cannot pass it. Each finding starts pending, with sheets of those frames in
 `review/replication/`. Verdicts are given in a call of their own on the same file, after looking. A new render bound
 again sets every finding back to pending. Add other evidence with `replication evidence project --file … --add review:<name>`.
 

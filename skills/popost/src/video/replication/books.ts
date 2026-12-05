@@ -68,7 +68,7 @@ export const withEvidence = (list: readonly ReplicationEvidence[], e: Replicatio
 ];
 
 /** The places --add knows, for messages. */
-export const PLACES = 'audio, visual, inventory, music, scope, event:<id> (replication.json); plan:visual, plan:event:<id> (replication.plan.json); review:audio, review:visual, review:event:<id> (replication.review.json)';
+export const PLACES = 'audio, visual, inventory, music, scope, event:<id> (replication.json); plan:visual, plan:event:<id> (replication.plan.json); review:audio, review:visual, review:join-<frame>, review:event:<id> (replication.review.json)';
 
 const object = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 const list = (v: unknown): ReplicationEvidence[] => (Array.isArray(v) ? (v as ReplicationEvidence[]) : []);
@@ -84,6 +84,12 @@ const eventIn = (events: unknown, id: string, file: string): Json => {
 /** The file a place is in, and the object and key of its evidence list (created empty where the format allows). */
 const placeOf = (data: Json, where: string): { holder: Json; key: string } => {
   const [file, rest] = where.startsWith('plan:') ? [PLAN_FILE, where.slice(5)] : where.startsWith('review:') ? [REVIEW_FILE, where.slice(7)] : [REPLICATION_FILE, where];
+  if (file === REVIEW_FILE && rest.startsWith('join-')) {
+    const joins = Array.isArray(data.joins) ? data.joins.filter(object) : [];
+    const holder = joins.find(join => 'join-' + join.at === rest);
+    if (!holder) throw new BooksError('This cut has no bound review. Run replication review and inspect its join preview first.');
+    return { holder, key: 'evidence' };
+  }
   if (rest.startsWith('event:')) {
     if (file === REVIEW_FILE) {
       const events = Array.isArray(data.events) ? data.events : (data.events = []);

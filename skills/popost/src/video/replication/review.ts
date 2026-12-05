@@ -7,7 +7,7 @@
 import type { ReplicationAudioUse, ReplicationContract, ReplicationEvidence, ReplicationFinding, ReplicationReview } from './contract';
 import { sourceRevision } from './revision';
 import type { ReplicationPlan } from './production';
-import type { ResolvedSegment } from '../types';
+import type { Resolved, ResolvedSegment } from '../types';
 
 /** The final video as the review binds it: its path in the project, SHA-256 and clock. */
 export interface ReviewedVideo { file: string; fingerprint: string; fps: number; frames: number }
@@ -38,6 +38,22 @@ export const joinFrames = (segments: readonly Pick<ResolvedSegment, 'start' | 'e
       ])].sort((a, b) => a - b),
     };
   });
+};
+
+/** Equal frame counts plus less than a quarter-frame accumulated clock drift preserve frame identity. */
+export const matchingReviewClock = (clock: { frames: number; fps: number }, video: Pick<ReviewedVideo, 'frames' | 'fps'>): boolean =>
+  clock.frames === video.frames && Math.abs(clock.frames / clock.fps - video.frames / video.fps) * clock.fps < 0.25;
+
+/** Layer visibility can introduce a cut inside a segment, including a static picture used over a generated clip. */
+export const timelineJoins = (r: Pick<Resolved, 'segments' | 'items' | 'frames' | 'canvas'>, extra: readonly number[] = []) => {
+  const joins = new Map(joinFrames(r.segments, r.canvas.fps).map(join => [join.at, join]));
+  const boundaries = [...extra, ...r.items.filter(item => item.type === 'image' || item.type === 'video').flatMap(item => [item.start, item.end])];
+  const offset = Math.max(1, Math.round(r.canvas.fps / 4));
+  for (const at of boundaries) {
+    if (at <= 0 || at >= r.frames || joins.has(at)) continue;
+    joins.set(at, { at, frames: [...new Set([Math.max(0, at - offset), at - 1, at, Math.min(r.frames - 1, at + offset - 1)])] });
+  }
+  return [...joins.values()].sort((a, b) => a.at - b.at);
 };
 
 /** n frames spread over total, one in the middle of each nth. */
@@ -89,6 +105,14 @@ export const buildReview = (o: {
   const continuity = (o.joins ?? []).flatMap((join) => join.frames.map((frame) =>
     frameEvidence(v, frame, 'the continuity of the cut or transition at frame ' + join.at + '.')));
   const visual = rebind(old?.visual, [...visualFrames, ...continuity], v, old?.artifactFingerprint, changed);
+  const joins = (o.joins ?? []).map(join => ({
+    at: join.at,
+    ...rebind(old?.joins?.find(item => item.at === join.at), [
+      ...join.frames.map(frame => frameEvidence(v, frame, 'pose, action phase, framing, camera direction and product state across join ' + join.at + '.')),
+      { kind: 'observed' as const, detail: 'Watch and listen at normal speed across join ' + join.at + ': action, speech, speaker timbre and ambience.', file: v.file, sha256: v.fingerprint, media: 'video' as const,
+        at: [Math.max(0, join.at / v.fps - 1.25), Math.min(v.frames / v.fps, join.at / v.fps + 1.25)] as [number, number] },
+    ], v, old?.artifactFingerprint, changed),
+  }));
   const missing: string[] = [];
   const events = c.events.map((e) => {
     const planned = o.plan?.events.find((p) => p.id === e.id);
@@ -101,15 +125,16 @@ export const buildReview = (o: {
   const review: ReplicationReview = {
     sourceFingerprint: c.source.fingerprint, sourceRevision: revision, production: 'rendered', artifactFingerprint: v.fingerprint,
     target: { fps: v.fps, frames: v.frames }, audio, visual,
+    ...(o.joins !== undefined ? { joins } : {}),
     events: events.map(({ frames: _frames, ...finding }) => finding),
     ...(old?.audioUses ? { audioUses: old.audioUses } : o.audioUses ? { audioUses: o.audioUses } : {}),
   };
-  return { review, changed, missing, frames: [{ name: 'audio', frames: [] }, { name: 'visual', frames: o.visual }, ...events.map((e) => ({ name: e.id, frames: e.frames }))] };
+  return { review, changed, missing, frames: [{ name: 'audio', frames: [] }, { name: 'visual', frames: o.visual }, ...joins.map(join => ({ name: 'join-' + join.at, frames: [] })), ...events.map((e) => ({ name: e.id, frames: e.frames }))] };
 };
 
 /** Verdicts given by name (audio, visual or an event id); a name the review does not have is the caller's mistake. */
 export const withVerdicts = (r: ReplicationReview, passed: readonly string[], failed: readonly string[]): { review: ReplicationReview; unknown: string[] } => {
-  const names = new Set(['audio', 'visual', ...(r.events ?? []).map((e) => e.id)]);
+  const names = new Set(['audio', 'visual', ...(r.events ?? []).map((e) => e.id), ...(r.joins ?? []).map(join => 'join-' + join.at)]);
   const unknown = [...passed, ...failed].filter((n) => !names.has(n));
   const status = (name: string, s: ReplicationFinding['status']): ReplicationFinding['status'] => (passed.includes(name) ? 'passed' : failed.includes(name) ? 'failed' : s);
   return {
@@ -118,6 +143,7 @@ export const withVerdicts = (r: ReplicationReview, passed: readonly string[], fa
       ...r,
       ...(r.audio ? { audio: { ...r.audio, status: status('audio', r.audio.status) } } : {}),
       ...(r.visual ? { visual: { ...r.visual, status: status('visual', r.visual.status) } } : {}),
+      ...(r.joins ? { joins: r.joins.map(join => ({ ...join, status: status('join-' + join.at, join.status) })) } : {}),
       ...(r.events ? { events: r.events.map((e) => ({ ...e, status: status(e.id, e.status) })) } : {}),
     },
   };

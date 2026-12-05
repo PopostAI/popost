@@ -406,6 +406,8 @@ export const createNodeRuntime = (profile?: string): Runtime => {
     openExternal: (url) => openSystemBrowser(url, systemBrowserHost),
     homeDir,
     platform: platform(),
+    arch: process.arch,
+    nodeVersion: process.version,
     stdin: readStdin,
     readSecret: () => readTerminalSecret(process.stdin, (text) => void process.stderr.write(text)),
     skillRoot: packageRoot(),

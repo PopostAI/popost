@@ -23,6 +23,7 @@ keep their previous behavior; an approved repair uses a separate project and doe
   [video-sound.md](video-sound.md); before placing effects, read [video-sfx.md](video-sfx.md). These production
   checks remain required when onboarding or authorization has already been completed.
 
+- Before planning multiple generated clips of one scene, read [video-continuity.md](video-continuity.md). Plan action and audio handoffs before generation and inspect every actual cut after rendering.
 - Inputs first: before the first paid generation of a video, show the user everything that was prepared as the
   input of a model and wait for their yes. `popost video inputs show project --requests requests.json --lang <the
   language the user writes in>` builds it without paying: the input sheet (one picture: the product picture exactly
@@ -149,6 +150,7 @@ step needs; a catalogue is searched with its command, not read whole.
 
 | Page | Holds | Open it |
 |---|---|---|
+| [video-continuity.md](video-continuity.md) | action and camera handoffs, selected source frames, sound continuity and independent cut review | before generating multiple clips of a shared scene and at final review |
 | [video-replication.md](video-replication.md) | the strict replication contract: the event inventory, the target map, the audio and pair checks, the review bound to the artifact | every new replication of a reference, from step 1; again at review (step 7) |
 | [video-elements.md](video-elements.md) | what a model reads in each shot (`elements.json`): roles, marks, and how each value is known | step 1, when writing or checking `ref/elements.json` |
 | [video-templates.md](video-templates.md) | templates and fills: the slots and their limits, the forms of a fill, speaking a fill | steps 2, 4 and 6, when a fill is refused or a form is unclear |

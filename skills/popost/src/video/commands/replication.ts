@@ -11,6 +11,7 @@ import { artifactFacts, outputAudioProblems, outputPlanProblems } from '../repli
 import { checkPairs, PAIRS_FILE, type PairUse } from '../replication/pairs';
 import { MOTION_BUNDLE } from '../replication/motion-bundle';
 import { preserveReferenceSound } from '../replication/audio-provenance';
+import { matchingReviewClock, timelineJoins } from '../replication/review';
 import { sourceRevision } from '../replication/revision';
 import { eventClock } from '../replication/retiming';
 import { observeNativeSpeech } from '../replication/speech-observed';
@@ -153,7 +154,7 @@ const pairUses = (r: Resolved, pairs: Awaited<ReturnType<typeof checkPairs>>['pa
 const boundFindings = (c: ReplicationContract, review: NonNullable<ReturnType<typeof parseReplicationReview>['review']>, actual: { fingerprint: string; fps: number; frames: number }): Problem[] => {
   const fingerprint = actual.fingerprint;
   const problems: Problem[] = [];
-  for (const [name, finding] of [['audio', review.audio], ['visual', review.visual], ...(review.events ?? []).map(e => [e.id, e] as const)] as const) {
+  for (const [name, finding] of [['audio', review.audio], ['visual', review.visual], ...(review.events ?? []).map(e => [e.id, e] as const), ...(review.joins ?? []).map(join => ['join-' + join.at, join] as const)] as const) {
     if (finding?.status !== 'passed') continue;
     for (const e of finding.evidence.filter(e => e.sha256 === fingerprint)) {
       if (e.frame !== undefined && (e.frame < 0 || e.frame >= actual.frames) || e.at && (e.at[0] < 0 || e.at[1] > actual.frames / actual.fps))
@@ -208,6 +209,15 @@ const check = command('check source readiness, or an exact final artifact and it
   const parsed = parseReplicationReview(input);
   problems.push(...parsed.problems, ...await evidenceProblems(rt, dir, parsed.review));
   if (parsed.review) problems.push(...boundFindings(c, parsed.review, actual));
+  if (built.resolved) {
+    const clock = built.resolved;
+    if (!matchingReviewClock({ frames: clock.frames, fps: clock.canvas.fps }, actual))
+      problems.push(error('replication.review.joins', 'The project and final artifact clocks cannot be mapped safely.', 'Render and review the current project.'));
+    for (const join of timelineJoins(clock)) {
+      if (!parsed.review?.joins?.some(item => item.at === join.at))
+        problems.push(error('replication.review.joins.' + join.at, 'This timeline or visual-layer cut has no independent continuity review.', 'Run replication review on the actual final artifact, watch its join preview and record join-' + join.at + '.'));
+    }
+  }
   const assessment = assessReplication(c, input, actual); problems.push(...assessment.problems);
   const failed = problems.some(p => p.level === 'error'), accepted = !failed && assessment.requirementsMet === true;
   const result = { ...assessment, requirementsMet: failed ? false : assessment.requirementsMet, qualityStatus: accepted ? 'accepted' : failed ? 'needs_iteration' : assessment.qualityStatus, artifact: actual, problems };

@@ -176,7 +176,7 @@ export const gather = async (rt: Runtime, dir: string, o: { requests: MaterialRe
     });
     for (const [k, role] of [['firstFrame', 'first frame'], ['lastFrame', 'last frame']] as const) if (r[k]) pictures.push({ file: r[k] as string, role, name: role });
     const notes = [
-      ...(r.continues ? ['starts from the last frame of ' + r.continues + ', taken once that clip is made'] : []),
+      ...(r.continues ? ['starts from ' + (r.continueAt === undefined ? 'the last frame' : 'source frame ' + r.continueAt) + ' of ' + r.continues + ', taken once that clip is made'] : []),
       ...(report?.materials.find((m) => m.file === r.file)?.waiting ? ['a frame of the first clip of the list is added as its last reference picture once that clip is made, with a sentence that points at it'] : []),
     ];
     clips.push({

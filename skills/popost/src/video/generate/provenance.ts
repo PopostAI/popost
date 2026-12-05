@@ -11,6 +11,7 @@ export interface MaterialReceipt {
   sha256: string;
   requestHash: string;
   continues?: string;
+  continueAt?: number;
 }
 
 export const materialReceiptFile = (clip: string): string => clip + '.material.json';
@@ -24,6 +25,7 @@ export const readMaterialReceipt = async (rt: Runtime, full: string): Promise<Ma
   return {
     version: 1, pipeline: receipt.pipeline, provider: receipt.provider, sha256: hash, requestHash: receipt.requestHash,
     ...(typeof receipt.continues === 'string' ? { continues: receipt.continues } : {}),
+    ...(Number.isInteger(receipt.continueAt) && (receipt.continueAt ?? -1) >= 0 ? { continueAt: receipt.continueAt } : {}),
   };
 };
 

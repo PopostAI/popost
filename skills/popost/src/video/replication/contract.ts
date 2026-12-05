@@ -61,6 +61,8 @@ export const reviewSchema = z.strictObject({
   audio: findingSchema.optional(),
   visual: findingSchema.optional(),
   events: z.array(findingSchema.extend({ id: text })).optional(),
+  /** Independent visual and audible continuity verdicts at actual output-frame boundaries. */
+  joins: z.array(findingSchema.extend({ at: z.number().int().positive() })).optional(),
   /** Include every speech command, external sound, native clip sound and audio bed, or [] for silence. */
   audioUses: z.array(audioUseSchema).optional(),
 });

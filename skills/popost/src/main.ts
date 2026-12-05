@@ -44,6 +44,7 @@ register(['template'], async () => (await import('./commands/template')).main, f
 register(['cloud'], async () => (await import('./commands/cloud')).main, false);
 register(['deck'], async () => (await import('./commands/deck')).main, false);
 register(['video'], async () => (await import('./commands/video')).main, false);
+register(['feedback'], async () => (await import('./commands/feedback')).main, false);
 register(['ticket', 'validate', 'import'], async () => (await import('./commands/post-bundle')).main, true);
 
 const usage = () =>
@@ -62,6 +63,7 @@ const usage = () =>
       'sources:   ticket, validate, import, attach-bundle, link, inspiration, template',
       'account:   account (credit balance and plan), usage (what a project has cost, from popost.ai), pricing (current link tariff); no charge',
       'video:     video (videos as editable projects; popost video --help lists its commands)',
+      'support:   feedback (report a problem to the popost team, only when the user asks; dry run unless --confirm)',
       '',
     ].join('\n'),
     [
@@ -78,6 +80,7 @@ const usage = () =>
       '素材来源:  ticket、validate、import、attach-bundle、link、inspiration、template',
       '账户:      account（积分余额和套餐）、usage（一个工程已花的积分，来自 popost.ai）、pricing（当前链接解析价格）；都不扣费',
       '视频:      video（把视频做成可编辑的工程；popost video --help 列出它的命令）',
+      '反馈:      feedback（向 popost 团队反馈问题，仅在用户要求时使用；不加 --confirm 只试运行）',
       '',
     ].join('\n'),
   );
