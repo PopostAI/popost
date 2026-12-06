@@ -502,6 +502,13 @@ models take `"adaptive"`; `--models` lists each model's ratios), and a clip with
 References are uploaded to the account first: `"images"` JPEG, PNG or WebP, `"videos"` MP4 or MOV, `"audios"` MP3 or
 WAV (clips and sounds for a clip only). `"firstFrame"` and `"lastFrame"` (pictures) go the same way, for a model that
 `--models` lists with `"frames": true`; another model refuses them and says so, and nothing is charged.
+A picture (a frame or a reference) whose shape or size the model does not take is fitted first, with ffmpeg: the
+model's picture limits where `--models` lists them, else width/height from 0.4 to 2.5 and sides of 300 to 6000 px. It
+is never cropped: it is placed whole on a canvas of the nearest allowed ratio (scaled up when a side is too short, down
+when one is too long), the room around it filled with a blurred, darker copy of the picture. The copy is made in a
+scratch directory; the user's file is not changed. The clip's result (and `pending`) lists each one in `fitted`
+(`file`, `was`, `now`, `how`); `materials` copies it to the file's entry. Tell the user when a picture of theirs was
+padded, and look at a clip made from a padded first frame: it opens on that canvas.
 
 **The price must be covered before anything is charged.** Every request is priced first. Without `--confirm` nothing is
 charged: `generate` prints one line,

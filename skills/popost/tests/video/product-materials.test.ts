@@ -94,7 +94,7 @@ describe('materials --check with a product sheet', () => {
     await rt.fs.writeFile(P + '/assets/product/on-desk.png', HOST);
     await writeSheet(rt, [flask({ stills: [{ file: 'assets/product/on-desk.png', sha256: sha256(HOST), made: 'the user\'s front picture placed on a desk ground, product pixels unchanged' }] })]);
     const from = (firstFrame: string): Json => ({ file: 'assets/open.mp4', prompt: 'the flask stands on a desk, the camera pushes in', seconds: 5, cast: [], products: ['flask'], firstFrame });
-    await rt.fs.writeFile(P + '/assets/other.png', tinyPng([1, 2, 3]));
+    await rt.fs.writeFile(P + '/assets/other.png', tinyPng([1, 2, 3], 320));
     await list(rt, [from('assets/other.png')]);
     expect(messages((await check(rt)).data)[0]).toContain('neither one of the user\'s pictures nor a still composed from one');
     for (const frame of ['assets/product/flask-01.png', 'assets/product/on-desk.png', 'assets/drawn.png']) {

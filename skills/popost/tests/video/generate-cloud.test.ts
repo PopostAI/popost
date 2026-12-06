@@ -85,7 +85,7 @@ describe('popost video generate video', () => {
 
   it('sends a first and a last frame as frames, never as references, and refuses a request that has both', async () => {
     const { rt, stub } = await scene({ POPOST_GEN_MAX_CREDITS: '100' });
-    await rt.fs.writeFile('/work/end.png', tinyPng([10, 200, 10]));
+    await rt.fs.writeFile('/work/end.png', tinyPng([10, 200, 10], 320));
     const req = await request(rt, { prompt: 'the lid opens', seconds: 5, firstFrame: '/work/product.png', lastFrame: '/work/end.png' });
     const r = await generate(rt, 'video', req, '/work/out.mp4');
     expect([r.code, r.data]).toEqual([0, { credits: 25, chargedCredits: 25, task: 'vt_1', key: expect.any(String) }]);
@@ -96,7 +96,7 @@ describe('popost video generate video', () => {
     // Another first frame is another clip: the key holds the frames by content.
     const keys = async (body: Json): Promise<string> => {
       const s = await scene({ POPOST_GEN_MAX_CREDITS: '100' });
-      await s.rt.fs.writeFile('/work/end.png', tinyPng([10, 200, 10]));
+      await s.rt.fs.writeFile('/work/end.png', tinyPng([10, 200, 10], 320));
       expect((await generate(s.rt, 'video', await request(s.rt, body), '/work/out.mp4')).code).toBe(0);
       return s.stub.calls('POST', '/videos/generations')[0]?.json?.idempotencyKey;
     };

@@ -54,6 +54,7 @@ import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './cl
 import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
 import { readProductSheet } from '../product/sheet';
 import { failureOf, GenerationFailed, type Failure } from './failure';
+import { fittedList, type FittedPicture } from './picture-fit';
 
 export type GenerateKind = 'video' | 'image';
 
@@ -113,8 +114,11 @@ export class ConfirmNeeded extends Error {
 /** The exit code of a generator that asks for the user's agreement to a price. */
 export const CONFIRM_EXIT = 3;
 
-/** What a generator says of a request it sent and that is still being made: its task, how it stands, what this call charged. */
-export interface Pending { task?: string; state?: string; chargedCredits?: number }
+/**
+ * What a generator says of a request it sent and that is still being made: its task, how it stands, what this call
+ * charged, and the pictures it fitted to the model before it sent them (picture-fit.ts).
+ */
+export interface Pending { task?: string; state?: string; chargedCredits?: number; fitted?: FittedPicture[] }
 
 /** The request was sent and is paid for; the file is still being made. The same call later picks it up without a new charge. */
 export class StillMaking extends Error {
@@ -130,8 +134,11 @@ export class StillMaking extends Error {
 /** The exit code of a generator that sent the request and returned before the file was made (POPOST_GEN_NO_WAIT=1). */
 export const PENDING_EXIT = 4;
 
-/** What a generator says it made: what the file cost and, when it says so, what this call charged and the request key. */
-export interface Made { credits?: number; chargedCredits?: number; key?: string; task?: string }
+/**
+ * What a generator says it made: what the file cost and, when it says so, what this call charged, the request key and
+ * the pictures it fitted to the model before it sent them.
+ */
+export interface Made { credits?: number; chargedCredits?: number; key?: string; task?: string; fitted?: FittedPicture[] }
 
 export interface Generator {
   /** Makes one file at out, with `env` added to its environment. Resolves with what it cost, when the command says. */
@@ -158,6 +165,11 @@ const lastObject = (stdout: string): Record<string, unknown> => {
 
 const isPrice = (value: unknown): value is PriceToConfirm => value !== null && typeof value === 'object' && typeof (value as { credits?: unknown }).credits === 'number';
 const isPending = (value: unknown): value is Pending => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** A pending answer with its fitted pictures as the contract has them, or without them. */
+const withFitted = ({ fitted: listed, ...rest }: Pending): Pending => {
+  const fitted = fittedList(listed);
+  return { ...rest, ...(fitted ? { fitted } : {}) };
+};
 
 /** The generator behind POPOST_GEN_CMD, or undefined when it is not set. It runs its command through `rt`. */
 export const commandGenerator = (rt: Runtime): Generator | undefined => {
@@ -172,13 +184,13 @@ export const commandGenerator = (rt: Runtime): Generator | undefined => {
         const said = lastObject(r.stdout);
         const why = r.stderr.trim().split('\n').slice(-2).join(' | ');
         if (r.code === CONFIRM_EXIT && isPrice(said.confirm)) throw new ConfirmNeeded(said.confirm, why || 'It costs ' + said.confirm.credits + ' credits and needs the user\'s agreement first; nothing was charged.');
-        if (r.code === PENDING_EXIT && isPending(said.pending)) throw new StillMaking(said.pending, why || 'It is still being made.');
+        if (r.code === PENDING_EXIT && isPending(said.pending)) throw new StillMaking(withFitted(said.pending), why || 'It is still being made.');
         const failure = r.code !== 0 ? failureOf(said.error) : undefined;
         if (failure) throw new GenerationFailed(failure, why || 'The generator exited with ' + r.code + ' [' + failure.code + '].');
         if (r.code !== 0) throw new Error(why || 'The generator exited with ' + r.code + '.');
         const count = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
-        const [credits, chargedCredits] = [count(said.credits), count(said.chargedCredits)];
-        return { ...(credits !== undefined ? { credits } : {}), ...(chargedCredits !== undefined ? { chargedCredits } : {}), ...(typeof said.key === 'string' ? { key: said.key } : {}), ...(typeof said.task === 'string' ? { task: said.task } : {}) };
+        const [credits, chargedCredits, fitted] = [count(said.credits), count(said.chargedCredits), fittedList(said.fitted)];
+        return { ...(credits !== undefined ? { credits } : {}), ...(chargedCredits !== undefined ? { chargedCredits } : {}), ...(typeof said.key === 'string' ? { key: said.key } : {}), ...(typeof said.task === 'string' ? { task: said.task } : {}), ...(fitted ? { fitted } : {}) };
       }),
   };
 };
@@ -218,9 +230,10 @@ export interface MaterialRequest extends GenerateRequest {
 /**
  * pending: sent and paid for, still being made (submitOnly); task is its task on the platform. queued: not sent yet,
  * because what it starts from (waitsFor) is still being made; a later run sends it. failure: what the generator said of
- * a request that failed (its code, whether it may pass again, the model's reason, what was refunded).
+ * a request that failed (its code, whether it may pass again, the model's reason, what was refunded). fitted: the
+ * pictures the generator fitted to the model before it sent them (paths in the project where they are in it).
  */
-export interface MadeMaterial { receipt?: string; file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; failure?: Failure; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
+export interface MadeMaterial { receipt?: string; file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; failure?: Failure; fitted?: FittedPicture[]; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
 /**
  * toConfirm: the prices the user has to agree to before the files that wait for them are made. anchor: the picture the
  * clips got as a reference, and where it came from. A material with waiting was not made because the anchor clip is
@@ -483,6 +496,13 @@ const inOrder = (requests: MaterialRequest[], first: number): MaterialRequest[] 
   return out;
 };
 
+/** The fitted pictures a generator reported, with the paths of the project's own pictures relative to it. */
+const inProject = (rt: Runtime, dir: string, fitted: readonly FittedPicture[]): FittedPicture[] =>
+  fitted.map((f) => {
+    const inside = rt.path.relative(dir, f.file);
+    return inside && !inside.startsWith('..') && !rt.path.isAbsolute(inside) ? { ...f, file: inside.split(rt.path.sep).join('/') } : f;
+  });
+
 /** Where the last frame of a clip is kept, beside it: "assets/walk.mp4" -> "assets/walk.last.png". */
 export const lastFrameFile = (clip: string): string => clip.slice(0, clip.length - extOf(clip).length) + '.last.png';
 
@@ -718,6 +738,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
           entry = { ...entry, receipt };
         }
         if (made.task) entry = { ...entry, task: made.task };
+        if (made.fitted) entry = { ...entry, fitted: inProject(rt, o.dir, made.fitted) };
         if (mode) await writeModeReceipt(rt, target, { sound: mode, ...(basis ? { clipMusic: basis } : {}), ...(stripped ? { stripped: true as const } : {}) });
         if (asked.speech) for (const ext of ['.speech.wav','.speech.json']) if (await exists(partial + ext)) await rt.fs.rename(partial + ext, target + ext);
         if (cast || asked.speech) await rt.fs.writeFile(target + '.generation.json', signature);
@@ -730,7 +751,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         if (e instanceof StillMaking) {
           absent.set(asked.file, 'pending');
           const charged = e.pending.chargedCredits;
-          materials.push({ ...entry, pending: true, ...(e.pending.task ? { task: e.pending.task } : {}), ...(charged !== undefined ? { chargedCredits: charged } : {}) });
+          materials.push({ ...entry, pending: true, ...(e.pending.task ? { task: e.pending.task } : {}), ...(charged !== undefined ? { chargedCredits: charged } : {}), ...(e.pending.fitted ? { fitted: inProject(rt, o.dir, e.pending.fitted) } : {}) });
           continue;
         }
         absent.set(asked.file, e instanceof ConfirmNeeded ? 'priced' : 'failed');

@@ -16,7 +16,8 @@ export const BASE_URL = ORIGIN + API;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = any;
 
-export const tinyPng = (rgb: readonly [number, number, number] = [200, 80, 40], size = 2): Uint8Array<ArrayBuffer> => {
+/** A PNG of one colour, size x size pixels (or size x height). */
+export const tinyPng = (rgb: readonly [number, number, number] = [200, 80, 40], size = 2, height = size): Uint8Array<ArrayBuffer> => {
   const chunk = (kind: string, data: Uint8Array): Buffer => {
     const body = Buffer.concat([Buffer.from(kind, 'ascii'), data]);
     const head = Buffer.alloc(4);
@@ -27,10 +28,10 @@ export const tinyPng = (rgb: readonly [number, number, number] = [200, 80, 40], 
   };
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
+  ihdr.writeUInt32BE(height, 4);
   ihdr.set([8, 2, 0, 0, 0], 8);
   const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: size }, () => rgb).flat())]);
-  const raw = deflateSync(Buffer.concat(Array.from({ length: size }, () => row)));
+  const raw = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
   return new Uint8Array(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', raw), chunk('IEND', Buffer.alloc(0))]));
 };
 

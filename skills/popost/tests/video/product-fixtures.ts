@@ -11,9 +11,10 @@ import { cli, tinyPng, type Json } from '../image-helpers';
 import { scene } from './video-api-fake';
 
 export const P = '/work/p';
-export const FRONT = tinyPng([20, 90, 160]);
-export const BACK = tinyPng([160, 90, 20]);
-export const HOST = tinyPng([180, 140, 120]);
+// Pictures a video model takes as they are (below 300 px they are fitted first: generate/picture-fit.ts).
+export const FRONT = tinyPng([20, 90, 160], 320);
+export const BACK = tinyPng([160, 90, 20], 320);
+export const HOST = tinyPng([180, 140, 120], 320);
 
 /** Someone looked at the picture and saw no person's face in it. */
 export const LOOKED = { none: true, by: 'agent' };
