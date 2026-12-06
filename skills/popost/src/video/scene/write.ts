@@ -8,6 +8,7 @@ import type { Runtime } from '../../runtime';
 import type { Model } from '../plan/model';
 import { checkProject } from '../project/check';
 import { parseProject } from '../project/schema';
+import { probeFootage } from '../compile/footage';
 import { buildPage } from '../compile/index';
 import { resolve } from '../timeline/resolve';
 import { withEffectFiles } from '../sfx/project';
@@ -55,11 +56,11 @@ export const writeScenes = async (rt: Runtime, o: WriteScenesOptions): Promise<W
   const dir = rt.path.resolve(rt.cwd, o.projectDir);
   const parsed = parseProject(JSON.parse(await rt.fs.readText(rt.path.join(dir, 'video.json'))) as unknown);
   if (!parsed.project) return { scenes: [], problems: parsed.problems };
-  // The scene files may not exist yet: the timeline is resolved from the project alone.
+  // The scene files may not exist yet: the timeline is resolved from the project and its video materials' files.
   const { project, problems: named } = await withEffectFiles(rt, parsed.project);
   const blocking = [...named, ...checkProject(project)].filter((p) => p.level === 'error');
   if (blocking.length) return { scenes: [], problems: blocking };
-  const r = resolve(project);
+  const r = resolve(project, (await probeFootage(rt, project, dir)).info);
   const fps = r.canvas.fps;
   const offset = o.offset ?? 0;
   const library = (await exists(rt, rt.path.join(dir, 'lib', 'gsap.min.js'))) ? 'gsap' as const : undefined;

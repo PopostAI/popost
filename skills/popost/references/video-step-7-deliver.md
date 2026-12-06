@@ -71,8 +71,12 @@ with a similar score since an earlier round: fix them or write down why they sta
 the render before it was never compared: compare before changing more. When it prints `problems`, the music ends
 before the video does: fix it as their `fix` says (video-tools.md, "Generated music") before delivering. To see the effects as the reference shows
 them, `popost video look final.mp4 --shots-like ref --out review/frames` draws the pictures of `ref/` again from your
-render, at the same share of its length and under the same names: open `review/frames/transitions/NN.jpg` beside
-`ref/transitions/NN.jpg` for every effect, and `review/frames/shots/NN-frames.jpg` beside `ref/shots/NN-frames.jpg`.
+render, at the same share of its length and under the same names: in the first round open
+`review/frames/transitions/NN.jpg` for every effect and `review/frames/shots/NN-frames.jpg` for every shot, and hold
+each against what you wrote of `ref/` in step 1 (open the `ref/` picture again only for a detail your notes do not
+have). In a later round open only the pictures of the shots the fix changed (`render` lists them in
+`chunks.drawnShots`; the copied chunks show the same frames) and of `worst` and `stillWorst`: every picture opened is
+sent to the model again.
 An overview (`popost video look final.mp4 --against reference.mp4 --out review`, one sheet per shot) is fine too; neither
 replaces opening the single shots of `worst`. With a text reader, `popost video readback project final.mp4 --confirm --max-credits <left>` says whether every
 caption is legible (and heard, with a transcriber; popost.ai transcription of the voice is paid, `--no-speech` leaves it out: write it for a video with music and no voice), and warns for each shot whose text stays on screen smaller than

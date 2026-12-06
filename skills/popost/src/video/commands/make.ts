@@ -120,13 +120,14 @@ const framesOf = (typed: string): number[] => {
 };
 
 const frame = command(
-  'draw frames of the project as PNGs: one with --frame N --out f.png, or many in one browser session with --frames 0,45,90 --out dir (dir/f000045.png ...), which is much faster than one command a frame',
+  'draw frames of the project: one with --frame N --out f.jpg, or many in one browser session with --frames 0,45,90 --out dir --format jpg (dir/f000045.jpg ...), which is much faster than one command a frame. A .jpg is for looking at (every picture an agent opens is sent to its model, and a JPEG is a fifth to a tenth of the PNG): without --scale it is drawn at most at about 1.15 megapixels, the size a model looks at; a .png keeps exact pixels at the canvas size',
   {
     positionals: [PROJECT],
     options: [
       { flag: '--frame', kind: 'int', help: 'the frame number, from 0' },
       { flag: '--frames', help: 'frame numbers separated by commas; --out is then a directory' },
-      { flag: '--out', required: true, help: 'the PNG to write (a directory with --frames)' },
+      { flag: '--out', required: true, help: 'the picture to write: name it .jpg to look at it (a fifth to a tenth of the bytes of a PNG; every picture an agent opens is sent to its model), .png for exact pixels (a directory with --frames)' },
+      { flag: '--format', help: 'with --frames: jpg (to look at) or png (exact pixels, the default)' },
       SCALE,
     ],
   },
@@ -135,9 +136,12 @@ const frame = command(
     const scale = args.number('scale');
     const many = args.string('frames');
     const n = args.number('frame');
-    if ((many === undefined) === (n === undefined)) throw new VideoCommandError('Give either --frame N (one PNG) or --frames N,N,... (a directory of PNGs).');
+    if ((many === undefined) === (n === undefined)) throw new VideoCommandError('Give either --frame N (one picture) or --frames N,N,... (a directory of pictures).');
+    const format = args.string('format');
+    if (format !== undefined && format !== 'jpg' && format !== 'png') throw new VideoCommandError('Choose --format jpg or --format png.');
+    if (format !== undefined && many === undefined) throw new VideoCommandError('--format goes with --frames; for one frame, name --out .jpg or .png.');
     if (many !== undefined) {
-      const r = await renderFrames(rt, { projectDir: args.req('project-dir'), frames: framesOf(many), outDir: out, ...(scale === undefined ? {} : { scale }) });
+      const r = await renderFrames(rt, { projectDir: args.req('project-dir'), frames: framesOf(many), outDir: out, ...(scale === undefined ? {} : { scale }), ...(format === 'jpg' ? { format: 'jpeg' as const } : {}) });
       printJson(rt, { ok: true, dir: out, frames: r.files, width: r.width, height: r.height });
       return;
     }
@@ -147,7 +151,7 @@ const frame = command(
 );
 
 const render = command(
-  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied. The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again',
+  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied, and drawnShots which shots the drawn ones show (the ones to look at again after a fix). The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again',
   {
     positionals: [PROJECT],
     options: [

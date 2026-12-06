@@ -137,6 +137,23 @@ describe.skipIf(!ready)('making commands that draw (Chrome + ffmpeg)', () => {
     expect(String(rt.json().error)).toContain('Give either --frame N');
   });
 
+  it('frame writes a JPEG to look at for a .jpg and a PNG for a .png, and --frames --format jpg names them .jpg', async () => {
+    const dir = await project('framed-jpeg', PROJECT);
+    expect((await runCli(rt, ['video', 'frame', dir, '--frame', '3', '--out', 'f3.png'])).code).toBe(0);
+    expect((await runCli(rt, ['video', 'frame', dir, '--frame', '3', '--out', 'f3.jpg'])).code).toBe(0);
+    expect(rt.json()).toEqual({ ok: true, out: 'f3.jpg', frame: 3, width: 180, height: 320 });
+    const jpeg = readFileSync(path.join(rt.dir, 'f3.jpg')), png = readFileSync(path.join(rt.dir, 'f3.png'));
+    expect([...jpeg.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    expect([...png.subarray(1, 4)]).toEqual([...Buffer.from('PNG')]);
+    expect((await runCli(rt, ['video', 'frame', dir, '--frames', '0,3', '--out', 'looks', '--format', 'jpg'])).code).toBe(0);
+    expect(rt.json()).toMatchObject({ frames: [{ frame: 0, out: 'looks/f000000.jpg' }, { frame: 3, out: 'looks/f000003.jpg' }] });
+    expect([...readFileSync(path.join(rt.dir, 'looks', 'f000003.jpg')).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    expect((await runCli(rt, ['video', 'frame', dir, '--frames', '0', '--out', 'odd', '--format', 'gif'])).code).toBe(2);
+    expect(String(rt.json().error)).toContain('Choose --format jpg or --format png');
+    expect((await runCli(rt, ['video', 'frame', dir, '--frame', '0', '--out', 'one.jpg', '--format', 'jpg'])).code).toBe(2);
+    expect(String(rt.json().error)).toContain('--format goes with --frames');
+  });
+
   it('render writes the MP4 and keeps every fact the old line had', async () => {
     expect((await runCli(rt, ['video', 'render', await project('rendered', PROJECT), '--out', 'out.mp4', '--pages', '1'])).code).toBe(0);
     const r = rt.json();

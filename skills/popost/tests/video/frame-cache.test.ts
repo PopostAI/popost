@@ -235,7 +235,7 @@ describe.skipIf(!ready)('frame cache: a real render (Chrome + ffmpeg)', () => {
     expect(one).toHaveLength(60);
     // Nothing of the cache is left: the render extracts what it needs again, and every shot is the one it kept.
     const again = await renderVideo(disk, { projectDir: dir, out: path.join(dir, 'out', 'again.mp4'), pages: 1 });
-    expect(again.chunks).toEqual({ total: 2, reused: 2 });
+    expect(again.chunks).toEqual({ total: 2, reused: 2, drawnShots: [] });
     expect(await sums(path.join(dir, 'out', 'again.mp4'))).toEqual(one);
     expect(await keys()).toEqual([]);
     // Drawn from nothing (no kept shot either), the pictures are still the same.

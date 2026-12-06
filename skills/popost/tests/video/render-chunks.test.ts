@@ -105,17 +105,17 @@ describe.skipIf(!ready)('render chunks: a render after a fix draws only the shot
     const files = await kept();
     expect(files).toHaveLength(3);
     const again = await render('again');
-    expect([again.chunks, again.reused]).toEqual([{ total: 3, reused: 3 }, 0]);
+    expect([again.chunks, again.reused]).toEqual([{ total: 3, reused: 3, drawnShots: [] }, 0]);
     expect(await sums('again')).toEqual(await sums('first'));
     expect(await kept()).toEqual(files);
 
     await writeFile(path.join(dir, 'video.json'), JSON.stringify(project('Bye'), null, 2));
-    expect((await render('title')).chunks).toEqual({ total: 3, reused: 2 });
+    expect((await render('title')).chunks).toEqual({ total: 3, reused: 2, drawnShots: ['a'] });
     await writeFile(path.join(dir, 'scenes', 's.html'), SCENE('#00ff00'));
-    expect((await render('scene')).chunks).toEqual({ total: 3, reused: 2 });
+    expect((await render('scene')).chunks).toEqual({ total: 3, reused: 2, drawnShots: ['b'] });
     // The picture's shot, and the scene's: a scene may load any file of assets/ when it likes, so it is keyed with all of them.
     await picture('smptebars');
-    expect((await render('picture')).chunks).toEqual({ total: 3, reused: 1 });
+    expect((await render('picture')).chunks).toEqual({ total: 3, reused: 1, drawnShots: ['b', 'c'] });
     // The kept shots give the picture a render that draws everything gives, and the older shots are gone.
     expect((await render('cold', { reuse: false })).chunks).toEqual({ total: 3, reused: 0 });
     expect(await sums('picture')).toEqual(await sums('cold'));
@@ -162,9 +162,9 @@ describe.skipIf(!ready)('render chunks: a copied clip and a longer shot (Chrome 
     // A copy or a download dates the clip anew: its frames go to another directory, with the same pictures.
     const later = new Date(Date.now() + 60_000);
     await utimes(path.join(dir, 'assets', 'clip.mp4'), later, later);
-    expect((await render('dated')).chunks).toEqual({ total: 2, reused: 2 });
+    expect((await render('dated')).chunks).toEqual({ total: 2, reused: 2, drawnShots: [] });
     expect(await frameSums(path.join(dir, 'out', 'dated.mp4'))).toEqual(await frameSums(path.join(dir, 'out', 'first.mp4')));
     await writeFile(path.join(dir, 'video.json'), JSON.stringify(clipProject(170), null, 2));
-    expect((await render('longer')).chunks).toEqual({ total: 2, reused: 1 });
+    expect((await render('longer')).chunks).toEqual({ total: 2, reused: 1, drawnShots: ['v'] });
   });
 });

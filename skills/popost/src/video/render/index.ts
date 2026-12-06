@@ -14,6 +14,7 @@ import { openSession, type ImageFormat, type Session } from './session';
 import { JPEG_QUALITY, screenshots } from './shots';
 import { renderInChunks } from './chunked';
 import { sweepFrames } from '../cache/frames';
+import { LOOK_MAX_PIXELS } from '../look/sheets';
 
 export { checkLayout } from './layout';
 
@@ -54,8 +55,11 @@ export interface RenderVideoResult {
   reused: number;
   /** What the finished sound lacks, for the answer (warnings): the music ending before the video. Whole renders with sound only. */
   problems: Problem[];
-  /** A whole render's chunks (render/chunked.ts), and how many were copied from the render before. */
-  chunks?: { total: number; reused: number };
+  /**
+   * A whole render's chunks (render/chunked.ts), how many were copied from the render before and, when any was, the
+   * shots (segment ids) the drawn ones show: the ones a review after a fix opens again.
+   */
+  chunks?: { total: number; reused: number; drawnShots?: string[] };
   /** A whole render: what was removed of the frame cache once the video was written (cache/frames.ts). */
   framesFreedBytes?: number;
 }
@@ -185,27 +189,52 @@ export interface Renderer {
   height: number;
   frames: number;
   /** PNG of frame n. */
-  frame(n: number): Promise<Buffer>;
+  /** PNG unless asked for JPEG (LOOK_JPEG_QUALITY): a frame to look at, about a fifth of the bytes. */
+  frame(n: number, format?: ImageFormat): Promise<Buffer>;
   close(): Promise<void>;
 }
 
 /** Keeps one page open for many frames. Every frame is a screenshot of its own unless opts.reuse is true. */
 export const openRenderer = async (rt: Runtime, projectDir: string, opts: { scale?: number; reuse?: boolean; lazyScenes?: boolean } = {}): Promise<Renderer> => {
   const session = await openSession(rt, projectDir, { scale: opts.scale, reuse: opts.reuse === true, lazyScenes: opts.lazyScenes });
-  return { width: session.width, height: session.height, frames: session.resolved.frames, frame: (n) => session.frame(n, 'png'), close: () => session.close() };
+  return { width: session.width, height: session.height, frames: session.resolved.frames, frame: (n, format = 'png') => session.frame(n, format, LOOK_JPEG_QUALITY), close: () => session.close() };
 };
 
-/** Writes one frame as PNG. projectDir and out: as the user typed them (against rt.cwd). */
-/** The file of frame n in a directory of frames: f000045.png, so that names sort as the frames do. */
-export const frameFileName = (n: number): string => 'f' + String(n).padStart(6, '0') + '.png';
+/**
+ * The quality of a frame written as JPEG to be looked at. Every picture an agent opens is sent to its model, so a
+ * frame to look at is a JPEG (a fifth to a tenth of the PNG's bytes, the same picture to the eye); a PNG stays for
+ * exact pixels.
+ */
+export const LOOK_JPEG_QUALITY = 85;
+
+/** JPEG for a file named .jpg or .jpeg, else PNG. */
+export const frameFormatOf = (file: string): ImageFormat => (/\.jpe?g$/i.test(file) ? 'jpeg' : 'png');
+
+/**
+ * The scale of a frame to look at when none was asked for: the canvas drawn at most at LOOK_MAX_PIXELS (a model scales
+ * a larger picture down after it was sent). 1 for a canvas within it, and when video.json cannot be read (the
+ * renderer then says what is wrong with the project).
+ */
+export const lookScale = async (rt: Runtime, projectDir: string): Promise<number> => {
+  const canvas = await rt.fs.readText(rt.path.resolve(rt.cwd, projectDir, 'video.json')).then((t) => (JSON.parse(t) as { canvas?: { width?: unknown; height?: unknown } }).canvas, () => undefined);
+  const w = Number(canvas?.width), h = Number(canvas?.height);
+  return w > 0 && h > 0 ? Math.min(1, Math.floor(Math.sqrt(LOOK_MAX_PIXELS / (w * h)) * 1000) / 1000) : 1;
+};
+
+/** The scale to draw at: the one asked for, else for a JPEG lookScale, else 1. */
+const scaleFor = async (rt: Runtime, projectDir: string, format: ImageFormat, scale: number | undefined): Promise<number | undefined> =>
+  scale ?? (format === 'jpeg' ? await lookScale(rt, projectDir) : undefined);
+
+/** The file of frame n in a directory of frames: f000045.png (or .jpg), so that names sort as the frames do. */
+export const frameFileName = (n: number, format: ImageFormat = 'png'): string => 'f' + String(n).padStart(6, '0') + (format === 'jpeg' ? '.jpg' : '.png');
 
 /**
  * Several frames of the project, drawn in one browser session (one page load instead of one a frame) into outDir as
  * frameFileName(n), in frame order, each frame once. The page is a pure function of the frame number, so a frame
  * reached by jumping is the one a render draws. A frame the video does not have stops it before anything is drawn.
  */
-export const renderFrames = async (rt: Runtime, opts: { projectDir: string; frames: readonly number[]; outDir: string; scale?: number }): Promise<{ width: number; height: number; files: { frame: number; out: string }[] }> => {
-  const renderer = await openRenderer(rt, opts.projectDir, { scale: opts.scale });
+export const renderFrames = async (rt: Runtime, opts: { projectDir: string; frames: readonly number[]; outDir: string; scale?: number; format?: ImageFormat }): Promise<{ width: number; height: number; files: { frame: number; out: string }[] }> => {
+  const renderer = await openRenderer(rt, opts.projectDir, { scale: await scaleFor(rt, opts.projectDir, opts.format ?? 'png', opts.scale) });
   try {
     const outside = opts.frames.find((n) => !Number.isInteger(n) || n < 0 || n >= renderer.frames);
     if (outside !== undefined || !opts.frames.length)
@@ -213,8 +242,8 @@ export const renderFrames = async (rt: Runtime, opts: { projectDir: string; fram
     await rt.fs.mkdir(rt.path.resolve(rt.cwd, opts.outDir));
     const files: { frame: number; out: string }[] = [];
     for (const n of [...new Set(opts.frames)].sort((a, b) => a - b)) {
-      const out = rt.path.join(opts.outDir, frameFileName(n));
-      await rt.fs.writeFile(rt.path.resolve(rt.cwd, out), await renderer.frame(n));
+      const out = rt.path.join(opts.outDir, frameFileName(n, opts.format));
+      await rt.fs.writeFile(rt.path.resolve(rt.cwd, out), await renderer.frame(n, opts.format));
       files.push({ frame: n, out });
     }
     return { width: renderer.width, height: renderer.height, files };
@@ -223,12 +252,13 @@ export const renderFrames = async (rt: Runtime, opts: { projectDir: string; fram
   }
 };
 
+/** Writes one frame: JPEG for an out named .jpg or .jpeg, else PNG. projectDir and out: as the user typed them (against rt.cwd). */
 export const renderFrame = async (rt: Runtime, opts: { projectDir: string; frame: number; out: string; scale?: number }): Promise<{ width: number; height: number }> => {
-  const renderer = await openRenderer(rt, opts.projectDir, { scale: opts.scale });
+  const renderer = await openRenderer(rt, opts.projectDir, { scale: await scaleFor(rt, opts.projectDir, frameFormatOf(opts.out), opts.scale) });
   try {
     if (!Number.isInteger(opts.frame) || opts.frame < 0 || opts.frame >= renderer.frames)
       throw new RenderRangeError('renderFrame: frame ' + opts.frame + ' is outside the video, which has frames 0..' + (renderer.frames - 1) + '.');
-    await rt.fs.writeFile(rt.path.resolve(rt.cwd, opts.out), await renderer.frame(opts.frame));
+    await rt.fs.writeFile(rt.path.resolve(rt.cwd, opts.out), await renderer.frame(opts.frame, frameFormatOf(opts.out)));
     return { width: renderer.width, height: renderer.height };
   } finally {
     await renderer.close();

@@ -101,6 +101,14 @@ paid reading after a free one, say), reads none of its frames again; `textReused
 After updating the reader program itself (same command, new version), delete `.popost/video-cache/text/`.
 Lines spoken by popost.ai are kept the same way under `.popost/video-cache/voice/`, by voice, words and speed: a line
 asked for again is taken from there, priced at nothing and not sent (`POPOST_VIDEO_CACHE=off` turns this off too).
+Lines of your own speaker (`POPOST_TTS_CMD`) are kept there as well, by its command, voice, words and speed, so a fill
+run again (another `--fit-tempo`, one line changed) speaks only the new lines; after changing a setting the speaker
+reads from its own environment rather than its command line, delete `.popost/video-cache/voice/`.
+
+Commands that take minutes (`describe` of a long reference, `template fill --speak`, `render`) print their progress
+on stderr: run them in the foreground with a long timeout. To wait for one you started in the background, wait for
+the file it writes or for its process id; never `pgrep -f` with words of the command, which also finds the shell that
+is waiting and so waits until its own timeout.
 A whole `render` keeps each shot it encoded (a long shot split every four seconds from its start) in the project's
 `.cache/render-chunks/`, keyed by everything the shot shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
 video again: only the shots the fix touched are drawn, the others are copied, and `chunks` in the answer says how
@@ -121,6 +129,15 @@ Request all moments needed from one video in a single `look --at` call, and all 
 `frame --frames` call (one browser session; never one `frame` command a frame, nor a loop of them). Review pictures are extracted together at
 the exact requested source frames, including explicit original/remake pairs; batching does not reduce their number
 or resolution. Reuse the described reference and its pictures instead of calling `describe` again after a scene edit.
+
+Every picture you open goes to your model over the user's connection, often a metered one, and some agent apps send
+it again with every later step of the session, so a picture opened early is paid for many times. Open each picture
+once and keep what it showed in your notes; never open the same unchanged picture again. Open the sheets the commands
+write (a shot's frames, a transition, a review page) rather than single frames, and only the ones a decision needs:
+a failed check, a changed shot, a doubt the numbers do not settle. Words on screen are in `text.json`, readback and
+`video text`, not a reason to open a picture. Frames you draw yourself go to a `.jpg` (`frame --out f.jpg`,
+`--frames ... --format jpg`, a fifth to a tenth of a PNG's bytes); a `.png` only where exact pixels matter, and then
+read it with a tool rather than open it.
 
 Read the relevant contracts once, use the bundled scene examples when their behavior matches, and validate the
 selected voice, paths, fonts and clock units before a complete render. Finish writing a project before rendering it;

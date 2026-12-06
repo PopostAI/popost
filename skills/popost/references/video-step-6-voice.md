@@ -62,7 +62,7 @@ effect you delete or change by hand in `video.json` stays only until the next fi
 Before the render, look at the composed video where a render most often needs another round, in one call: the first
 frame of each caption line, the resolved state of each required event (what a cursor or a highlight points at, a
 reveal at its end), the frames either side of each transition and the last frame:
-`popost video frame project --frames <f1,f2,...> --out project/check-frames` (frame numbers starting at 0; convert seconds using the target FPS).
+`popost video frame project --frames <f1,f2,...> --out project/check-frames --format jpg` (frame numbers starting at 0; convert seconds using the target FPS).
 Correct what they show, then render.
 
 Done when: all five print `"ok": true`, with no warning about the size of the captions or about an effect.
