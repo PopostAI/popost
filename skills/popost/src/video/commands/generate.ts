@@ -5,7 +5,8 @@
  * the user has not agreed to, `{"confirm": {...}}` and exit code 3, nothing charged (with reason "unplanned" and the
  * clip for a clip that is not among the agreed clips of its project); with --no-wait, for a clip or a picture sent and
  * still being made, `{"pending": {...}}` and exit code 4; any failure, one line on stderr and exit code 1
- * (2: the request or the setup needs fixing). `--models` lists the platform's video models.
+ * (2: the request or the setup needs fixing), and for a request that failed on the platform also
+ * `{"error": {"code", "retryable"?, "reason"?, "refundedCredits"?, "sound"?}}` on stdout ("sound": true when the reference sound was refused). `--models` lists the platform's video models.
  */
 import type { ParsedArgs } from '../../args';
 import { errorText } from '../../core/error-text';
@@ -123,6 +124,9 @@ const run = async (args: ParsedArgs, rt: Runtime): Promise<number> => {
       rt.stderr(oneLine(error.message) + '\n');
       return PENDING_EXIT;
     }
+    // A request that failed for good says so on stdout too ({"error": {...}}): materials reads what came back and why.
+    const failure = error instanceof GenerateError ? error.failure : undefined;
+    if (failure) printJson(rt, { error: { ...failure, ...(failure.reason ? { reason: scrub(failure.reason, secrets) } : {}) } });
     rt.stderr(oneLine(scrub(errorText(error), secrets)) + '\n');
     return exitOf(error);
   }
@@ -138,7 +142,7 @@ const generate: Subcommand = {
       { name: 'out', required: false, help: 'the file to write: .mp4 for a clip, .png, .jpg or .webp for a picture' },
     ],
     options: [
-      { flag: '--models', kind: 'flag', help: 'list the video models (id, resolutions, seconds, aspect ratios, reference limits, credits) and make nothing' },
+      { flag: '--models', kind: 'flag', help: 'list the video models (id, resolutions, seconds, aspect ratios, reference limits, credits; the platform\'s default marked "default": true) and make nothing' },
       { flag: '--yes', kind: 'flag', help: 'the user agreed to the price this call was shown; a budget set in POPOST_GEN_MAX_CREDITS still holds' },
       { flag: '--no-wait', kind: 'flag', help: 'send the clip or picture and return; while it is being made, prints {"pending": {...}} with exit code 4, and the same command later downloads it without paying again (POPOST_GEN_NO_WAIT=1 does the same). Without it the command waits for the file' },
       ...CREDIT_OPTIONS,

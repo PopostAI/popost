@@ -274,4 +274,17 @@ describe('separate music intent follows the upstream default', () => {
     c.audio.sourceSpeech = 'absent'; c.audio.sourceRoles = ['effects', 'music'];
     expect(checkReplicationAudio(c, [], { complete: true }).some(p => p.level === 'error')).toBe(true);
   });
+
+  it('lets the final run a few per cent from the reference interval: a note up to 10%, a failure beyond', () => {
+    const c = contract();
+    const at = (frames: number) => assessReplication(c, { ...review(c), target: { fps: 30, frames } }, { ...target(), frames });
+    expect(at(306).problems).toEqual([]);
+    expect(at(306)).toMatchObject({ qualityStatus: 'accepted' });
+    const near = at(318);
+    expect(near.qualityStatus).toBe('accepted');
+    expect(near.problems.find(p => p.at === 'replication.review.target')).toMatchObject({ level: 'warning', fix: 'Say the length difference in the delivery notes; re-time only when the user asks for the exact length.' });
+    expect(near.problems.find(p => p.at === 'replication.review.target')?.message).toContain('10.60 s against');
+    expect(at(345)).toMatchObject({ qualityStatus: 'needs_iteration', requirementsMet: false });
+    expect(at(255)).toMatchObject({ qualityStatus: 'needs_iteration' });
+  });
 });

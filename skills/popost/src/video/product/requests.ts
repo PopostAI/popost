@@ -94,6 +94,9 @@ export const withProducts = <R extends ProductRequest & { prompt: string }>(r: R
 const DECLARE = 'Add "products": ["<id>"] with the id(s) from ' + PRODUCT_FILE + ' to every request that shows the product (the user\'s pictures and the product block then go with it), and "products": [] to a request that shows none.';
 const INSTEAD = 'make the shot from the real picture instead: a scene that moves the user\'s picture (a packshot, a close-up, a label shot), or a clip whose "firstFrame" is the user\'s picture or a still composed from it and listed under "stills" in ' + PRODUCT_FILE;
 
+/** The model is the platform's default unless the user names one (references/video.md, "Model"). */
+const ASK_MODEL = 'set POPOST_VIDEO_MODEL only to a model the user names';
+
 const SEVERAL = /\bthen\b|\bafter that\b|hard cuts?|然后|接着|随后/gi;
 /** From this length on, a clip that handles the product in several actions is asked whether each could be its own clip. */
 export const LONG_PRODUCT_CLIP = 10;
@@ -111,7 +114,7 @@ const shownProblems = async (rt: Runtime, dir: string, r: ProductRequest, at: st
     if (r.continues !== undefined)
       out.push(warning(at + '.continues', 'This clip shows the product (' + ids + ') and starts from the last frame of ' + JSON.stringify(r.continues) + ', a generated frame: the product\'s pictures cannot go with it, and whatever that frame got wrong is carried on.', 'Run the product check on ' + JSON.stringify(r.continues) + ' first and continue it only when its last frame shows the product as in the user\'s picture; otherwise make this part as its own clip with the pictures as references.'));
     if (policy.limits?.frames === false)
-      out.push(error(at + '.firstFrame', 'The video model in use' + (policy.limits.model ? ' (' + policy.limits.model + ')' : '') + ' takes no first frame, and a clip from frames is the only way this request shows the product.', 'Remove the frames so that the product\'s pictures go as references, or choose a model that popost video generate --models lists with "frames": true (POPOST_VIDEO_MODEL).'));
+      out.push(error(at + '.firstFrame', 'The video model in use' + (policy.limits.model ? ' (' + policy.limits.model + ')' : '') + ' takes no first frame, and a clip from frames is the only way this request shows the product.', 'Remove the frames so that the product\'s pictures go as references, or ask the user whether to use a model that popost video generate --models lists with "frames": true (' + ASK_MODEL + ').'));
   } else if (clip && policy.limits?.maxReferenceImages !== undefined) {
     const max = policy.limits.maxReferenceImages;
     const model = 'The video model in use' + (policy.limits.model ? ' (' + policy.limits.model + ')' : '');
@@ -119,11 +122,11 @@ const shownProblems = async (rt: Runtime, dir: string, r: ProductRequest, at: st
     const cast = (r.cast ?? []).reduce((n, id) => n + (policy.castPictures?.(id) ?? 0), 0);
     const all = picturesOf(r, products).length + cast;
     if (max === 0)
-      out.push(error(at + '.products', model + ' takes no reference pictures, so it cannot be shown the product (' + ids + '): it would draw one from words.', 'Choose a model that takes reference pictures (popost video generate --models lists "maxReferenceImages"; POPOST_VIDEO_MODEL), or ' + INSTEAD + '.'));
+      out.push(error(at + '.products', model + ' takes no reference pictures, so it cannot be shown the product (' + ids + '): it would draw one from words.', INSTEAD.charAt(0).toUpperCase() + INSTEAD.slice(1) + ', or ask the user whether to use a model that takes reference pictures (popost video generate --models lists "maxReferenceImages"; ' + ASK_MODEL + ').'));
     else if (mine > max)
-      out.push(error(at + '.products', model + ' takes ' + max + ' reference picture' + (max === 1 ? '' : 's') + ', and the user gave ' + mine + ' of the product (' + ids + '): every one of them goes with every clip that shows it.', 'Choose a model that takes at least ' + mine + ' (popost video generate --models), or ask the user which pictures to leave out and remove those from ' + PRODUCT_FILE + ' with their words; never choose for them.'));
+      out.push(error(at + '.products', model + ' takes ' + max + ' reference picture' + (max === 1 ? '' : 's') + ', and the user gave ' + mine + ' of the product (' + ids + '): every one of them goes with every clip that shows it.', 'Ask the user: which pictures to leave out (remove those from ' + PRODUCT_FILE + ' with their words; never choose for them), or a model that takes at least ' + mine + ' (popost video generate --models; ' + ASK_MODEL + ').'));
     else if (all > max)
-      out.push(error(at + '.images', model + ' takes ' + max + ' reference picture' + (max === 1 ? '' : 's') + '; this request has ' + all + ': ' + mine + ' of the product, ' + cast + ' of the cast and ' + (all - mine - cast) + ' of its own. The product\'s pictures always go.', 'Make room below them, in this order: remove pictures from "images" (' + (all - mine - cast) + '), then show fewer people with identity pictures in this clip, or split it so the product and the person are in separate clips; or choose a model that takes ' + all + ' (popost video generate --models).'));
+      out.push(error(at + '.images', model + ' takes ' + max + ' reference picture' + (max === 1 ? '' : 's') + '; this request has ' + all + ': ' + mine + ' of the product, ' + cast + ' of the cast and ' + (all - mine - cast) + ' of its own. The product\'s pictures always go.', 'Make room below them, in this order: remove pictures from "images" (' + (all - mine - cast) + '), then show fewer people with identity pictures in this clip, or split it so the product and the person are in separate clips; or ask the user whether to use a model that takes ' + all + ' (popost video generate --models; ' + ASK_MODEL + ').'));
   }
   const text = (r.prompt ?? '').match(SEVERAL)?.length ?? 0;
   if (clip && (r.seconds ?? 0) >= LONG_PRODUCT_CLIP && text >= 1)

@@ -65,8 +65,9 @@ text reader, run `popost video text final.mp4 --out final.text.json` first and a
 A round is finished when every shot of `worst` is fixed or written into the delivery notes with the reason it stays (a
 source that does not have it, a missing tool or material). `compare` counts the rounds: `round` is how many states of
 the project have been compared, this one included (rendering again without a change is the same state), and `next`
-says what the round asks. At least two rounds means: deliver only a render whose compare printed `"round": 2` or
-more; after a fix, render and compare again; at most four. `stillWorst` names the shots that stayed among the worst
+says what the round asks. Deliver only a render that was compared: one round is enough when it finds nothing to fix
+(every worst shot written down with its reason); after a fix, render and compare again (`"round": 2`, then 3), so
+every change is checked; at most three rounds. `stillWorst` names the shots that stayed among the worst
 with a similar score since an earlier round: fix them or write down why they stay. When `render` prints a `warning`,
 the render before it was never compared: compare before changing more. When it prints `problems`, the music ends
 before the video does: fix it as their `fix` says (video-tools.md, "Generated music") before delivering. To see the effects as the reference shows

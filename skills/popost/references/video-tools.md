@@ -164,7 +164,7 @@ https://github.com/PopostAI/popost/tree/main/skills/popost/tools/video
 | `POPOST_OCR_CMD` (text reader) | `<cmd> <list.json> <out.json>`; list.json is `[{ "frame": 120, "file": "/abs/000120.jpg" }]` | out.json: `[{ "frame": 120, "lines": [{ "text": "...", "confidence": 0.97, "box": [x, y, w, h] }] }]`, boxes as fractions of the frame |
 | `POPOST_ASR_CMD` (transcriber) | `<cmd> <audio.wav> <out.json> [language]` | out.json: `{ "language": "zh", "words": [{ "text": "...", "start": 1.02, "end": 1.16, "confidence": 0.99 }] }`, times in seconds |
 | `POPOST_TTS_CMD` (speaker) | `<cmd> <text.txt> <out.wav> [voice] [speed]` | a WAV at out.wav; optionally `<out.wav>.words.json`: `{ "words": [{ "text", "start", "end" }] }` in seconds |
-| `POPOST_GEN_CMD` (generator) | `<cmd> video\|image <request.json> <out-file>`; request `{ "prompt", "seconds"?, "aspect"?, "images"?, "videos"?, "audios"?, "firstFrame"?, "lastFrame"? }`, references and frames as paths (frames only without references) | the clip or picture at out-file, and one JSON line on stdout: `{ "credits"?: number }`. To have a price agreed first: nothing made, `{ "confirm": { "credits": n, ... } }` and exit code 3; such a tool answers a request with `"priceOnly": true` that way whatever its budget |
+| `POPOST_GEN_CMD` (generator) | `<cmd> video\|image <request.json> <out-file>`; request `{ "prompt", "seconds"?, "aspect"?, "images"?, "videos"?, "audios"?, "firstFrame"?, "lastFrame"? }`, references and frames as paths (frames only without references) | the clip or picture at out-file, and one JSON line on stdout: `{ "credits"?: number }`. To have a price agreed first: nothing made, `{ "confirm": { "credits": n, ... } }` and exit code 3; such a tool answers a request with `"priceOnly": true` that way whatever its budget. A failure may add `{ "error": { "code", "retryable"?, "reason"?, "refundedCredits"?, "sound"? } }` ("sound": true: a content refusal of the reference sound) (with its non-zero exit code): `materials` gives refunded credits back to its budget and does not send that request again in the same call |
 
 - What they change: a text reader lets `describe` read the captions (the beats) and `readback` check the render; a
   transcriber reads what is said (spoken beats) and times a voice's words; a speaker makes the voice-over
@@ -315,7 +315,7 @@ asset at the output path. Import previously made clips as existing footage with 
 distinct from clips made by the CLI.
 
 Set `POPOST_GEN_FRAMES=true` only if the external adapter sends `firstFrame` and `lastFrame` as exact frame constraints
-and the selected model supports them. Set it to `false` for a references-only route. The CLI rejects exact-frame
+and the model it uses supports them. Set it to `false` for a references-only route. The CLI rejects exact-frame
 requests when support is disabled and warns when undeclared. A picture added to an ordinary reference list does
 not lock the first or last frame. Use a single generation for continuous action within the model's limit, or split
 at a reference cut that motivates the new framing.
@@ -482,7 +482,7 @@ of this clip-generator choice. Set up the selected built-in generator once:
 ```bash
 popost auth login                         # only if a selected account connection is missing
 export POPOST_GEN_CMD="popost video generate"
-popost video generate --models            # the video models: ids, resolutions, seconds, aspect ratios, reference limits, credits
+popost video generate --models            # the video models: ids, resolutions, seconds, aspect ratios, reference limits, credits; the default marked
 ```
 
 In a shell without `export`, set the same environment value using its native syntax. Connection and a model listing
@@ -490,18 +490,29 @@ are read-only access/preparation; paid submissions still follow the shared autho
 
 | Variable | What it sets | Unset |
 |---|---|---|
-| `POPOST_VIDEO_MODEL` | the model of a clip: an `id` from `--models` | the platform's default model |
+| `POPOST_VIDEO_MODEL` | the model of a clip: an `id` from `--models`; set it only to a model the user names | the platform's default model (`"default": true` in `--models`) |
 | `POPOST_VIDEO_RESOLUTION` | the resolution of a clip, one its model lists | the model's default |
 | `POPOST_IMAGE_MODEL` | the model of a picture (`popost provider cli models` lists them) | the platform's default |
 | `POPOST_GEN_MAX_CREDITS` | older form of a ceiling for one call; `--confirm --max-credits N` is the one to use | every call asks first |
 | `POPOST_GEN_WAIT_MIN` | the minutes a clip is waited for | 30 |
 | `POPOST_GEN_NO_WAIT` | `1`: a clip or picture that is not done once it is sent is answered `{"pending": {...}}` with exit code 4 (as `--no-wait`; `materials` sets it); the same call later downloads it, not paid twice | the call waits for the file |
 
-The request never chooses the model, the resolution or the budget. Its `"aspect"` goes to the model as it is (some
-models take `"adaptive"`; `--models` lists each model's ratios), and a clip without `"seconds"` is 5 seconds long.
+The request never chooses the model, the resolution or the budget, and neither does the agent's own judgment: clips
+are made with the platform's default model unless the user names another, whatever another model offers (native
+speech, price, length, reference limits). Name the model in the plan; when the default cannot do what a clip needs
+(frames, reference sounds, more reference pictures), say so and let the user choose. A request's `"aspect"` goes to
+the model as it is (some models take `"adaptive"`; `--models` lists each model's ratios), and a clip without
+`"seconds"` is 5 seconds long.
 References are uploaded to the account first: `"images"` JPEG, PNG or WebP, `"videos"` MP4 or MOV, `"audios"` MP3 or
 WAV (clips and sounds for a clip only). `"firstFrame"` and `"lastFrame"` (pictures) go the same way, for a model that
 `--models` lists with `"frames": true`; another model refuses them and says so, and nothing is charged.
+A picture (a frame or a reference) whose shape or size the model does not take is fitted first, with ffmpeg: the
+model's picture limits where `--models` lists them, else width/height from 0.4 to 2.5 and sides of 300 to 6000 px. It
+is never cropped: it is placed whole on a canvas of the nearest allowed ratio (scaled up when a side is too short, down
+when one is too long), the room around it filled with a blurred, darker copy of the picture. The copy is made in a
+scratch directory; the user's file is not changed. The clip's result (and `pending`) lists each one in `fitted`
+(`file`, `was`, `now`, `how`); `materials` copies it to the file's entry. Tell the user when a picture of theirs was
+padded, and look at a clip made from a padded first frame: it opens on that canvas.
 
 **The price must be covered before anything is charged.** Every request is priced first. Without `--confirm` nothing is
 charged: `generate` prints one line,
@@ -511,6 +522,11 @@ and exits with 3; `popost video materials` puts that price on the file (`confirm
 rule above), run `materials` again with `--confirm --max-credits <left>`: it submits independent clips concurrently within
 that command's allocation (it hands what is left to the generator as `POPOST_GEN_MAX_CREDITS`) and prints `chargedCredits`. A price
 above what is left asks again. Without enough credits it fails before asking (`popost account` shows the balance).
+A clip paid when it was sent that then fails is refunded, and what this command paid for it goes back to its
+allocation: the clips it sends later (queued after the anchor or another clip) are still made within the same N.
+`chargedCredits` is then net and `refundedCredits` says what came back; a failed clip is not sent again in the same
+command (its `failure` says why), so read the reason before running it again. A clip paid by an earlier command that
+fails now gives nothing back to this one: `popost usage --dir P --budget N` counts that refund.
 `POPOST_GEN_MAX_CREDITS` and `--yes` (`POPOST_GEN_CMD="popost video generate --yes"`) still work as before.
 
 **Generated video is the expensive item: only the agreed clips are made.** The first `materials --confirm
@@ -540,13 +556,17 @@ charged (0 when it was paid before) and its request key.
   `~/.cache/popost/tasks/videos/` (`POPOST_TASK_DIR` moves it). After a crash or a timeout, run the same command again:
   it finds the clip, waits for it or downloads it, and pays nothing more. Only a clip that failed (its credits were
   refunded) or expired is made again, as a new attempt that is priced again.
-- **Failures** print one line on stderr and exit with 1 (2: the setup or the request needs fixing): no account
-  connected, video generation not available for the account (`VIDEO_GENERATION_DISABLED`), not enough credits, a
-  setting the model does not take (`VIDEO_OPTION_UNSUPPORTED`; frames together with references are refused before
-  anything is sent), content rejected (`CONTENT_REJECTED`, refunded; the same request would be refused again, so
-  change the prompt or the reference pictures first, for example leave out the names of brands, characters and
-  well-known works), a failure of the service (`UPSTREAM_ERROR`, refunded; the same request may be sent again later),
-  or still being made after `POPOST_GEN_WAIT_MIN` (run the same command again later).
+- **Failures** print one line on stderr and exit with 1 (2: the setup or the request needs fixing); a clip that failed
+  on popost.ai also prints `{"error": {"code", "retryable"?, "reason"?, "refundedCredits"?, "sound"?}}` on stdout. The
+  line says what failed, the reason as the model gave it, what was charged and what to do next: no account connected,
+  video generation not available for the account (`VIDEO_GENERATION_DISABLED`), not enough credits, a request the
+  model does not take as it is (`VIDEO_OPTION_UNSUPPORTED` when it is priced, nothing charged; `VIDEO_REQUEST_REJECTED`
+  when the model refuses it, refunded; `retryable: false`: running it again unchanged fails again, so first change
+  what `reason` names; frames together with references are refused before anything is sent), content rejected
+  (`CONTENT_REJECTED`, refunded; `"sound": true` when it was the voice sample), a failure of the service
+  (`UPSTREAM_ERROR`, `retryable: true`, refunded; the same request may pass later), or still being made after
+  `POPOST_GEN_WAIT_MIN` (run the same command again later). Only a failure of the service is run again as it is; what
+  to do for each is in "Common failures".
 
 ## Collecting a source
 
@@ -619,6 +639,10 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `render`: `The effect "..." could not be downloaded` | No network and the sound was never fetched on this machine: connect and render again, or delete its `sfx` tracks and say so in the notes. |
 | An on-camera beat is said by no clip | Make the clip of that shot with `speech.lines` naming the beat ("Lines a person says"). When it costs more than is left, stop and tell the user the price. |
 | A paid command ends with exit code 3 and `confirm` | Nothing was made or charged. Within what is left of the agreed budget: run it again with `--confirm --max-credits <left>`. Above it, or the scope changed: show the user `confirm` and ask. `"reason": "unplanned"`: "The built-in generator". |
+| `materials` / `generate`: a clip failed with `VIDEO_REQUEST_REJECTED` or `VIDEO_OPTION_UNSUPPORTED` | The model will not take the request as it is; nothing was charged (a paid clip was refunded). Read `failure.reason` (`error.reason` of `generate`): it names the part, for example a picture's aspect ratio or a setting. Running it again unchanged fails again: change that part (a setting the model lists in `--models`; a picture of the user's only after asking them), then run again. Do not change the model on your own. |
+| `materials` / `generate`: `CONTENT_REJECTED` with `"sound": true` (the voice sample was refused) | Stop and ask the user: another voice sample (`popost video voice sample` with another stretch or another recording) or another model they name. Never drop the voice reference or switch voices on your own: the clips would speak with different voices. Refunded. |
+| `materials` / `generate`: `CONTENT_REJECTED` (other content) | Refunded. Change the wording of the prompt (no names of brands, characters or well-known works); ask the user before changing or leaving out a picture of theirs. The same request is refused again. |
+| `materials` / `generate`: `UPSTREAM_ERROR` (`retryable: true`) | A failure of the service, refunded. The same request may pass later: run the same command again (a new attempt, priced again). `materials` does not send it again within the same call. |
 | `describe`: `while decoding frames for the sheets`, `Error initializing filters`, `Cannot allocate memory` on a longer reference | Earlier video test builds made a deeply nested FFmpeg selection expression. Update to a build with balanced frame selection, rebuild the matching CLI, and retry the same reference. This error alone does not prove missing dependencies or insufficient physical memory. |
 | `music make`: `problems` at `--prompt` (the description was refused) | Not charged. Describe the music by genre, mood, tempo and instruments, without names or lyrics, or take `suggestion`; run it again. |
 | `music make`: `popost.ai could not make the music` | Not charged (refunded). Run the same command again later; when it keeps failing, deliver without music and say so. |

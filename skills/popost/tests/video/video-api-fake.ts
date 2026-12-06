@@ -9,7 +9,8 @@ import type { TestRuntime } from '../../src/testing/memory';
 
 export const CLIP = new Uint8Array([0, 0, 0, 24, ...Buffer.from('ftypisom'), 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 export const MOVE = new Uint8Array([0, 0, 0, 20, ...Buffer.from('ftypqt  '), 9, 9, 9, 9, 9, 9, 9, 9]);
-export const PRODUCT = tinyPng([200, 10, 10]);
+/** A picture any video model takes as it is (pictures below 300 px are fitted first: generate/picture-fit.ts). */
+export const PRODUCT = tinyPng([200, 10, 10], 320);
 export const START = Date.parse('2026-11-24T10:00:00Z');
 export const MODEL = { id: 'video-a', label: 'Video A', resolutions: ['480p', '720p'], seconds: { min: 4, max: 15 }, aspectRatios: ['16:9', '9:16'], maxReferenceImages: 4, credits: { '480p': 5, '720p': 10 } };
 
@@ -18,6 +19,9 @@ type Reply = ReturnType<typeof ok>;
 /** Keys sorted, so two bodies compare by what they say. */
 const canonical = (value: Json): string =>
   JSON.stringify(value, (_key, v: Json) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
+
+/** The error of a failed task as the platform gives it. */
+export interface Failure { code: string; message: string; retryable?: boolean; reason?: string }
 
 /** A charge (or, negative, a refund) under the task a request named. */
 export interface Charge { task?: string; kind: 'video' | 'voice' | 'image' | 'transcription' | 'link'; credits: number; seconds?: number; characters?: number }
@@ -31,7 +35,10 @@ export class VideoApi {
   /** False: GET /usage/tasks/{id} is not there (a server from before it: 404). */
   usageOn = true;
   readyAfter = 2;
-  failWith: { code: string; message: string } | null = null;
+  /** Every task that finishes from now on fails with this error (code, message, and the platform's retryable and reason). */
+  failWith: Failure | null = null;
+  /** The tasks that fail, by id, whatever failWith says. */
+  readonly failTasks = new Map<string, Failure>();
   /** The next answer of POST /videos/generations is lost after the task was made (a gateway error instead). */
   loseAnswer = false;
   readonly quotes = new Map<string, Json>();
@@ -112,11 +119,12 @@ export class VideoApi {
     const n = (this.polls.get(id) ?? 0) + 1;
     this.polls.set(id, n);
     if (task.status === 'queued' || task.status === 'running') {
+      const fails = this.failTasks.get(id) ?? this.failWith;
       if (n < this.readyAfter) task.status = 'running';
-      else if (this.failWith) {
-        // A clip that failed is refunded, under the task it was charged under.
-        Object.assign(task, { status: 'failed', error: this.failWith });
+      else if (fails) {
+        // A clip that failed is refunded, under the task it was charged under; the task then says 0 credits.
         this.charge(task.under, 'video', -task.credits);
+        Object.assign(task, { status: 'failed', credits: 0, error: fails });
       }
       else Object.assign(task, { status: 'succeeded', completedAt: '2026-11-24T10:01:00Z', expiresAt: '2026-12-01T10:01:00Z', video: { url: ORIGIN + '/files/clip.mp4', urlExpiresAt: '2026-11-24T11:01:00Z', bytes: CLIP.length } });
     }

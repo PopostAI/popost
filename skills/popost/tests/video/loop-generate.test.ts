@@ -95,8 +95,9 @@ describe('generate: making materials', () => {
     };
     const r = await makeMaterials(rt, { requests: [{ file: 'assets/a.png', prompt: 'a cartoon mouse' }], dir, generator: refusing });
     expect(r.problems).toHaveLength(1);
-    expect(r.problems[0]?.fix).toContain('the same request would be refused again');
-    expect(r.problems[0]?.fix).toContain('Change the prompt or the reference pictures of this request');
+    expect(r.problems[0]?.fix).toContain('The same request would be refused again');
+    expect(r.problems[0]?.fix).toContain('Change the wording of the prompt');
+    expect(r.problems[0]?.fix).toContain('ask the user before changing or leaving out a picture of theirs');
     expect(r.problems[0]?.fix).not.toContain('make only what is missing');
   });
 

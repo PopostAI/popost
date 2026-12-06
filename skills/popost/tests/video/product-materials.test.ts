@@ -94,7 +94,7 @@ describe('materials --check with a product sheet', () => {
     await rt.fs.writeFile(P + '/assets/product/on-desk.png', HOST);
     await writeSheet(rt, [flask({ stills: [{ file: 'assets/product/on-desk.png', sha256: sha256(HOST), made: 'the user\'s front picture placed on a desk ground, product pixels unchanged' }] })]);
     const from = (firstFrame: string): Json => ({ file: 'assets/open.mp4', prompt: 'the flask stands on a desk, the camera pushes in', seconds: 5, cast: [], products: ['flask'], firstFrame });
-    await rt.fs.writeFile(P + '/assets/other.png', tinyPng([1, 2, 3]));
+    await rt.fs.writeFile(P + '/assets/other.png', tinyPng([1, 2, 3], 320));
     await list(rt, [from('assets/other.png')]);
     expect(messages((await check(rt)).data)[0]).toContain('neither one of the user\'s pictures nor a still composed from one');
     for (const frame of ['assets/product/flask-01.png', 'assets/product/on-desk.png', 'assets/drawn.png']) {
@@ -104,6 +104,7 @@ describe('materials --check with a product sheet', () => {
     }
     stub.set('GET', '/videos/models', () => ok({ models: [{ ...MODEL, frames: false }], default: 'video-a' }));
     expect(messages((await check(rt)).data)[0]).toContain('takes no first frame');
+    expect(JSON.stringify((await check(rt)).data.problems)).toContain('ask the user whether to use a model that popost video generate --models lists with \\"frames\\": true (set POPOST_VIDEO_MODEL only to a model the user names)');
     stub.set('GET', '/videos/models', () => ok({ models: [MODEL], default: 'video-a' }));
     await list(rt, [
       { file: 'assets/a.mp4', prompt: 'a hand lifts the flask, then unscrews the cap, then drinks', seconds: 12, cast: [], products: ['flask'] },

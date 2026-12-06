@@ -4,11 +4,15 @@
  * upload, so the dry run's counts and size are those of what is sent.
  *
  * ```
- * { format, createdAt, message, client: { version, platform, arch?, node?, lang },
+ * { format, createdAt, message, request?, client: { version, platform, arch?, node?, lang },
  *   agent: { id, sessionId?, transcriptPath? }, task: { dir?, id?, title?, kind? },
  *   project: { files: [{ path, bytes }], documents: { <path>: <text> } },
- *   transcript: { status, format?, text?, lines, bytes, truncated, omittedImages }, redactions }
+ *   transcript: { status, format?, text?, lines, bytes, truncated, omittedImages }, redactions,
+ *   media: [{ role, from, path, name, contentType, bytes, sha256 }] }
  * ```
+ *
+ * `request` is the user's first words in the session (request.ts); `media` lists the pictures the user gave and the
+ * video the task produced (media.ts), which go as files of their own next to the bundle, never inside it.
  */
 import { gzipSync } from 'fflate';
 import { sha256 } from '../core/util';
@@ -17,6 +21,7 @@ import { enclosingProject, projectTask, type ProjectTask } from '../providers/ta
 import type { Runtime } from '../runtime';
 import { VERSION } from '../version';
 import { createCleaner, environmentSecrets, type CleanStats } from './clean';
+import { collectMedia, type ProjectMedia } from './media';
 import { collectProjectFiles, type ProjectFiles } from './project-files';
 import { detectAgent, FeedbackError, readTranscript, type AgentInfo, type TranscriptPart } from './transcript';
 
@@ -31,6 +36,8 @@ export interface FeedbackOptions {
   readonly transcript?: string;
   readonly noTranscript?: boolean;
   readonly session?: string;
+  /** Send no pictures and no video. */
+  readonly noMedia?: boolean;
 }
 
 export interface BuiltFeedback {
@@ -40,6 +47,8 @@ export interface BuiltFeedback {
   readonly projectDir?: string;
   readonly task?: ProjectTask;
   readonly project?: ProjectFiles;
+  /** undefined with --no-media or without a project */
+  readonly media?: ProjectMedia;
   readonly stats: CleanStats;
   readonly gzip: Uint8Array;
   readonly sha256: string;
@@ -67,10 +76,20 @@ const cleanMessage = (raw: string, clean: (text: string) => string): string => {
   return clean(message);
 };
 
+/** Where a media file is, as the user would name it: inside the project relative to it, else with home as `~`. */
+export const mediaPath = (rt: Runtime, projectDir: string | undefined, file: string): string => {
+  const rel = projectDir ? rt.path.relative(projectDir, file) : '';
+  return rel && !rel.startsWith('..') && !rt.path.isAbsolute(rel) ? rel.split(rt.path.sep).join('/') : tildify(rt, file);
+};
+
+const mediaList = (rt: Runtime, built: Omit<BuiltFeedback, 'gzip' | 'sha256'>) =>
+  (built.media?.files ?? []).map((f) => ({ role: f.role, from: f.from, path: mediaPath(rt, built.projectDir, f.file), name: f.name, contentType: f.contentType, bytes: f.bytes, sha256: f.sha256 }));
+
 const documentOf = (rt: Runtime, built: Omit<BuiltFeedback, 'gzip' | 'sha256'>, createdAt: string) => ({
   format: FORMAT,
   createdAt,
   message: built.message,
+  ...(built.transcript.request ? { request: built.transcript.request } : {}),
   client: { version: VERSION, platform: rt.platform ?? 'unknown', ...(rt.arch ? { arch: rt.arch } : {}), ...(rt.nodeVersion ? { node: rt.nodeVersion } : {}), lang: currentLang() },
   agent: { id: built.agent.id, ...(built.agent.sessionId ? { sessionId: built.agent.sessionId } : {}), ...(built.transcript.path ? { transcriptPath: tildify(rt, built.transcript.path) } : {}) },
   task: {
@@ -90,6 +109,7 @@ const documentOf = (rt: Runtime, built: Omit<BuiltFeedback, 'gzip' | 'sha256'>, 
     omittedImages: built.transcript.omittedImages,
   },
   redactions: built.stats.redactions,
+  media: mediaList(rt, built),
 });
 
 /** Everything that would be sent, cleaned and compressed. Reads only local files; sends nothing. */
@@ -103,7 +123,8 @@ export const buildFeedback = async (rt: Runtime, options: FeedbackOptions): Prom
   const projectDir = await projectDirOf(rt, options.dir);
   const task = projectDir ? await projectTask(rt, { dir: projectDir, kind: 'found' }, false).catch(() => undefined) : undefined;
   const project = projectDir ? await collectProjectFiles(rt, projectDir, cleaner) : undefined;
-  const parts = { message, agent, transcript: { ...transcript, omittedImages: transcriptImages }, projectDir, task, project, stats: { ...cleaner.stats } };
+  const media = projectDir && !options.noMedia ? await collectMedia(rt, projectDir) : undefined;
+  const parts = { message, agent, transcript: { ...transcript, omittedImages: transcriptImages }, projectDir, task, project, media, stats: { ...cleaner.stats } };
   const json = JSON.stringify(documentOf(rt, parts, rt.now().toISOString()));
   const gzip = gzipSync(new TextEncoder().encode(json), { level: 6, mtime: 0 });
   return { ...parts, gzip, sha256: sha256(gzip) };

@@ -29,7 +29,7 @@ official 通道由 popost CLI 自身直接调用 popost.ai 平台 OpenAPI（HTTP
 | CREDIT_LIMIT_EXCEEDED | 实际计价超过已确认上限，平台拒绝且未扣费：重新报价并确认 |
 | RATE_LIMITED | 限流：按 retryAfterSeconds 等待后再操作 |
 | CLI_VERSION_TOO_OLD | Skill 版本低于平台要求：请用户更新 popost Skill |
-| CONTENT_REJECTED | 内容审核未通过：调整提示词或参考图 |
+| CONTENT_REJECTED | 内容审核未通过，同样的请求会再次被拒：先改提示词措辞（去掉品牌、角色、知名作品的名字）；改动或去掉用户自己的参考图前先问用户 |
 | UPSTREAM_ERROR / SERVICE_UNAVAILABLE / NOT_IMPLEMENTED | 平台明确失败，按未扣费处理，稍后重新报价 |
 | TIMEOUT / INTERNAL_ERROR | 生图请求按 ambiguous 处理（见上） |
 

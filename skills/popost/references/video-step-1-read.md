@@ -145,7 +145,7 @@ alone only when paid work must run before the list can exist, and then only for 
   calibration (`plan --voice` speaks one sentence). No narration: no voice-over in the overview, and none is made,
   unless the user asks for one in their own words.
 - Generated clips and pictures: their price per second or per picture (`popost video generate --models`) times what
-  you plan. Every on-camera stretch is a clip in which a person speaks, as long as the stretch (`video-performers.md`).
+  you plan, for the platform's default model (`"default"` there) or the one the user named; never a model you chose. Every on-camera stretch is a clip in which a person speaks, as long as the stretch (`video-performers.md`).
 - The user's product, when they supplied one: write the product sheet now (`popost video product init`, then its
   facts; [video-product.md](video-product.md)) and put the `confirm` line of `popost video product check project`
   into this overview: what you read from their picture and from how such a product is used, for them to correct or

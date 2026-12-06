@@ -97,7 +97,7 @@ describe('popost video inputs show', () => {
     const { rt } = await project();
     await show(rt);
     const s = await summaryOf(rt);
-    const data = new Map<string, Uint8Array>([['assets/product/flask-01.png', tinyPng()], ['assets/product/flask-02.png', tinyPng()], ['assets/cast/host.png', HOST]]);
+    const data = new Map<string, Uint8Array>([['assets/product/flask-01.png', tinyPng(undefined, 320)], ['assets/product/flask-02.png', tinyPng(undefined, 320)], ['assets/cast/host.png', HOST]]);
     const html = sheetHtml(s, s.items, true, '', data);
     for (const part of ['Product: the picture exactly as it is sent', 'class="tile product"', 'class="tile cast"', 'A fictional presenter in a grey coat', 'narrator: Anna', 'assets/hold.mp4', '@image3 host', 'no picture is sent with it', '5 s · 9:16']) expect(html).toContain(part);
     expect(html.match(/<img /g)?.length).toBe(6);
@@ -146,7 +146,7 @@ describe('the gate of the paid commands', () => {
     // A changed reference picture: the clip that is sent with it is asked about again, the other is not.
     await rt.fs.rm(P + '/assets/hold.mp4');
     await rt.fs.rm(P + '/assets/street.mp4');
-    const other = tinyPng([1, 2, 3]);
+    const other = tinyPng([1, 2, 3], 320);
     await rt.fs.writeFile(P + '/assets/cast/host.png', other);
     await rt.fs.writeFile(P + '/cast.json', JSON.stringify({ version: 1, roles: [{ id: 'host', description: 'A fictional presenter in a grey coat', identity: 'new', image: 'assets/cast/host.png', sha256: sha256(other), provenance: 'image_gen' }] }));
     expect((await materials(rt)).data.confirm.pending).toEqual(['clip:assets/hold.mp4']);

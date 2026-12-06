@@ -101,6 +101,11 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
         'The video model does not take these settings (resolution, seconds, aspect ratio or references; popost video generate --models lists what each model takes); nothing was charged',
         '该视频模型不支持这些设置（分辨率、时长、画幅或参考素材；popost video generate --models 列出各模型支持的设置），未扣费',
       );
+    case 'VIDEO_REQUEST_REJECTED':
+      return msg(
+        'The video model does not take this request as it is (a reference picture or frame of a shape or size it does not take, a reference sound or clip it does not take, or a setting it does not have); sent again unchanged it fails again, and nothing is charged for it',
+        '该视频模型不接受这个请求（参考图或首尾帧的比例或尺寸、参考音频或视频，或某项设置不被支持）；原样重发仍会失败，不扣费',
+      );
     case 'GENERATION_FAILED':
       return msg('popost.ai could not make it', 'popost.ai 未能生成');
     case 'QUOTE_EXPIRED':

@@ -82,7 +82,7 @@ describe.skipIf(!ready)('the record of renders and reviews', () => {
     expect(r.warning).toBeUndefined();
     const c = await compare();
     expect(c.round).toBe(1);
-    expect(c.next).toBe('Round 1 of at least 2: look at each worst shot at full size (its look command: popost video look … --at …), fix it or write it down with its reason in the delivery notes, render again and compare again.');
+    expect(c.next).toBe('Round 1 (at least 1, at most 3): look at each worst shot at full size (its look command: popost video look … --at …), fix it or write it down with its reason in the delivery notes. When every worst shot is written down, deliver this render; after a fix, render again and compare again (round 2).');
     expect(c.stillWorst).toBeUndefined();
     expect(worstShots(c)).toEqual(expect.arrayContaining([2, 3]));
     // Small: one file for the project, a few hundred bytes a render.
@@ -107,7 +107,7 @@ describe.skipIf(!ready)('the record of renders and reviews', () => {
     expect(still.find((s) => s.shot === 1)).toBeUndefined();
     const two = still.find((s) => s.shot === 2) as Still;
     expect(Math.abs(two.then - two.now)).toBeLessThanOrEqual(0.05);
-    expect(String(c.next)).toMatch(/^Round 2 \(at least 2, at most 4\): look at each worst shot/);
+    expect(String(c.next)).toMatch(/^Round 2 \(at least 1, at most 3\): look at each worst shot/);
     expect(String(c.next)).toContain('Still worst since round 1: shot 2 (' + two.then + ' then, ' + two.now + ' now). Fix it or write down why it stays.');
     expect(String(c.next)).toContain('after a fix, render again and compare again (round 3)');
   });
@@ -151,7 +151,7 @@ describe('references/video.md and its step pages', () => {
   const dir = path.join(PACKAGE_ROOT, 'references');
   const doc = readdir(dir).then((files) => Promise.all(['video.md', ...files.filter((f) => /^video-step-\d-/.test(f)).sort()].map((f) => readFile(path.join(dir, f), 'utf8')))).then((t) => t.join('\n'));
 
-  it('step 7 says that compare counts the rounds, and what "at least two" means in that count', async () => {
+  it('step 7 says that compare counts the rounds, and that a fix is compared again', async () => {
     const step7 = await readFile(path.join(dir, 'video-step-7-deliver.md'), 'utf8');
     for (const word of ['`round`', '"round": 2', '`stillWorst`', '`warning`']) expect(step7, word).toContain(word);
   });

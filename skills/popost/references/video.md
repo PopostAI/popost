@@ -63,6 +63,10 @@ keep their previous behavior; an approved repair uses a separate project and doe
   reservations and any covered repairs as [onboarding.md](onboarding.md#commission-budget-and-reuse) describes. `INSUFFICIENT_CREDITS`:
   the balance is short; `popost account` shows it and where to add credits. Tell the user once that the video's
   charges show as one line, "Task: <the title step 0 gave it>", with its items, on their popost.ai account page.
+- Model: clips on popost.ai are made with the platform's default model (`"default"` in `popost video generate
+  --models`) unless the user names another. Leave `POPOST_VIDEO_MODEL` unset and choose no model by your own
+  judgment (native speech, price, length or reference limits); name the model in the cost overview. When the default
+  cannot do what the video needs, say so and let the user choose.
 - Generated clips retain a separate plan guard. `materials` and `generate` stop a new/changed clip outside the
   recorded plan with exit code 3, `"reason": "unplanned"` and `confirm.clip`/`confirm.clips`; the blocked clip is not
   charged. Inspect its exact key, purpose, account/model, quote, remaining budget and repair coverage. If valid
@@ -105,14 +109,17 @@ Lines of your own speaker (`POPOST_TTS_CMD`) are kept there as well, by its comm
 run again (another `--fit-tempo`, one line changed) speaks only the new lines; after changing a setting the speaker
 reads from its own environment rather than its command line, delete `.popost/video-cache/voice/`.
 
-Commands that take minutes (`describe` of a long reference, `template fill --speak`, `render`) print their progress
-on stderr. Keep every single wait under about four minutes: after about five minutes without a model request, the next
-request can send the whole conversation again (megabytes of pictures, which is what a metered network or VPN pays
-for) and starts without the model's cache, so the step is slower too. A command that may run longer than that (a
-`render` of more than about 30 seconds of video, a first `template fill --speak` with your own speaker, a `describe`
-of a long reference) runs in the background with its output in a file; check the file every two or three minutes. To
-wait for one you started in the background, wait for the file it writes or for its process id; never `pgrep -f` with
-words of the command, which also finds the shell that is waiting and so waits until its own timeout.
+Commands that take minutes (`describe` of a long reference, `capture` of a page with many steps, `template fill
+--speak`, `render`) print their progress on stderr. Keep every single wait under about four minutes: after about five
+minutes without a model request, the next request can send the whole conversation again (megabytes of pictures, which
+is what a metered network or VPN pays for) and starts without the model's cache, so the step is slower too. Run such a
+command in the background with its answer and its progress in files, and wait for it in rounds that end after at most
+about three and a half minutes whether it is done or not, for example
+`timeout 200 bash -c 'until [ -s render.json ]; do sleep 5; done'; tail -c 300 render.err`, then wait again. Bound the
+wait, not the command: a `timeout` around the command itself stops it and its work is done again. A loop that waits
+until the command is done, with no bound, is one long wait too. Wait for the file it writes or for its process id;
+never `pgrep -f` with words of the command, which also finds the shell that is waiting and so waits until its own
+timeout.
 A whole `render` keeps each shot it encoded (a long shot split every four seconds from its start) in the project's
 `.cache/render-chunks/`, keyed by everything the shot shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
 video again: only the shots the fix touched are drawn, the others are copied, and `chunks` in the answer says how
