@@ -39,7 +39,7 @@ import { readWav } from '../media/wav';
 import { sendIdempotent } from '../submit-retry';
 import { clipStanding, projectOf, recordClip, shortWhat, unplannedNext, type ClipGate, type UnplannedClip } from './approved';
 import { ConfirmNeeded, StillMaking, type GenerateKind, type GenerateRequest, type PriceToConfirm } from './index';
-import type { Failure } from './failure';
+import { failureLine, withSound, type Failure } from './failure';
 import { DEFAULT_PICTURE_LIMITS, fitKey, fitPicture, fitPlan, fitText, pictureLimitsOf, rangeText, shownSize, type FitPlan, type FittedPicture, type PictureLimits } from './picture-fit';
 
 /**
@@ -370,10 +370,11 @@ const ensureQuote = async (rt: Runtime, client: PopostClient, body: JsonRecord, 
   const json = JSON.stringify(body);
   if (sent.quote?.body === json && stillValid(rt, sent.quote.expiresAt, MINUTE_MS)) return sent;
   const data = await client.request('POST', '/videos/quote', { body }).catch((error: unknown) => {
+    if (!(error instanceof PopostApiError) || error.code !== 'VIDEO_OPTION_UNSUPPORTED') throw error;
     // The platform names the field a model does not take: a model without frames is said in so many words.
-    if (body.frames && error instanceof PopostApiError && error.code === 'VIDEO_OPTION_UNSUPPORTED' && error.details.field === 'frames')
-      throw new GenerateError('This video model does not take a first or last frame (popost video generate --models lists "frames" for each model): choose another with POPOST_VIDEO_MODEL, or give the picture as a reference in "images" instead. Nothing was charged.');
-    throw error;
+    if (body.frames && error.details.field === 'frames')
+      throw new GenerateError('This video model does not take a first or last frame (popost video generate --models lists "frames" for each model): choose another with POPOST_VIDEO_MODEL, or give the picture as a reference in "images" instead. Nothing was charged.', 1, { code: 'VIDEO_OPTION_UNSUPPORTED', retryable: false, reason: 'frames' });
+    throw unsupported(error);
   });
   if (!isRecord(data) || typeof data.quoteId !== 'string' || typeof data.credits !== 'number')
     throw new GenerateError('popost.ai answered the quote without a quote id or a price; nothing was charged. Try again later.');
@@ -393,7 +394,8 @@ interface Task {
   readonly status: string;
   readonly credits?: unknown;
   readonly video?: { readonly url?: unknown; readonly bytes?: unknown };
-  readonly error?: { readonly code?: unknown; readonly message?: unknown };
+  /** retryable: whether the same request may pass when it is sent again; reason: what the model said was wrong (without who carried it). */
+  readonly error?: { readonly code?: unknown; readonly message?: unknown; readonly retryable?: unknown; readonly reason?: unknown };
 }
 
 const taskOf = (data: unknown): Task | undefined => (isRecord(data) && typeof data.id === 'string' && typeof data.status === 'string' ? (data as unknown as Task) : undefined);
@@ -481,24 +483,35 @@ const waitFor = async (rt: Runtime, client: PopostClient, first: Task, minutes: 
   return task;
 };
 
-/** What to do after a failed clip: a refused request is changed before it is sent again; any other may be sent as it is. */
-const NEXT_AFTER: Readonly<Record<string, string>> = {
-  CONTENT_REJECTED:
-    'the same request would be refused again, so change its prompt or its reference pictures before asking for the clip again: for example, leave out the names of brands, characters and well-known works, and pictures of them.',
-};
-
 /**
- * The error of a task that ended without a clip. sent: its record, for what the task was charged when it was made: a
- * failed task is refunded, and the failure says how much came back (materials gives it back to the budget of its call).
+ * The error of a task that ended without a clip, with what the agent should do next (failure.ts): a request the model
+ * will never take is changed first, a refused voice sample is the user's decision, only a failure of the service may
+ * pass later. sent: its record, for what the task was charged when it was made: a failed task is refunded, and the
+ * failure says how much came back (materials gives it back to the budget of its call). hadSound: the request had
+ * reference sounds, which a content refusal that names nothing else is taken to be about.
  */
-const ended = (task: Task, sent: Sent): GenerateError => {
+const ended = (task: Task, sent: Sent, hadSound: boolean): GenerateError => {
   if (task.status === 'expired')
     return new GenerateError('The clip of task ' + task.id + ' was kept 7 days on popost.ai and has been deleted. Run the command again to make it again (it is priced again).');
   const code = text(task.error?.code) ?? 'GENERATION_FAILED';
-  const next = NEXT_AFTER[code] ?? 'running the command again makes a new attempt, priced again.';
+  const reason = text(task.error?.reason)?.trim().slice(0, 400);
+  const retryable = typeof task.error?.retryable === 'boolean' ? task.error.retryable : undefined;
   const refunded = sent.taskId === task.id ? (sent.paid ?? sent.quote?.price.credits) : undefined;
-  const failure: Failure = { code, ...(refunded !== undefined && refunded > 0 ? { refundedCredits: refunded } : {}) };
-  return new GenerateError('The clip could not be made: ' + describeError(code, task.error?.message) + '. Its credits were refunded; ' + next, 1, failure);
+  const failure = withSound({ code, ...(retryable !== undefined ? { retryable } : {}), ...(reason ? { reason } : {}), ...(refunded !== undefined && refunded > 0 ? { refundedCredits: refunded } : {}) }, hadSound);
+  const message = text(task.error?.message);
+  return new GenerateError(failureLine(failure, { other: describeError(code, message), ...(message ? { message } : {}), charged: 'refunded' }), 1, failure);
+};
+
+/**
+ * A setting or a picture the quote refuses (VIDEO_OPTION_UNSUPPORTED with details { field, allowed }): the model will
+ * never take the request as it is, and nothing was charged.
+ */
+const unsupported = (error: PopostApiError): GenerateError => {
+  const field = text(error.details.field);
+  const allowed = error.details.allowed;
+  const reason = [field, allowed === undefined ? undefined : 'allowed: ' + JSON.stringify(allowed).slice(0, 200)].filter(Boolean).join(', ');
+  const failure: Failure = { code: 'VIDEO_OPTION_UNSUPPORTED', retryable: false, ...(reason ? { reason } : {}) };
+  return new GenerateError(failureLine(failure, { other: describeError(error.code, error.message), message: error.message, charged: 'nothing' }), 1, failure);
 };
 
 const fetchClip = async (rt: Runtime, client: PopostClient, done: Task, out: string): Promise<void> => {
@@ -605,7 +618,7 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
   // waiting call reports it; only the call after that makes a new attempt.
   if (task && sent.taskId && sent.told !== sent.taskId && (task.status === 'failed' || task.status === 'expired')) {
     await save(rt, file, { ...sent, told: sent.taskId });
-    throw ended(task, sent);
+    throw ended(task, sent, refs.some((r) => r.kind === 'audio'));
   }
   if (sent.taskId && (!task || task.status === 'failed' || task.status === 'expired')) {
     // That attempt is over and nothing more comes of it: the next one has a key of its own.
@@ -632,7 +645,7 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
   if (done.status !== 'succeeded') {
     const record = await readRecord(rt, file, key);
     await save(rt, file, { ...record, told: done.id });
-    throw ended(done, record);
+    throw ended(done, record, refs.some((r) => r.kind === 'audio'));
   }
   await fetchClip(rt, client, done, out);
   return { ...(typeof done.credits === 'number' ? { credits: done.credits } : {}), chargedCredits: charged, key, task: done.id, ...told };

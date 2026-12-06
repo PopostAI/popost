@@ -53,7 +53,7 @@ import { VOICE_NAMED } from '../voice/sample';
 import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './clip-sound';
 import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
 import { readProductSheet } from '../product/sheet';
-import { failureOf, GenerationFailed, type Failure } from './failure';
+import { failureOf, GenerationFailed, nextAfter, withSound, type Failure } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
 
 export type GenerateKind = 'video' | 'image';
@@ -518,14 +518,22 @@ const lastFrameOf = async (rt: Runtime, dir: string, clip: string, frame?: numbe
   return to;
 };
 
+/** The codes of a failed clip whose advice is known (failure.ts), as a generator's message may name them: "... [CONTENT_REJECTED]". */
+const KNOWN_FAILURE = /\[(CONTENT_REJECTED|VIDEO_REQUEST_REJECTED|VIDEO_OPTION_UNSUPPORTED|UPSTREAM_ERROR)\]/;
+
 /**
- * The advice for a material that could not be made. A refusal of its content (the built-in generator's message ends
- * its reason with [CONTENT_REJECTED]) comes back for the same request: the request has to change, not be sent again.
+ * Why a material could not be made, and what to do next. A generator that said why (failure) is told by its code and
+ * reason, with the credits that came back; one that only named a known code in its message is advised by that code.
+ * The advice (failure.ts) never tells a request the model will never take to be sent again unchanged, and a refused
+ * voice sample stops for the user. hadSound: the request had reference sounds.
  */
-const afterFailure = (message: string): string =>
-  message.includes('[CONTENT_REJECTED]')
-    ? 'Its content was refused, and the same request would be refused again (it cost nothing). Change the prompt or the reference pictures of this request (for example, leave out the names of brands, characters and well-known works, and pictures of them), then run the command again.'
-    : 'Read the message; a request that was refused cost nothing. Run the command again to make only what is missing.';
+const failedProblem = (m: MadeMaterial, hadSound: boolean): { message: string; fix: string } => {
+  const named = m.error?.match(KNOWN_FAILURE)?.[1];
+  const f = m.failure ?? (named ? withSound({ code: named }, hadSound) : undefined);
+  const money = m.failure?.refundedCredits ? ' Its ' + m.failure.refundedCredits + ' credits were refunded.' : '';
+  const message = m.failure?.reason ? 'It could not be made [' + m.failure.code + ']: ' + m.failure.reason + '.' + money : 'It could not be made: ' + m.error;
+  return { message, fix: f ? nextAfter(f) : 'Read the message; a request that was refused cost nothing. Run the command again to make only what is missing.' };
+};
 
 /**
  * Makes every requested material that does not exist yet, one after another, and records what each shows. A request
@@ -755,7 +763,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
           continue;
         }
         absent.set(asked.file, e instanceof ConfirmNeeded ? 'priced' : 'failed');
-        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: e.failure } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced } : {}) });
+        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: withSound(e.failure, (asked.audios?.length ?? 0) > 0) } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced } : {}) });
         continue;
       }
     }
@@ -781,13 +789,18 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     await rt.fs.writeFile(rt.path.join(o.dir, NOTES), JSON.stringify(notes, null, 1) + '\n');
     materials.push(entry);
   }
+  const failedError = (m: MadeMaterial) => {
+    const request = o.requests.find((r) => r.file === m.file);
+    const { message, fix } = failedProblem(m, (request?.audios?.length ?? 0) > 0);
+    return error(m.file, message, fix + (source && m.file !== anchorFile && request && takesAnchor(request) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : ''));
+  };
   const why = (m: MadeMaterial): string => (m.waitsFor === anchorFile && !o.requests.some((r) => r.file === m.file && r.continues === m.waitsFor) ? 'a frame of it goes to this clip as a reference picture, so that the clips show the same person, product and place' : 'this clip starts from its last frame');
   const failed = materials.filter((m) => m.error).map((m) =>
     m.confirm
       ? m.confirm.reason === 'unplanned'
         ? error(m.file, 'It was not made: it is outside the recorded clip plan and costs ' + m.confirm.credits + ' credits. Nothing was charged for it.', unplannedNext(m.confirm.clip?.key))
         : error(m.file, 'It was not made: it costs ' + m.confirm.credits + ' credits, and the user has not agreed to that price. Nothing was charged.', 'Show the user the price with what it buys (confirm has the total and each clip\'s model, resolution, seconds and aspect ratio). Only after they agree, or when it fits what is left of the agreed budget, run again with --confirm --max-credits N.')
-      : error(m.file, 'It could not be made: ' + m.error, afterFailure(m.error ?? '') + (source && m.file !== anchorFile && takesAnchor(o.requests.find((r) => r.file === m.file) as MaterialRequest) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : '')),
+      : failedError(m),
   );
   const held = materials.filter((m) => m.waiting && !m.confirm && !m.queued).map((m) =>
     error(m.file, 'It was not sent: it waits for ' + m.waitsFor + ' (' + why(m) + '), and that clip is not there' + (materials.some((x) => x.file === m.waitsFor && !x.error && !x.waiting) ? ' as a file a frame can be read from' : '') + '. Nothing was charged for it.',

@@ -110,7 +110,7 @@ Use authored text, paths, masks, UI framing and deterministic motion for work th
 
 Code is not a universal replacement for a failed native job. A simple geometric character or generic slideshow is a different result when the source needs polished acting or photographic finish. An alternative route must meet the same accepted invariants, or require an explicit user change in those invariants. Permission to spend on repairs does not itself authorize a visual downgrade.
 
-Preserve request keys, receipts and partial checkpoints. Reconcile ambiguous submissions before retrying. Distinguish upload failure, pending continuation, refunded upstream failure, and content rejection from their actual statuses. Do not infer a universal model failure, unsupported duration, or rejected subject from a generic upstream error. Keep failed or unresolved cases visible; do not claim native generation succeeded because an authored replacement file exists.
+Preserve request keys, receipts and partial checkpoints. Reconcile ambiguous submissions before retrying. Distinguish upload failure, pending continuation, refunded upstream failure, a request the model does not take (`VIDEO_REQUEST_REJECTED`, fails again unchanged), and content rejection from their actual statuses (video-tools.md, "Common failures"). Do not infer a universal model failure, unsupported duration, or rejected subject from a generic upstream error. Keep failed or unresolved cases visible; do not claim native generation succeeded because an authored replacement file exists.
 
 Quote and execute with the account, model, budget and approvals applicable to the session. A new contract does not authorize an account/provider switch, purchase, top-up, or social posting.
 
