@@ -20,8 +20,14 @@ const KEEP = 40;
 export const SIMILAR = 0.05;
 /** Hex digits kept of a hash: enough to tell a project's renders apart, short enough to keep the record small. */
 const HASH = 16;
-/** Rounds the review asks for at least, and at most (references/video-step-7-deliver.md). */
-export const ROUNDS = { least: 2, most: 4 } as const;
+/**
+ * Rounds the review asks for at least, and at most (references/video-step-7-deliver.md). One round is enough when it
+ * finds nothing to fix; a fix is always rendered and compared again, so every change is checked, and three rounds are
+ * the most: a second round forced on a render that needed nothing, and a fourth, cost a render each without changing
+ * what the viewer sees.
+ */
+export const ROUNDS = { least: 1, most: 3 } as const;
+const roundsWord = (n: number): string => n + (n === 1 ? ' round' : ' rounds');
 /** Sound only: a voice spoken again rewrites these and changes nothing in the picture. */
 const SOUND = /\.(m4a|mp3|wav|aac|ogg|oga|opus|flac)$/i;
 const SOUND_KINDS = new Set(['audio', 'voice', 'speech']);
@@ -222,7 +228,7 @@ const LOOK = 'look at each worst shot at full size (its look command: popost vid
 /** What the round asks, for compare's next. */
 export const roundNext = (r: CompareReview | undefined): string => {
   if (!r) {
-    return LOOK.charAt(0).toUpperCase() + LOOK.slice(1) + ', render again and compare again: at least ' + ROUNDS.least + ' rounds. Rounds are counted only for a video popost video render wrote from this working directory (or with the same POPOST_VIDEO_WORK), and this one is not in its record.';
+    return LOOK.charAt(0).toUpperCase() + LOOK.slice(1) + ', render again and compare again: at least ' + roundsWord(ROUNDS.least) + '. Rounds are counted only for a video popost video render wrote from this working directory (or with the same POPOST_VIDEO_WORK), and this one is not in its record.';
   }
   const again = r.again ? 'Still round ' + r.round + ': this render shows the project as it was when it was compared in round ' + r.round + ' (no file that changes the picture changed). ' : '';
   const rounds = [...new Set(r.stillWorst.map((s) => s.since))];
