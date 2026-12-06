@@ -106,9 +106,13 @@ run again (another `--fit-tempo`, one line changed) speaks only the new lines; a
 reads from its own environment rather than its command line, delete `.popost/video-cache/voice/`.
 
 Commands that take minutes (`describe` of a long reference, `template fill --speak`, `render`) print their progress
-on stderr: run them in the foreground with a long timeout. To wait for one you started in the background, wait for
-the file it writes or for its process id; never `pgrep -f` with words of the command, which also finds the shell that
-is waiting and so waits until its own timeout.
+on stderr. Keep every single wait under about four minutes: after about five minutes without a model request, the next
+request can send the whole conversation again (megabytes of pictures, which is what a metered network or VPN pays
+for) and starts without the model's cache, so the step is slower too. A command that may run longer than that (a
+`render` of more than about 30 seconds of video, a first `template fill --speak` with your own speaker, a `describe`
+of a long reference) runs in the background with its output in a file; check the file every two or three minutes. To
+wait for one you started in the background, wait for the file it writes or for its process id; never `pgrep -f` with
+words of the command, which also finds the shell that is waiting and so waits until its own timeout.
 A whole `render` keeps each shot it encoded (a long shot split every four seconds from its start) in the project's
 `.cache/render-chunks/`, keyed by everything the shot shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
 video again: only the shots the fix touched are drawn, the others are copied, and `chunks` in the answer says how
