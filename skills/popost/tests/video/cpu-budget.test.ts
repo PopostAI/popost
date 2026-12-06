@@ -199,7 +199,8 @@ writeFileSync(out, JSON.stringify({ language: language || 'en', words: [{ text: 
   it('writes the same bytes at budget 1 and at budget 4, and gives the reader the budget as its threads', async () => {
     const written: Record<string, Record<string, string>> = {};
     for (const cpus of ['1', '4']) {
-      const at = { ...rt, env: { ...rt.env, POPOST_CPUS: cpus, POPOST_OCR_CMD: tools.ocr, POPOST_ASR_CMD: tools.asr } };
+      // Both read from scratch: the second describe of a video would otherwise take the first one's text (describe/parts.ts).
+      const at = { ...rt, env: { ...rt.env, POPOST_CPUS: cpus, POPOST_OCR_CMD: tools.ocr, POPOST_ASR_CMD: tools.asr, POPOST_VIDEO_CACHE: 'off' } };
       expect((await runCli(at, ['video', 'describe', 'two.mp4', '--out', 'budget-' + cpus, '--name', 'two shots'])).code).toBe(0);
       expect(rt.json()).toMatchObject({ ok: true, text: true, speech: true });
       written[cpus] = await filesUnder(rt.path.join(rt.dir, 'budget-' + cpus));

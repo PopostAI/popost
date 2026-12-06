@@ -95,6 +95,10 @@ Keep one working directory and the same project throughout a commission. Measure
 them even when a filename and timestamp stay the same. An unreadable or invalid cache is recomputed. Set
 `POPOST_VIDEO_CACHE=off` to diagnose a cold run; do not delete accepted projects or media to make a benchmark cold.
 The cache contains measurements, not a quality verdict. Every changed final render still needs its own review.
+What the text reader (`POPOST_OCR_CMD`) read of a reference is kept under `.popost/video-cache/text/`, by the bytes
+of each frame and for that reader: `describe` run again on the same video, into the same `--out` or another (the
+paid reading after a free one, say), reads none of its frames again; `textReused` in its output says how many it took.
+After updating the reader program itself (same command, new version), delete `.popost/video-cache/text/`.
 Lines spoken by popost.ai are kept the same way under `.popost/video-cache/voice/`, by voice, words and speed: a line
 asked for again is taken from there, priced at nothing and not sent (`POPOST_VIDEO_CACHE=off` turns this off too).
 A whole `render` keeps each shot it encoded (split into chunks of at most four seconds) in the project's

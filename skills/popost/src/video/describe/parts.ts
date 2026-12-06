@@ -9,9 +9,13 @@
  * budget) a few frames a second are decoded for the frame around the content (inset.ts); the same frames give each shot
  * the share of its middle picture that is not ground (measure/fill.ts), at no further decoding. With pictures asked for,
  * that pass waits for the measurement and also decodes the frames of describe's pictures (frames.ts), at the same size,
- * and writes them: the frames of a shot's sheet depend on where the measurement put its boundaries.
+ * and writes them: the frames of a shot's sheet depend on where the measurement put its boundaries. The reader's lines
+ * are kept by the bytes of each frame (describeTextFile), so describing the same video again reads none of its frames.
  */
+import { sha256, sha256File } from '../../core/util';
 import type { Runtime } from '../../runtime';
+import { VERSION } from '../../version';
+import { keptReader } from '../eval/readback-kept';
 import { cpuBudgetOf, partsSideBySide } from '../host';
 import { writeSheets, type SheetResult } from '../look/sheets';
 import { sourceFrames } from '../media/decode';
@@ -24,6 +28,7 @@ import { watchProgress, type OnStage } from '../progress';
 import { transcribe, type Transcriber, type Transcript } from '../speech/index';
 import { ToolError } from '../tool';
 import { cuesOf, readSamples, withCaptionLook, type TextReader, type TextTrack } from '../text/index';
+import { textReaderCommand } from '../text/reader-command';
 import type { Measure } from '../types';
 
 export interface ReadReferenceOptions {
@@ -39,9 +44,33 @@ export interface ReadReferenceOptions {
 /**
  * inset: the frame around the content when the shots show one (inset.ts). pictures: the sheets written, when asked for.
  * speechFailed: the transcriber failed (its message, first line); the rest of the reading stands, and the speech is
- * then unknown, not absent.
+ * then unknown, not absent. textReused: how many of the frames the reader was to read had their lines kept from an
+ * earlier describe of the same video, when any had.
  */
-export interface ReferenceReading { measure: Measure; text?: TextTrack; transcript?: Transcript; inset?: Inset; pictures?: SheetResult[]; speechFailed?: string }
+export interface ReferenceReading { measure: Measure; text?: TextTrack; transcript?: Transcript; inset?: Inset; pictures?: SheetResult[]; speechFailed?: string; textReused?: { frames: number; of: number } }
+
+const TEXT_KEPT = 'popost-video-describe-text@1';
+
+/**
+ * Where describe keeps the reader's lines of a video's frames (eval/readback-kept.ts): beside the measurement cache
+ * (measure/cache.ts), in the working directory, named by the video's bytes and this version. A second describe of the
+ * same video, into the same directory or another (a paid one after a free one, say), takes them instead of reading
+ * again. They are kept by the bytes of each frame and for one reader: another ffmpeg or another reader reads again.
+ */
+export const describeTextFile = async (rt: Runtime, video: string): Promise<string> => {
+  const key = sha256(JSON.stringify({ format: TEXT_KEPT, version: VERSION, source: await sha256File(rt, video) }));
+  return rt.path.join(rt.path.resolve(rt.cwd), '.popost', 'video-cache', 'text', key + '.json');
+};
+
+/**
+ * The reader with the lines kept for this video. The reader alone with POPOST_VIDEO_CACHE=off, for a video it cannot
+ * hash, and for a reader that is not POPOST_OCR_CMD (one a caller gave): nothing would tell whose lines they were.
+ */
+const withKeptLines = async (rt: Runtime, video: string, reader: TextReader, onKept: (frames: number, of: number) => void): Promise<TextReader> => {
+  if (rt.env.POPOST_VIDEO_CACHE === 'off' || textReaderCommand(rt) === undefined) return reader;
+  const file = await describeTextFile(rt, video).catch(() => undefined);
+  return file === undefined ? reader : keptReader(rt, file, reader, onKept);
+};
 
 /** The inset's samples and describe's pictures, from one pass over the video once the measurement is known. */
 const samplesAndPictures = async (rt: Runtime, video: string, measure: Measure, dir: string): Promise<{ samples: InsetSamples; pictures: SheetResult[] }> => {
@@ -86,8 +115,13 @@ export const readReference = async (rt: Runtime, video: string, o: ReadReference
     }
   };
   const measureIt = (): Promise<Measure> => part('measure', (onStage) => measureCached(rt, video, onStage ? { onStage } : {}));
+  const reused = { frames: 0, of: 0 };
   const readIt = (): Promise<TextTrack | undefined> => reader ? part('text', async (onStage) => {
-    const track = cuesOf(await readSamples(rt, video, reader, onStage ? { onStage } : {}));
+    const kept = await withKeptLines(rt, video, reader, (frames, of) => {
+      Object.assign(reused, { frames, of });
+      if (frames) onStage?.('the text of ' + frames + ' of ' + of + ' frames is taken from the last describe of this video' + (frames < of ? '; the reader reads ' + (of - frames) : ''));
+    });
+    const track = cuesOf(await readSamples(rt, video, kept, onStage ? { onStage } : {}));
     onStage?.('measuring what is behind the caption letters');
     return withCaptionLook(rt, video, track);
   }) : Promise.resolve(undefined);
@@ -130,6 +164,7 @@ export const readReference = async (rt: Runtime, video: string, o: ReadReference
     return {
       measure: withShotFills(measure, looked.samples), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(inset ? { inset } : {}),
       ...(looked.pictures ? { pictures: looked.pictures } : {}), ...(failure.speech !== undefined ? { speechFailed: failure.speech } : {}),
+      ...(reused.frames ? { textReused: { ...reused } } : {}),
     };
   } finally {
     progress?.stop();
