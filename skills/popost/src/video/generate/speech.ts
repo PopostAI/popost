@@ -24,13 +24,13 @@ export const speakersOf = (speech: VisibleSpeech | SentSpeech): string[] => 'lin
 /** The final audio a lip-synced clip is made to (the first form only). */
 export const speechAudio = (speech: VisibleSpeech | SentSpeech | undefined): string | undefined => (speech && !('lines' in speech) ? speech.audio : undefined);
 export const speechPrompt = (speech: SentSpeech): string => 'lines' in speech ? dialoguePrompt(speech) : pl(plainSpeechPrompt(speech), speech.mode === 'native'
-  ? ' 出镜说话人 ' + speech.speaker + ' 一字不差地说：' + JSON.stringify(speech.text) + '。同步生成可见的口型和原生语音，停顿自然；没有其他对白、音乐、字幕、翻译配音，也没有无声的嘴部动作。生成的语音就是最终音频，之后不会被替换。'
+  ? ' 出镜说话人 ' + speech.speaker + ' 一字不差地说：' + JSON.stringify(speech.text) + '。同步生成可见的口型和原生语音，停顿自然；没有其他对白、字幕、翻译配音，也没有无声的嘴部动作。生成的语音就是最终音频，之后不会被替换。'
   : ' 出镜说话人 ' + speech.speaker + ' 表演给定的对白。最终的声音另行确定，成片会按那段音频做口型同步。');
 const plainSpeechPrompt = (speech: PlainSpeech): string => speech.mode === 'native'
-  ? ' Visible speaker ' + speech.speaker + ' says exactly: ' + JSON.stringify(speech.text) + '. Generate synchronized visible articulation and native speech audio together, with natural pauses; no other dialogue, music, captions, translated dubbing or silent mouth motion. The generated speech audio is authoritative and will not be replaced afterwards.'
+  ? ' Visible speaker ' + speech.speaker + ' says exactly: ' + JSON.stringify(speech.text) + '. Generate synchronized visible articulation and native speech audio together, with natural pauses; no other dialogue, captions, translated dubbing or silent mouth motion. The generated speech audio is authoritative and will not be replaced afterwards.'
   : ' Visible speaker ' + speech.speaker + ' performs the supplied dialogue. The final voice is fixed separately and the result will pass through lip synchronization to that exact audio.';
 
-export const finalizeSpeech = async (rt: Runtime, clip: string, speech: SentSpeech, dir: string, destination = clip): Promise<void> => {
+export const finalizeSpeech = async (rt: Runtime, clip: string, speech: SentSpeech, dir: string, destination = clip): Promise<string | undefined> => {
   const said = 'lines' in speech ? { text: speech.lines.map((l) => l.text).join(' '), speaker: speakersOf(speech).join(', ') } : { text: speech.text, speaker: speech.speaker };
   if (!said.text?.trim() || !said.speaker?.trim()) throw new Error('Visible speech needs the final text and the visible speaker id.');
   if (!('lines' in speech) && speech.mode === 'lip-sync') {
@@ -52,7 +52,11 @@ export const finalizeSpeech = async (rt: Runtime, clip: string, speech: SentSpee
   const p = await probe(rt, clip);
   const audioFile = clip + '.speech.wav';
   // A model that ignored the request for native spoken audio returns a clip without an audio stream: it says nothing.
-  if (!p.hasAudio) throw new Error('The clip ' + rt.path.basename(clip) + ' came back without sound, so it does not say its lines. Show the user, with the price of making it again; nothing is made again by itself.');
+  if (!p.hasAudio) {
+    const limitation = 'The video model returned this clip without sound. The generated video is retained; disclose the missing speech as a model-output limitation. No automatic retry or replacement dubbing.';
+    await rt.fs.writeFile(clip + '.speech.json', JSON.stringify({ version: 1, mode: speech.mode, speaker: said.speaker, text: said.text, videoSha256: sha256(await rt.fs.readFile(clip)), sourceFrames: p.frames, sourceFps: p.fps, modelLimitation: limitation, hasAudio: false }, null, 2));
+    return limitation;
+  }
   await runFfmpegOk(rt, ['-y','-loglevel','error','-i',clip,'-map','0:a:0','-vn','-ac','1','-ar','48000','-c:a','pcm_s16le',audioFile]);
   // With timed lines the receipt keeps the language and each line's slot in the clip (seconds): the mix reads them.
   const receipt = { version: 1, mode: speech.mode, speaker: said.speaker, text: said.text, ...('lines' in speech ? { language: speech.language, lines: speech.lines } : {}),

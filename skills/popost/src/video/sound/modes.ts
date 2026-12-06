@@ -1,11 +1,4 @@
-/**
- * The sound of a generated clip, by its role in the video (references/video-sound.md, rules R2 to R4). Every clip
- * request has one of four modes, written ("sound") or inferred: speech (its person is the video's speaker), exhibit
- * (the clip is the thing shown: its whole sound, music included), ambience (the sound of the place, nobody speaks, no
- * music) or silent (made without a sound track where the model can, else stripped). The mode decides the end of the
- * prompt, and it is kept beside the clip (<file>.mode.json) for the mix. Music made inside a clip is the exception:
- * only an exhibit has it by its mode; any other clip has it only on a basis recorded in the project's music plan.
- */
+/** Generated clips keep the video model’s native soundtrack. Explicit legacy modes and supplied-audio routes remain available. */
 import { pl } from '../prompt-lang';
 import type { Runtime } from '../../runtime';
 import { error } from '../project/check-common';
@@ -17,7 +10,7 @@ export { SOUND_MODES, type SoundMode };
  * Why a clip may carry music of its own (R4): each a stated exception, recorded in the project with the reading or
  * the user's words it rests on, and shown to the user with the plan.
  */
-export const CLIP_MUSIC_BASES = ['single-clip', 'per-segment', 'in-scene', 'sung', 'brand-sting', 'own-footage', 'user-wish'] as const;
+export const CLIP_MUSIC_BASES = ['single-clip', 'per-segment', 'in-scene', 'sung', 'brand-sting', 'own-footage', 'user-wish', 'model-native'] as const;
 export type ClipMusicBasis = (typeof CLIP_MUSIC_BASES)[number];
 
 export const BASIS_MEANS: Readonly<Record<ClipMusicBasis, string>> = {
@@ -28,6 +21,7 @@ export const BASIS_MEANS: Readonly<Record<ClipMusicBasis, string>> = {
   'brand-sting': 'a short brand sting of a second or two',
   'own-footage': 'the user\'s own filmed footage keeps the sound it was filmed with',
   'user-wish': 'the user asked for it in so many words',
+  'model-native': 'the AI video model produces the clip soundtrack; cross-clip music continuity is best effort',
 };
 
 export const isSoundMode = (v: unknown): v is SoundMode => SOUND_MODES.includes(v as SoundMode);
@@ -43,8 +37,8 @@ export const modeContextOf = (t: { speech?: { kinds: readonly string[] }; sound?
 });
 
 /**
- * The mode of a request: the one it names; else speech for a clip with lines; else, in a re-make of a narrated
- * reference whose places are not heard (B-roll under a narrator), silent; else ambience.
+ * The mode of a request: an explicit legacy mode wins. Generated materials omit narration context so
+ * an AI clip never loses its soundtrack merely because the reference contains narration.
  */
 export const inferMode = (r: { sound?: unknown; speech?: unknown }, ctx: ModeContext = {}): SoundMode => {
   if (isSoundMode(r.sound)) return r.sound;
@@ -52,25 +46,14 @@ export const inferMode = (r: { sound?: unknown; speech?: unknown }, ctx: ModeCon
   return ctx.narrated && ctx.ambience !== 'yes' ? 'silent' : 'ambience';
 };
 
-const NO_MUSIC_SENTENCE = 'No background music and no score in this clip: the music of the video is a separate track.';
-
-/**
- * The end of a clip's prompt for its mode. music: the clip may carry music on a recorded basis (R4), which takes the
- * sentence about music out. An exhibit is left free: it is the thing shown, with whatever sound it has.
- */
-export const soundTail = (mode: SoundMode, o: { music?: ClipMusicBasis } = {}): string => {
-  if (pl('', 'zh')) {
-    const none = o.music ? '' : '本片段没有背景音乐，也没有配乐：视频的音乐是单独的一条音轨。';
-    if (mode === 'speech') return ' 声音：说话人的声音是本片段的主体，清晰、贴近，下面是场景里安静的环境声。' + none;
-    if (mode === 'ambience') return ' 声音：只有场景的环境声和画面中发生的事情的声音。没有人说话：没有对白，没有旁白，没有人声。' + none;
-    if (mode === 'silent') return ' 本片段不使用自带的声音：没有人对着镜头说话，嘴保持闭合或背对镜头。';
-    return '';
-  }
-  const music = o.music ? '' : ' ' + NO_MUSIC_SENTENCE;
-  if (mode === 'speech') return ' Sound: the speaker\'s voice is the lead of this clip, clear and close, over the quiet ambient sound of the scene.' + music;
-  if (mode === 'ambience') return ' Sound: only the ambient sound of the scene and the sounds of what happens in it. Nobody speaks: no dialogue, no narrator, no voice.' + music;
-  if (mode === 'silent') return ' The clip is used without its sound: nobody speaks to the camera, and mouths stay closed or turned away.';
-  return '';
+/** The video model owns its soundtrack unless an explicit external audio route is selected. */
+export const soundTail = (mode: SoundMode, o: { music?: ClipMusicBasis; externalMusic?: boolean } = {}): string => {
+  if (mode === 'exhibit') return '';
+  if (mode === 'silent') return pl(' This explicitly silent clip is used without its soundtrack.', ' 本片段按明确的静音方案使用，不使用自带音轨。');
+  const lead = mode === 'speech' ? pl(' Keep the requested speaker clear and consistent across clips.', ' 保持指定说话人清晰，跨片段保持同一音色和语气。') : '';
+  if (o.externalMusic) return lead + pl(' Background music is supplied separately in this explicit audio plan; do not generate another music bed.', ' 当前明确的音频方案另有背景音乐，不生成重复配乐。');
+  const route = o.music && o.music !== 'model-native' ? '' : pl(' Generate the speech, narration, music, ambience and effects required by the prompt together with the video. Preserve native picture/audio synchronization.', ' 根据提示词随视频一体生成所需的口播、旁白、音乐、环境声与音效，保持原生音画同步。');
+  return lead + route;
 };
 
 /** An exception recorded in the project's music plan (music/provenance.ts): its basis and the clip it is for ("all": every clip). */
@@ -102,7 +85,7 @@ export const modeProblems = (r: { sound?: unknown; clipMusic?: unknown; speech?:
   if (!isClipMusicBasis(r.clipMusic))
     return [...out, error(at + '.clipMusic', '"clipMusic" names why this clip carries music of its own; it is ' + JSON.stringify(r.clipMusic) + '.', 'Write one of the stated exceptions, or remove it: by default a clip has no music and the video has one music track.', [...CLIP_MUSIC_BASES])];
   if (r.sound === 'silent') out.push(error(at + '.clipMusic', 'A silent clip carries no music.', 'Remove "clipMusic", or change "sound".'));
-  if (!recorded.some((c) => c.basis === r.clipMusic && (c.clip === r.file || c.clip === 'all')))
+  if (r.clipMusic !== 'model-native' && !recorded.some((c) => c.basis === r.clipMusic && (c.clip === r.file || c.clip === 'all')))
     out.push(error(at + '.clipMusic', 'Music inside a clip is an exception that needs its basis on record, and the project records no "' + r.clipMusic + '" (' + BASIS_MEANS[r.clipMusic] + ') for ' + String(r.file) + '.',
       'When the reference reading or the user\'s own words say so, record it and show it to the user with the plan: popost video music plan --project <dir> --clip-music ' + String(r.file) + ' --basis ' + r.clipMusic + ' --why "<what the reading says, or the user\'s words>". Otherwise remove "clipMusic": the clip is made without music and the video\'s music is one track.'));
   return out;

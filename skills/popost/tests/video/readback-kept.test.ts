@@ -69,4 +69,14 @@ describe('readback keeps the reader\'s lines by the bytes of the frame', () => {
     expect(read.slice(3)).toEqual([[0, 10], [0, 10]]);
     expect(await rt.fs.stat(FILE)).toBeNull();
   });
+
+  it('reads as well when the file cannot be written, and leaves no part of it behind', async () => {
+    const rt = createTestRuntime();
+    await rt.fs.mkdir('/work/project');
+    const { read, reader } = counting(rt);
+    const full = { ...rt, fs: { ...rt.fs, rename: () => Promise.reject(new Error('the disk is full')) } };
+    expect(texts(await keptReader(full, FILE, reader).read(await frames(rt, 'a', ['title', 'end'])))).toEqual([[0, 'title'], [10, 'end']]);
+    expect(read).toEqual([[0, 10]]);
+    expect(await rt.fs.readdir('/work/project')).toEqual([]);
+  });
 });

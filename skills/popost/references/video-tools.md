@@ -1,5 +1,7 @@
 # Video tools and common failures
 
+For AI-generated video clips, apply [the execution/audio contract](execution-contract.md) first: the video model produces speech, narration and all other sound; do not ask separate voice/music questions or add TTS/music services unless the user explicitly supplies audio for use. Keep the same speaker across clips; other soundtrack continuity is best effort. Preserve and honestly disclose imperfect/missing model speech or audio without automatically failing or regenerating the clip. Separate-audio instructions on this page apply to non-AI-video production or explicit supplied-audio work.
+
 `popost video` needs ffmpeg and a Chrome or Chromium; everything else is an optional tool that you or the user
 plug in through an environment variable. `popost video doctor` says what is there:
 

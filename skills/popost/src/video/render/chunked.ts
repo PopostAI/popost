@@ -4,7 +4,7 @@
  */
 import type { Runtime } from '../../runtime';
 import { FfmpegError, runFfmpeg } from '../media/ffmpeg';
-import type { ResolvedAudio } from '../types';
+import type { Resolved, ResolvedAudio } from '../types';
 import { chunkDir, chunkKey, chunkRanges, frameKey, keyContext, type KeyContext } from './chunks';
 import { encodeArgs, muxArgs } from './encode';
 import type { ImageFormat, Session } from './session';
@@ -82,8 +82,18 @@ const join = async (rt: Runtime, job: ChunkedJob, files: readonly string[]): Pro
   }
 };
 
-/** Renders the whole video of the pages into job.out in chunks; says how many chunks there were and how many were kept ones. */
-export const renderInChunks = async (rt: Runtime, job: ChunkedJob): Promise<{ total: number; reused: number }> => {
+/**
+ * The shots a set of drawn frame ranges shows, in timeline order: what a review after a fix needs to look at again (the
+ * frames of the other shots are the copied chunks, the same pictures as before).
+ */
+export const shotsIn = (r: Resolved, ranges: readonly [number, number][]): string[] =>
+  r.segments.filter((s) => ranges.some(([from, to]) => s.start < to && s.end > from)).map((s) => s.id);
+
+/**
+ * Renders the whole video of the pages into job.out in chunks; says how many chunks there were, how many were kept
+ * ones, and, when some were kept, which shots the drawn ones show.
+ */
+export const renderInChunks = async (rt: Runtime, job: ChunkedJob): Promise<{ total: number; reused: number; drawnShots?: string[] }> => {
   const started = Date.now();
   const first = job.sessions[0] as Session, r = first.resolved;
   const c = job.keep ? await keyContext(rt, job.root, first, { image: job.image, quality: job.quality, crf: job.crf }) : undefined;
@@ -91,11 +101,12 @@ export const renderInChunks = async (rt: Runtime, job: ChunkedJob): Promise<{ to
   await rt.fs.mkdir(dir);
   try {
     const files: string[] = [];
+    const drawn: [number, number][] = [];
     let reused = 0;
     for (const [from, to] of chunkRanges(r)) {
       const file = await chunkFile(rt, job, c, dir, from, to);
       if (c && (await rt.fs.stat(file))?.isFile) { reused++; job.onProgress?.(to, r.frames); }
-      else await draw(rt, job, from, to, file);
+      else { await draw(rt, job, from, to, file); drawn.push([from, to]); }
       files.push(file);
     }
     await join(rt, job, files);
@@ -104,7 +115,7 @@ export const renderInChunks = async (rt: Runtime, job: ChunkedJob): Promise<{ to
       // When this set was last rendered with: a set no render used for a day is removed (cache/project.ts).
       await markSetUsed(rt, dir).catch(() => undefined);
     }
-    return { total: files.length, reused };
+    return { total: files.length, reused, ...(reused ? { drawnShots: shotsIn(r, drawn) } : {}) };
   } finally {
     if (!c) await rt.fs.rm(dir);
   }

@@ -40,17 +40,16 @@ const isVideo = (file: string): boolean => /\.(mp4|mov|webm)$/i.test(file);
 export const clipSoundOf = async (rt: Runtime, dir: string, o: { strict: boolean; clips: boolean; modes?: ModeContext }): Promise<ClipSound> => {
   const plan = await readMusicPlan(rt, dir);
   const exceptions = plan?.clipMusic ?? [];
-  const basisOf = (r: Asked): ClipMusicBasis | undefined => musicBasisOf(r, exceptions);
+  const basisOf = (r: Asked): ClipMusicBasis | undefined => musicBasisOf(r, exceptions) ?? (isVideo(r.file) && r.sound !== 'silent' && (!plan || plan.music === 'none') ? 'model-native' : undefined);
   const why = (r: Asked, basis: ClipMusicBasis): string => (exceptions.find((c) => c.basis === basis && (c.clip === r.file || c.clip === 'all'))?.why ?? '');
   const notes: string[] = [];
-  if (o.clips && !o.strict) notes.push('Every clip is asked for by the role of its sound (video-sound.md): a clip with lines for its speaker\'s voice, any other for the sound of its place or without sound, and none with music: the video\'s music is one track'
-    + (exceptions.length ? ', except the clips under the exceptions the music plan records (' + exceptions.map((c) => c.clip + ': ' + c.basis).join(', ') + ')' : '') + '. An "exhibit" is left free. A clip that exists already was not made again.');
+  if (o.clips) notes.push('AI video clips generate their own speech and soundtrack. No separate voice/music selection is needed. Keep one speaker across clips; music continuity is best effort. Disclose model-output limitations without automatically regenerating or replacing audio.');
   if (o.clips && plan?.unavailable) notes.push(plan.unavailable);
   return {
     exceptions,
-    modeOf: (r) => (!isVideo(r.file) || (o.strict && r.sound === undefined) ? undefined : inferMode(r, o.modes)),
+    modeOf: (r) => (!isVideo(r.file) ? undefined : inferMode(r)),
     basisOf,
-    tailOf: (r, mode) => { const basis = basisOf(r); return soundTail(mode, basis ? { music: basis } : {}); },
+    tailOf: (r, mode) => { const basis = basisOf(r); return soundTail(mode, basis ? { music: basis } : { externalMusic: !!plan && plan.music !== 'none' }); },
     uses: (requests) => requests.flatMap((r) => { const basis = isVideo(r.file) && r.sound !== 'silent' ? basisOf(r) : undefined; return basis ? [{ file: r.file, basis, means: BASIS_MEANS[basis], why: why(r, basis) }] : []; }),
     notes,
   };

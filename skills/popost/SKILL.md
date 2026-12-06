@@ -1,7 +1,7 @@
 ---
 name: popost
 metadata:
-  version: "4.6.13"
+  version: "4.6.14"
 description: Reproduce reference videos with new content; create, reproduce and edit social image posts; save supported social links to My Inspirations. Use for video remakes, single-image posts, carousels, editable canvas/Studio projects and inspiration saving from TikTok, Instagram, X, Xiaohongshu, Douyin, YouTube, Threads, LinkedIn, Reddit, Bilibili, Lemon8, Kuaishou, WeChat or Weibo links, local media and written briefs. Retrieve only the source content supported by the selected link service.
 ---
 
@@ -12,6 +12,12 @@ Make the user's requested video or image post, edit an existing project, or save
 `<skill>` is the directory containing this SKILL.md; bundled `assets/`, `templates/` and `references/` live there, not in the project directory `P`.
 
 <!-- installed-profile -->
+
+## Required execution route
+
+When the user names Popost (including "popsot"), use Popost for the complete requested image/video workflow. Read [execution-contract.md](references/execution-contract.md) before production. A custom model replaces only the generation service; it does not replace Popost analysis, project, render, review or editable delivery. Never substitute an Agent-written FFmpeg/Pillow/HTML production pipeline because it seems cheaper, simpler or better suited to talking heads. FFmpeg used internally by Popost and protocol adapters are supported. Missing ordinary dependencies are preparation work to complete, not permission to change the route.
+
+For every AI-generated video clip, the video model produces its speech, narration, music, ambience and effects by default. Follow the reference and brief in the prompt; do not ask audio-provider questions or add separate TTS/music services. Only an explicit request to use supplied audio selects external audio. Preserve cross-clip speaker consistency and complete words where possible; other soundtrack continuity is best effort. Missing sound or imperfect speech is a disclosed model-output limitation, not a failed generation, an automatic regeneration or permission to replace its voice.
 
 ## Start with the work
 

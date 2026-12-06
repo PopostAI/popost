@@ -1,10 +1,11 @@
-import { readdir, readFile, rm, mkdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, mkdir, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDiskRuntime, hasChrome } from '../../src/testing/disk';
 import type { Project, Resolved } from '../../src/video/types';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
-import { chunkRanges, CHUNK_DIR } from '../../src/video/render/chunks';
+import { createTestRuntime } from '../../src/testing/memory';
+import { chunkRanges, CHUNK_DIR, frameKey, type KeyContext } from '../../src/video/render/chunks';
 import { renderVideo, type RenderVideoOptions } from '../../src/video/render/index';
 import { projectDir } from './make-fixtures';
 
@@ -24,6 +25,36 @@ describe('render chunks: one a shot', () => {
     expect(chunkRanges(timeline([40, 40, 10]))).toEqual([[0, 40], [40, 90]]);
     expect(chunkRanges(timeline([10]))).toEqual([[0, 10]]);
     expect(chunkRanges(timeline([30, 30, 30]))).toEqual([[0, 30], [30, 60], [60, 90]]);
+  });
+
+  it('splits a long shot every four seconds from its start, so a longer shot changes only its last chunk', () => {
+    expect(chunkRanges(timeline([254]))).toEqual([[0, 120], [120, 254]]);
+    expect(chunkRanges(timeline([260]))).toEqual([[0, 120], [120, 260]]);
+    expect(chunkRanges(timeline([149]))).toEqual([[0, 149]]);
+    expect(chunkRanges(timeline([150]))).toEqual([[0, 120], [120, 150]]);
+    // A shot shorter than a second joins the long one after it, and the split counts from where the chunk starts.
+    expect(chunkRanges(timeline([20, 300]))).toEqual([[0, 120], [120, 240], [240, 320]]);
+    expect(chunkRanges(timeline([60, 400, 60]))).toEqual([[0, 60], [60, 180], [180, 300], [300, 420], [420, 460], [460, 520]]);
+  });
+});
+
+describe('render chunks: a frame of a video material counts by its bytes', () => {
+  const A = '.cache/video/' + 'a'.repeat(16), B = '.cache/video/' + 'b'.repeat(16);
+  const keyOf = async (files: Record<string, string>, markup: string): Promise<string> => {
+    const mem = createTestRuntime({ files: Object.fromEntries(Object.entries(files).map(([f, b]) => ['/p/' + f, b])) });
+    const c: KeyContext = { settings: 's', root: '/p', bases: [], scenes: [], hashes: new Map(), shared: '' };
+    return frameKey(mem, c, { markup, scenes: [] });
+  };
+  const img = (src: string): string => '<img src="' + src + '">';
+
+  it('gives the same key in another extraction directory, and another for other bytes, another place or another picture', async () => {
+    const one = await keyOf({ [A + '/000001.png']: 'frame one', 'assets/p.png': 'p' }, img(A + '/000001.png') + img('assets/p.png'));
+    expect(await keyOf({ [B + '/000001.png']: 'frame one', 'assets/p.png': 'p' }, img(B + '/000001.png') + img('assets/p.png'))).toBe(one);
+    expect(await keyOf({ [B + '/000001.png']: 'frame two', 'assets/p.png': 'p' }, img(B + '/000001.png') + img('assets/p.png'))).not.toBe(one);
+    expect(await keyOf({ [B + '/000001.png']: 'frame one', 'assets/p.png': 'q' }, img(B + '/000001.png') + img('assets/p.png'))).not.toBe(one);
+    // Two clips on screen: which picture stands where is part of the key.
+    const two = { [A + '/000001.png']: 'clip a', [B + '/000001.png']: 'clip b' };
+    expect(await keyOf(two, img(A + '/000001.png') + img(B + '/000001.png'))).not.toBe(await keyOf(two, img(B + '/000001.png') + img(A + '/000001.png')));
   });
 });
 
@@ -74,17 +105,17 @@ describe.skipIf(!ready)('render chunks: a render after a fix draws only the shot
     const files = await kept();
     expect(files).toHaveLength(3);
     const again = await render('again');
-    expect([again.chunks, again.reused]).toEqual([{ total: 3, reused: 3 }, 0]);
+    expect([again.chunks, again.reused]).toEqual([{ total: 3, reused: 3, drawnShots: [] }, 0]);
     expect(await sums('again')).toEqual(await sums('first'));
     expect(await kept()).toEqual(files);
 
     await writeFile(path.join(dir, 'video.json'), JSON.stringify(project('Bye'), null, 2));
-    expect((await render('title')).chunks).toEqual({ total: 3, reused: 2 });
+    expect((await render('title')).chunks).toEqual({ total: 3, reused: 2, drawnShots: ['a'] });
     await writeFile(path.join(dir, 'scenes', 's.html'), SCENE('#00ff00'));
-    expect((await render('scene')).chunks).toEqual({ total: 3, reused: 2 });
+    expect((await render('scene')).chunks).toEqual({ total: 3, reused: 2, drawnShots: ['b'] });
     // The picture's shot, and the scene's: a scene may load any file of assets/ when it likes, so it is keyed with all of them.
     await picture('smptebars');
-    expect((await render('picture')).chunks).toEqual({ total: 3, reused: 1 });
+    expect((await render('picture')).chunks).toEqual({ total: 3, reused: 1, drawnShots: ['b', 'c'] });
     // The kept shots give the picture a render that draws everything gives, and the older shots are gone.
     expect((await render('cold', { reuse: false })).chunks).toEqual({ total: 3, reused: 0 });
     expect(await sums('picture')).toEqual(await sums('cold'));
@@ -104,5 +135,36 @@ describe.skipIf(!ready)('render chunks: a render after a fix draws only the shot
     const part = await render('part', { from: 30, to: 60 });
     expect([part.frames, part.chunks]).toEqual([30, undefined]);
     expect((await readFile(path.join(dir, 'out', 'warm.mp4'))).byteLength).toBeGreaterThan(0);
+  });
+});
+
+/** One shot of a clip: 150 frames of an eight-second clip, two chunks. */
+const clipProject = (frames: number): Project => ({
+  version: 1,
+  canvas: { width: 180, height: 320, fps: 30 },
+  materials: [{ id: 'clip', kind: 'video', file: 'assets/clip.mp4' }],
+  segments: [{ id: 'v', frames, base: { material: 'clip' } }],
+  tracks: [],
+});
+
+describe.skipIf(!ready)('render chunks: a copied clip and a longer shot (Chrome + ffmpeg)', () => {
+  let dir = '';
+  const render = (name: string) => renderVideo(rt, { projectDir: dir, out: path.join(dir, 'out', name + '.mp4'), pages: 1 });
+  beforeAll(async () => {
+    dir = await projectDir('render-chunks-clip-', clipProject(150));
+    await mkdir(path.join(dir, 'out'));
+    await runFfmpegOk(rt, ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=180x320:rate=30:duration=8', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', path.join(dir, 'assets', 'clip.mp4')]);
+  });
+  afterAll(async () => { await rm(dir, { recursive: true, force: true }); });
+
+  it('copies every chunk after the clip got a new date, and draws only the last chunk of a longer shot', async () => {
+    expect((await render('first')).chunks).toEqual({ total: 2, reused: 0 });
+    // A copy or a download dates the clip anew: its frames go to another directory, with the same pictures.
+    const later = new Date(Date.now() + 60_000);
+    await utimes(path.join(dir, 'assets', 'clip.mp4'), later, later);
+    expect((await render('dated')).chunks).toEqual({ total: 2, reused: 2, drawnShots: [] });
+    expect(await frameSums(path.join(dir, 'out', 'dated.mp4'))).toEqual(await frameSums(path.join(dir, 'out', 'first.mp4')));
+    await writeFile(path.join(dir, 'video.json'), JSON.stringify(clipProject(170), null, 2));
+    expect((await render('longer')).chunks).toEqual({ total: 2, reused: 1, drawnShots: ['v'] });
   });
 });

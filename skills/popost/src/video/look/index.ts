@@ -11,6 +11,7 @@ import { withTempDir } from '../host';
 import { extractFrames, thumbSize } from '../media/decode';
 import { probe, runFfmpegOk } from '../media/ffmpeg';
 import { lookTimes } from '../scene/pictures';
+import { LOOK_JPEG } from './sheets';
 
 export type Part = 'a' | 'b' | 'c';
 
@@ -78,7 +79,7 @@ export const labelFilter = (letter: 'A' | 'B', height: number): string => {
   return [box(s, s, 7 * s, 9 * s, 'black@0.6'), ...cells].join(',');
 };
 
-const JPEG = ['-q:v', '3'];
+const JPEG = LOOK_JPEG;
 
 /** The first video's frame beside the other's, both `height` high, labelled A and B. */
 const pair = async (rt: Runtime, a: string, b: string, height: number, out: string): Promise<void> => {

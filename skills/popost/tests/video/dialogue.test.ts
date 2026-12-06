@@ -194,7 +194,7 @@ describe.skipIf(!ffmpeg)('a clip made with lines', () => {
     expect(sent?.prompt).toContain('0.5-2.8 s host says "I use it every single day."; 3.0-4.8 s guest says "And I keep asking about it."');
     // A clip with lines is "speech": its speaker's voice leads, and it has no music of its own (video-sound.md, R2 and R3).
     expect(sent?.prompt.endsWith(soundTail('speech'))).toBe(true);
-    expect(await readModeReceipt(rt, path.join(dir, 'assets/talk.mp4'))).toEqual({ version: 1, sound: 'speech' });
+    expect(await readModeReceipt(rt, path.join(dir, 'assets/talk.mp4'))).toEqual({ version: 1, sound: 'speech', clipMusic: 'model-native' });
     const receipt = JSON.parse(await readFile(path.join(dir, 'assets/talk.mp4.speech.json'), 'utf8')) as { mode: string; language: string; speaker: string; text: string; lines: unknown[] };
     expect(receipt).toMatchObject({ mode: 'native', language: 'en-US', speaker: 'host, guest', text: 'I use it every single day. And I keep asking about it.' });
     expect(receipt.lines).toEqual([{ speaker: 'host', text: 'I use it every single day.', at: 0.5, to: 2.8, beat: 2 }, { speaker: 'guest', text: 'And I keep asking about it.', at: 3, to: 4.8, beat: 3 }]);
@@ -207,7 +207,7 @@ describe.skipIf(!ffmpeg)('a clip made with lines', () => {
     expect(again.asked).toEqual([]);
   }, 60_000);
 
-  it('asks for every clip by the role of its sound and none with music, and says so; one continuous clip keeps its music only as a recorded exception', async () => {
+  it('keeps model-native clip sound by default while preserving explicitly recorded soundtrack choices', async () => {
     const dir = await project('music');
     const generator = keeping();
     const scenery: MaterialRequest = { file: 'assets/street.mp4', prompt: 'A rainy street at night, neon signs.', seconds: 2, cast: [] };
@@ -216,9 +216,9 @@ describe.skipIf(!ffmpeg)('a clip made with lines', () => {
     expect(generator.asked).toHaveLength(3);
     expect(generator.asked.filter((a) => a.prompt.endsWith(soundTail('speech')))).toHaveLength(2);
     expect(generator.asked.find((a) => a.prompt.startsWith('A rainy street'))?.prompt).toBe('A rainy street at night, neon signs.' + soundTail('ambience'));
-    for (const a of generator.asked) expect(a.prompt).toContain('No background music');
+    for (const a of generator.asked) expect(a.prompt).not.toContain('No background music');
     expect(NO_MUSIC).toContain('No background music');
-    expect(r.notes?.join(' ')).toContain('Every clip is asked for by the role of its sound');
+    expect(r.notes?.join(' ')).toContain('AI video clips generate their own speech');
     // One generated clip is asked for without music too (R2), unless the plan records exception (a) for the whole video.
     const single = await project('single');
     const one = keeping();

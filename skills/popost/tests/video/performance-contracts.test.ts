@@ -83,6 +83,18 @@ describe('retimed replication clocks', () => {
     expect((await eventClock(rt, '/work', source(), resolve(p))).problems).not.toEqual([]);
   });
 
+  it('writes the clock of a project that shows a video material (its file is read for its rate and length)', async () => {
+    const disk = await createDiskRuntime();
+    try {
+      if (!(await hasFfmpeg(disk))) return;
+      await runFfmpegOk(disk, ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=64x64:rate=30:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', disk.path.join(disk.dir, 'clip.mp4')]);
+      const p: Project = { ...project(), materials: [{ id: 'clip', kind: 'video', file: 'clip.mp4' }], segments: [{ id: 'shot', frames: 120, base: { material: 'clip' } }] };
+      await disk.fs.writeFile(disk.path.join(disk.dir, 'replication.json'), JSON.stringify(source()));
+      await writeRetimedClock(disk, disk.dir, { fps: 30, frames: 120 }, p, flow);
+      expect(JSON.parse(await disk.fs.readText(disk.path.join(disk.dir, RETIMING_FILE)))).toMatchObject({ target: { fps: 30, frames: 120 } });
+    } finally { await disk.cleanup(); }
+  });
+
   it('removes the old speech map on a later silent fill, retaining the legacy source clock', async () => {
     const { rt, c, p } = await prepare();
     await writeRetimedClock(rt, '/work', { fps: 30, frames: 120 }, p);
@@ -175,13 +187,13 @@ describe.skipIf(!ffmpeg || !hasChrome())('metadata and long-scene caching (Chrom
     await mkdir(path.join(dir, 'scenes'));
     p.segments[0]!.base = { scene: 'scenes/long.html' };
     await writeFile(path.join(dir, 'scenes/long.html'), '<html><body style="margin:0;width:64px;height:64px"><script>window.__popostScene={render:t=>{document.body.style.background="rgb("+Math.round(t*20)+",40,60)"}}</script></body></html>');
-    p.tracks = [{ id: 'title', type: 'text', text: 'A', box: [0.1, 0.1, 0.8, 0.5], style: 'headline', during: { segment: 'shot', from: 61, to: 89 } }];
+    p.tracks = [{ id: 'title', type: 'text', text: 'A', box: [0.1, 0.1, 0.8, 0.5], style: 'headline', during: { segment: 'shot', from: 41, to: 79 } }];
     const render = async (name: string, reuse = true) => renderVideo(rt, { projectDir: dir, out: path.join(dir, name + '.mp4'), pages: 1, reuse });
     await writeFile(path.join(dir, 'video.json'), JSON.stringify(p));
     expect((await render('first')).chunks).toEqual({ total: 3, reused: 0 });
     if (p.tracks[0]?.type === 'text') p.tracks[0].text = 'B';
     await writeFile(path.join(dir, 'video.json'), JSON.stringify(p));
-    expect((await render('repair')).chunks).toEqual({ total: 3, reused: 2 });
+    expect((await render('repair')).chunks).toEqual({ total: 3, reused: 2, drawnShots: ['shot'] });
     await render('cold', false);
     const sums = async (name: string) => {
       const r = await runFfmpegOk(rt, ['-loglevel', 'error', '-i', path.join(dir, name + '.mp4'), '-map', '0:v:0', '-f', 'framemd5', '-']);

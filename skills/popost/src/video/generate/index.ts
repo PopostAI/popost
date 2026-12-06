@@ -696,7 +696,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         if(made.credits!==undefined)entry={...entry,credits:made.credits};
         if (charged !== undefined) entry = { ...entry, chargedCredits: charged };
         if (!(await exists(partial))) throw new Error('The generator finished without writing the file.');
-        if (sent) await finalizeSpeech(rt, partial, sent, o.dir, target);
+        if (sent) { const limitation = await finalizeSpeech(rt, partial, sent, o.dir, target); if (limitation) said.push(asked.file + ': ' + limitation); }
         // A silent clip is never heard: a model that made a sound track anyway loses it here.
         const stripped = mode === 'silent' && (await probe(rt, partial).then((p) => p.hasAudio, () => false)) ? await stripSound(rt, partial) : false;
         const receipt = o.provider ? materialReceiptFile(asked.file) : undefined;
@@ -712,7 +712,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         }
         if (made.task) entry = { ...entry, task: made.task };
         if (mode) await writeModeReceipt(rt, target, { sound: mode, ...(basis ? { clipMusic: basis } : {}), ...(stripped ? { stripped: true as const } : {}) });
-        if (asked.speech) for (const ext of ['.speech.wav','.speech.json']) await rt.fs.rename(partial + ext, target + ext);
+        if (asked.speech) for (const ext of ['.speech.wav','.speech.json']) if (await exists(partial + ext)) await rt.fs.rename(partial + ext, target + ext);
         if (cast || asked.speech) await rt.fs.writeFile(target + '.generation.json', signature);
         if (shown) await rt.fs.writeFile(receiptFile(target), JSON.stringify(shown.receipt, null, 2));
         // A generator that does not know "priceOnly" and had the budget made the clip: it is there, without what it waited for.

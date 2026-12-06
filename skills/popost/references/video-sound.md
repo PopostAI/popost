@@ -4,28 +4,19 @@ Read this before you plan the sound of a video: the voice-over, the music, what 
 the effects. The programs hold a project to these rules (`popost video check`, `materials`, `render`); this page says
 why and what to do.
 
-## The five rules
+## Audio ownership
 
-- **R1. One lead voice at any moment.** A clip in which the video's speaker talks plays at full level, and no
-  voice-over lies over it. While the voice-over speaks, the sound of the clips under it is lowered by 18 dB, with
-  ramps of 0.2 s, and comes back in its pauses.
-- **R2. One music source at any moment.** By default the video has one music bed for its whole length: the user's
-  own file first; else the reference's own music, its soundtrack kept as it is, when the reference has music and
-  nobody speaks over it (no narration, no on-camera lines; sung words belong to the song); else one generated track
-  when the reference has music; none when the reference has none. Clips are asked for speech, ambience and effects
-  only, never music.
-- **R3. Every clip has a sound mode**: `speech`, `exhibit`, `ambience` or `silent` (below). It decides the end of the
-  clip's prompt, whether it is made with a sound track, and how it is mixed.
-- **R4. Music made by a clip is an exception** with a recorded basis, shown to the user with the plan: (a) one
-  continuous clip with no cut; (b) the reference changes its music per segment on purpose (then no bed there); (c)
-  music in the scene; (d) singing or lip-sync; (e) a short brand sting; (f) the user's own filmed footage; (g) the
-  user's explicit wish.
-- **R5. Music and voice follow the reading of the reference, not taste.** A voice-over only when the reference has
-  narration or the user asked for one; music only when the reference has music or the user asked for it; none where
-  the reference has music only when the user said so.
+For any clip produced by an AI video model, that model makes all required speech, off-camera narration, music, ambience and effects together with the pictures. Follow the actual reference and brief in its prompt; do not ask the user to choose voice/music services. External audio is selected only when the user explicitly asks to use their supplied voice/music/audio files. A dedicated speech API field is not required for prompt-driven native dialogue.
 
-Kept on purpose: the timed lines in the prompt of a clip that re-makes a speaking shot (`video-performers.md`), and
-the check that a clip really said its lines (below).
+Across clips preserve one speaker, language, timbre and delivery; use a supported reference from the accepted take when possible. Complete words and synchronized cuts matter. Background music/effect continuity is best effort, not a delivery gate or a reason to ask for separate music. Missing audio, omissions and imperfect speech are model-output limitations to describe honestly. Preserve the generated file; do not automatically regenerate, replace the native voice, or mark the provider generation failed. Actual editing mistakes still need fixing. A review must report what was heard, never infer success from requested lines.
+
+Only one lead voice should be heard at a time. Native picture and audio use identical source trims and speed. Never overlay duplicate TTS on native speech. Separate audio tools below are for non-AI-video production and explicit user-supplied audio work; they are not additional setup steps for AI-generated clips. `clipMusic: "model-native"` is the standard generated soundtrack route and requires no exception confirmation.
+
+Record this route locally without any audio interview or separate paid music call:
+
+```sh
+popost video music plan --project project --native-clips
+```
 
 ## Sound modes of a clip
 
@@ -34,9 +25,9 @@ A material request names its clip's sound mode in `"sound"`; a use of the clip o
 
 | Mode | What the clip is | Prompt | Mix |
 |---|---|---|---|
-| `speech` | its person is the video's speaker | the voice leads, clear and close, over the quiet sound of the place; no music | full level; no voice-over over it (R1) |
+| `speech` | its person is the video's speaker | the requested voice leads; the video model makes the prompt’s soundtrack | full level; no voice-over over it (R1) |
 | `exhibit` | the thing shown (a song, a demo, a performance): all its sound belongs to it | left free | lowered 18 dB under narration or presenter speech, full level in its pauses; the bed gives way |
-| `ambience` | a place or an action: its sound, nobody speaks | only the sound of the place and of what happens; no voice, no music | lowered 18 dB under every voice |
+| `ambience` | a place or an action: its sound, nobody speaks | the model makes the sound requested by the prompt | lowered 18 dB under every voice |
 | `silent` | B-roll under a narrator, never heard | nobody speaks to the camera | not heard |
 
 Left out, the mode is inferred: a request with `"speech"` lines is `speech`; in a re-make of a reference whose
@@ -64,10 +55,11 @@ ramp can soften a join in the quiet margin. Apply a picture dissolve only where 
 
 A clip made without sound has no audio stream at
 all: everything that reads a clip's sound (the mix, the render, the Studio, the draft export, the checks) takes it as
-silence. A speaking clip that comes back that way says nothing: materials and `speech-check` report it, with a
-remake to offer.
+silence. A speaking clip that comes back that way has a model-output limitation: retain it and disclose the missing sound without an automatic remake.
 
-## The music plan
+## Separate music for non-AI-video and explicit supplied-audio work
+
+Skip this section for AI-generated clips using their native soundtrack. Do not run music planning, music generation or voice selection as mandatory onboarding for those clips.
 
 Agree the music with the user in the cost overview at the end of step 1 (`video-step-1-read.md`), where they agree the budget,
 before any clip is made: say which music the video will have and that a file of their own replaces it. Then record it:

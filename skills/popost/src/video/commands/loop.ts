@@ -339,7 +339,7 @@ const lookLike = async (rt: Runtime, video: string, typed: string, out: string):
   printJson(rt, {
     ok: true, video, like, dir: out, scale: r.scale,
     pictures: r.sheets.map((s) => ({ file: s.file, frames: s.frames.length, from: s.seconds[0] ?? 0, to: s.seconds[s.seconds.length - 1] ?? 0 })),
-    next: 'Open each beside the reference\'s picture of the same name in ' + like + ' (shots/NN-frames.jpg, transitions/NN.jpg, opening.jpg): the same frames, the same effects?',
+    next: 'Hold each against the reference\'s picture of the same name in ' + like + ' (shots/NN-frames.jpg, transitions/NN.jpg, opening.jpg): the same frames, the same effects? Open a reference picture again only for a detail your notes lack, and after a fix only the pictures of the shots the render drew again (chunks.drawnShots) and of worst: every picture opened is sent to the model.',
     ...(r.notes.length ? { notes: r.notes } : {}),
   });
 };

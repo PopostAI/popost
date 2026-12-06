@@ -390,8 +390,8 @@ Resource readiness and visual fidelity are separate checks. After consolidation,
 ```bash
 popost video check <project-dir>                 # the rules above, with a place and a fix
 popost video scene check <project-dir> --shots <dir>   # every scene opened; three frames of each kept in <dir>
-popost video frame <project-dir> --frame 45 --out f45.png
-popost video frame <project-dir> --frames 0,45,90 --out frames   # many at once, one browser session: frames/f000045.png ...
+popost video frame <project-dir> --frame 45 --out f45.jpg       # .jpg to look at; .png only for exact pixels
+popost video frame <project-dir> --frames 0,45,90 --out frames --format jpg   # many at once, one browser session: frames/f000045.jpg ...
 popost video render <project-dir> --out out.mp4
 popost video preview <project-dir>               # frame by frame in a browser, for a person; runs until stopped
 ```

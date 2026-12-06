@@ -31,15 +31,15 @@ describe('the mode of a clip request', () => {
     expect(modeContextOf({})).toEqual({});
   });
 
-  it('ends the prompt by its role, without music unless an exception is recorded; an exhibit is left free', () => {
-    expect(soundTail('speech')).toContain('voice is the lead');
-    expect(soundTail('ambience')).toContain('Nobody speaks');
+  it('lets the video model own its soundtrack without a separate music interview', () => {
+    expect(soundTail('speech')).toContain('consistent across clips');
     for (const m of ['speech', 'ambience'] as const) {
-      expect(soundTail(m)).toContain('No background music');
-      expect(soundTail(m, { music: 'in-scene' })).not.toContain('No background music');
+      expect(soundTail(m)).toContain('Generate the speech, narration, music');
+      expect(soundTail(m)).not.toContain('No background music');
     }
-    expect(soundTail('silent')).toContain('mouths stay closed');
+    expect(soundTail('silent')).toContain('explicitly silent');
     expect(soundTail('exhibit')).toBe('');
+    expect(modeProblems({ file: 'assets/a.mp4', clipMusic: 'model-native' }, '[0]', [], true)).toEqual([]);
   });
 
   it('is checked before anything is paid: the mode, lines that fit it, and music only under an exception recorded for the clip', () => {
@@ -59,10 +59,19 @@ describe('the mode of a clip request', () => {
   });
 });
 
+it('records AI clip audio without asking for a separate service or making a hosted call', async () => {
+  const rt = createTestRuntime();
+  await rt.fs.mkdir('/work/p');
+  const result = await runCli(rt, ['video', 'music', 'plan', '--project', '/work/p', '--native-clips']);
+  expect(result.code, JSON.stringify(rt.json())).toBe(0);
+  expect(rt.json()).toMatchObject({ ok: true, plan: { music: 'none', clipMusic: [{ basis: 'model-native', clip: 'all' }] }, show: [expect.stringContaining('No separate voice/music selection')] });
+  expect((await readMusicPlan(rt, '/work/p'))?.clipMusic?.[0]?.basis).toBe('model-native');
+});
+
 describe('the plan helpers', () => {
   it('name the exceptions by letter, find a clip\'s, and leave no bed under (a)', () => {
     expect(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(basisOf)).toEqual(['single-clip', 'per-segment', 'in-scene', 'sung', 'brand-sting', 'own-footage', 'user-wish']);
-    expect([basisOf('In-Scene'), basisOf('h'), letterOf('sung')]).toEqual(['in-scene', undefined, 'd']);
+    expect([basisOf('In-Scene'), basisOf('h'), letterOf('sung')]).toEqual(['in-scene', 'model-native', 'd']);
     const list = [{ basis: 'in-scene' as const, clip: 'assets/a.mp4', why: 'x' }, { basis: 'user-wish' as const, clip: 'all', why: 'y' }];
     expect(exceptionFor(list, 'assets/a.mp4')?.basis).toBe('in-scene');
     expect(exceptionFor(list, 'assets/b.mp4')?.basis).toBe('user-wish');
@@ -185,8 +194,8 @@ describe('popost video music plan', () => {
     const requests: MaterialRequest[] = [{ file: 'assets/band.mp4', prompt: 'a band plays on a small stage', seconds: 2, cast: [] }, { file: 'assets/street.mp4', prompt: 'a street', seconds: 2, cast: [] }];
     const made = await makeMaterials(rt, { requests, dir: '/work/p', generator, music: true, anchor: false });
     expect(made.problems).toEqual([]);
-    expect(generator.asked.map((a) => a.prompt)).toEqual(['a band plays on a small stage' + soundTail('ambience', { music: 'in-scene' }), 'a street' + soundTail('ambience')]);
-    expect(made.clipMusic).toEqual([{ file: 'assets/band.mp4', basis: 'in-scene', means: expect.stringContaining('music is in the scene'), why: 'a band plays in the third shot' }]);
+    expect(generator.asked.map((a) => a.prompt)).toEqual(['a band plays on a small stage' + soundTail('ambience', { music: 'in-scene' }), 'a street' + soundTail('ambience', { externalMusic: true })]);
+    expect(made.clipMusic).toEqual(expect.arrayContaining([{ file: 'assets/band.mp4', basis: 'in-scene', means: expect.stringContaining('music is in the scene'), why: 'a band plays in the third shot' }]));
     expect(await readModeReceipt(rt, '/work/p/assets/band.mp4')).toEqual({ version: 1, sound: 'ambience', clipMusic: 'in-scene' });
     // One continuous clip for the whole video: no bed, and a bed cannot come back while it is recorded.
     expect((await plan('--clip-music', 'all', '--basis', 'a', '--why', 'the reference is one continuous take')).code).toBe(0);

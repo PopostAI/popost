@@ -1,5 +1,6 @@
 /**
- * Lines spoken by popost.ai, kept on this machine by what was asked: the voice, the words and the speed. Speaking the
+ * Lines spoken by popost.ai (and by the user's own speaker, voice/index.ts, under the name of its command), kept on
+ * this machine by what was asked: the voice, the words and the speed. Speaking the
  * same line again (a fill run again with another --fit-tempo, a line kept while others changed, the same line twice in
  * a script) reads it from here: nothing is sent, nothing is charged, and the clip is byte for byte the one the platform
  * made. Kept under the working directory's .popost/video-cache/voice/, as the measurements are (measure/cache.ts);

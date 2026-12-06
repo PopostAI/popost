@@ -335,7 +335,7 @@ const describe = command(
       files: ['REFERENCE.md', 'timeline.md', 'measure.json', TRACKS_FILE, UNRECOVERED_FILE, SPEECH_FILE, SOUND_FILE, ...(cues ? ['text.json'] : []), ...(spoken ? ['transcript.json'] : []), ...(inset ? [INSET_FILE] : [])],
       shotFiles: m.shots.length, paths: m.tracks?.length ?? 0, notRecovered: d.unrecovered.length,
       tokens: { 'REFERENCE.md': d.tokens['REFERENCE.md'], 'timeline.md': d.tokens['timeline.md'] },
-      sound: m.source.hasAudio, text: cues !== undefined, speech: spoken !== undefined, chargedCredits: wallet?.spent ?? 0,
+      sound: m.source.hasAudio, text: cues !== undefined, ...(got.textReused ? { textReused: got.textReused } : {}), speech: spoken !== undefined, chargedCredits: wallet?.spent ?? 0,
       // What kind of speech it is decides whether the re-make has a voice-over (describe/speech-kind.ts).
       speechKind: speech.confirmed
         ? { status: speech.status, kinds: speech.kinds }

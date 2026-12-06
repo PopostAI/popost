@@ -1,11 +1,13 @@
 /**
  * Renders that draw only what changed. A whole render is encoded in chunks: short shots are joined, long shots split
- * at four seconds. Every chunk is kept in the project's .cache/render-chunks/ by a key of everything
+ * every four seconds from their start. Every chunk is kept in the project's .cache/render-chunks/ by a key of everything
  * its frames show: the page's state of each frame (the stage's markup and the scenes on screen with their time), the
  * bytes of every picture that markup names, of each scene's file and of the files the page and the scenes load, the
- * fonts, and the render's settings (size, picture format, quality, frame rate, browser, page code). A render after a
- * local fix copies the chunks whose key it has and draws the others; the picture is the same as drawn again, since a
- * frame is a function of its state. Only the chunks of the last render of each size and setting are kept.
+ * fonts, and the render's settings (size, picture format, quality, frame rate, browser, page code). A frame of a video
+ * material counts by its bytes, not by the cache directory it was extracted into: that directory is named by the
+ * clip's date, which a copy or a download changes without changing a picture. A render after a local fix copies the
+ * chunks whose key it has and draws the others; the picture is the same as drawn again, since a frame is a function of
+ * its state. Only the chunks of the last render of each size and setting are kept.
  */
 import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
@@ -18,7 +20,16 @@ const VERSION = 1;
 /** Bound a long single scene so a local timeline edit need not invalidate the entire video. */
 export const MAX_CHUNK_SECONDS = 4;
 
-/** The frames of each chunk: per segment, split at four seconds; one shorter than a second joined to the next (the last to the one before). */
+/**
+ * A long range split every `longest` frames from its start, a rest shorter than `shortest` kept with the chunk before
+ * it: a shot made longer or shorter changes its last chunk (or its last two), not every chunk of it.
+ */
+const splitLong = ([from, to]: [number, number], longest: number, shortest: number): [number, number][] => {
+  const cuts = Array.from({ length: Math.max(0, Math.floor((to - from - shortest) / longest)) }, (_, k) => from + (k + 1) * longest);
+  return [from, ...cuts].map((start, k): [number, number] => [start, cuts[k] ?? to]);
+};
+
+/** The frames of each chunk: per segment, split every four seconds; one shorter than a second joined to the next (the last to the one before). */
 export const chunkRanges = (r: Resolved): [number, number][] => {
   const shortest = Math.max(1, Math.round(r.canvas.fps));
   const bounds = [...new Set([0, ...r.segments.map((s) => s.start).filter((f) => f > 0 && f < r.frames), r.frames])].sort((a, b) => a - b);
@@ -29,10 +40,7 @@ export const chunkRanges = (r: Resolved): [number, number][] => {
   const tail = joined[joined.length - 1], before = joined[joined.length - 2];
   const ranges = tail && before && tail[1] - tail[0] < shortest ? [...joined.slice(0, -2), [before[0], tail[1]] as [number, number]] : joined;
   const longest = Math.max(shortest, Math.round(r.canvas.fps * MAX_CHUNK_SECONDS));
-  return ranges.flatMap(([from, to]) => {
-    const count = Math.ceil((to - from) / longest);
-    return Array.from({ length: count }, (_, k): [number, number] => [from + Math.round((to - from) * k / count), from + Math.round((to - from) * (k + 1) / count)]);
-  });
+  return ranges.flatMap((range) => splitLong(range, longest, shortest));
 };
 
 /** Folders whose files a scene loads by convention (scene check's fixes name them), hashed even before a scene asks. */
@@ -99,14 +107,23 @@ const picturesOf = (markup: string): string[] => {
   return [...new Set(found.filter((u) => u && !u.startsWith('#') && !/^(data|blob|about):/.test(u)).map((u) => decodeURIComponent(u.replace(/^\/+/, '').split(/[?#]/)[0] ?? '')))].sort();
 };
 
-/** The key of one frame from the page's state (Session.state). */
+/** A frame extracted from a video material (compile/footage.ts), as the page names it: .cache/video/<key>/<frame>.png. */
+const FOOTAGE_FRAME = /\.cache\/video\/[0-9a-f]{16}\/\d+\.png/g;
+
+/**
+ * The key of one frame from the page's state (Session.state). In the markup a frame of a video material is replaced by
+ * its bytes, where it stands: the extraction directory changes with the clip's date, the picture does not.
+ */
 export const frameKey = async (rt: Runtime, c: KeyContext, state: { markup: string; scenes: { segment: number; seconds: number }[] }): Promise<string> => {
-  const pictures = await Promise.all(picturesOf(state.markup).map(async (p) => p + '=' + (await fileHash(rt, c, p))));
+  const named = picturesOf(state.markup);
+  const hashes = new Map(await Promise.all(named.map(async (p): Promise<[string, string]> => [p, await fileHash(rt, c, p)])));
+  const markup = state.markup.replace(FOOTAGE_FRAME, (p) => 'footage:' + (hashes.get(p) ?? p));
+  const pictures = named.filter((p) => p.replace(FOOTAGE_FRAME, '') !== '').map((p) => p + '=' + (hashes.get(p) ?? ''));
   const scenes = await Promise.all(state.scenes.map(async (s) => {
     const file = c.scenes[s.segment];
     return (c.bases[s.segment] ?? '') + '@' + s.seconds.toFixed(6) + (file ? '=' + (await fileHash(rt, c, file)) : '');
   }));
-  return sha256([state.markup, ...scenes, ...pictures, scenes.length ? c.shared : ''].join('\n'));
+  return sha256([markup, ...scenes, ...pictures, scenes.length ? c.shared : ''].join('\n'));
 };
 
 /** The key of a chunk: the render's settings and the keys of its frames, in order. */

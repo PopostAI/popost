@@ -141,11 +141,12 @@ const decodePicked = async (rt: Runtime, video: string, frames: readonly number[
   }
 };
 
-interface Drawing { spec: SheetSpec; grid: { columns: number; rows: number }; canvas?: Canvas; left: number; result: SheetResult; written?: true }
+/** drawn: the size the tiles are laid out at; result: what is written (lookSize of it). */
+interface Drawing { spec: SheetSpec; grid: { columns: number; rows: number }; drawn: { width: number; height: number }; canvas?: Canvas; left: number; result: SheetResult; written?: true }
 
 /** Draws one frame into its place on a sheet: the picture, and its time on a band (orange inside a transition). */
 const place = (d: Drawing, slot: number, rgb: Uint8Array, tw: number, th: number, label: string, marked: boolean): void => {
-  const { width, height } = d.result;
+  const { width, height } = d.drawn;
   d.canvas ??= (() => { const c = { width, height, data: new Uint8Array(width * height * 3) }; fill(c, 0, 0, width, height, GROUND); return c; })();
   const x = GAP + (slot % d.grid.columns) * (tw + GAP), y = GAP + Math.floor(slot / d.grid.columns) * (th + BAND + GAP);
   blit(d.canvas, rgb, tw, th, x, y);
@@ -154,9 +155,30 @@ const place = (d: Drawing, slot: number, rgb: Uint8Array, tw: number, th: number
   write(d.canvas, label, x + Math.max(0, Math.round((tw - w) / 2)), y + th + 2, s, marked ? MARK_INK : INK);
 };
 
-const encodeJpeg = async (rt: Runtime, c: Canvas, file: string): Promise<void> => {
+/**
+ * The JPEG quality of every picture written for an agent to look at (sheets here, look's moments and pairs). An agent
+ * sends each picture it opens to its model, over the user's connection: q 5 is a quarter fewer bytes than q 3 at the
+ * same look (SSIM 0.99 on describe's sheets), full colour resolution kept for coloured text.
+ */
+export const LOOK_JPEG = ['-q:v', '5'] as const;
+
+/**
+ * The most pixels a picture to look at keeps: about what a model looks at without scaling it down (Claude about
+ * 1.15 megapixels; GPT models scale the short side to 768). A taller sheet (a transition of many frames) is written
+ * scaled down to it: the pixels above it would be sent and thrown away.
+ */
+export const LOOK_MAX_PIXELS = 1_150_000;
+
+/** A sheet's size as written: the drawn size, scaled down to LOOK_MAX_PIXELS when it is larger (even sides). */
+export const lookSize = (width: number, height: number): { width: number; height: number } => {
+  const k = Math.min(1, Math.sqrt(LOOK_MAX_PIXELS / Math.max(1, width * height)));
+  return k === 1 ? { width, height } : { width: 2 * Math.floor((width * k) / 2), height: 2 * Math.floor((height * k) / 2) };
+};
+
+const encodeJpeg = async (rt: Runtime, c: Canvas, file: string, out: { width: number; height: number }): Promise<void> => {
   await rt.fs.mkdir(rt.path.dirname(file));
-  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', c.width + 'x' + c.height, '-i', 'pipe:0', '-frames:v', '1', '-q:v', '3', file], c.data);
+  const scale = out.width === c.width && out.height === c.height ? [] : ['-vf', 'scale=' + out.width + ':' + out.height + ':flags=area'];
+  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', c.width + 'x' + c.height, '-i', 'pipe:0', '-frames:v', '1', ...scale, ...LOOK_JPEG, file], c.data);
 };
 
 /** Writes every sheet into outDir in one decoding pass; returns them with their frames and times, and the frames kept. */
@@ -170,9 +192,9 @@ export const writeSheets = async (rt: Runtime, video: string, specs: readonly Sh
   const drawings: Drawing[] = specs.map((spec) => {
     const frames = spec.frames.filter((f) => f >= 0 && f <= last);
     const grid = gridOf(Math.max(1, frames.length), size.width);
-    const width = GAP + grid.columns * (size.width + GAP), height = GAP + grid.rows * (size.height + BAND + GAP);
-    const result: SheetResult = { file: rt.path.join(o.outDir, spec.file), frames, seconds: frames.map((f) => Math.round(secondsOf(f) * 1000) / 1000), ...grid, width, height };
-    return { spec: { ...spec, frames }, grid, left: frames.length, result };
+    const drawn = { width: GAP + grid.columns * (size.width + GAP), height: GAP + grid.rows * (size.height + BAND + GAP) };
+    const result: SheetResult = { file: rt.path.join(o.outDir, spec.file), frames, seconds: frames.map((f) => Math.round(secondsOf(f) * 1000) / 1000), ...grid, ...lookSize(drawn.width, drawn.height) };
+    return { spec: { ...spec, frames }, grid, drawn, left: frames.length, result };
   });
   const wanted = new Map<number, Array<{ d: Drawing; slot: number }>>();
   for (const d of drawings) d.spec.frames.forEach((f, slot) => { wanted.set(f, [...(wanted.get(f) ?? []), { d, slot }]); });
@@ -187,7 +209,7 @@ export const writeSheets = async (rt: Runtime, video: string, specs: readonly Sh
     d.canvas = undefined;
     if (!canvas) return;
     d.written = true;
-    written = written.then(() => (failed ? undefined : encodeJpeg(rt, canvas, d.result.file))).catch((error: unknown) => { failed ??= { error }; });
+    written = written.then(() => (failed ? undefined : encodeJpeg(rt, canvas, d.result.file, d.result))).catch((error: unknown) => { failed ??= { error }; });
   };
   const frames = [...new Set([...wanted.keys(), ...keep])].sort((a, b) => a - b);
   await decodePicked(rt, video, frames, size, colour, (frame, rgb) => {

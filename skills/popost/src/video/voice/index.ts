@@ -12,6 +12,8 @@ import { runFfmpeg, runFfmpegOk } from '../media/ffmpeg';
 import { runTool } from '../tool';
 import { NOTHING, type Wallet } from '../wallet';
 import { mapLimit, toolCommand, withTempDir } from '../host';
+import { sha256 } from '../../core/util';
+import { keepLine, keptLine } from './cache';
 import { hasHostedVoice, hostedSpeaker, VOICE_JOBS } from './hosted';
 
 export interface Speaker {
@@ -43,13 +45,33 @@ export const commandSpeaker = (rt: Runtime, wallet: Wallet = NOTHING()): Speaker
   return {
     remote: (voice) => !custom || Boolean(voice?.startsWith('popost:')),
     timed: (voice) => !custom || Boolean(voice?.startsWith('popost:')),
-    speak: (text, out, opts = {}) => !custom || opts.voice?.startsWith('popost:') ? hosted.speak(text, out, opts) :
-      withTempDir(rt, 'popost-video-tts-', async (dir) => {
-        const file = rt.path.join(dir, 'text.txt');
-        await rt.fs.writeFile(file, text);
-        await runTool(rt, VARIABLE, 'The speaker', [file, out, opts.voice ?? '', String(opts.speed ?? 1)]);
-      }),
+    speak: (text, out, opts = {}) => !custom || opts.voice?.startsWith('popost:') ? hosted.speak(text, out, opts) : speakOwn(rt, custom, text, out, opts),
   };
+};
+
+/**
+ * A line spoken by the user's own speaker (POPOST_TTS_CMD), kept like popost.ai's (cache.ts) under the name of the
+ * command and the voice it was given: a fill run again (another --fit-tempo, a line kept while others changed) takes
+ * the lines it already has instead of speaking them again, which a speaker on the network also downloads again. A
+ * speaker whose settings live outside its command line (a voice in its own environment) speaks the same line the same
+ * way until `.popost/video-cache/voice/` is deleted; POPOST_VIDEO_CACHE=off speaks every line.
+ */
+const speakOwn = async (rt: Runtime, command: readonly string[], text: string, out: string, opts: { voice?: string; speed?: number }): Promise<void> => {
+  const voice = 'command:' + sha256(command.join(' ')) + ':' + (opts.voice ?? '');
+  const speed = opts.speed ?? 1;
+  const kept = await keptLine(rt, voice, text, speed);
+  if (kept) {
+    await rt.fs.writeFile(out, kept.audio);
+    if (kept.words?.length) await rt.fs.writeFile(out + '.words.json', JSON.stringify({ words: kept.words }) + '\n');
+    return;
+  }
+  await withTempDir(rt, 'popost-video-tts-', async (dir) => {
+    const file = rt.path.join(dir, 'text.txt');
+    await rt.fs.writeFile(file, text);
+    await runTool(rt, VARIABLE, 'The speaker', [file, out, opts.voice ?? '', String(speed)]);
+  });
+  const words = await rt.fs.readText(out + '.words.json').then((t) => (JSON.parse(t) as { words?: unknown }).words, () => undefined);
+  await keepLine(rt, voice, text, speed, { audio: await rt.fs.readFile(out), operationKey: 'local', ...(Array.isArray(words) ? { words } : {}) });
 };
 
 /** Length of an audio file in seconds, by decoding it to nothing and reading the last time ffmpeg reports. */
