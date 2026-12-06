@@ -100,6 +100,14 @@ export const checkReplicationAudio = (c: ReplicationContract, uses: readonly Rep
   return out;
 };
 
+/**
+ * How far the final may run from the retained reference interval, as a share of its length. A timeline that follows
+ * the voice rarely lands on the reference's frame, and a viewer does not hear or see a few per cent: within near it
+ * passes, within far it passes with a note for the delivery (a warning that does not hold acceptance back), and only
+ * further off does it fail. It used to be one frame, which sent agents round after round of re-timing.
+ */
+export const LENGTH_SLACK = { near: 0.03, far: 0.1 } as const;
+
 export interface ReplicationAssessment {
   artifactReady: boolean;
   requirementsMet: boolean | null;
@@ -139,8 +147,14 @@ export const assessReplication = (c: ReplicationContract, input: unknown, actual
     const span = c.scope?.span ?? [0, c.source.frames];
     const expected = (span[1] - span[0]) / c.source.fps;
     const duration = actualArtifact.frames / actualArtifact.fps;
-    const tolerance = Math.max(1 / c.source.fps, 1 / actualArtifact.fps) + 1e-6;
-    if (Math.abs(duration - expected) > tolerance) fail('review.target', 'Final duration does not match the retained reference interval; equal frame counts are not enough.');
+    const frame = Math.max(1 / c.source.fps, 1 / actualArtifact.fps) + 1e-6;
+    const off = Math.abs(duration - expected), share = Math.round((off / expected) * 1000) / 10;
+    const lengths = duration.toFixed(2) + ' s against the retained reference interval\'s ' + expected.toFixed(2) + ' s (' + share + '%)';
+    if (off > Math.max(frame, LENGTH_SLACK.far * expected))
+      fail('review.target', 'Final duration is ' + lengths + ', more than ' + LENGTH_SLACK.far * 100 + '% off; equal frame counts are not enough.');
+    else if (off > Math.max(frame, LENGTH_SLACK.near * expected))
+      out.push(problem('review.target', 'Final duration is ' + lengths + ': accepted, as within ' + LENGTH_SLACK.far * 100 + '%; say it in the delivery notes.', 'warning',
+        'Say the length difference in the delivery notes; re-time only when the user asks for the exact length.'));
   }
   const inspect = (name: string, f: ReplicationFinding | undefined, media: readonly NonNullable<ReplicationEvidence['media']>[]) => {
     if (f?.status === 'failed') { fail(name, 'A required fidelity check failed.'); return; }
