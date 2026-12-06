@@ -58,6 +58,10 @@ describe('pictureLimitsOf', () => {
     expect(pictureLimitsOf({ id: 'a' })).toEqual(L);
     expect(pictureLimitsOf(undefined)).toEqual(L);
     expect(pictureLimitsOf({ pictureLimits: { minRatio: 0.5, maxRatio: 2, minSide: 512, maxSide: 4096 } })).toEqual({ minRatio: 0.5, maxRatio: 2, minSide: 512, maxSide: 4096 });
+    // As popost.ai lists them (GET /videos/models): imageSize, a side it does not state from the defaults, null for none.
+    expect(pictureLimitsOf({ id: 'wan', imageSize: { minRatio: 0.125, maxRatio: 8, minSide: 240, maxSide: 8000 }, videoSize: { minSide: 240, maxSide: 4096 } })).toEqual({ minRatio: 0.125, maxRatio: 8, minSide: 240, maxSide: 8000 });
+    expect(pictureLimitsOf({ id: 'mm', imageSize: { minRatio: 0.4, maxRatio: 2.5 }, videoSize: null })).toEqual(L);
+    expect(pictureLimitsOf({ id: 'free', imageSize: null })).toEqual(L);
     expect(pictureLimitsOf({ minAspectRatio: '1:3', maxAspectRatio: '3:1' })).toEqual({ ...L, minRatio: 1 / 3, maxRatio: 3 });
     expect(pictureLimitsOf({ imageLimits: { aspectRatioRange: [0.25, 4], minWidth: 256, minHeight: 320, maxWidth: 4000, maxHeight: 5000 } })).toEqual({ minRatio: 0.25, maxRatio: 4, minSide: 320, maxSide: 4000 });
     expect(pictureLimitsOf({ images: { ratio: { min: 0.6, max: 1.8 } } })).toEqual({ ...L, minRatio: 0.6, maxRatio: 1.8 });

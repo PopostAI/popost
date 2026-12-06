@@ -6,7 +6,7 @@
  * clip for a clip that is not among the agreed clips of its project); with --no-wait, for a clip or a picture sent and
  * still being made, `{"pending": {...}}` and exit code 4; any failure, one line on stderr and exit code 1
  * (2: the request or the setup needs fixing), and for a request that failed on the platform also
- * `{"error": {"code", "retryable"?, "reason"?, "refundedCredits"?}}` on stdout. `--models` lists the platform's video models.
+ * `{"error": {"code", "retryable"?, "reason"?, "refundedCredits"?, "sound"?}}` on stdout ("sound": true when the reference sound was refused). `--models` lists the platform's video models.
  */
 import type { ParsedArgs } from '../../args';
 import { errorText } from '../../core/error-text';

@@ -44,8 +44,9 @@ const isBag = (v: unknown): v is Bag => v !== null && typeof v === 'object' && !
 const first = (bag: Bag, names: readonly string[]): number | undefined => names.map((n) => positive(bag[n])).find((v) => v !== undefined);
 const pair = (v: unknown): [number | undefined, number | undefined] => (Array.isArray(v) && v.length === 2 ? [positive(v[0]), positive(v[1])] : isBag(v) ? [positive(v.min), positive(v.max)] : [undefined, undefined]);
 
-// The names a server may give the limits (the field names are not settled): on the model, or in one of these objects.
-const HOLDERS = ['pictureLimits', 'imageLimits', 'referenceImageLimits', 'pictures', 'images'] as const;
+// Where a model's entry states the limits: popost.ai names them imageSize (minRatio, maxRatio, minSide, maxSide; null when
+// the model has none); other names a generator of the user's may use follow. On the model, or in one of these objects.
+const HOLDERS = ['imageSize', 'pictureLimits', 'imageLimits', 'referenceImageLimits', 'pictures', 'images'] as const;
 const MIN_RATIO = ['minRatio', 'minAspectRatio', 'minPictureRatio', 'minImageRatio'] as const;
 const MAX_RATIO = ['maxRatio', 'maxAspectRatio', 'maxPictureRatio', 'maxImageRatio'] as const;
 const MIN_SIDE = ['minSide', 'minEdge', 'minDimension', 'minPictureSide', 'minImageSide'] as const;
