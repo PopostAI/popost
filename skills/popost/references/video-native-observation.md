@@ -35,3 +35,5 @@ popost video replication timeline P --out P/drafts/actual-timeline.json
 ```
 
 Strict final acceptance requires the hash-bound actual timing plus both reviewed words and articulation. An ASR file, a requested receipt or a text-only `passed` note is insufficient. `template fill --assets` copies the separate observation and its bound ASR/review evidence, including bed clips, so moving the project or refilling does not discard the observation. Changed media, ASR or evidence must be re-inspected and imported before a new final review.
+
+Model-output limitations (missing audio, omitted words or imperfect articulation) must be recorded honestly, preserving the paid clip. They do not make the provider task a failure and do not authorize automatic repairs or alternate TTS. Deliver with the observed limitations; never turn an unknown/failed observation into passed to claim a verified strict match. Fix accidental clipping introduced by editing separately.

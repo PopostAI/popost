@@ -95,7 +95,7 @@ describe.skipIf(!ffmpeg)('a clip without an audio stream', () => {
     expect(draft.videos).toHaveLength(2);
   }, 120_000);
 
-  it('is kept as it came when it was asked for silent, and a speaking clip without sound is a plain error', async () => {
+  it('keeps a silent model output and records missing native speech as a limitation without regeneration', async () => {
     const generated = rt.path.join(rt.dir, 'generated');
     const generator: Generator = { make: async (_k, _r, out) => { await quietClip(out, 4); return {}; } };
     const made = await makeMaterials(rt, { dir: generated, generator, requests: [{ file: 'assets/street.mp4', prompt: 'A quiet street at dawn', seconds: 4, sound: 'silent' }] });
@@ -105,7 +105,18 @@ describe.skipIf(!ffmpeg)('a clip without an audio stream', () => {
     expect(receipt).toMatchObject({ sound: 'silent' });
     expect(receipt).not.toHaveProperty('stripped');
     const talk = await quietClip(rt.path.join(generated, 'assets/talk.mp4'));
-    await expect(finalizeSpeech(rt, talk, { mode: 'native', speaker: 'host', text: 'Hello there.' }, generated)).rejects.toThrow(/came back without sound/);
+    expect(await finalizeSpeech(rt, talk, { mode: 'native', speaker: 'host', text: 'Hello there.' }, generated)).toContain('model-output limitation');
+    expect(JSON.parse(await rt.fs.readText(talk + '.speech.json'))).toMatchObject({ hasAudio: false, modelLimitation: expect.stringContaining('No automatic retry') });
+    expect((await rt.fs.stat(talk))?.isFile).toBe(true);
+    await rt.fs.writeFile(generated + '/cast.json', JSON.stringify({ version: 1, roles: [{ id: 'host', description: 'A fictional host' }] }));
+    let calls = 0;
+    const native = await makeMaterials(rt, { dir: generated, generator: { make: async (_kind, _request, out) => { calls++; await quietClip(out, 4); return { credits: 2 }; } }, requests: [{ file: 'assets/native.mp4', cast: ['host'], prompt: 'A host speaking', seconds: 4, speech: { mode: 'native', speaker: 'host', text: 'Hello.' } }] });
+    expect(calls, JSON.stringify(native)).toBe(1);
+    expect(native.materials).toMatchObject([{ made: true }]);
+    expect(native.materials[0]?.error).toBeUndefined();
+    expect(native.notes?.join(' ')).toContain('without sound');
+    expect((await runCli(rt, ['video', 'speech-check', generated, '--clip', generated + '/assets/native.mp4'])).code).toBe(0);
+    expect(rt.json()).toMatchObject({ ok: true, speechQuality: 'limitations', chargedCredits: 0 });
   }, 60_000);
 
   it('gives no voice sample: popost video voice sample says the clip has no sound', async () => {
@@ -116,7 +127,7 @@ describe.skipIf(!ffmpeg)('a clip without an audio stream', () => {
     expect(String(rt.json().error)).toContain('has no sound');
   }, 60_000);
 
-  it('fails the speech check as saying nothing, with nothing transcribed or charged', async () => {
+  it('reports missing model speech without failing, transcribing or charging', async () => {
     const platform = fakePlatform({ balance: 100 });
     const hosted = await createDiskRuntime({ env: { ...ENV }, fetchHandler: platform.handler });
     try {
@@ -125,8 +136,8 @@ describe.skipIf(!ffmpeg)('a clip without an audio stream', () => {
       await hosted.fs.mkdir(hosted.path.dirname(clip));
       await hosted.fs.writeFile(clip, await rt.fs.readFile(rt.path.join(dir, QUIET)));
       await hosted.fs.writeFile(clip + '.speech.json', JSON.stringify({ version: 1, mode: 'native', speaker: 'host', text: 'Hello there.', language: 'en-US' }));
-      expect((await runCli(hosted, ['video', 'speech-check', project2, '--confirm', '--max-credits', '5'])).code).toBe(2);
-      expect(hosted.json()).toMatchObject({ ok: false, chargedCredits: 0, clips: [{ file: 'assets/talk.mp4', silent: true, matched: 0 }], problems: [{ level: 'error', at: 'assets/talk.mp4', message: expect.stringContaining('no sound') }] });
+      expect((await runCli(hosted, ['video', 'speech-check', project2, '--confirm', '--max-credits', '5'])).code).toBe(0);
+      expect(hosted.json()).toMatchObject({ ok: true, speechQuality: 'limitations', chargedCredits: 0, clips: [{ file: 'assets/talk.mp4', silent: true, matched: 0 }], problems: [{ level: 'warning', at: 'assets/talk.mp4', message: expect.stringContaining('no sound') }] });
       expect(platform.sent.filter((s) => s.path === '/transcriptions')).toEqual([]);
       expect(platform.account.charged).toBe(0);
       // Measured once, without a transcriber: the receipt keeps it.

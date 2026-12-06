@@ -128,6 +128,7 @@ export const musicPlan = command(
   {
     options: [
       { ...PROJECT_OPTION, required: true, help: 'the video project the plan is for' },
+      { flag: '--native-clips', kind: 'flag', help: 'AI video clips produce all their own audio; record the model-native route without quoting or asking for separate voice/music services' },
       { flag: '--reading', metavar: 'DIR', help: 'what describe wrote (its sound.json) or the template; default the template the project was filled from' },
       { flag: '--music', choices: ['generated', 'own', 'reference', 'none'], help: 'generated: one track made for the whole video (popost video music make); own: the user\'s file (popost video music own); reference: the reference\'s own soundtrack, kept as it is when nobody speaks over it (popost video replication sound); none: no music' },
       { flag: '--style', metavar: 'TEXT', help: 'with generated: the agreed style in plain words (genre, mood, tempo, instruments)' },
@@ -143,6 +144,13 @@ export const musicPlan = command(
   async (args, rt) => {
     const project = userPath(rt, args.req('project'));
     const kept = await readMusicPlan(rt, project);
+    if (args.flag('native-clips')) {
+      if (kept && kept.music !== 'none') throw new VideoCommandError('A separate soundtrack is already recorded. Preserve the existing explicit audio selection; do not replace it implicitly.');
+      const plan: MusicPlan = { version: 1, music: 'none', clipMusic: [{ clip: 'all', basis: 'model-native', why: 'AI video models produce speech, narration and soundtrack together; other soundtrack continuity is best effort.' }] };
+      await writeMusicPlan(rt, project, plan);
+      printJson(rt, { ok: true, project, plan, show: ['The video model produces all clip audio. No separate voice/music selection is needed.'], next: 'Continue Popost materials, render and actual-output review. Disclose model-output limitations; do not automatically regenerate or replace native audio.' });
+      return;
+    }
     const given = args.string('reading');
     const reading = await readingFor(rt, project, given === undefined ? undefined : userPath(rt, given));
     if (given !== undefined && !reading) throw new VideoCommandError('No reading of the sound is in ' + given + ': give what describe wrote (with its sound.json) or a template saved after describe read the sound.');

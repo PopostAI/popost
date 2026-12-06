@@ -31,7 +31,7 @@ const canDraw = async (rt: Runtime): Promise<string | true> => {
 
 const HOSTED = 'popost.ai';
 const HOSTED_NOTE = {
-  speak: 'popost: voices (popost:default-male, popost:default-female, popost:<id> from popost video voice list), with word times; recommended',
+  speak: 'popost: voices (popost:default-male, popost:default-female, popost:<id> from popost video voice list), with word times; for non-AI-video or explicit external audio work, never required for model-native clip audio',
   transcribe: 'popost.ai transcribes the speech' + ' (a transcriber of your own in POPOST_ASR_CMD goes first when it is set)',
   music: 'popost video music make: background music generated from a description, priced by its length (popost video music quote); planned from the reading of the reference (popost video music plan) and made only as the user agreed. When the generator is not available the quote says so and the plan has no generated bed',
   paid: 'read live prices before paid work; each paid command prints its price without --confirm (exit code 3) and charges only with --confirm --max-credits N under valid scope/account/cost authorization',
@@ -60,7 +60,7 @@ const doctor = command(
     const cpus = budget ? { budget: budget.cpus, from: budget.source } : null;
     const reading = named.readText !== null || named.transcribe !== null;
     const cache = await projectCache(rt);
-    printJson(rt, { ok: missing.length === 0, ffmpeg: version, browser: browser === true, cpus, tools, ...(cache ? { cache } : {}), ...offers, ...(reading ? { note: FIRST_RUN } : {}), ...(missing.length ? { missing } : {}) });
+    printJson(rt, { ok: missing.length === 0, ffmpeg: version, browser: browser === true, cpus, tools, ...(cache ? { cache } : {}), ...offers, ...(reading ? { note: FIRST_RUN } : {}), ...(missing.length ? { missing, next: 'Keep the Popost route and selected providers. Install missing ordinary FFmpeg/Chrome dependencies from official distributions within task preparation, set POPOST_FFMPEG/POPOST_CHROME if needed, rerun doctor and a minimal render. If browser startup is sandbox-blocked, use an allowed host runtime or report that restriction; do not substitute an Agent-written production pipeline.' } : { next: 'Verify a minimal Popost render in this runtime before paid production. AI video models own native speech and soundtrack by default; no separate audio-provider interview is needed.' }) });
     return missing.length ? 2 : 0;
   },
 );

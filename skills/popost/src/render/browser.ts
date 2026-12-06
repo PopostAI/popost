@@ -54,12 +54,14 @@ const SYSTEM_BROWSERS = [
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
 ];
 
-/** The browser executable to use, or `null` when none is found. */
-export const findChromium = (env: Readonly<Record<string, string | undefined>>): string | null => {
+/** Existing browser candidates, preserving an explicit executable selection. */
+export const chromiumCandidates = (env: Readonly<Record<string, string | undefined>>): string[] => {
   const explicit = env.POPOST_CHROME || env.PLAYWRIGHT_CHROMIUM;
-  if (explicit) return existsSync(explicit) ? explicit : null;
-  return [...SYSTEM_BROWSERS, ...playwrightCaches()].find((p) => existsSync(p)) ?? null;
+  return [...new Set(explicit ? [explicit] : [...SYSTEM_BROWSERS, ...playwrightCaches()])].filter(p => existsSync(p));
 };
+
+/** The first discovered executable; launch also verifies it and can try another installed browser. */
+export const findChromium = (env: Readonly<Record<string, string | undefined>>): string | null => chromiumCandidates(env)[0] ?? null;
 
 /**
  * `MAP * ~NOTFOUND`: no host name resolves. Pages are served by request interception (`offline.ts`), which never needs
@@ -123,24 +125,32 @@ export const launchChromium = async (
   profile: BrowserProfile = 'pages',
   o: { rasterThreads?: number } = {},
 ): Promise<Browser> => {
-  const executablePath = findChromium(env);
-  if (!executablePath)
+  const candidates = chromiumCandidates(env);
+  if (!candidates.length)
     throw new BrowserUnavailableError(
       msg(
         'No Chrome, Edge or Chromium found. Install Google Chrome, or set POPOST_CHROME to a Chromium executable.',
         '没有找到 Chrome、Edge 或 Chromium。请安装 Google Chrome，或把 POPOST_CHROME 设为某个 Chromium 可执行文件。',
       ),
     );
-  const options = { executablePath, headless: true, args: chromiumArgs(profile, o) };
-  if (profile !== 'frames') return chromium.launch(options);
-  const server = await chromium.launchServer({ ...options, host: '127.0.0.1' });
-  try {
-    const browser = await chromium.connect(server.wsEndpoint(), { timeout: 30_000 });
-    let closing: Promise<void> | undefined;
-    browser.close = () => closing ??= closeOwnedBrowser(server);
-    return browser;
-  } catch (e) {
-    await server.kill().catch(() => undefined);
-    throw e;
+  const failures: string[] = [];
+  for (const executablePath of candidates) {
+    try {
+      const options = { executablePath, headless: true, args: chromiumArgs(profile, o) };
+      if (profile !== 'frames') return await chromium.launch(options);
+      const server = await chromium.launchServer({ ...options, host: '127.0.0.1' });
+      try {
+        const browser = await chromium.connect(server.wsEndpoint(), { timeout: 30_000 });
+        let closing: Promise<void> | undefined;
+        browser.close = () => closing ??= closeOwnedBrowser(server);
+        return browser;
+      } catch (e) {
+        await server.kill().catch(() => undefined);
+        throw e;
+      }
+    } catch (e) {
+      failures.push(executablePath + ': ' + (e instanceof Error ? e.message : String(e)).slice(0, 1500));
+    }
   }
+  throw new BrowserUnavailableError('Installed browsers could not start. This is a launch/runtime restriction, not proof that Chrome is missing. Install or select a compatible Chrome/Chromium using POPOST_CHROME and verify doctor plus a minimal render; keep the Popost production route. ' + failures.join('\n'));
 };

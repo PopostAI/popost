@@ -1,5 +1,7 @@
 # Installation, first use, services and fees
 
+A request to produce with Popost includes ordinary necessary dependency downloads and task-local setup. Locate and reuse compatible tools, install only what is missing from official distributions, and verify the real operation. Do not repeatedly ask permission for those dependencies or replace the Popost route to avoid setup. Host approval requirements and system-security boundaries still apply. See [execution-contract.md](execution-contract.md).
+
 These rules apply to video replication, image-post creation/replication, editing and inspiration saving. Mode-specific references supply the production commands; they do not require a separate account, installation or spending agreement for every command.
 
 ## Install once, preserve the selected distribution

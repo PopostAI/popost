@@ -1,5 +1,7 @@
 # Making a video
 
+For AI-generated video clips, apply [the execution/audio contract](execution-contract.md) first: the video model produces speech, narration and all other sound; do not ask separate voice/music questions or add TTS/music services unless the user explicitly supplies audio for use. Keep the same speaker across clips; other soundtrack continuity is best effort. Preserve and honestly disclose imperfect/missing model speech or audio without automatically failing or regenerating the clip. Separate-audio instructions on this page apply to non-AI-video production or explicit supplied-audio work.
+
 Re-creating a reference video with new content ("the same effects and motion, about my topic") with `popost video`.
 Read this page once, then do steps 0 to 7 in order, each on its own page (open it when you reach the step, not
 before); "Done when" at the end of a step says what must be true before the next one.

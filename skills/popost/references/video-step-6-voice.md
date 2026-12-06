@@ -1,6 +1,11 @@
 # Step 6. Build with the voice, and check
 
+
 Step 6 of [making a video](video.md), whose rules for every step hold here; before it: [step 5, Write the scenes](video-step-5-scenes.md); after it: [step 7, Render, compare, deliver](video-step-7-deliver.md).
+
+For AI-generated video clips, apply [the execution/audio contract](execution-contract.md) first: the video model produces speech, narration and all other sound; do not ask separate voice/music questions or add TTS/music services unless the user explicitly supplies audio for use. Keep the same speaker across clips; other soundtrack continuity is best effort. Preserve and honestly disclose imperfect/missing model speech or audio without automatically failing or regenerating the clip. Separate-audio instructions on this page apply to non-AI-video production or explicit supplied-audio work.
+
+For native AI clips, skip voice selection and all `--speak` examples below. Run `template fill` without `--speak`, retain the clip soundtrack, and continue to the actual-word, layout and join review. Use `video shots --onto` when matching generated multi-shot footage to template shots; read its source-frame mapping instead of guessing project-rate in-points.
 
 ```bash
 popost video template fill template --fill fill.json --out project --speak --fit-tempo 1.12 --pace <budgets.pace> --confirm --max-credits <left>

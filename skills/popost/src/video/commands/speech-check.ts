@@ -2,11 +2,11 @@
  * `popost video speech-check`: whether the speaking clips of a project said their lines (sound/speech-check.ts). Each
  * clip with a script (its speech receipt) is transcribed once, by the user's own transcriber or popost.ai's; popost.ai's
  * is priced first and paid only with --confirm --max-credits N, as describe pays it. The measured word times go into
- * the receipt: the mix and the captions follow them. A clip that says less than the floor of its script is an error
- * that offers a remake, which is never made here.
+ * the receipt: the mix and the captions follow them. Model omissions are reported as limitations; outputs are kept without automatic regeneration.
  */
 import { printJson } from '../../core/util';
 import type { Runtime } from '../../runtime';
+import { probe } from '../media/ffmpeg';
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, TRANSCRIBER_HINT, transcriberKind } from '../speech/index';
 import { keptMeasurement, MATCH_FLOOR, measureClipSpeech, silentClipProblems, speakingClips, speechMatchProblems, type MeasuredSpeech } from '../sound/speech-check';
@@ -47,7 +47,12 @@ export const speechCheck = command(
       return 0;
     }
     const kept = new Map<string, MeasuredSpeech>();
-    for (const f of files) { const m = await keptMeasurement(rt, dir, f).catch(() => undefined); if (m) kept.set(f, m); }
+    for (const f of files) {
+      let m = await keptMeasurement(rt, dir, f).catch(() => undefined);
+      // Missing native audio is observable locally; it needs neither an ASR provider nor a paid quote.
+      if (!m && !(await probe(rt, rt.path.resolve(dir, f))).hasAudio) m = await measureClipSpeech(rt, dir, f);
+      if (m) kept.set(f, m);
+    }
     const todo = files.filter((f) => !kept.has(f));
     const kind = transcriberKind(rt);
     if (todo.length && !kind) throw new VideoCommandError('Nothing can hear the clips: ' + NO_TRANSCRIBER + '. To check what they say, ' + TRANSCRIBER_HINT + '.');
@@ -64,7 +69,8 @@ export const speechCheck = command(
     const errors = problems.filter((p) => p.level === 'error').length;
     printJson(rt, {
       ok: errors === 0, project: dir, clips, chargedCredits: wallet?.spent ?? 0, problems,
-      next: errors ? 'Show the user what each failed clip did not say and the price of making it again; nothing is made again without their yes.' : 'The mix and the captions now follow what the clips really say: build or fill again.',
+      speechQuality: problems.length ? 'limitations' : 'asr-match',
+      next: problems.length ? 'Disclose the observed model-output limitations and keep the generated clips. Do not automatically regenerate or replace native audio. Build or fill using actual observed timing.' : 'The mix and the captions now follow what the clips really say: build or fill again.',
     });
     return errors ? 2 : 0;
   },

@@ -249,7 +249,7 @@ describe('the language of prompts', () => {
     const en = await project();
     await show(en.rt, '--lang', 'en');
     expect((await summaryOf(en.rt)).items[0]?.prompt.sent).toBe(before);
-    expect(before).toBe('the presenter lifts the flask to the camera ' + productBlock((await sheetOf(plain.rt)).products[0]!, [1, 2]) + ' The final 1 reference image(s) are the locked cast. host: A fictional presenter in a grey coat. Preserve the described identity, face, build, hair and wardrobe. Do not introduce a reference creator or a different actor. Sound: only the ambient sound of the scene and the sounds of what happens in it. Nobody speaks: no dialogue, no narrator, no voice. No background music and no score in this clip: the music of the video is a separate track.');
+    expect(before).toBe('the presenter lifts the flask to the camera ' + productBlock((await sheetOf(plain.rt)).products[0]!, [1, 2]) + ' The final 1 reference image(s) are the locked cast. host: A fictional presenter in a grey coat. Preserve the described identity, face, build, hair and wardrobe. Do not introduce a reference creator or a different actor. Generate the speech, narration, music, ambience and effects required by the prompt together with the video. Preserve native picture/audio synchronization.');
     // Outside a Chinese scope every sentence is the English one, byte for byte; any other language gets English too.
     const p = (await sheetOf(plain.rt)).products[0]!;
     for (const lang of [undefined, 'en', 'ja', 'de']) expect(withPromptLang(lang, 'user', () => [productBlock(p, [1]), anchorSentence(2, 'clip')].join('|'))).toBe([productBlock(p, [1]), anchorSentence(2, 'clip')].join('|'));

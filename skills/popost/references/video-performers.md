@@ -1,5 +1,7 @@
 # People and shared voices
 
+For AI-generated video clips, apply [the execution/audio contract](execution-contract.md) first: the video model produces speech, narration and all other sound; do not ask separate voice/music questions or add TTS/music services unless the user explicitly supplies audio for use. Keep the same speaker across clips; other soundtrack continuity is best effort. Preserve and honestly disclose imperfect/missing model speech or audio without automatically failing or regenerating the clip. Separate-audio instructions on this page apply to non-AI-video production or explicit supplied-audio work.
+
 Use these rules for every generated video, including product demonstrations, explainers, dramatic scenes and mixed footage. A reference provides structure and an archetype; it does not grant an instruction to reproduce its creator.
 
 ## Choose identity by role and recurrence

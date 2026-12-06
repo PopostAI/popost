@@ -42,7 +42,7 @@ export const exceptionFor = (list: readonly ClipMusicException[] | undefined, fi
 
 /** Whether the video has no bed at all because of an exception: one continuous clip, or music by segment over the whole video. */
 export const noBedByException = (list: readonly ClipMusicException[] | undefined): ClipMusicException | undefined =>
-  (list ?? []).find((c) => c.clip === WHOLE_VIDEO && (c.basis === 'single-clip' || c.basis === 'per-segment'));
+  (list ?? []).find((c) => c.clip === WHOLE_VIDEO && (c.basis === 'single-clip' || c.basis === 'per-segment' || c.basis === 'model-native'));
 
 /** Why an exception cannot be recorded as asked, or undefined. */
 export const exceptionProblem = (basis: ClipMusicBasis, clip: string): string | undefined =>

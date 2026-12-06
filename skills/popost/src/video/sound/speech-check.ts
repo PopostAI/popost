@@ -10,7 +10,7 @@
 import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { probe } from '../media/ffmpeg';
-import { error, warning } from '../project/check-common';
+import { warning } from '../project/check-common';
 import { transcribe, type Transcriber } from '../speech/index';
 import type { Problem } from '../types';
 
@@ -115,18 +115,18 @@ export interface MeasuredSpeech {
 
 export const SPEECH_PROBLEM = 'speech-not-as-written';
 
-/** The problems of a measured clip: under the floor an error that offers a remake; any missing word a warning. */
+/** The problems of a measured clip: model omissions are warnings to disclose, not failed provider generations. */
 export const speechMatchProblems = (file: string, m: SpeechMatch, key?: string): Problem[] => {
   if (m.share >= MATCH_FLOOR) return m.missing.length || m.extra.length
     ? [warning(file, 'The clip says ' + m.matched + ' of the ' + m.script + ' words of its script' + (m.missing.length ? '; not heard: ' + m.missing.join(' ') : '') + (m.extra.length ? '; heard besides: ' + m.extra.join(' ') : '') + '.', 'Listen to it; a recogniser mishears a word now and then. The captions and the mix follow the measured times.')]
     : [];
-  return [error(file, SPEECH_PROBLEM + ': the clip says ' + m.matched + ' of the ' + m.script + ' words of its script (' + Math.round(m.share * 100) + '%, under ' + Math.round(MATCH_FLOOR * 100) + '%)' + (m.missing.length ? '; not heard: ' + m.missing.join(' ') : '') + (m.extra.length ? '; heard besides: ' + m.extra.join(' ') : '') + '.',
-    'Listen to the clip. When it does not say its lines, show the user what is missing and the price of making it again; only after a yes, make it again under a new file name' + (key ? ' (popost video materials --approve-unplanned ' + key + ')' : ' (popost video materials --approve-unplanned <its key>)') + ': shorter lines, or more seconds for them, are said more reliably. Nothing is made again by itself.')];
+  return [warning(file, SPEECH_PROBLEM + ': the clip says ' + m.matched + ' of the ' + m.script + ' words of its script (' + Math.round(m.share * 100) + '%, under ' + Math.round(MATCH_FLOOR * 100) + '%)' + (m.missing.length ? '; not heard: ' + m.missing.join(' ') : '') + (m.extra.length ? '; heard besides: ' + m.extra.join(' ') : '') + '.',
+    'Listen to confirm the actual words. Disclose this model-output limitation and preserve the generated clip; no automatic regeneration or replacement dubbing.' + (key ? ' Request key: ' + key : ''))];
 };
 
 /** The problem of a speaking clip that came back without an audio stream: none of its lines is heard. */
-export const silentClipProblems = (file: string): Problem[] => [error(file, SPEECH_PROBLEM + ': the clip has no sound (no audio stream), so it says none of its lines.',
-  'Show the user, with the price of making it again; only after a yes, make it again under a new file name (popost video materials --approve-unplanned <its key>). Nothing is made again by itself.')];
+export const silentClipProblems = (file: string): Problem[] => [warning(file, SPEECH_PROBLEM + ': the clip has no sound (no audio stream), so it says none of its lines.',
+  'Disclose missing native speech as a model-output limitation. Keep the generated video; do not automatically regenerate or add replacement audio.')];
 
 type Receipt = Record<string, unknown> & { text?: unknown; language?: unknown; lines?: { text?: unknown }[]; measured?: MeasuredSpeech };
 

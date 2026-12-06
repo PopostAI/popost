@@ -115,7 +115,7 @@ describe('the speech check', () => {
     expect(MATCH_FLOOR).toBe(0.8);
     expect(speechMatchProblems('assets/a.mp4', matchSpeech('one two three four five', 'one two three four five'))).toEqual([]);
     expect(speechMatchProblems('assets/a.mp4', matchSpeech('one two three four five', 'one two three four'))).toMatchObject([{ level: 'warning' }]);
-    expect(speechMatchProblems('assets/a.mp4', matchSpeech('one two three four five', 'one two'))).toMatchObject([{ level: 'error', message: expect.stringContaining('speech-not-as-written') }]);
+    expect(speechMatchProblems('assets/a.mp4', matchSpeech('one two three four five', 'one two'))).toMatchObject([{ level: 'warning', message: expect.stringContaining('speech-not-as-written') }]);
   });
 
   it.skipIf(!ffmpeg)('popost video speech-check prices the transcription first, measures each speaking clip once, and the mix and the captions follow it', async () => {
@@ -143,7 +143,7 @@ describe('the speech check', () => {
       // The mix reads the measured stretches; the captions of the clip's beats move by what was measured.
       expect(await speechSpans(rt, clip, 3)).toEqual([[0.7, 1.7], [2.4, 2.8]]);
       expect(await heardShifts(rt, { shots: [{ footage: 'assets/talk.mp4' }] }, dir)).toEqual({ 2: { start: 0.2, end: 0.1 }, 3: { start: 0.2, end: 0.1 } });
-      // A clip that says too little is an error that offers a remake.
+      // A model that omits words keeps its output and reports an honest limitation.
       const short = fakePlatform({ balance: 100, heard: heard.slice(0, 2) });
       const other = await createDiskRuntime({ env: { ...ENV }, fetchHandler: short.handler });
       try {
@@ -153,8 +153,8 @@ describe('the speech check', () => {
         const receipt = JSON.parse(await rt.fs.readText(clip + '.speech.json')) as Record<string, unknown>;
         const { measured: _m, ...fresh } = receipt;
         await other.fs.writeFile(other.path.join(copy, 'talk.mp4.speech.json'), JSON.stringify(fresh));
-        expect((await runCli(other, ['video', 'speech-check', other.path.join(other.dir, 'q'), '--confirm', '--max-credits', '5'])).code).toBe(2);
-        expect(other.json()).toMatchObject({ ok: false, problems: [{ level: 'error', at: 'assets/talk.mp4', message: expect.stringContaining('speech-not-as-written') }] });
+        expect((await runCli(other, ['video', 'speech-check', other.path.join(other.dir, 'q'), '--confirm', '--max-credits', '5'])).code).toBe(0);
+        expect(other.json()).toMatchObject({ ok: true, problems: [{ level: 'warning', at: 'assets/talk.mp4', message: expect.stringContaining('speech-not-as-written') }] });
       } finally { await other.cleanup(); }
     } finally { await rt.cleanup(); }
   }, 90_000);
