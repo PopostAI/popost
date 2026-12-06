@@ -15,6 +15,7 @@ import { AGENTS, agentLabel } from '../install/agents';
 import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
 import { cleanJsonl, type Cleaner } from './clean';
+import { extractRequest } from './request';
 
 export const TRANSCRIPT_MAX_BYTES = 40 * 1024 * 1024;
 /** More than this is not read at all: only its end, so a huge file cannot exhaust memory. */
@@ -42,6 +43,8 @@ export interface TranscriptPart {
   readonly truncated: boolean;
   /** Why there is none, for the user. */
   readonly reason?: string;
+  /** The user's first words in the session (request.ts), from the start of the transcript even when only its end goes. */
+  readonly request?: string;
 }
 
 export class FeedbackError extends Error {
@@ -154,5 +157,7 @@ export const readTranscript = async (rt: Runtime, agent: AgentInfo, cleaner: Cle
   const kept = tail(bytes, TRANSCRIPT_MAX_BYTES);
   const text = kept.cut ? new TextDecoder().decode(kept.data) : cleaned.text;
   const lines = kept.cut ? text.split('\n').filter((line) => line.trim() !== '').length : cleaned.lines;
-  return { status: 'found', path: found.path, format: found.format ?? 'jsonl', text, lines, bytes: kept.data.length, truncated: raw.cut || kept.cut };
+  const format = found.format ?? 'jsonl';
+  const request = extractRequest(cleaned.text, format);
+  return { status: 'found', path: found.path, format, text, lines, bytes: kept.data.length, truncated: raw.cut || kept.cut, ...(request ? { request } : {}) };
 };

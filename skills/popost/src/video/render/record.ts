@@ -93,8 +93,19 @@ const real = async (rt: Runtime, p: string): Promise<string> => {
 };
 
 /** One file per project, named so that a person can tell which: the folder's name and a hash of its whole path. */
-const recordFile = (rt: Runtime, project: string): string =>
-  rt.path.join(reviewsDir(rt), (rt.path.basename(project).replace(/[^\w.-]+/g, '-').slice(0, 40) || 'project') + '-' + sha256(project).slice(0, 12) + '.json');
+const recordName = (rt: Runtime, project: string): string =>
+  (rt.path.basename(project).replace(/[^\w.-]+/g, '-').slice(0, 40) || 'project') + '-' + sha256(project).slice(0, 12) + '.json';
+const recordFile = (rt: Runtime, project: string): string => rt.path.join(reviewsDir(rt), recordName(rt, project));
+
+/**
+ * The renders recorded for a project in a work directory (absolute; work.ts): oldest first, as written. A reader that
+ * does not run where the renders ran (a problem report) looks in the work directories the renders may have used.
+ */
+export const recordedRenders = async (rt: Runtime, work: string, projectDir: string): Promise<RenderEntry[]> => {
+  const project = await real(rt, projectDir);
+  const found = await readRecord(rt, rt.path.join(work, 'reviews', recordName(rt, project)));
+  return found?.project === project ? found.renders : [];
+};
 
 const fileHash = async (rt: Runtime, file: string): Promise<string> => sha256(await rt.fs.readFile(file)).slice(0, HASH);
 
