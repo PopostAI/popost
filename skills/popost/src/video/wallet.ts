@@ -71,6 +71,15 @@ export class Wallet {
   settle(reserved: number, charged: number): void {
     this.spent += Math.max(0, charged) - Math.max(0, reserved);
   }
+
+  /**
+   * Credits this command paid and the platform gave back (a clip paid when it was sent, then failed and was refunded):
+   * the command may spend them again. What it spends net never passes max: the caller gives back only what it paid
+   * itself and the platform refunded.
+   */
+  refund(credits: number): void {
+    this.spent = Math.max(0, this.spent - Math.max(0, credits));
+  }
 }
 
 /** A wallet that pays nothing: what a hosted call gets when its command confirmed no spending. */

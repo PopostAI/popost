@@ -35,13 +35,18 @@ import { readWav } from '../media/wav';
 import { sendIdempotent } from '../submit-retry';
 import { clipStanding, projectOf, recordClip, shortWhat, unplannedNext, type ClipGate, type UnplannedClip } from './approved';
 import { ConfirmNeeded, StillMaking, type GenerateKind, type GenerateRequest, type PriceToConfirm } from './index';
+import type { Failure } from './failure';
 
-/** A failure of the generator, with the exit code it ends with (1: refused or failed; 2: the request or the setup needs fixing). */
+/**
+ * A failure of the generator, with the exit code it ends with (1: refused or failed; 2: the request or the setup needs
+ * fixing). failure: what the platform said of a request that failed for good, printed for materials (failure.ts).
+ */
 export class GenerateError extends Error {
   override name = 'GenerateError';
   constructor(
     message: string,
     readonly exitCode = 1,
+    readonly failure?: Failure,
   ) {
     super(message);
   }
@@ -229,6 +234,8 @@ interface Sent {
   readonly uploads: Readonly<Record<string, Upload>>;
   readonly quote?: Quote;
   readonly taskId?: string;
+  /** What the task was charged when it was made: what comes back when it fails (the platform refunds a failed task). */
+  readonly paid?: number;
   /** The task whose failure (or expiry) a call has already reported: the next call makes a new attempt. */
   readonly told?: string;
 }
@@ -380,8 +387,9 @@ const submit = async (rt: Runtime, client: PopostClient, s: CloudSettings, job: 
     agreeToPrice(s, quote.price, job.unplanned);
     try {
       const task = await createTask(rt, client, { ...body, prompt: job.request.prompt, quoteId: quote.quoteId, idempotencyKey: keyOf(sent) });
-      await save(rt, job.file, { ...sent, taskId: task.id });
-      await job.onPaid(typeof task.credits === 'number' ? task.credits : quote.price.credits);
+      const paid = typeof task.credits === 'number' ? task.credits : quote.price.credits;
+      await save(rt, job.file, { ...sent, taskId: task.id, paid });
+      await job.onPaid(paid);
       return task;
     } catch (error) {
       // A quote that ran out while the user decided: priced again (and agreed again) once.
@@ -431,12 +439,18 @@ const NEXT_AFTER: Readonly<Record<string, string>> = {
     'the same request would be refused again, so change its prompt or its reference pictures before asking for the clip again: for example, leave out the names of brands, characters and well-known works, and pictures of them.',
 };
 
-const ended = (task: Task): GenerateError => {
+/**
+ * The error of a task that ended without a clip. sent: its record, for what the task was charged when it was made: a
+ * failed task is refunded, and the failure says how much came back (materials gives it back to the budget of its call).
+ */
+const ended = (task: Task, sent: Sent): GenerateError => {
   if (task.status === 'expired')
     return new GenerateError('The clip of task ' + task.id + ' was kept 7 days on popost.ai and has been deleted. Run the command again to make it again (it is priced again).');
   const code = text(task.error?.code) ?? 'GENERATION_FAILED';
   const next = NEXT_AFTER[code] ?? 'running the command again makes a new attempt, priced again.';
-  return new GenerateError('The clip could not be made: ' + describeError(code, task.error?.message) + '. Its credits were refunded; ' + next);
+  const refunded = sent.taskId === task.id ? (sent.paid ?? sent.quote?.price.credits) : undefined;
+  const failure: Failure = { code, ...(refunded !== undefined && refunded > 0 ? { refundedCredits: refunded } : {}) };
+  return new GenerateError('The clip could not be made: ' + describeError(code, task.error?.message) + '. Its credits were refunded; ' + next, 1, failure);
 };
 
 const fetchClip = async (rt: Runtime, client: PopostClient, done: Task, out: string): Promise<void> => {
@@ -526,7 +540,7 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
   // waiting call reports it; only the call after that makes a new attempt.
   if (task && sent.taskId && sent.told !== sent.taskId && (task.status === 'failed' || task.status === 'expired')) {
     await save(rt, file, { ...sent, told: sent.taskId });
-    throw ended(task);
+    throw ended(task, sent);
   }
   if (sent.taskId && (!task || task.status === 'failed' || task.status === 'expired')) {
     // That attempt is over and nothing more comes of it: the next one has a key of its own.
@@ -551,8 +565,9 @@ export const makeClip = async (rt: Runtime, client: PopostClient, s: CloudSettin
     throw new StillMaking({ task: task.id, state: task.status, chargedCredits: charged }, 'The clip is being made on popost.ai (task ' + task.id + ', ' + task.status + '); it takes a few minutes. Run the same command again later to pick it up: it is not paid twice.');
   const done = await waitFor(rt, client, task, s.waitMinutes);
   if (done.status !== 'succeeded') {
-    await save(rt, file, { ...(await readRecord(rt, file, key)), told: done.id });
-    throw ended(done);
+    const record = await readRecord(rt, file, key);
+    await save(rt, file, { ...record, told: done.id });
+    throw ended(done, record);
   }
   await fetchClip(rt, client, done, out);
   return { ...(typeof done.credits === 'number' ? { credits: done.credits } : {}), chargedCredits: charged, key, task: done.id };

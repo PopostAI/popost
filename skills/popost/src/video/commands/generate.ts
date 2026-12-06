@@ -5,7 +5,8 @@
  * the user has not agreed to, `{"confirm": {...}}` and exit code 3, nothing charged (with reason "unplanned" and the
  * clip for a clip that is not among the agreed clips of its project); with --no-wait, for a clip or a picture sent and
  * still being made, `{"pending": {...}}` and exit code 4; any failure, one line on stderr and exit code 1
- * (2: the request or the setup needs fixing). `--models` lists the platform's video models.
+ * (2: the request or the setup needs fixing), and for a request that failed on the platform also
+ * `{"error": {"code", "retryable"?, "reason"?, "refundedCredits"?}}` on stdout. `--models` lists the platform's video models.
  */
 import type { ParsedArgs } from '../../args';
 import { errorText } from '../../core/error-text';
@@ -123,6 +124,9 @@ const run = async (args: ParsedArgs, rt: Runtime): Promise<number> => {
       rt.stderr(oneLine(error.message) + '\n');
       return PENDING_EXIT;
     }
+    // A request that failed for good says so on stdout too ({"error": {...}}): materials reads what came back and why.
+    const failure = error instanceof GenerateError ? error.failure : undefined;
+    if (failure) printJson(rt, { error: { ...failure, ...(failure.reason ? { reason: scrub(failure.reason, secrets) } : {}) } });
     rt.stderr(oneLine(scrub(errorText(error), secrets)) + '\n');
     return exitOf(error);
   }

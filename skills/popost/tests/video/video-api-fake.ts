@@ -19,6 +19,9 @@ type Reply = ReturnType<typeof ok>;
 const canonical = (value: Json): string =>
   JSON.stringify(value, (_key, v: Json) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v));
 
+/** The error of a failed task as the platform gives it. */
+export interface Failure { code: string; message: string; retryable?: boolean; reason?: string }
+
 /** A charge (or, negative, a refund) under the task a request named. */
 export interface Charge { task?: string; kind: 'video' | 'voice' | 'image' | 'transcription' | 'link'; credits: number; seconds?: number; characters?: number }
 
@@ -31,7 +34,10 @@ export class VideoApi {
   /** False: GET /usage/tasks/{id} is not there (a server from before it: 404). */
   usageOn = true;
   readyAfter = 2;
-  failWith: { code: string; message: string } | null = null;
+  /** Every task that finishes from now on fails with this error (code, message, and the platform's retryable and reason). */
+  failWith: Failure | null = null;
+  /** The tasks that fail, by id, whatever failWith says. */
+  readonly failTasks = new Map<string, Failure>();
   /** The next answer of POST /videos/generations is lost after the task was made (a gateway error instead). */
   loseAnswer = false;
   readonly quotes = new Map<string, Json>();
@@ -112,11 +118,12 @@ export class VideoApi {
     const n = (this.polls.get(id) ?? 0) + 1;
     this.polls.set(id, n);
     if (task.status === 'queued' || task.status === 'running') {
+      const fails = this.failTasks.get(id) ?? this.failWith;
       if (n < this.readyAfter) task.status = 'running';
-      else if (this.failWith) {
-        // A clip that failed is refunded, under the task it was charged under.
-        Object.assign(task, { status: 'failed', error: this.failWith });
+      else if (fails) {
+        // A clip that failed is refunded, under the task it was charged under; the task then says 0 credits.
         this.charge(task.under, 'video', -task.credits);
+        Object.assign(task, { status: 'failed', credits: 0, error: fails });
       }
       else Object.assign(task, { status: 'succeeded', completedAt: '2026-11-24T10:01:00Z', expiresAt: '2026-12-01T10:01:00Z', video: { url: ORIGIN + '/files/clip.mp4', urlExpiresAt: '2026-11-24T11:01:00Z', bytes: CLIP.length } });
     }

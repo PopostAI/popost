@@ -164,7 +164,7 @@ https://github.com/PopostAI/popost/tree/main/skills/popost/tools/video
 | `POPOST_OCR_CMD` (text reader) | `<cmd> <list.json> <out.json>`; list.json is `[{ "frame": 120, "file": "/abs/000120.jpg" }]` | out.json: `[{ "frame": 120, "lines": [{ "text": "...", "confidence": 0.97, "box": [x, y, w, h] }] }]`, boxes as fractions of the frame |
 | `POPOST_ASR_CMD` (transcriber) | `<cmd> <audio.wav> <out.json> [language]` | out.json: `{ "language": "zh", "words": [{ "text": "...", "start": 1.02, "end": 1.16, "confidence": 0.99 }] }`, times in seconds |
 | `POPOST_TTS_CMD` (speaker) | `<cmd> <text.txt> <out.wav> [voice] [speed]` | a WAV at out.wav; optionally `<out.wav>.words.json`: `{ "words": [{ "text", "start", "end" }] }` in seconds |
-| `POPOST_GEN_CMD` (generator) | `<cmd> video\|image <request.json> <out-file>`; request `{ "prompt", "seconds"?, "aspect"?, "images"?, "videos"?, "audios"?, "firstFrame"?, "lastFrame"? }`, references and frames as paths (frames only without references) | the clip or picture at out-file, and one JSON line on stdout: `{ "credits"?: number }`. To have a price agreed first: nothing made, `{ "confirm": { "credits": n, ... } }` and exit code 3; such a tool answers a request with `"priceOnly": true` that way whatever its budget |
+| `POPOST_GEN_CMD` (generator) | `<cmd> video\|image <request.json> <out-file>`; request `{ "prompt", "seconds"?, "aspect"?, "images"?, "videos"?, "audios"?, "firstFrame"?, "lastFrame"? }`, references and frames as paths (frames only without references) | the clip or picture at out-file, and one JSON line on stdout: `{ "credits"?: number }`. To have a price agreed first: nothing made, `{ "confirm": { "credits": n, ... } }` and exit code 3; such a tool answers a request with `"priceOnly": true` that way whatever its budget. A failure may add `{ "error": { "code", "retryable"?, "reason"?, "refundedCredits"? } }` (with its non-zero exit code): `materials` gives refunded credits back to its budget and does not send that request again in the same call |
 
 - What they change: a text reader lets `describe` read the captions (the beats) and `readback` check the render; a
   transcriber reads what is said (spoken beats) and times a voice's words; a speaker makes the voice-over
@@ -511,6 +511,11 @@ and exits with 3; `popost video materials` puts that price on the file (`confirm
 rule above), run `materials` again with `--confirm --max-credits <left>`: it submits independent clips concurrently within
 that command's allocation (it hands what is left to the generator as `POPOST_GEN_MAX_CREDITS`) and prints `chargedCredits`. A price
 above what is left asks again. Without enough credits it fails before asking (`popost account` shows the balance).
+A clip paid when it was sent that then fails is refunded, and what this command paid for it goes back to its
+allocation: the clips it sends later (queued after the anchor or another clip) are still made within the same N.
+`chargedCredits` is then net and `refundedCredits` says what came back; a failed clip is not sent again in the same
+command (its `failure` says why), so read the reason before running it again. A clip paid by an earlier command that
+fails now gives nothing back to this one: `popost usage --dir P --budget N` counts that refund.
 `POPOST_GEN_MAX_CREDITS` and `--yes` (`POPOST_GEN_CMD="popost video generate --yes"`) still work as before.
 
 **Generated video is the expensive item: only the agreed clips are made.** The first `materials --confirm
@@ -540,7 +545,8 @@ charged (0 when it was paid before) and its request key.
   `~/.cache/popost/tasks/videos/` (`POPOST_TASK_DIR` moves it). After a crash or a timeout, run the same command again:
   it finds the clip, waits for it or downloads it, and pays nothing more. Only a clip that failed (its credits were
   refunded) or expired is made again, as a new attempt that is priced again.
-- **Failures** print one line on stderr and exit with 1 (2: the setup or the request needs fixing): no account
+- **Failures** print one line on stderr and exit with 1 (2: the setup or the request needs fixing); a clip that failed
+  on popost.ai also prints `{"error": {"code", "refundedCredits"?}}` on stdout: no account
   connected, video generation not available for the account (`VIDEO_GENERATION_DISABLED`), not enough credits, a
   setting the model does not take (`VIDEO_OPTION_UNSUPPORTED`; frames together with references are refused before
   anything is sent), content rejected (`CONTENT_REJECTED`, refunded; the same request would be refused again, so

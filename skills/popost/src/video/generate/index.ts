@@ -11,7 +11,10 @@
  * POPOST_GEN_NO_WAIT=1 in its environment a command may send the request and return before the file is made: it
  * prints { "pending": { "task"?, "state"?, "chargedCredits"? } } and exits with 4 (StillMaking); the same call later
  * picks the file up, without paying again (a command that does not know POPOST_GEN_NO_WAIT waits, as before). Such a
- * command answers a request with "priceOnly": true the same way whatever budget it has: only the price is wanted.
+ * command answers a request with "priceOnly": true the same way whatever budget it has: only the price is wanted. A
+ * command that failed may print { "error": { "code", "retryable"?, "reason"?, "refundedCredits"? } } with its non-zero
+ * exit code (GenerationFailed, failure.ts): materials then gives refunded credits back to the budget of its call and
+ * does not send that request again in the same call.
  * `popost video generate` is such a command on popost.ai (cloud.ts); skills/popost/tools/video/ has examples of tools
  * of your own. Which model runs, at what resolution and under what spending limit is the command's business (and its
  * environment's), never the request's. materials also sets POPOST_GEN_PROJECT (the project: the built-in generator books
@@ -50,6 +53,7 @@ import { VOICE_NAMED } from '../voice/sample';
 import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './clip-sound';
 import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
 import { readProductSheet } from '../product/sheet';
+import { failureOf, GenerationFailed, type Failure } from './failure';
 
 export type GenerateKind = 'video' | 'image';
 
@@ -169,6 +173,8 @@ export const commandGenerator = (rt: Runtime): Generator | undefined => {
         const why = r.stderr.trim().split('\n').slice(-2).join(' | ');
         if (r.code === CONFIRM_EXIT && isPrice(said.confirm)) throw new ConfirmNeeded(said.confirm, why || 'It costs ' + said.confirm.credits + ' credits and needs the user\'s agreement first; nothing was charged.');
         if (r.code === PENDING_EXIT && isPending(said.pending)) throw new StillMaking(said.pending, why || 'It is still being made.');
+        const failure = r.code !== 0 ? failureOf(said.error) : undefined;
+        if (failure) throw new GenerationFailed(failure, why || 'The generator exited with ' + r.code + ' [' + failure.code + '].');
         if (r.code !== 0) throw new Error(why || 'The generator exited with ' + r.code + '.');
         const count = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
         const [credits, chargedCredits] = [count(said.credits), count(said.chargedCredits)];
@@ -211,9 +217,10 @@ export interface MaterialRequest extends GenerateRequest {
 /** motionAmount: how much a clip's picture moves (measure/amount.ts), to hold against the reference shot it is for. */
 /**
  * pending: sent and paid for, still being made (submitOnly); task is its task on the platform. queued: not sent yet,
- * because what it starts from (waitsFor) is still being made; a later run sends it.
+ * because what it starts from (waitsFor) is still being made; a later run sends it. failure: what the generator said of
+ * a request that failed (its code, whether it may pass again, the model's reason, what was refunded).
  */
-export interface MadeMaterial { receipt?: string; file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
+export interface MadeMaterial { receipt?: string; file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; failure?: Failure; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
 /**
  * toConfirm: the prices the user has to agree to before the files that wait for them are made. anchor: the picture the
  * clips got as a reference, and where it came from. A material with waiting was not made because the anchor clip is
@@ -727,7 +734,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
           continue;
         }
         absent.set(asked.file, e instanceof ConfirmNeeded ? 'priced' : 'failed');
-        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced } : {}) });
+        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: e.failure } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced } : {}) });
         continue;
       }
     }

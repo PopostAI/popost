@@ -2,7 +2,8 @@
  * `popost video materials`: the clips and pictures a list asks for, made from prompts by the generator behind
  * POPOST_GEN_CMD (generate/index.ts; `popost video generate` is the built-in one on popost.ai). Paid as images are:
  * without --confirm nothing is charged and the prices come back with exit code 3; with --confirm --max-credits N (what is
- * left of the one budget of the video) the files are made within N, and chargedCredits says what was spent. The first
+ * left of the one budget of the video) the files are made within N, and chargedCredits says what was spent (net: a clip
+ * paid in this call that failed and was refunded gives its credits back to N, refundedCredits). The first
  * confirmed run of a project makes its clips the agreed clips (production/approved-clips.json); a paid clip that is
  * not one of them is blocked (reason "unplanned") until its exact key is covered by user authorization and applied
  * with --approve-unplanned <key>; existing commission authorization can supply that coverage.
@@ -18,6 +19,7 @@ import { readUserJson } from '../../workflow/io';
 import { characterAnchor } from '../generate/character';
 import { unplannedNext } from '../generate/approved';
 import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport, type PriceToConfirm } from '../generate/index';
+import { GenerationFailed } from '../generate/failure';
 import { sleep } from '../../providers/time';
 import type { Problem } from '../types';
 import { CONFIRM_EXIT, Wallet } from '../wallet';
@@ -75,13 +77,44 @@ const budgeted = (generator: Generator, wallet: Wallet | undefined, approve: rea
   },
 });
 
-/** A generator whose sent clips are paid for when they are sent: what a pending clip charged comes off the budget then. */
-const payingPending = (generator: Generator, wallet: Wallet | undefined): Generator => ({
-  make: (kind, request, out, env) =>
-    generator.make(kind, request, out, env).catch((e: unknown) => {
-      if (e instanceof StillMaking) wallet?.pay(e.pending.chargedCredits ?? 0);
+/**
+ * What one materials call paid for each file it sent without waiting (by the file the generator writes), what came
+ * back of it, and the files that failed for good in this call.
+ */
+interface CallSpend { readonly paid: Map<string, number>; refunded: number; readonly failed: Map<string, GenerationFailed> }
+
+const newSpend = (): CallSpend => ({ paid: new Map(), refunded: 0, failed: new Map() });
+
+/**
+ * A generator whose sent clips are paid for when they are sent: what a pending clip charged comes off the budget then.
+ * When such a clip fails and the generator says it was refunded, what this call paid for it comes back to the budget,
+ * so the rest of the call can still be made within the agreed N (what is spent net never passes N). A file that
+ * failed for good is not sent again in the same call: its failure is answered again, and the next call (the agent's
+ * decision, after it read why) makes a new attempt.
+ */
+const paying = (generator: Generator, wallet: Wallet | undefined, spend: CallSpend): Generator => ({
+  make: async (kind, request, out, env) => {
+    const failed = spend.failed.get(out);
+    if (failed) throw failed;
+    try {
+      return await generator.make(kind, request, out, env);
+    } catch (e) {
+      if (e instanceof StillMaking) {
+        const charged = Math.max(0, e.pending.chargedCredits ?? 0);
+        wallet?.pay(charged);
+        spend.paid.set(out, (spend.paid.get(out) ?? 0) + charged);
+      }
+      if (e instanceof GenerationFailed) {
+        const paid = spend.paid.get(out) ?? 0;
+        const back = Math.min(paid, e.failure.refundedCredits ?? 0);
+        wallet?.refund(back);
+        spend.paid.set(out, paid - back);
+        spend.refunded += back;
+        spend.failed.set(out, e);
+      }
       throw e;
-    }),
+    }
+  },
 });
 
 /** How often the files being made are looked at again while materials waits for them. */
@@ -107,9 +140,9 @@ const beingMade = (pending: readonly MadeMaterial[]): string => {
 /**
  * Runs the list once (submitOnly: every clip and picture that can be sent is sent, none is waited for) or, without
  * noWait, again every LOOK_AGAIN_MS until nothing is being made, so that the files are made at the same time, not one
- * after another. What the runs made and charged is added up.
+ * after another. What the runs made and charged is added up; what was refunded of it (spend) is taken off.
  */
-const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait: boolean): Promise<MaterialsReport> => {
+const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait: boolean, spend: CallSpend): Promise<MaterialsReport & { refundedCredits?: number }> => {
   let r = await once();
   const made = new Set(r.materials.filter((m) => m.made).map((m) => m.file));
   let charged = r.chargedCredits;
@@ -122,7 +155,8 @@ const allRuns = async (rt: Runtime, once: () => Promise<MaterialsReport>, noWait
     for (const m of r.materials) if (m.made) made.add(m.file);
     charged += r.chargedCredits;
   }
-  return { ...r, chargedCredits: charged, materials: r.materials.map((m) => (made.has(m.file) && !m.made && !m.error ? { ...m, made: true } : m)) };
+  const refunded = spend.refunded > 0 ? { refundedCredits: spend.refunded } : {};
+  return { ...r, chargedCredits: charged - spend.refunded, ...refunded, materials: r.materials.map((m) => (made.has(m.file) && !m.made && !m.error ? { ...m, made: true } : m)) };
 };
 
 const PRICE_NEXT =
@@ -233,15 +267,17 @@ export const materials = command(
     // Only a Chinese project asks how the model takes prompts: every other language gets the English sentences either way.
     const policy = isChinese(lang) ? (await promptPolicy(rt)).policy : 'user';
     const musicTrack = await hasMusicTrack(rt, dir);
+    const spend = newSpend();
+    const paid = paying(budgeted(generator, wallet, args.list('approve-unplanned')), wallet, spend);
     const r = await allRuns(rt, () => makeMaterials(rt, {
-      requests, dir, generator: payingPending(budgeted(generator, wallet, args.list('approve-unplanned')), wallet), plan: wallet !== undefined, submitOnly: true,
+      requests, dir, generator: paid, plan: wallet !== undefined, submitOnly: true,
       product: { ...limits, paying: !pricedOnly }, frames: frameSupport, provider: route, policy,
       // The template's beats give spoken lines their times; a video with a music track of its own gets clips without music.
       ...(times ? { times } : {}), ...(modes ? { modes } : {}), music: musicTrack,
       ...(off ? { anchor: false } : args.flag('anchor') ? { anchor: true } : {}), ...(picture ? { picture } : {}),
       // A clip takes minutes: a person watching sees which one, on stderr; stdout keeps the one JSON document.
       onStep: (file, done, total) => rt.stderr(file + ' (' + (done + 1) + '/' + total + ')\n'),
-    }), noWait);
+    }), noWait, spend);
     const agree = toAgree(r.materials, r.clipMusic);
     printJson(rt, {
       ok: errorsIn(r.problems) === 0, dir, notes: rt.path.join(dir, NOTES),
@@ -252,7 +288,7 @@ export const materials = command(
         ...(r.materials.some((m) => m.queued) ? { queued: r.materials.filter((m) => m.queued).map((m) => ({ file: m.file, after: m.waitsFor })) } : {}),
         ...(agree ? {} : { next: pendingNext(internal) }),
       } : {}),
-      credits: r.credits, chargedCredits: r.chargedCredits, ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
+      credits: r.credits, chargedCredits: r.chargedCredits, ...(r.refundedCredits ? { refundedCredits: r.refundedCredits } : {}), ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
       generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests)],
     });
     return agree ? CONFIRM_EXIT : errorsIn(r.problems) ? 2 : 0;
