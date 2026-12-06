@@ -142,7 +142,7 @@ const generate: Subcommand = {
       { name: 'out', required: false, help: 'the file to write: .mp4 for a clip, .png, .jpg or .webp for a picture' },
     ],
     options: [
-      { flag: '--models', kind: 'flag', help: 'list the video models (id, resolutions, seconds, aspect ratios, reference limits, credits) and make nothing' },
+      { flag: '--models', kind: 'flag', help: 'list the video models (id, resolutions, seconds, aspect ratios, reference limits, credits; the platform\'s default marked "default": true) and make nothing' },
       { flag: '--yes', kind: 'flag', help: 'the user agreed to the price this call was shown; a budget set in POPOST_GEN_MAX_CREDITS still holds' },
       { flag: '--no-wait', kind: 'flag', help: 'send the clip or picture and return; while it is being made, prints {"pending": {...}} with exit code 4, and the same command later downloads it without paying again (POPOST_GEN_NO_WAIT=1 does the same). Without it the command waits for the file' },
       ...CREDIT_OPTIONS,

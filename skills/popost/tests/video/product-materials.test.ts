@@ -104,6 +104,7 @@ describe('materials --check with a product sheet', () => {
     }
     stub.set('GET', '/videos/models', () => ok({ models: [{ ...MODEL, frames: false }], default: 'video-a' }));
     expect(messages((await check(rt)).data)[0]).toContain('takes no first frame');
+    expect(JSON.stringify((await check(rt)).data.problems)).toContain('ask the user whether to use a model that popost video generate --models lists with \\"frames\\": true (set POPOST_VIDEO_MODEL only to a model the user names)');
     stub.set('GET', '/videos/models', () => ok({ models: [MODEL], default: 'video-a' }));
     await list(rt, [
       { file: 'assets/a.mp4', prompt: 'a hand lifts the flask, then unscrews the cap, then drinks', seconds: 12, cast: [], products: ['flask'] },

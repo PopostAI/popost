@@ -6,7 +6,7 @@ Read this before planning more than one generated clip in a shared scene, and ag
 
 ## Plan the handoff before generation
 
-Group continuous action into the fewest generations the selected model supports. Its maximum duration is a production limit. Select the editorial cut from the reference action and dialogue, reserving short handles within the requested duration for trimming. Do not add time or compress speech to fit a rigid split.
+Group continuous action into the fewest generations the model in use supports (on popost.ai the platform's default model, unless the user named another). Its maximum duration is a production limit. Select the editorial cut from the reference action and dialogue, reserving short handles within the requested duration for trimming. Do not add time or compress speech to fit a rigid split.
 
 For each join, keep the handoff in the project’s production notes with the preceding and following material, intended cut type (continuous shot, motivated shot change, or reference scene change), source cut-out and cut-in positions once known, speaker turn and sound continuity. Record the actor's position, gaze, hand pose and action phase, prop ownership, product details, framing, camera axis, motion direction and lighting. Inspect the actual previous clip before selecting these values.
 

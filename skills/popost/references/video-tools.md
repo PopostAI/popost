@@ -315,7 +315,7 @@ asset at the output path. Import previously made clips as existing footage with 
 distinct from clips made by the CLI.
 
 Set `POPOST_GEN_FRAMES=true` only if the external adapter sends `firstFrame` and `lastFrame` as exact frame constraints
-and the selected model supports them. Set it to `false` for a references-only route. The CLI rejects exact-frame
+and the model it uses supports them. Set it to `false` for a references-only route. The CLI rejects exact-frame
 requests when support is disabled and warns when undeclared. A picture added to an ordinary reference list does
 not lock the first or last frame. Use a single generation for continuous action within the model's limit, or split
 at a reference cut that motivates the new framing.
@@ -482,7 +482,7 @@ of this clip-generator choice. Set up the selected built-in generator once:
 ```bash
 popost auth login                         # only if a selected account connection is missing
 export POPOST_GEN_CMD="popost video generate"
-popost video generate --models            # the video models: ids, resolutions, seconds, aspect ratios, reference limits, credits
+popost video generate --models            # the video models: ids, resolutions, seconds, aspect ratios, reference limits, credits; the default marked
 ```
 
 In a shell without `export`, set the same environment value using its native syntax. Connection and a model listing
@@ -490,15 +490,19 @@ are read-only access/preparation; paid submissions still follow the shared autho
 
 | Variable | What it sets | Unset |
 |---|---|---|
-| `POPOST_VIDEO_MODEL` | the model of a clip: an `id` from `--models` | the platform's default model |
+| `POPOST_VIDEO_MODEL` | the model of a clip: an `id` from `--models`; set it only to a model the user names | the platform's default model (`"default": true` in `--models`) |
 | `POPOST_VIDEO_RESOLUTION` | the resolution of a clip, one its model lists | the model's default |
 | `POPOST_IMAGE_MODEL` | the model of a picture (`popost provider cli models` lists them) | the platform's default |
 | `POPOST_GEN_MAX_CREDITS` | older form of a ceiling for one call; `--confirm --max-credits N` is the one to use | every call asks first |
 | `POPOST_GEN_WAIT_MIN` | the minutes a clip is waited for | 30 |
 | `POPOST_GEN_NO_WAIT` | `1`: a clip or picture that is not done once it is sent is answered `{"pending": {...}}` with exit code 4 (as `--no-wait`; `materials` sets it); the same call later downloads it, not paid twice | the call waits for the file |
 
-The request never chooses the model, the resolution or the budget. Its `"aspect"` goes to the model as it is (some
-models take `"adaptive"`; `--models` lists each model's ratios), and a clip without `"seconds"` is 5 seconds long.
+The request never chooses the model, the resolution or the budget, and neither does the agent's own judgment: clips
+are made with the platform's default model unless the user names another, whatever another model offers (native
+speech, price, length, reference limits). Name the model in the plan; when the default cannot do what a clip needs
+(frames, reference sounds, more reference pictures), say so and let the user choose. A request's `"aspect"` goes to
+the model as it is (some models take `"adaptive"`; `--models` lists each model's ratios), and a clip without
+`"seconds"` is 5 seconds long.
 References are uploaded to the account first: `"images"` JPEG, PNG or WebP, `"videos"` MP4 or MOV, `"audios"` MP3 or
 WAV (clips and sounds for a clip only). `"firstFrame"` and `"lastFrame"` (pictures) go the same way, for a model that
 `--models` lists with `"frames": true`; another model refuses them and says so, and nothing is charged.

@@ -57,6 +57,8 @@ describe('a silent clip on the platform', () => {
     const r = await cli(rt, 'video', 'generate', 'video', '/work/req.json', '/work/out.mp4');
     expect(r.code).toBe(2);
     expect(r.stderr).toContain('takes no reference sounds');
+    // The model is the user's choice, and the voice sample is not dropped without them.
+    expect(r.stderr).toMatch(/Ask the user whether to use a model that takes them .*set POPOST_VIDEO_MODEL only to a model the user names.*do not leave it out on your own/);
     expect(stub.calls('POST', '/videos/uploads')).toEqual([]);
     expect(stub.calls('POST', '/videos/quote')).toEqual([]);
     // A list that cannot be read is no reason to refuse: the platform checks then.

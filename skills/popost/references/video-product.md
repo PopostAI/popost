@@ -142,9 +142,10 @@ to the prompt, and keeps what was sent in `<clip>.product.json`. A clip from a f
 `materials --check` (and every run) refuses, before anything is paid:
 
 - a request without `"products"`; when its prompt says one of the product's `names`, the message says so;
-- a product request whose model takes no reference pictures, or fewer than the product has: choose a model that
-  takes them (`popost video generate --models`, `maxReferenceImages`), or make the shot from the real picture
-  (section 3). A picture is never left out to make a request fit;
+- a product request whose model takes no reference pictures, or fewer than the product has: make the shot from the
+  real picture (section 3), or tell the user and ask whether to use a model that takes them (`popost video generate
+  --models`, `maxReferenceImages`); set `POPOST_VIDEO_MODEL` only to a model the user names. A picture is never left
+  out to make a request fit;
 - a product clip whose `"firstFrame"` is not one of the user's pictures or a listed still;
 - a sheet with errors (a picture nobody looked at for a face is one); and, once the list is to be paid for, inputs
   or inferred facts the user has not confirmed.

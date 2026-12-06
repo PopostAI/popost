@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { TestRuntime } from '../../src/testing/memory';
-import { cli, err, KEY, tinyPng, type Json } from '../image-helpers';
+import { cli, err, KEY, ok, tinyPng, type Json } from '../image-helpers';
 import { CLIP, MOVE, PRODUCT, scene } from './video-api-fake';
 
 const request = async (rt: TestRuntime, body: Json, file = '/work/req.json'): Promise<string> => {
@@ -121,7 +121,7 @@ describe('popost video generate video', () => {
     stub.set('POST', '/videos/quote', () => err(400, 'VIDEO_OPTION_UNSUPPORTED', 'The model does not take this', { field: 'frames' }));
     const r = await generate(rt, 'video', await request(rt, { prompt: 'x', firstFrame: '/work/product.png' }), '/work/out.mp4');
     expect(r.code).toBe(1);
-    expect(oneLine(r.stderr)).toMatch(/This video model does not take a first or last frame .*POPOST_VIDEO_MODEL.*"images" instead\. Nothing was charged\./);
+    expect(oneLine(r.stderr)).toMatch(/This video model does not take a first or last frame .*"images" instead, or ask the user whether to use a model that takes frames \(set POPOST_VIDEO_MODEL only to a model the user names\)\. Nothing was charged\./);
     expect(stub.calls('POST', '/videos/generations')).toEqual([]);
   });
 
@@ -192,12 +192,23 @@ describe('popost video generate video', () => {
     expect(stub.calls('POST', '/videos/generations')).toHaveLength(0);
   });
 
-  it('--models lists the video models and makes nothing', async () => {
+  it('--models lists the video models, the default one marked, and makes nothing', async () => {
     const { rt, stub } = await scene();
     const r = await generate(rt, '--models');
     expect(r.code).toBe(0);
-    expect(r.data).toMatchObject({ ok: true, default: 'video-a', models: [{ id: 'video-a', resolutions: ['480p', '720p'] }] });
+    expect(r.data).toMatchObject({ ok: true, default: 'video-a', models: [{ id: 'video-a', resolutions: ['480p', '720p'], default: true }] });
+    expect(r.data.note).toMatch(/marked "default": true is the platform's default.*unless the user names another model/);
     expect(stub.requests.map((q) => q.method + ' ' + q.path)).toEqual(['GET /api/open/v1/videos/models']);
+  });
+
+  it('--models marks only the default, also when the platform marks it in the list instead', async () => {
+    const { rt, stub } = await scene();
+    stub.set('GET', '/videos/models', () => ok({ models: [{ id: 'video-a' }, { id: 'video-b' }], default: 'video-b' }));
+    expect((await generate(rt, '--models')).data.models).toEqual([{ id: 'video-a' }, { id: 'video-b', default: true }]);
+    stub.set('GET', '/videos/models', () => ok({ models: [{ id: 'video-a', default: true }, { id: 'video-b' }] }));
+    expect((await generate(rt, '--models')).data).toMatchObject({ default: 'video-a', models: [{ id: 'video-a', default: true }, { id: 'video-b' }] });
+    stub.set('GET', '/videos/models', () => ok({ models: [{ id: 'video-a' }] }));
+    expect((await generate(rt, '--models')).data).toMatchObject({ default: null, models: [{ id: 'video-a' }] });
   });
 });
 

@@ -373,7 +373,7 @@ const ensureQuote = async (rt: Runtime, client: PopostClient, body: JsonRecord, 
     if (!(error instanceof PopostApiError) || error.code !== 'VIDEO_OPTION_UNSUPPORTED') throw error;
     // The platform names the field a model does not take: a model without frames is said in so many words.
     if (body.frames && error.details.field === 'frames')
-      throw new GenerateError('This video model does not take a first or last frame (popost video generate --models lists "frames" for each model): choose another with POPOST_VIDEO_MODEL, or give the picture as a reference in "images" instead. Nothing was charged.', 1, { code: 'VIDEO_OPTION_UNSUPPORTED', retryable: false, reason: 'frames' });
+      throw new GenerateError('This video model does not take a first or last frame (popost video generate --models lists "frames" for each model): give the picture as a reference in "images" instead, or ask the user whether to use a model that takes frames (' + ASK_MODEL + '). Nothing was charged.', 1, { code: 'VIDEO_OPTION_UNSUPPORTED', retryable: false, reason: 'frames' });
     throw unsupported(error);
   });
   if (!isRecord(data) || typeof data.quoteId !== 'string' || typeof data.credits !== 'number')
@@ -551,6 +551,9 @@ const gateOf = async (rt: Runtime, s: CloudSettings, out: string): Promise<ClipG
  */
 interface ModelFacts { audioOptional: boolean; maxReferenceAudios?: number; maxReferenceAudioSeconds?: number; pictures: PictureLimits }
 
+/** The model is the platform's default unless the user names one (references/video.md, "Model"). */
+const ASK_MODEL = 'set POPOST_VIDEO_MODEL only to a model the user names';
+
 /** The facts of the model in use (POPOST_VIDEO_MODEL, else the platform's default); undefined when the list cannot be read or does not have it. */
 const modelFacts = async (client: PopostClient, id: string | undefined): Promise<ModelFacts | undefined> => {
   const data = await client.request('GET', '/videos/models').catch(() => undefined);
@@ -574,11 +577,11 @@ const checkReferenceSounds = (refs: readonly Reference[], facts: ModelFacts | un
   if (!sounds.length || !facts) return;
   if (facts.maxReferenceAudios !== undefined && sounds.length > facts.maxReferenceAudios)
     throw new GenerateError(facts.maxReferenceAudios === 0
-      ? 'This video model takes no reference sounds, and the request has ' + sounds.length + ' in "audios" (a voice sample goes with every speaking clip of a registered voice). Choose a model that takes them with POPOST_VIDEO_MODEL (popost video generate --models lists "maxReferenceAudios"), or remove the sounds. Nothing was sent.'
+      ? 'This video model takes no reference sounds, and the request has ' + sounds.length + ' in "audios" (a voice sample goes with every speaking clip of a registered voice, so that it speaks with the same voice in every clip). Ask the user whether to use a model that takes them (popost video generate --models lists "maxReferenceAudios"; ' + ASK_MODEL + ') or to go on without the voice sample; do not leave it out on your own. Nothing was sent.'
       : 'This video model takes at most ' + facts.maxReferenceAudios + ' reference sound' + (facts.maxReferenceAudios === 1 ? '' : 's') + ', and the request has ' + sounds.length + '. Nothing was sent.', 2);
   const total = sounds.reduce((n, r) => n + (wavSeconds(r.bytes) ?? 0), 0);
   if (facts.maxReferenceAudioSeconds !== undefined && facts.maxReferenceAudioSeconds > 0 && total > facts.maxReferenceAudioSeconds + 0.05)
-    throw new GenerateError('The reference sounds of this request are ' + total.toFixed(1) + ' s together; this video model takes ' + facts.maxReferenceAudioSeconds + ' s in all. Cut each speaker\'s sample shorter (popost video voice sample <project> --speaker <id> --start S --end E), or choose a model that takes more (popost video generate --models). Nothing was sent.', 2);
+    throw new GenerateError('The reference sounds of this request are ' + total.toFixed(1) + ' s together; this video model takes ' + facts.maxReferenceAudioSeconds + ' s in all. Cut each speaker\'s sample shorter (popost video voice sample <project> --speaker <id> --start S --end E), or ask the user whether to use a model that takes more (popost video generate --models; ' + ASK_MODEL + '). Nothing was sent.', 2);
 };
 
 /**
@@ -666,13 +669,19 @@ export const priceClip = async (rt: Runtime, client: PopostClient, s: CloudSetti
   return (sent.quote as Quote).price;
 };
 
-/** GET /videos/models: the models a clip can be made with, and the one used when POPOST_VIDEO_MODEL is unset. */
+/**
+ * GET /videos/models ({ models, default }): the models a clip can be made with, the platform's default marked
+ * "default": true in the list (the one used while POPOST_VIDEO_MODEL is unset, which it stays unless the user names
+ * another model).
+ */
 export const listModels = async (client: PopostClient): Promise<JsonRecord> => {
   const data = await client.request('GET', '/videos/models');
   if (!isRecord(data) || !Array.isArray(data.models)) throw new GenerateError('popost.ai answered without a list of video models. Try again later.');
+  const marked = data.models.find((m): m is JsonRecord => isRecord(m) && m.default === true && typeof m.id === 'string');
+  const byDefault = typeof data.default === 'string' ? data.default : marked ? (marked.id as string) : null;
   return {
-    models: data.models,
-    default: data.default ?? null,
-    note: 'POPOST_VIDEO_MODEL takes an id, POPOST_VIDEO_RESOLUTION one of its resolutions. "frames": true is a model that takes "firstFrame" and "lastFrame". "audioOptional": true is a model that makes a clip without a sound track for a request whose "sound" is "silent" (any other model\'s track is taken out of the file). "maxReferenceAudios" and "maxReferenceAudioSeconds" are the reference sounds it takes (the voice sample of a speaking clip). A picture (a frame or a reference) outside what the model takes (its picture limits where it lists them, else width/height from ' + DEFAULT_PICTURE_LIMITS.minRatio + ' to ' + DEFAULT_PICTURE_LIMITS.maxRatio + ' and sides of ' + DEFAULT_PICTURE_LIMITS.minSide + ' to ' + DEFAULT_PICTURE_LIMITS.maxSide + ' px) is padded, never cut, before it is sent; the clip\'s result says so ("fitted"). Every clip costs credits, and popost.ai keeps it 7 days.',
+    models: data.models.map((m) => (isRecord(m) && byDefault !== null && m.id === byDefault ? { ...m, default: true } : m)),
+    default: byDefault,
+    note: 'The model marked "default": true is the platform\'s default: clips are made with it while POPOST_VIDEO_MODEL is unset, and it stays unset unless the user names another model (say in the plan which model is used). POPOST_VIDEO_MODEL takes an id, POPOST_VIDEO_RESOLUTION one of its resolutions. "frames": true is a model that takes "firstFrame" and "lastFrame". "audioOptional": true is a model that makes a clip without a sound track for a request whose "sound" is "silent" (any other model\'s track is taken out of the file). "maxReferenceAudios" and "maxReferenceAudioSeconds" are the reference sounds it takes (the voice sample of a speaking clip). A picture (a frame or a reference) outside what the model takes (its picture limits where it lists them, else width/height from ' + DEFAULT_PICTURE_LIMITS.minRatio + ' to ' + DEFAULT_PICTURE_LIMITS.maxRatio + ' and sides of ' + DEFAULT_PICTURE_LIMITS.minSide + ' to ' + DEFAULT_PICTURE_LIMITS.maxSide + ' px) is padded, never cut, before it is sent; the clip\'s result says so ("fitted"). Every clip costs credits, and popost.ai keeps it 7 days.',
   };
 };

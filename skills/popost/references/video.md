@@ -63,6 +63,10 @@ keep their previous behavior; an approved repair uses a separate project and doe
   reservations and any covered repairs as [onboarding.md](onboarding.md#commission-budget-and-reuse) describes. `INSUFFICIENT_CREDITS`:
   the balance is short; `popost account` shows it and where to add credits. Tell the user once that the video's
   charges show as one line, "Task: <the title step 0 gave it>", with its items, on their popost.ai account page.
+- Model: clips on popost.ai are made with the platform's default model (`"default"` in `popost video generate
+  --models`) unless the user names another. Leave `POPOST_VIDEO_MODEL` unset and choose no model by your own
+  judgment (native speech, price, length or reference limits); name the model in the cost overview. When the default
+  cannot do what the video needs, say so and let the user choose.
 - Generated clips retain a separate plan guard. `materials` and `generate` stop a new/changed clip outside the
   recorded plan with exit code 3, `"reason": "unplanned"` and `confirm.clip`/`confirm.clips`; the blocked clip is not
   charged. Inspect its exact key, purpose, account/model, quote, remaining budget and repair coverage. If valid

@@ -172,7 +172,8 @@ popost video voice sample project --speaker host --from <recording or clip> [--s
 
 Without `--start`/`--end` it takes the cleanest run of speech. A clip of several speakers gets each one's sample,
 shorter so that they fit the model's reference sounds together; a model that takes fewer reference sounds than a
-clip needs is refused before anything is uploaded or paid.
+clip needs is refused before anything is uploaded or paid. Ask the user then: another model only when they name one,
+and the voice sample is not left out without them.
 
 ## Did the clip say its lines: the speech check
 

@@ -19,6 +19,8 @@ When the user names Popost (including "popsot"), use Popost for the complete req
 
 For every AI-generated video clip, the video model produces its speech, narration, music, ambience and effects by default. Follow the reference and brief in the prompt; do not ask audio-provider questions or add separate TTS/music services. Only an explicit request to use supplied audio selects external audio. Preserve cross-clip speaker consistency and complete words where possible; other soundtrack continuity is best effort. Missing sound or imperfect speech is a disclosed model-output limitation, not a failed generation, an automatic regeneration or permission to replace its voice.
 
+The video model of popost.ai clips is the platform's default (`"default"` in `popost video generate --models`) unless the user names one. Do not set `POPOST_VIDEO_MODEL`, or pick a model, by your own judgment (native speech, price, length, reference limits); say in the plan which model will be used. When the default model cannot do what the video needs, tell the user and let them choose.
+
 ## Start with the work
 
 Use the supplied brief, reference link or local media immediately. If the user has no task yet, offer the four examples in [onboarding.md](references/onboarding.md#start-from-useful-work): video replication, image-post replication, image-post creation and inspiration saving. Do not repeat the welcome or require a feature menu when the user already supplied a task.
