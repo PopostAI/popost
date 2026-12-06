@@ -175,7 +175,7 @@ describe.skipIf(!ffmpeg || !hasChrome())('metadata and long-scene caching (Chrom
     await mkdir(path.join(dir, 'scenes'));
     p.segments[0]!.base = { scene: 'scenes/long.html' };
     await writeFile(path.join(dir, 'scenes/long.html'), '<html><body style="margin:0;width:64px;height:64px"><script>window.__popostScene={render:t=>{document.body.style.background="rgb("+Math.round(t*20)+",40,60)"}}</script></body></html>');
-    p.tracks = [{ id: 'title', type: 'text', text: 'A', box: [0.1, 0.1, 0.8, 0.5], style: 'headline', during: { segment: 'shot', from: 61, to: 89 } }];
+    p.tracks = [{ id: 'title', type: 'text', text: 'A', box: [0.1, 0.1, 0.8, 0.5], style: 'headline', during: { segment: 'shot', from: 41, to: 79 } }];
     const render = async (name: string, reuse = true) => renderVideo(rt, { projectDir: dir, out: path.join(dir, name + '.mp4'), pages: 1, reuse });
     await writeFile(path.join(dir, 'video.json'), JSON.stringify(p));
     expect((await render('first')).chunks).toEqual({ total: 3, reused: 0 });

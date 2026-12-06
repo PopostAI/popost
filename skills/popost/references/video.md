@@ -101,10 +101,12 @@ paid reading after a free one, say), reads none of its frames again; `textReused
 After updating the reader program itself (same command, new version), delete `.popost/video-cache/text/`.
 Lines spoken by popost.ai are kept the same way under `.popost/video-cache/voice/`, by voice, words and speed: a line
 asked for again is taken from there, priced at nothing and not sent (`POPOST_VIDEO_CACHE=off` turns this off too).
-A whole `render` keeps each shot it encoded (split into chunks of at most four seconds) in the project's
+A whole `render` keeps each shot it encoded (a long shot split every four seconds from its start) in the project's
 `.cache/render-chunks/`, keyed by everything the shot shows (the drawn page state, scene files, pictures, fonts and render settings). After a local fix, render the whole
 video again: only the shots the fix touched are drawn, the others are copied, and `chunks` in the answer says how
-many were reused. A scene may load any file of `assets/`, so changing one re-draws the shots with scenes.
+many were reused. A frame of a video material counts by its picture, so a clip copied or downloaded again (same
+bytes, new date) costs nothing; a shot made longer or shorter re-draws its last chunk, plus every later shot whose
+text, captions or sound are timed from an earlier shot or the voice, since what shows with them moved. A scene may load any file of `assets/`, so changing one re-draws the shots with scenes.
 A change to a shared scene file invalidates every chunk that uses it; split independently edited scenes into
 separate files. Cache-key calculation does not render the scenes. The result is the same picture as a full redraw; `--no-reuse` (or `POPOST_VIDEO_CACHE=off`) draws everything again.
 The frames of video materials (`.cache/video/`) are large and are cleaned automatically: a whole render removes the
