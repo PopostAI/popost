@@ -103,3 +103,20 @@ export const failureLine = (f: Failure, o: { other: string; message?: string; ch
   const money = o.charged === 'refunded' ? 'Its credits were refunded, so nothing was charged.' : 'Nothing was charged.';
   return 'The clip could not be made: ' + what + '. ' + money + ' ' + nextAfter(f);
 };
+
+/** The codes of a failed clip whose advice is known (failure.ts), as a generator's message may name them: "... [CONTENT_REJECTED]". */
+const KNOWN_FAILURE = /\[(CONTENT_REJECTED|VIDEO_REQUEST_REJECTED|VIDEO_OPTION_UNSUPPORTED|UPSTREAM_ERROR)\]/;
+
+/**
+ * Why a material could not be made, and what to do next. A generator that said why (failure) is told by its code and
+ * reason, with the credits that came back; one that only named a known code in its message is advised by that code.
+ * The advice (failure.ts) never tells a request the model will never take to be sent again unchanged, and a refused
+ * voice sample stops for the user. hadSound: the request had reference sounds.
+ */
+export const failedProblem = (m: { error?: string; failure?: Failure }, hadSound: boolean): { message: string; fix: string } => {
+  const named = m.error?.match(KNOWN_FAILURE)?.[1];
+  const f = m.failure ?? (named ? withSound({ code: named }, hadSound) : undefined);
+  const money = m.failure?.refundedCredits ? ' Its ' + m.failure.refundedCredits + ' credits were refunded.' : '';
+  const message = m.failure?.reason ? 'It could not be made [' + m.failure.code + ']: ' + m.failure.reason + '.' + money : 'It could not be made: ' + m.error;
+  return { message, fix: f ? nextAfter(f) : 'Read the message; a request that was refused cost nothing. Run the command again to make only what is missing.' };
+};

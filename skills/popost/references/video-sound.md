@@ -170,7 +170,13 @@ the user gave or from an approved clip in which the person speaks with:
 popost video voice sample project --speaker host --from <recording or clip> [--start 3.2 --end 9.0]
 ```
 
-Without `--start`/`--end` it takes the cleanest run of speech. A clip of several speakers gets each one's sample,
+Without `--start`/`--end` it takes the cleanest run of speech. When nobody gave a speaker a voice, `materials` does
+this by itself: the first clip in which the speaker speaks alone is their voice clip; it is made first (their later
+clips wait for it, `"queued"` with `"waitsFor"`), its voice is registered as theirs (`native-reference`) with a sample
+cut from it, and every later clip of theirs made from references takes the sample, so the whole video has one voice
+for them. Write that first clip with a clear, calm line, so the sample is clean. A clip made from a first frame takes
+no reference sounds and keeps the model's own voice: for a speaker in several clips, make their clips from references
+(the cast's pictures) rather than from frames. A clip of several speakers gets each one's sample,
 shorter so that they fit the model's reference sounds together; a model that takes fewer reference sounds than a
 clip needs is refused before anything is uploaded or paid. Ask the user then: another model only when they name one,
 and the voice sample is not left out without them.

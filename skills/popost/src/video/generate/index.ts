@@ -43,7 +43,7 @@ import { finalizeSpeech, isVisibleSpeech, speakersOf, speechAudio, speechPrompt,
 import { coverageProblems, dialogueProblems, isDialogue, noMusic, timedDialogue, type BeatTimes } from './dialogue';
 import { pl, readProjectLang, withPromptLang, type PromptPolicy } from '../prompt-lang';
 import { readClipRecord } from './approved';
-import { voiceProfile, type VoiceProfile } from '../voice/profile';
+import { readVoices, voiceProfile, type VoiceProfile } from '../voice/profile';
 import { audioSeconds } from '../voice/index';
 import { materialReplicationProblems } from '../replication/production';
 import { materialReceiptFile, materialSignatures, readMaterialReceipt, type MaterialProvider, type MaterialReceipt } from './provenance';
@@ -51,9 +51,10 @@ import { clipMusicExceptions } from '../music/provenance';
 import { modeProblems, readModeReceipt, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
 import { VOICE_NAMED } from '../voice/sample';
 import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './clip-sound';
+import { adoptClipVoice, clipVoices, planVoiceClips, voiceClipsAwaited } from './voice-clips';
 import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
 import { readProductSheet } from '../product/sheet';
-import { failureOf, GenerationFailed, nextAfter, withSound, type Failure } from './failure';
+import { failedProblem, failureOf, GenerationFailed, withSound, type Failure } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
 
 export type GenerateKind = 'video' | 'image';
@@ -518,23 +519,6 @@ const lastFrameOf = async (rt: Runtime, dir: string, clip: string, frame?: numbe
   return to;
 };
 
-/** The codes of a failed clip whose advice is known (failure.ts), as a generator's message may name them: "... [CONTENT_REJECTED]". */
-const KNOWN_FAILURE = /\[(CONTENT_REJECTED|VIDEO_REQUEST_REJECTED|VIDEO_OPTION_UNSUPPORTED|UPSTREAM_ERROR)\]/;
-
-/**
- * Why a material could not be made, and what to do next. A generator that said why (failure) is told by its code and
- * reason, with the credits that came back; one that only named a known code in its message is advised by that code.
- * The advice (failure.ts) never tells a request the model will never take to be sent again unchanged, and a refused
- * voice sample stops for the user. hadSound: the request had reference sounds.
- */
-const failedProblem = (m: MadeMaterial, hadSound: boolean): { message: string; fix: string } => {
-  const named = m.error?.match(KNOWN_FAILURE)?.[1];
-  const f = m.failure ?? (named ? withSound({ code: named }, hadSound) : undefined);
-  const money = m.failure?.refundedCredits ? ' Its ' + m.failure.refundedCredits + ' credits were refunded.' : '';
-  const message = m.failure?.reason ? 'It could not be made [' + m.failure.code + ']: ' + m.failure.reason + '.' + money : 'It could not be made: ' + m.error;
-  return { message, fix: f ? nextAfter(f) : 'Read the message; a request that was refused cost nothing. Run the command again to make only what is missing.' };
-};
-
 /**
  * Makes every requested material that does not exist yet, one after another, and records what each shows. A request
  * that fails is reported and the others go on: what was made stays made.
@@ -584,8 +568,6 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   said.push(...sound.notes);
   const locked = new Map<string, Awaited<ReturnType<typeof castImages>>>();
   const voices = new Map<string, VoiceProfile>();
-  /** The speakers of a clip whose registered voices go with it as reference sounds, in the order they speak. */
-  const spoken = new Map<string, { id: string; profile: VoiceProfile }[]>();
   const uses = new Map<string, number>();
   for (const r of o.requests) for (const id of r.cast ?? []) uses.set(id, (uses.get(id) ?? 0) + 1);
   for (const r of o.requests) if (r.cast?.length) {
@@ -598,21 +580,9 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     }
     catch (e) { problems.push(error(r.file + '.cast', String(e), 'Complete every identity image before generating any clip.')); }
   }
-  for (const r of o.requests) if (r.speech) {
+  // Native speech takes its voices clip by clip (clipVoices), when the clip is made: a voice clip may give one on the way.
+  for (const r of o.requests) if (r.speech && r.speech.mode !== 'native') {
     const speaker = speakersOf(r.speech)[0] ?? '';
-    if (r.speech.mode === 'native') {
-      // A person who speaks in a clip speaks natively whatever voice the project registered: the registered voice is
-      // the timbre reference where it can be one (native-reference, a clip made from references), and otherwise the
-      // clip speaks with the model's voice, which is said, never refused.
-      const refs: { id: string; profile: VoiceProfile }[] = [];
-      for (const id of speakersOf(r.speech)) { const profile = await voiceProfile(rt,o.dir,id).catch(() => undefined); if (profile) refs.push({ id, profile }); }
-      if (!refs.length) continue;
-      // The registered voice goes to every speaking clip of its character as the reference of its voice (voice/sample.ts),
-      // whatever way it was registered: the person then sounds the same on camera and in the voice-over.
-      if (!usesFrames(r)) { spoken.set(r.file, refs); if (refs[0]?.id === speaker) voices.set(r.file, refs[0].profile); continue; }
-      said.push(r.file + ': ' + refs.map((v) => v.id).join(', ') + ' speak' + (refs.length === 1 ? 's' : '') + ' with the video model\'s own voice; the voice registered for the project is not passed as a reference (this clip starts from a frame, and a clip made from frames takes no references). Listen to the clip beside the voice-over.');
-      continue;
-    }
     try {
       const profile = await voiceProfile(rt,o.dir,speaker);
       if (!profile) continue;
@@ -640,19 +610,22 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   const first = fromClip ? anchorIndex(o.requests) : -1;
   const order = inOrder(o.requests, first);
   const anchorFile = first >= 0 ? (o.requests[first] as MaterialRequest).file : undefined;
+  // One voice per speaker who has none: their first clip is made first and gives it to their later clips (voice-clips.ts).
+  const voicePlan = planVoiceClips(order, new Set((await readVoices(rt, o.dir).catch(() => ({ speakers: [] }))).speakers.map((v) => v.id)), (r) => kindOf(r.file) === 'video' && !usesFrames(r));
+  const settled = new Set<string>(), voiceClipFiles = new Set(voicePlan.clipOf.values());
   const source: AnchorSource | undefined = o.picture ? (o.picture.person ? 'character' : 'image') : fromClip ? 'clip' : undefined;
   let picture: string | undefined = o.picture?.file;
   /** The clips that were asked for and are not there: failed (or waiting themselves), or priced and waiting for the user. */
   const absent = new Map<string, 'failed' | 'priced' | 'pending'>();
   for (const [i, original] of order.entries()) {
     const cast = locked.get(original.file);
-    const voice = voices.get(original.file);
+    // Every speaker's sample as a reference sound, named in the prompt: one voice per character, on camera and off.
+    const refs = original.speech?.mode === 'native' ? await clipVoices(rt, o.dir, original, usesFrames(original), said) : [];
+    const voice = voices.get(original.file) ?? (original.speech && refs[0]?.id === speakersOf(original.speech)[0] ? refs[0]?.profile : undefined);
     // The product's pictures and block come right after the request's own words and pictures; the cast's stay the final ones.
     const shown = withProducts(original, sheet.sheet);
     const base = shown?.request ?? original;
     const withCast = cast ? { ...base, ...(!usesFrames(base) ? { images: [...(base.images ?? []), ...cast.images] } : {}), prompt: base.prompt + ' ' + cast.instruction } : base;
-    // Every speaker's sample as a reference sound, named in the prompt: one voice per character, on camera and off.
-    const refs = original.speech?.mode === 'native' ? (spoken.get(original.file) ?? []) : [];
     const { ids, samples } = await speakerSamples(rt, o.dir, original.file, refs, said);
     const asked = ids.length ? { ...withCast, audios: [...(withCast.audios ?? []), ...samples], prompt: withCast.prompt + VOICE_NAMED(ids, (withCast.audios?.length ?? 0) + 1) } : withCast;
     // Speech as it is sent: timed lines get their slots from the template here (checkRequests made sure each has one).
@@ -678,7 +651,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     const signature = signatures[0]!;
     const isAnchor = first >= 0 && i === 0;
     const takes = source !== undefined && takesAnchor(asked) && !isAnchor;
-    const needs = [...(takes && anchorFile ? [anchorFile] : []), ...(asked.continues ? [asked.continues] : [])];
+    const needs = [...(takes && anchorFile ? [anchorFile] : []), ...(asked.continues ? [asked.continues] : []), ...voiceClipsAwaited(voicePlan, asked.file, settled)];
     const kind = kindOf(asked.file) as GenerateKind;
     const mode = sound.modeOf(original);
     const basis = mode ? sound.basisOf(original) : undefined;
@@ -785,6 +758,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
       else absent.set(asked.file, 'failed');
       entry = { ...entry, anchor: true };
     }
+    if (voiceClipFiles.has(asked.file)) for (const s of await adoptClipVoice(rt, o.dir, voicePlan, asked.file, said)) settled.add(s);
     notes[asked.file] = asked.note ?? asked.prompt;
     await rt.fs.writeFile(rt.path.join(o.dir, NOTES), JSON.stringify(notes, null, 1) + '\n');
     materials.push(entry);
@@ -794,7 +768,8 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     const { message, fix } = failedProblem(m, (request?.audios?.length ?? 0) > 0);
     return error(m.file, message, fix + (source && m.file !== anchorFile && request && takesAnchor(request) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : ''));
   };
-  const why = (m: MadeMaterial): string => (m.waitsFor === anchorFile && !o.requests.some((r) => r.file === m.file && r.continues === m.waitsFor) ? 'a frame of it goes to this clip as a reference picture, so that the clips show the same person, product and place' : 'this clip starts from its last frame');
+  const why = (m: MadeMaterial): string => (m.waitsFor === anchorFile && !o.requests.some((r) => r.file === m.file && r.continues === m.waitsFor) ? 'a frame of it goes to this clip as a reference picture, so that the clips show the same person, product and place'
+    : voiceClipFiles.has(m.waitsFor ?? '') ? 'the voice its speaker has there goes to this clip as the reference sound, so that the speaker keeps one voice' : 'this clip starts from its last frame');
   const failed = materials.filter((m) => m.error).map((m) =>
     m.confirm
       ? m.confirm.reason === 'unplanned'
@@ -804,7 +779,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   );
   const held = materials.filter((m) => m.waiting && !m.confirm && !m.queued).map((m) =>
     error(m.file, 'It was not sent: it waits for ' + m.waitsFor + ' (' + why(m) + '), and that clip is not there' + (materials.some((x) => x.file === m.waitsFor && !x.error && !x.waiting) ? ' as a file a frame can be read from' : '') + '. Nothing was charged for it.',
-      'Get ' + m.waitsFor + ' made first (its own problem says how; a file no frame can be read from is deleted and made again), then run the command again.' + (m.waitsFor === anchorFile ? ' --no-anchor makes the clips now, without a shared picture.' : '')));
+      'Get ' + m.waitsFor + ' made first (its own problem says how; a file no frame can be read from is deleted and made again), then run the command again.' + (m.waitsFor === anchorFile ? ' --no-anchor makes the clips now, without a shared picture.' : '') + (voiceClipFiles.has(m.waitsFor ?? '') ? ' Or give the speaker a voice first (popost video voice add <project> --speaker <id> --file <a recording or a clip of theirs> --mode native-reference).' : '')));
   const loose = materials.filter((m) => m.unanchored).map((m) => warning(m.file, 'It was made without ' + (o.requests.some((r) => r.file === m.file && r.continues) ? 'the frame it should start from' : 'the anchor picture') + ': the generator was asked for its price only ("priceOnly": true in the request) while ' + m.waitsFor + ' waited for the user\'s agreement, and made the clip.', 'Look at it beside the other clips; when it does not match them, delete the file and run the command again once ' + m.waitsFor + ' exists.'));
   const asked = materials.filter((m) => m.confirm);
   const toConfirm = asked.length ? { toConfirm: { credits: asked.reduce((n, m) => n + (m.confirm?.credits ?? 0), 0), materials: asked.length } } : {};

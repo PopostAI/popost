@@ -248,7 +248,7 @@ const speechRule = (tpl: Template): string[] => {
   const s = tpl.speech;
   if (!s) return [];
   const dialogue = (tpl.captions?.beats ?? []).flatMap((b, i) => (b.speech === 'on-camera' ? [i] : []));
-  const voice = s.kinds.includes('narration') ? 'the narration is re-made as a voice-over ("voice")' : 'no narration, so no "voice" and no --speak unless the user asks for one (--voice-asked "<their words>")';
+  const voice = s.kinds.includes('narration') ? 'the narration is re-made as a voice-over ("voice"); in a video whose clips are generated and speak, those clips say it instead, as offscreen lines on its beats in the voice of the host (no "voice", no --speak: video-performers.md)' : 'no narration, so no "voice" and no --speak unless the user asks for one (--voice-asked "<their words>")';
   return [
     '- Speech of the source: ' + s.kinds.join(', ') + ': ' + voice + '.'
       + (dialogue.length ? ' Beats ' + runsText(dialogue) + ' are said on camera: the person of a generated clip says each line (its request\'s speech.lines names the beat); the voice-over never reads them.' : ''),
