@@ -1,5 +1,6 @@
 import { assertSeparateAudio, nativeBeats } from '../native-audio';
 import { generatedNarrationProblems } from '../template/fill';
+import { narrationPlan } from '../voice/narration';
 /**
  * `popost video` commands that turn a reference into a new video: plan (a fill for a template, by a model or by the
  * agent itself with --dry), materials (clips and pictures from prompts), retarget (a plan on a described reference),
@@ -231,13 +232,16 @@ const retargetCommand = command(
     const text = await optionalJson<TextTrack>(rt, rt.path.join(ref, 'text.json'));
     const transcript = await optionalJson<Transcript>(rt, rt.path.join(ref, 'transcript.json'));
     const planFile = userPath(rt, args.req('plan'));
-    const given = await optionalJson<RetargetPlan>(rt, planFile);
-    if (!given) throw new VideoCommandError('The plan file ' + planFile + ' could not be read as JSON.');
+    const written = await optionalJson<RetargetPlan>(rt, planFile);
+    if (!written) throw new VideoCommandError('The plan file ' + planFile + ' could not be read as JSON.');
     // The kind of the reference's speech (speech.json): confirmed before its beats are used, and what was not asked for is refused.
     const speech = await speechIn(rt, ref);
     if (speech && !speech.confirmed) throw new VideoCommandError('The kind of the reference\'s speech is not confirmed. Run popost video speech-kind show ' + args.req('reference-dir') + ', then popost video speech-kind confirm, and run this again.');
     const kinds = kindRanges(speech);
     const sourceDialogue = kinds ? sourceBeats(measure, text, transcript, kinds).beats.flatMap((b, i) => (b.speech === 'on-camera' ? [i] : [])) : [];
+    // The narration of the spans that are not AI clips speaks with the voice of the clips ("voice": "speaker:<id>").
+    const voiced = await narrationPlan(rt, outDir, written, args.flag('speak'));
+    const given = voiced.plan;
     const native = await nativeBeats(rt, outDir, given, measure.shots.map(s => s.start), measure.source.frames, sourceBeats(measure, text, transcript, kinds).beats);
     const dialogue = [...new Set([...sourceDialogue, ...native])];
     const reference = { measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}) };
@@ -245,6 +249,7 @@ const retargetCommand = command(
     const askedVoice = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     const refusedSound = [
       ...await generatedNarrationProblems(rt, given, outDir, { speak: args.flag('speak'), nativeSkipped: native }),
+      ...voiced.problems,
       ...voiceProblems(speech ? factsOfSpeech(speech) : undefined, voiceWanted(given, { speak: args.flag('speak') }), askedVoice),
       ...(typeof given.sound === 'string' ? await soundProblems(rt, outDir, given.sound, 'sound') : []),
     ];
@@ -254,7 +259,7 @@ const retargetCommand = command(
       return 2;
     }
     // The lines a popost.ai voice speaks are priced before anything is written: without --confirm the price is all there is.
-    if (args.flag('speak') && speaksHosted(rt, given.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(given.voice ? { voice: given.voice } : {}), lines: spokenLinesOf(given, dialogue) });
+    if (args.flag('speak') && speaksHosted(rt, given.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(written.voice ? { voice: written.voice } : {}), lines: spokenLinesOf(given, dialogue) });
     const wallet = args.flag('speak') ? await walletFor(rt, args, await spokenPrice(rt, given, dialogue)) : undefined;
     await rt.fs.mkdir(outDir);
     if (askedVoice && speech && !factsOfSpeech(speech).kinds.includes('narration') && voiceWanted(given, { speak: args.flag('speak') }).length) await recordVoiceAsked(rt, outDir, askedVoice);
@@ -277,7 +282,7 @@ const retargetCommand = command(
       written: ['video.json', ...(spoken ? ['reference.measure.json', VOICE_FILE, WORDS_FILE, 'assets/voice/'] : [])],
       segments: r.project.segments.length, tracks: r.project.tracks.length,
       ...(spoken ? { spoken: { lines: spoken.lines.filter((l) => l.file).length, seconds: Number((spoken.lines.reduce((n, l) => n + l.frames, 0) / fps).toFixed(1)) } } : {}),
-      problems: r.problems, notes: [...(spoken ? spoken.notes : []), ...r.notes], chargedCredits: wallet?.spent ?? 0, next: 'popost video check ' + outDir,
+      problems: r.problems, notes: [...(spoken ? [...spoken.notes, ...voiced.notes] : []), ...r.notes], chargedCredits: wallet?.spent ?? 0, next: 'popost video check ' + outDir,
     });
   },
   (args) => args.string('out'),

@@ -22,6 +22,8 @@ import type { Problem } from '../types';
 import { downloadVoiceAudio, quoteHostedVoice, selectHostedVoice, speechPrice } from '../voice/hosted';
 import { speaksHosted } from '../voice/index';
 import { readVoices } from '../voice/profile';
+import { narrationOf, speakerOfVoice } from '../voice/narration';
+import { sampleFile } from '../voice/sample';
 import { INPUTS_DIR, readVoicePlan, voiceKey, type PlannedVoice } from './record';
 
 /** A picture that goes to a model with a request, and what it is there. */
@@ -123,11 +125,34 @@ const recorder = (rt: Runtime, seen: Map<string, Recorded>): Generator => ({
 
 const sentence = (text: string): string => (/^[^.!?。！？]{1,120}[.!?。！？]?/.exec(text.trim())?.[0] ?? text.trim().slice(0, 120)).trim();
 
+/**
+ * A voice that names a speaker ("speaker:host", voice/narration.ts): shown as the voice it stands for once that is
+ * made, else as the voice of the speaker's AI clips, priced with the platform's default voice and with the speaker's
+ * sample when there is one. The plan keeps the speaker's name, so making the voice later asks nothing again.
+ */
+const speakerVoiceOf = async (rt: Runtime, dir: string, v: PlannedVoice, speaker: string): Promise<ShownVoice> => {
+  const n = await narrationOf(rt, dir, speaker);
+  if (n) {
+    const shown = await voiceOf(rt, dir, { ...v, voice: n.voice });
+    return { ...shown, voice: v.voice, name: (shown.name ?? n.voice) + (n.from === 'fallback' ? ' (instead of ' + speaker + '\'s voice in the AI clips: ' + (n.reason ?? '') + ')' : ' (' + speaker + '\'s voice in the AI clips)') };
+  }
+  const lines = v.lines.map((l) => l.trim()).filter(Boolean);
+  const sample = sampleFile(speaker);
+  const own = (await rt.fs.stat(rt.path.join(dir, sample))) ? { sample: { file: sample, from: 'the voice ' + speaker + ' has in the first AI clip they speak in' } } : {};
+  const credits = lines.length && speaksHosted(rt) ? await speechPrice(rt, lines, undefined, v.speed ?? 1).then((items) => items.reduce((x, i) => x + i.credits, 0), () => null) : null;
+  const later = 'the narration voice is made from ' + speaker + '\'s AI clips once they are made (popost video voice narrator)';
+  return { key: voiceKey(v.speaker), speaker: v.speaker, voice: v.voice, name: 'the voice of ' + speaker + ' in the AI clips', ...(v.language ? { language: v.language } : {}), speed: v.speed ?? 1, lines, credits, ...own,
+    priceNote: credits === null ? 'not known yet: ' + later : 'estimated with the platform\'s default voice: ' + later };
+};
+
 const voiceOf = async (rt: Runtime, dir: string, v: PlannedVoice): Promise<ShownVoice> => {
+  const speaker = speakerOfVoice(v.voice);
+  if (speaker !== undefined) return speakerVoiceOf(rt, dir, v, speaker);
   const lines = v.lines.map((l) => l.trim()).filter(Boolean);
   const base: ShownVoice = { key: voiceKey(v.speaker), speaker: v.speaker, voice: v.voice, ...(v.language ? { language: v.language } : {}), speed: v.speed ?? 1, lines, credits: null };
   const registered = (await readVoices(rt, dir).catch(() => undefined))?.speakers.find((s) => s.id === v.speaker);
-  const own = registered && (await rt.fs.stat(rt.path.resolve(dir, registered.reference))) ? { file: registered.reference, from: registered.providerVoice ? 'the platform\'s own preview of this voice, kept when the voice was chosen' : 'the recording the user registered for this speaker' } : undefined;
+  const from = registered?.origin === 'native' ? 'the voice this speaker has in their first AI clip' : registered?.providerVoice ? 'the platform\'s own preview of this voice, kept when the voice was chosen' : 'the recording the user registered for this speaker';
+  const own = registered && (await rt.fs.stat(rt.path.resolve(dir, registered.reference))) ? { file: registered.reference, from } : undefined;
   if (!speaksHosted(rt, v.voice)) return { ...base, ...(own ? { sample: own } : {}), priceNote: 'not known here: the lines are spoken by a tool of your own', ...(own ? {} : { note: 'No sample of this voice can be had without speaking a line: the user hears it first in the result of your own speaker.' }) };
   try {
     const voice = await selectHostedVoice(rt, v.voice);

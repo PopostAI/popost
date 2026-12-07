@@ -268,6 +268,11 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   `sfx/place.ts` (`popost video sfx place`) places them from the scenes' cues, unmarked transitions and caption reveals;
   `sfx/extract.ts` cuts candidates out of a reference for the user's own re-make (receipts, never uploaded: cloud save
   refuses them) and `sfx/library.ts` keeps the ones the user wants again on the machine.
+- One voice for clips and narration: the first clip of a speaker sets their voice (`generate/voice-clips.ts`); a
+  catalog voice conditions AI clips only when the user named it (`chosenByUser` in `voice/profile.ts`, `voice use
+  --asked`); the narration of a mixed video speaks with the clips' voice, `"voice": "speaker:<id>"` resolved and held
+  by `voice/narration.ts` (template fill, retarget), made by `voice/narrator.ts` (`popost video voice narrator`: a
+  clone of the clips' speech or of the upload, else a recorded fallback).
 - One voice per character: `voice/sample.ts` (`popost video voice sample`). Did a clip say its lines:
   `sound/speech-check.ts` (`popost video speech-check`); its measured spans go to the mix (`media/footage.ts`) and
   its lines' times to the captions (`heardShifts` in `template/speech-rules.ts`). Speaking clips join by hard cuts

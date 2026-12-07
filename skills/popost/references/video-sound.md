@@ -6,7 +6,7 @@ why and what to do.
 
 ## Audio ownership
 
-For any clip produced by an AI video model, that model makes all required speech, off-camera narration, music, ambience and effects together with the pictures. Follow the actual reference and brief in its prompt; do not ask the user to choose voice/music services. The only exceptions are actual user uploads: timbre goes to the video model as a voice reference, and music is used directly. A text-only request for narration or a catalog voice is not an upload. A dedicated speech API field is not required for prompt-driven native dialogue.
+For any clip produced by an AI video model, that model makes all required speech, off-camera narration, music, ambience and effects together with the pictures. Follow the actual reference and brief in its prompt; do not ask the user to choose voice/music services, and never ask them to upload or record a voice: without one the clips keep the model's own voice. The only exceptions are the user's own choices: a voice they upload or name (a catalog voice, in their words) goes to the video model as the voice reference, and music they upload is used directly. A text-only request for narration, or a catalog voice you picked, is neither. A dedicated speech API field is not required for prompt-driven native dialogue.
 
 Across clips preserve one speaker, language, timbre and delivery; use a supported reference from the accepted take when possible. Complete words and synchronized cuts matter. Background music/effect continuity is best effort, not a delivery gate or a reason to ask for separate music. Missing audio, omissions and imperfect speech are model-output limitations to describe honestly. Preserve the generated file; do not automatically regenerate, replace the native voice, or mark the provider generation failed. Actual editing mistakes still need fixing. A review must report what was heard, never infer success from requested lines.
 
@@ -24,8 +24,10 @@ popost video music plan --project project --native-clips
 |---|---|---|
 | AI video model | Native video-model speech | Native video-model music |
 | AI video with uploaded timbre | Native speech conditioned by that upload | Native music |
+| AI video with a catalog voice the user named | Native speech conditioned by that voice's preview | Native music |
 | AI video with uploaded music | Native speech | Uploaded music file |
 | AI video with both uploads | Native speech conditioned by uploaded timbre | Uploaded music file |
+| The other spans of a video whose AI clips speak | Narration in the clips' voice ([below](#one-voice-for-clips-and-narration)) | Existing music workflow |
 | Non-AI footage / other video | Existing audio workflow | Existing music workflow |
 
 In mixed projects keep independent narration and generated music outside AI spans. An old generated/reference music plan does not select the upload exception. Keep its paid files and receipts, but use model-native music for new AI clips. `music plan --native-clips` reconciles the plan without deleting prior assets. If a required voice reference cannot be carried by the selected model/mode, report that capability gap and preserve the checkpoint; never switch to a preset or synthesis service.
@@ -200,6 +202,49 @@ for them. Write that first clip with a clear, calm line, so the sample is clean.
 shorter so that they fit the model's reference sounds together; a model that takes fewer reference sounds than a
 clip needs is refused before anything is uploaded or paid. Ask the user then: another model only when they name one,
 and the voice sample is not left out without them.
+
+## One voice for clips and narration
+
+A person has one voice through the whole video: in the AI clips and in a narration over the video's other spans (a
+screen recording, a designed scene, footage that was not generated). Nobody is asked for a voice for this.
+
+| The user | The AI clips speak with | The narration of the other spans speaks with |
+|---|---|---|
+| gave no voice (the default) | the model's own voice: the first clip of a speaker sets it, their later clips get it as the reference sound | a personal voice cloned from that speaker's speech in the clips |
+| named a catalog voice | that voice: its preview is the reference sound of every speaking clip of the speaker | that catalog voice |
+| uploaded a voice | that voice: the upload is the reference sound | a personal voice cloned from the upload, with the user's statement (`--consent`) |
+
+Register the user's choice before any clip of the speaker is made:
+
+```bash
+popost video voice use project --speaker host --voice <id> --asked "<the user's words>"   # a catalog voice the user named
+popost video voice add project --speaker host --file <the user's recording>              # a voice the user uploaded
+```
+
+A catalog voice registered without `--asked` (one you picked) never speaks in an AI clip: `materials` refuses it.
+
+In a mixed video whose AI clips speak, the order is fixed: the narration's voice comes from the clips.
+
+1. Make the clips (`materials`).
+2. `popost video voice narrator project --speaker host --fallback default-female` makes the narration voice and
+   records it (`production/narration-voice.json`). The model's own voice is cloned from the speaker's speech in the
+   generated clips: the first clip's, joined with the spoken stretches of their next clips while it is under the 10 s a
+   voice needs. That voice is no real person's: the command makes the consent statement itself, for speech of the
+   project's own generated clips only. An upload needs the user's statement (`--consent`, as `voice create`); a catalog
+   voice the user named is used as it is. Before the clips are made it makes nothing (exit code 4: run it again once
+   they are). When the voice cannot be cloned (no account, under 10 s of the speaker speaking alone, the platform
+   refuses, no statement for an upload), it records the `--fallback` catalog voice with the reason: choose the one that
+   fits the speaker. Making a voice charges nothing; the new personal voice is listed by `voice list --scope mine`.
+3. Write `"voice": "speaker:host"` in the fill, and in the voice plan with the other inputs
+   (`popost video inputs voice project --speaker host --voice speaker:host --fill fill.json`). Shown before the clips,
+   it is the voice of host's clips, priced with the default voice; making it later asks nothing again.
+4. `popost video template fill ... --speak`: only the lines of the spans that are not AI clips are spoken, in that
+   voice. Its notes say which voice spoke, and a fallback with its reason: put them in the delivery notes.
+
+`template fill --speak` (and `retarget --speak`) refuse a narration voice that belongs to no speaker while people speak
+in the clips: the video would have two unrelated voices. A narrator who is another person than everyone in the clips
+gets a voice of their own (`voice use project --speaker narrator --voice <voice>`, then `"voice": "speaker:narrator"`).
+A wholly AI video has no narration of this kind: `--speak` stays refused there.
 
 ## Did the clip say its lines: the speech check
 

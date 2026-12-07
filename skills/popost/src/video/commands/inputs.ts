@@ -120,7 +120,7 @@ const voice = command(
     positionals: [PROJECT],
     options: [
       { flag: '--speaker', required: true, metavar: 'ID', help: 'who speaks: "narrator", or the speaker id of popost video voice use|add' },
-      { flag: '--voice', metavar: 'VOICE', help: 'the voice: popost:default-female, popost:default-male, popost:<id> (popost video voice list), or the name your own speaker takes; default: the fill\'s, else the voice registered for the speaker' },
+      { flag: '--voice', metavar: 'VOICE', help: 'the voice: popost:default-female, popost:default-male, popost:<id> (popost video voice list), speaker:<id> (the voice of that speaker\'s AI clips, made by popost video voice narrator once they are), or the name your own speaker takes; default: the fill\'s, else the voice registered for the speaker' },
       { flag: '--speed', kind: 'number', metavar: 'N', help: 'the speed (default 1, or the fill\'s)' },
       { flag: '--language', metavar: 'CODE', help: 'the language of the lines' },
       { flag: '--line', kind: 'append', metavar: 'TEXT', help: 'a line it speaks; repeat in order' },

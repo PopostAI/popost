@@ -5,9 +5,12 @@
  * clip of theirs that is made from references takes that sample as its reference sound. So a host, on camera or heard
  * over the pictures, keeps the voice the model gave them in the first clip instead of a new one in each clip, and no
  * separate speech service is added. Frame modes that cannot carry a registered voice stop before generation.
+ * A voice the user gave (an upload) or named (a catalog voice registered with the user's words) is the reference of
+ * every speaking clip of that speaker instead; a catalog voice the agent picked is refused here. The narration of a
+ * video's other spans speaks with the same voice (voice/narration.ts).
  */
 import type { Runtime } from '../../runtime';
-import { readVoices, registerVoice, voiceProfile, type VoiceProfile } from '../voice/profile';
+import { conditionsClips, readVoices, registerVoice, voiceProfile, type VoiceProfile } from '../voice/profile';
 import { cutSample } from '../voice/sample';
 import { speakersOf, type SentSpeech, type VisibleSpeech } from './speech';
 
@@ -45,7 +48,9 @@ export const planVoiceClips = <R extends Speaking>(order: readonly R[], register
  * The registered voices a natively speaking clip takes as reference sounds, in the order its speakers speak. A person
  * who speaks in a clip speaks natively whatever voice the project registered: the registered voice is the reference of
  * the voice where it can be one (a clip made from references); a clip made from frames takes no reference sounds and
- * must carry the registered reference; unsupported frame modes are reported before paid generation.
+ * must carry the registered reference; unsupported frame modes are reported before paid generation. The registered
+ * voice is an upload, a native take or a catalog voice the user named (its preview is the reference sound); a catalog
+ * voice registered without the user's words is refused, because AI clips keep the model's own voice by default.
  */
 export const clipVoices = async (rt: Runtime, dir: string, r: Speaking, fromFrames: boolean, notes: string[]): Promise<{ id: string; profile: VoiceProfile }[]> => {
   const refs: { id: string; profile: VoiceProfile }[] = [];
@@ -54,8 +59,8 @@ export const clipVoices = async (rt: Runtime, dir: string, r: Speaking, fromFram
     if (!registered.speakers.some(v => v.id === id)) continue;
     const profile = await voiceProfile(rt, dir, id);
     if (!profile) continue;
-    if (profile.origin === 'preset' || (!profile.origin && profile.providerVoice))
-      throw new Error('AI video uses native speech with an uploaded or native-take voice reference, not a catalog TTS voice. Register the actual uploaded audio.');
+    if (!conditionsClips(profile))
+      throw new Error('The catalog voice registered for ' + id + ' was not named by the user, and AI clips speak with the model\'s own voice unless the user names or uploads one. If the user named this voice, register it with their words: popost video voice use <project> --speaker ' + id + ' --voice <id> --asked "<the user\'s words>". Otherwise remove ' + id + ' from voices.json before any clip of theirs is made: their first clip then gives them their voice. Never ask the user for a voice to get past this.');
     refs.push({ id, profile });
   }
   if (!refs.length || !fromFrames) return refs;

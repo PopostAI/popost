@@ -11,6 +11,7 @@ import { findChromium, launchChromium } from '../../src/render/browser';
 import type { TestRuntime } from '../../src/testing/memory';
 import { anchorSentence } from '../../src/video/generate/index';
 import { readInputs, voicePending } from '../../src/video/inputs/record';
+import { recordNarration } from '../../src/video/voice/narration';
 import { sheetHtml, writeSheets } from '../../src/video/inputs/sheet';
 import { needsDisplay, otherScript, type Summary } from '../../src/video/inputs/summary';
 import { productBlock } from '../../src/video/product/sheet';
@@ -173,6 +174,23 @@ describe('the gate of the paid commands', () => {
     await cli(rt, 'video', 'inputs', 'voice', P, '--speaker', 'narrator', '--voice', 'popost:default-female', '--line', 'A new first line.');
     expect((await voicePending(rt, P, { speaker: 'narrator' }))?.pending).toEqual(['voice:narrator']);
     expect((await show(rt)).data.pending).toEqual(['voice:narrator']);
+  });
+
+  it('shows a voice that names the clips\' speaker before it exists, and asks nothing again once it is made', async () => {
+    const { rt } = await project();
+    await cli(rt, 'video', 'inputs', 'voice', P, '--speaker', 'host', '--voice', 'speaker:host', ...LINES.flatMap((l) => ['--line', l]));
+    expect((await show(rt)).data.pending).toContain('voice:host');
+    const early = (await summaryOf(rt)).voices.find((v) => v.speaker === 'host');
+    expect(early).toMatchObject({ voice: 'speaker:host', name: 'the voice of host in the AI clips', priceNote: expect.stringContaining('popost video voice narrator') });
+    await cli(rt, 'video', 'inputs', 'confirm', P, '--quote', 'yes');
+    expect(await voicePending(rt, P, { voice: 'speaker:host', lines: [LINES[0]!] })).toBeUndefined();
+    // The voice is made from the clips: the plan still names the speaker, so the user is not asked again.
+    await recordNarration(rt, P, { speaker: 'host', voice: 'popost:v-anna', from: 'clone', sources: ['assets/hold.mp4'] });
+    expect(await voicePending(rt, P, { voice: 'speaker:host', lines: [LINES[0]!] })).toBeUndefined();
+    expect((await show(rt)).data.pending).toEqual([]);
+    const later = (await summaryOf(rt)).voices.find((v) => v.speaker === 'host');
+    expect(later).toMatchObject({ voice: 'speaker:host', id: 'v-anna', credits: 4 });
+    expect(later?.name).toContain('Anna (host\'s voice in the AI clips)');
   });
 
   it('--unattended records who authorised going on without the user, and says so', async () => {
