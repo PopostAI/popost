@@ -45,6 +45,11 @@ export interface TranscriptPart {
   readonly reason?: string;
   /** The user's first words in the session (request.ts), from the start of the transcript even when only its end goes. */
   readonly request?: string;
+  /**
+   * Where it came from: `session`, the transcript popost found for this Agent session; `named`, a file --transcript
+   * named where popost found none; `other`, a file --transcript named in place of the session's (--other-transcript).
+   */
+  readonly source?: 'session' | 'named' | 'other';
 }
 
 export class FeedbackError extends Error {
@@ -141,12 +146,14 @@ const missing = (reason: string): TranscriptPart => ({ status: 'missing', reason
  * The cleaned transcript. `file`: --transcript (resolved from the working folder); `skip`: --no-transcript. A named file
  * that cannot be read is an error; an agent's transcript that is not found is `missing` with the reason.
  */
-export const readTranscript = async (rt: Runtime, agent: AgentInfo, cleaner: Cleaner, options: { file?: string; skip?: boolean }): Promise<TranscriptPart> => {
+export const readTranscript = async (rt: Runtime, agent: AgentInfo, cleaner: Cleaner, options: { file?: string; skip?: boolean; other?: boolean }): Promise<TranscriptPart> => {
   if (options.skip) return { status: 'skipped', lines: 0, bytes: 0, truncated: false };
   let found: { path?: string; format?: TranscriptFormat; reason?: string };
+  let source: TranscriptPart['source'] = 'session';
   if (options.file !== undefined) {
     const path = rt.path.resolve(rt.cwd, options.file);
     if (!(await isFileAt(rt, path))) throw new FeedbackError('TRANSCRIPT_NOT_FOUND', msg(`--transcript: ${options.file} is not a file`, `--transcript：${options.file} 不是文件`));
+    source = await namedSource(rt, agent, path, options.other === true);
     found = { path, format: path.endsWith('.jsonl') ? 'jsonl' : 'text' };
   } else found = await locate(rt, agent);
   if (!found.path) return missing(found.reason ?? '');
@@ -159,5 +166,34 @@ export const readTranscript = async (rt: Runtime, agent: AgentInfo, cleaner: Cle
   const lines = kept.cut ? text.split('\n').filter((line) => line.trim() !== '').length : cleaned.lines;
   const format = found.format ?? 'jsonl';
   const request = extractRequest(cleaned.text, format);
-  return { status: 'found', path: found.path, format, text, lines, bytes: kept.data.length, truncated: raw.cut || kept.cut, ...(request ? { request } : {}) };
+  return { status: 'found', path: found.path, format, text, lines, bytes: kept.data.length, truncated: raw.cut || kept.cut, ...(request ? { request } : {}), source };
+};
+
+/**
+ * What a file --transcript names is. Where popost finds this session's own transcript, a report carries that one:
+ * another file (a summary, an excerpt, a log the agent wrote) is refused unless --other-transcript says the user asked
+ * to send that file instead.
+ */
+const namedSource = async (rt: Runtime, agent: AgentInfo, path: string, other: boolean): Promise<'named' | 'other'> => {
+  const own = await locate(rt, agent);
+  if (!own.path || (await sameFile(rt, own.path, path))) return 'named';
+  if (other) return 'other';
+  throw new FeedbackError(
+    'NOT_THIS_SESSION',
+    msg(
+      `--transcript names ${path}, but this Agent session's own transcript is ${own.path}. A report carries the session as it is, with secrets and pictures removed; never a summary, an excerpt or a file you wrote. Leave out --transcript. When the session covered several tasks, send it once and say in --message which task the report is about. Only when the user asked to send that other file, add --other-transcript.`,
+      `--transcript 指定的是 ${path}，但当前 Agent 会话自己的记录是 ${own.path}。反馈报告发送的是会话原样（已去除密钥和图片），不能用摘要、节选或你自己写的文件代替。请去掉 --transcript。一个会话做了多个任务时，整个会话发一次，并在 --message 里说明是哪个任务。只有用户明确要求发送那个文件时，才加 --other-transcript。`,
+    ),
+  );
+};
+
+const sameFile = async (rt: Runtime, a: string, b: string): Promise<boolean> => {
+  const real = rt.fs.realpath?.bind(rt.fs);
+  if (real)
+    try {
+      return (await real(a)) === (await real(b));
+    } catch {
+      // compared by name below
+    }
+  return rt.path.resolve(a) === rt.path.resolve(b);
 };

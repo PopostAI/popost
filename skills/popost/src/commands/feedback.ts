@@ -31,6 +31,7 @@ const spec = (): CommandSpec => ({
     { flag: '--dir', help: msg('the project (default: the project around the current folder, if any)', '工程目录（默认：当前目录所在的工程，如果有）') },
     { flag: '--transcript', metavar: 'FILE', help: msg('the Agent session\'s transcript file, when popost cannot find it by itself', 'Agent 会话记录文件，popost 自己找不到时指定') },
     { flag: '--no-transcript', kind: 'flag', help: msg('send no session transcript', '不发送会话记录') },
+    { flag: '--other-transcript', kind: 'flag', help: msg('send the --transcript file in place of this session\'s own transcript; only when the user asked to send that file', '用 --transcript 指定的文件代替当前会话记录发送；仅在用户要求发送该文件时使用') },
     { flag: '--session', metavar: 'ID', help: msg('the Agent session id, when the Agent does not set it', 'Agent 会话 id，Agent 没有提供时指定') },
     { flag: '--no-media', kind: 'flag', help: msg('send none of the pictures the user gave and not the task\'s video', '不发送用户提供的图片和任务的视频') },
     { flag: '--out', metavar: 'FILE', help: msg('also write the report (gzip JSON) to this file', '同时把报告（gzip 压缩的 JSON）写到这个文件') },
@@ -77,6 +78,7 @@ const wouldSend = (rt: Runtime, built: BuiltFeedback, noMedia: boolean) => {
       bytes: transcript.bytes,
       truncated: transcript.truncated,
       omittedImages: transcript.omittedImages,
+      ...(transcript.source ? { source: transcript.source } : {}),
       ...(transcript.reason ? { reason: transcript.reason } : {}),
     },
     project: project
@@ -101,11 +103,13 @@ const tooLarge = (built: BuiltFeedback): string =>
     `报告压缩后 ${(built.gzip.length / 1048576).toFixed(1)} MB，超过 popost.ai 接受的 ${MAX_BUNDLE_BYTES / 1048576} MB，未发送。请加 --no-transcript 重试，或让 --dir 指向不含大文件的目录。`,
   );
 
-type Options = { message: string; dir?: string; transcript?: string; noTranscript: boolean; session?: string; noMedia: boolean; out?: string; confirm: boolean };
+type Options = { message: string; dir?: string; transcript?: string; noTranscript: boolean; otherTranscript: boolean; session?: string; noMedia: boolean; out?: string; confirm: boolean };
 
 const report = async (rt: Runtime, argv: readonly string[], options: Options): Promise<number> => {
   if (options.transcript !== undefined && options.noTranscript)
     return fail(rt, msg('--transcript and --no-transcript cannot be used together', '--transcript 和 --no-transcript 不能同时使用'), 2, { code: 'BAD_ARGUMENT' });
+  if (options.otherTranscript && options.transcript === undefined)
+    return fail(rt, msg('--other-transcript needs --transcript FILE', '--other-transcript 需要和 --transcript FILE 一起使用'), 2, { code: 'BAD_ARGUMENT' });
   const built = await buildFeedback(rt, options);
   const out = options.out ? rt.path.resolve(rt.cwd, options.out) : undefined;
   if (out) await rt.fs.writeFile(out, built.gzip);
@@ -149,6 +153,7 @@ export const main: CommandMain = (argv, rt) =>
       dir: args.string('dir'),
       transcript: args.string('transcript'),
       noTranscript: args.flag('no-transcript'),
+      otherTranscript: args.flag('other-transcript'),
       session: args.string('session'),
       noMedia: args.flag('no-media'),
       out: args.string('out'),

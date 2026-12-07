@@ -40,6 +40,16 @@ describe('secrets', () => {
     expect(clean('{"clientSecret": "abcd1234efgh", "title": "summer sale"}').text).toBe(`{"clientSecret": "${REDACTED}", "title": "summer sale"}`);
   });
 
+  it('removes credentials pasted in prose or chat, with full-width punctuation too, keeping ids and code', () => {
+    const pasted = 'appid：cli_a1b2c3d4e5f6a7b8，secret：Xy9AbCdEfGhIjKlMnOpQrStUvWx12345 thanks';
+    expect(clean(pasted)).toEqual({ text: `appid：cli_a1b2c3d4e5f6a7b8，secret：${REDACTED} thanks`, count: 1 });
+    expect(clean('应用密钥：Ab12Cd34Ef56Gh78Ij90，口令=Zz99Yy88Xx77Ww66').text).toBe(`应用密钥：${REDACTED}，口令=${REDACTED}`);
+    expect(clean('my api key: k3y9A8b7C6d5E4f3 and App Secret = q1w2e3r4t5y6u7i8').text).toBe(`my api key: ${REDACTED} and App Secret = ${REDACTED}`);
+    expect(clean('POPOST_API_KEY＝hunter2hunter2xyz').text).toBe(`POPOST_API_KEY＝${REDACTED}`);
+    const code = 'token: params.accessToken1234, secret = readSecretFromVault(name), password: placeholderwithoutdigits';
+    expect(clean(code)).toEqual({ text: code, count: 0 });
+  });
+
   it('leaves look-alikes alone: counts, ids, references to variables, words that only contain "key"', () => {
     const text = 'max_tokens: 4096 keyword=summer-sale-2026 apiKey=$POPOST_API_KEY sessionKey=1b4e28ba-2fa1-11d2-883f-0016d3cca427 Bearer $TOKEN';
     expect(clean(text)).toEqual({ text, count: 0 });
