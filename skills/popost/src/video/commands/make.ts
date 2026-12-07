@@ -156,7 +156,7 @@ const frame = command(
 );
 
 const render = command(
-  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied, and drawnShots which shots the drawn ones show (the ones to look at again after a fix). The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again. A project that plays speaking AI clips whose speech is not measured yet (popost video speech-check) is refused when something can measure it; --draft renders it anyway as a draft that is never delivered',
+  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run and the look that shows what was never looked at, a warning says when the render before it was never compared, and problems says when the music ends before the video does. review.unseen lists the shots and transitions no look showed in the state this render shows them, and deliverable stays false until every one was looked at once (popost video look) and every worst shot of the last compare since it. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied, and drawnShots which shots the drawn ones show (a shot a fix left alone keeps the look it had). The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again. A project that plays speaking AI clips whose speech is not measured yet (popost video speech-check) is refused when something can measure it; --draft renders it anyway as a draft that is never delivered',
   {
     positionals: [PROJECT],
     options: [
@@ -183,17 +183,22 @@ const render = command(
       return 2;
     }
     const r = await renderVideo(rt, { projectDir, out, ...(scale === undefined ? {} : { scale }), ...(pages === undefined ? {} : { pages }), ...(args.flag('no-reuse') ? { reuse: false } : {}) });
-    // The record of renders counts the review rounds for compare; the render is done whatever becomes of it.
-    const review = await reviewRender(rt, projectDir, out, draft ? { draft } : {}).catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.' }));
+    // The record of renders counts the review rounds for compare and keeps the shots looks cover; the render is done whatever becomes of it.
+    const { delivery, ...review } = await reviewRender(rt, projectDir, out, { ...(draft ? { draft } : {}), ...(r.units ? { units: r.units, fps: r.fps } : {}) })
+      .catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.', delivery: undefined }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
     // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.
     const cloud = cloudArg === 'off' ? undefined : await syncVideoProject(rt, projectDir, currentLang());
     const problems = [...r.problems, ...(gate.problem ? [gate.problem] : [])];
+    // What is left before delivery: the shots and transitions no look showed yet (render/seen.ts), after the compare.
+    const left = delivery?.left.length ? ' ' + delivery.left.join(' ') : '';
     printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...(r.framesFreedBytes ? { framesFreedBytes: r.framesFreedBytes } : {}), ...review,
+      ...(left ? { next: review.next + '.' + left } : {}),
       ...speechFields(gate),
       ...(problems.length ? { problems } : {}),
       ...(cloud ? { cloud } : {}),
-      ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out } : {}),
+      ...(delivery ? { review: delivery.review, deliverable: delivery.deliverable } : {}),
+      ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out + left } : {}),
       ...(draft ? { draft: true, deliverable: false, next: 'This is a draft: ' + draft.length + ' speaking clip' + (draft.length === 1 ? ' has' : 's have') + ' no measured speech, so it is never delivered. Run popost video speech-check ' + projectDir + ', fill or check again, then render again without --draft.' } : {}),
     });
   }),

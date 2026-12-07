@@ -1,9 +1,12 @@
 /**
  * The record of renders and reviews: one small JSON file per project under reviews/ of the work directory (work.ts).
- * Each `popost video render` adds what it wrote; each `popost video compare` of a render adds which render it compared
- * and its worst shots. From it compare counts the review rounds and names the shots that stayed worst, and render says
- * when the render before it was never compared. A rule in a document gets skipped once a video seems good enough; a
- * count the tools keep, printed where the agent reads, does not.
+ * Each `popost video render` adds what it wrote, with its shots and transitions and the state of each one's picture
+ * (render/units.ts); each `popost video compare` of a render adds which render it compared and its worst shots; each
+ * `popost video look` at a render marks the states its pictures showed as seen (render/seen.ts). From it compare
+ * counts the review rounds and names the shots that stayed worst, render says when the render before it was never
+ * compared, and render, compare, look and readback say what of the render was never looked at and whether it can be
+ * delivered. A rule in a document gets skipped once a video seems good enough; a count the tools keep, printed where
+ * the agent reads, does not.
  *
  * A round is one state of the project's picture that was compared: renders whose picture files hash the same are one
  * state, so rendering again without a change (at another scale, say) and comparing does not make a new round. The
@@ -14,21 +17,16 @@
 import { isFile, isInside, relPosix, sha256, walkFiles, writeAtomic } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { reviewsDir } from '../work';
+import { lastCompareOf, leftSentences, seenState, unitsOfEntry, withSeen, worstShown, type RecordedUnit, type SeenState } from './seen';
+import { unitEntry, unitsShowing, type PictureUnit } from './units';
+import { roundsOf, type RoundReview } from './rounds';
+
+export { ROUNDS, roundNext, roundsOf, SIMILAR, type RoundReview, type StillWorst } from './rounds';
 
 /** Entries kept per project: a video is reviewed in a handful of rounds, so this holds many sessions. */
 const KEEP = 40;
-/** Shot scores (0..1) this close in two rounds are the same: fixing what made a shot worst moves its score further. */
-export const SIMILAR = 0.05;
 /** Hex digits kept of a hash: enough to tell a project's renders apart, short enough to keep the record small. */
 const HASH = 16;
-/**
- * Rounds the review asks for at least, and at most (references/video-step-7-deliver.md). One round is enough when it
- * finds nothing to fix; a fix is always rendered and compared again, so every change is checked, and three rounds are
- * the most: a second round forced on a render that needed nothing, and a fourth, cost a render each without changing
- * what the viewer sees.
- */
-export const ROUNDS = { least: 1, most: 3 } as const;
-const roundsWord = (n: number): string => n + (n === 1 ? ' round' : ' rounds');
 /** Sound only: a voice spoken again rewrites these and changes nothing in the picture. */
 const SOUND = /\.(m4a|mp3|wav|aac|ogg|oga|opus|flac)$/i;
 const SOUND_KINDS = new Set(['audio', 'voice', 'speech']);
@@ -43,12 +41,27 @@ export interface RenderEntry {
   at: string;
   /** A render made with --draft while these speaking clips had no measured speech (sound/speech-gate.ts): never delivered. */
   draft?: string[];
+  /** The render's frame rate, and its shots and transitions with their states (a shot's kind is left out). */
+  fps?: number;
+  units?: StoredUnit[];
 }
 
-export interface WorstShot { shot: number; score: number; by: string }
+/** A unit as the record keeps it: kind only for a transition. */
+export type StoredUnit = Omit<RecordedUnit, 'kind'> & { kind?: 'transition' };
+
+export interface WorstShot {
+  shot: number;
+  score: number;
+  by: string;
+  /** The seconds of the render its look command shows, and the command (compare prints both). */
+  at?: number[];
+  look?: string;
+}
 
 export interface CompareEntry {
   at: string;
+  /** The worst shots a look showed since this compare, at a moment of their look commands. */
+  seen?: number[];
   /** The render compared: the hash of its bytes as it was rendered, and the state of the project it shows. */
   video: string;
   picture: string;
@@ -63,7 +76,14 @@ export interface CompareEntry {
   mean?: number;
 }
 
-interface ProjectRecord { project: string; renders: RenderEntry[]; compares: CompareEntry[] }
+interface ProjectRecord {
+  project: string;
+  renders: RenderEntry[];
+  compares: CompareEntry[];
+  /** Renders, compares and looks written so far; the states looks showed, each with the count of its latest look. */
+  seq?: number;
+  seen?: Record<string, number>;
+}
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 const isRender = (v: unknown): v is RenderEntry => {
@@ -80,14 +100,15 @@ const readRecord = async (rt: Runtime, file: string): Promise<ProjectRecord | un
   try {
     const v = JSON.parse(await rt.fs.readText(file)) as Partial<ProjectRecord>;
     if (!isString(v.project) || !Array.isArray(v.renders) || !Array.isArray(v.compares)) return undefined;
-    return { project: v.project, renders: v.renders.filter(isRender), compares: v.compares.filter(isCompare) };
+    const seen = v.seen && typeof v.seen === 'object' ? Object.fromEntries(Object.entries(v.seen).filter(([, n]) => typeof n === 'number')) : {};
+    return { project: v.project, renders: v.renders.filter(isRender), compares: v.compares.filter(isCompare), seq: typeof v.seq === 'number' ? v.seq : 0, seen };
   } catch {
     return undefined;
   }
 };
 
 const writeRecord = (rt: Runtime, file: string, r: ProjectRecord): Promise<void> =>
-  writeAtomic(rt, file, JSON.stringify({ project: r.project, renders: r.renders.slice(-KEEP), compares: r.compares.slice(-KEEP) }) + '\n');
+  writeAtomic(rt, file, JSON.stringify({ project: r.project, renders: r.renders.slice(-KEEP), compares: r.compares.slice(-KEEP), seq: r.seq ?? 0, seen: r.seen ?? {} }) + '\n');
 
 /** A path with its links resolved where the file system has them, so that two ways to name a file are one. */
 const real = async (rt: Runtime, p: string): Promise<string> => {
@@ -157,46 +178,94 @@ const compareCommand = async (rt: Runtime, out: string, last: CompareEntry | und
   return 'Read its text, then compare it with the reference: popost video text ' + out + ' --out ' + otherText + ', then ' + compare + ' --reference-text ' + shown(rt, last.referenceText) + ' --other-text ' + otherText;
 };
 
+/** What a render lacks before it can be delivered, as render, compare, look and readback print it. */
+export interface Delivery {
+  review: { unseen: Record<string, unknown>[]; worstUnseen: { shot: number; look?: string }[]; compared?: boolean };
+  /** Every shot and transition seen, every worst shot of the last compare seen since it, compared when the project was, no draft. */
+  deliverable: boolean;
+  /** The sentences of next that say what is left (none when nothing is). */
+  left: string[];
+}
+
+/** The describe directory of the reference, for a look that draws its pictures again: beside the text compare was given, else ref/. */
+const describeDir = async (rt: Runtime, last: CompareEntry | undefined): Promise<string | undefined> => {
+  const dirs = [...(last?.referenceText ? [rt.path.dirname(last.referenceText)] : []), rt.path.join(rt.cwd, 'ref')];
+  for (const d of dirs) if (await isFile(rt, rt.path.join(d, 'measure.json'))) return shown(rt, d);
+  return undefined;
+};
+
+/**
+ * The look that covers what is unseen of a render: when nothing of it was seen and the reference was described, the
+ * reference's pictures drawn again of it (step 7's first look), else a sheet of every unseen shot and transition,
+ * beside the reference when there is one.
+ */
+const unseenLook = async (rt: Runtime, render: RenderEntry, s: SeenState, last: CompareEntry | undefined): Promise<string> => {
+  const out = shown(rt, render.out);
+  const reference = last && (await isFile(rt, last.reference)) ? shown(rt, last.reference) : (await isFile(rt, rt.path.join(rt.cwd, 'reference.mp4'))) ? 'reference.mp4' : undefined;
+  const like = reference && s.unseen.length === unitsOfEntry(render).length ? await describeDir(rt, last) : undefined;
+  return like ? 'popost video look ' + out + ' --shots-like ' + like + ' --out review/frames'
+    : 'popost video look ' + out + ' --unseen' + (reference ? ' --against ' + reference : '') + ' --out review/unseen-' + render.video.slice(0, 6);
+};
+
+/** What the record says of a render's review; compare: whether next names the compare of a state never compared (render names it anyway). */
+const deliveryOf = async (rt: Runtime, record: ProjectRecord, render: RenderEntry, o: { compare: boolean }): Promise<Delivery | undefined> => {
+  const s = seenState(record, render);
+  if (!s) return undefined;
+  const last = s.last ?? record.compares.at(-1);
+  const compare = o.compare && s.compared === false ? await compareCommand(rt, shown(rt, render.out), last) : undefined;
+  const fps = render.fps ?? 30;
+  return {
+    review: { unseen: s.unseen.map((u) => unitEntry(u, fps)), worstUnseen: s.worstUnseen.map((w) => ({ shot: w.shot, ...(w.look ? { look: w.look } : {}) })), ...(s.compared === undefined ? {} : { compared: s.compared }) },
+    deliverable: !render.draft?.length && !s.unseen.length && !s.worstUnseen.length && s.compared !== false,
+    left: leftSentences(s, { unseenLook: await unseenLook(rt, render, s, last), ...(compare ? { compare } : {}) }),
+  };
+};
+
 export interface RenderReview {
   /** Set when the render before this one, of the same project, showed another state and was never compared. */
   warning?: string;
   next: string;
+  /** What the new render lacks before it can be delivered (nothing of a new picture was looked at yet). */
+  delivery?: Delivery;
 }
+
+/** A unit as the record keeps it; a unit without a state gets one of this render's own, so that only a look at this render covers it. */
+const storedUnit = (u: PictureUnit, video: string): StoredUnit => {
+  const { kind, state, ...rest } = u;
+  return { ...rest, ...(kind === 'transition' ? { kind } : {}), state: state ?? 'v' + video.slice(0, 8) + '-' + kind.charAt(0) + u.n };
+};
 
 /**
  * Records a render of the project into out (as the user typed both) and says what comes next. draft: the speaking
- * clips without measured speech of a render made with --draft, kept with it so that no later step delivers it.
+ * clips without measured speech of a render made with --draft, kept with it so that no later step delivers it. units
+ * and fps: its shots and transitions (render/units.ts), what a look at it covers.
  */
-export const reviewRender = async (rt: Runtime, projectDir: string, out: string, o: { draft?: readonly string[] } = {}): Promise<RenderReview> => {
+export const reviewRender = async (rt: Runtime, projectDir: string, out: string, o: { draft?: readonly string[]; units?: readonly PictureUnit[]; fps?: number } = {}): Promise<RenderReview> => {
   const project = await real(rt, projectDir);
   const file = recordFile(rt, project);
   const found = await readRecord(rt, file);
-  const record = found?.project === project ? found : { project, renders: [], compares: [] };
+  const record: ProjectRecord = found?.project === project ? found : { project, renders: [], compares: [] };
   const outAbs = await real(rt, out);
-  const entry: RenderEntry = { out: outAbs, video: await fileHash(rt, outAbs), picture: await pictureHash(rt, projectDir), at: rt.now().toISOString(), ...(o.draft?.length ? { draft: [...o.draft] } : {}) };
+  const video = await fileHash(rt, outAbs);
+  const units = (o.units ?? []).map((u) => storedUnit(u, video));
+  const entry: RenderEntry = {
+    out: outAbs, video, picture: await pictureHash(rt, projectDir), at: rt.now().toISOString(), ...(o.draft?.length ? { draft: [...o.draft] } : {}),
+    ...(o.fps ? { fps: o.fps } : {}), ...(units.length ? { units } : {}),
+  };
   const before = record.renders.at(-1);
   const uncompared = before && before.picture !== entry.picture && !record.compares.some((c) => c.video === before.video) ? before : undefined;
-  await writeRecord(rt, file, { ...record, renders: [...record.renders, entry] });
+  const written: ProjectRecord = { ...record, renders: [...record.renders, entry], seq: (record.seq ?? 0) + 1 };
+  await writeRecord(rt, file, written);
   const next = await compareCommand(rt, out, record.compares.at(-1));
-  return { ...(uncompared ? { warning: 'the last render (' + shown(rt, uncompared.out) + ' at ' + clock(uncompared.at) + ') was not compared with the reference: run compare before changing more' } : {}), next };
+  const delivery = await deliveryOf(rt, written, entry, { compare: false });
+  return { ...(uncompared ? { warning: 'the last render (' + shown(rt, uncompared.out) + ' at ' + clock(uncompared.at) + ') was not compared with the reference: run compare before changing more' } : {}), next, ...(delivery ? { delivery } : {}) };
 };
 
-export interface StillWorst {
-  shot: number;
-  /** The first round of the run of rounds in which the shot was among the worst with a similar score, and that score. */
-  since: number;
-  then: number;
-  now: number;
-  by: string;
-}
-
-export interface CompareReview {
-  round: number;
-  /** This state of the project was compared before, by another render of it: the round does not advance. */
-  again: boolean;
-  stillWorst: StillWorst[];
+export interface CompareReview extends RoundReview {
   /** The render compared was a draft (RenderEntry.draft): these clips had no measured speech, so it is never delivered. */
   draft?: string[];
+  /** What the render compared lacks before it can be delivered: its unseen units and the worst shots just named. */
+  delivery?: Delivery;
 }
 
 /** The render of a project that a file is: by its bytes (it may have moved), else the latest render written there. */
@@ -227,55 +296,13 @@ export const draftOf = async (rt: Runtime, file: string): Promise<string[] | und
   return Array.isArray(draft) && draft.length ? draft : undefined;
 };
 
-/** The round of the last compare, and the shots that stayed worst with a similar score since an earlier round. */
-export const roundsOf = (compares: readonly CompareEntry[]): CompareReview => {
-  const current = compares.at(-1);
-  if (!current) return { round: 0, again: false, stillWorst: [] };
-  const order: string[] = [];
-  for (const c of compares) if (!order.includes(c.picture)) order.push(c.picture);
-  const roundOf = (c: CompareEntry): number => order.indexOf(c.picture) + 1;
-  const round = roundOf(current);
-  const earlier = compares.slice(0, -1);
-  // The latest compare of each earlier round against the same reference: shot numbers are the reference's.
-  const latest = new Map<number, CompareEntry>();
-  for (const c of earlier) if (c.referenceHash === current.referenceHash && roundOf(c) < round) latest.set(roundOf(c), c);
-  const stillWorst = current.worst.filter((w) => current.mean === undefined || w.score < current.mean).flatMap((w): StillWorst[] => {
-    let since: { round: number; score: number } | undefined;
-    for (let r = round - 1; r >= 1; r--) {
-      const before = latest.get(r)?.worst.find((x) => x.shot === w.shot);
-      if (!before || Math.abs(before.score - w.score) > SIMILAR) break;
-      since = { round: r, score: before.score };
-    }
-    return since ? [{ shot: w.shot, since: since.round, then: since.score, now: w.score, by: w.by }] : [];
-  });
-  return { round, again: earlier.some((c) => c.picture === current.picture && c.video !== current.video), stillWorst };
-};
-
-const LOOK = 'look at each worst shot at full size (its look command: popost video look … --at …), fix it or write it down with its reason in the delivery notes';
-
-/** What the round asks, for compare's next. */
-export const roundNext = (r: CompareReview | undefined): string => {
-  if (!r) {
-    return LOOK.charAt(0).toUpperCase() + LOOK.slice(1) + ', render again and compare again: at least ' + roundsWord(ROUNDS.least) + '. Rounds are counted only for a video popost video render wrote from this working directory (or with the same POPOST_VIDEO_WORK), and this one is not in its record.';
-  }
-  const again = r.again ? 'Still round ' + r.round + ': this render shows the project as it was when it was compared in round ' + r.round + ' (no file that changes the picture changed). ' : '';
-  const rounds = [...new Set(r.stillWorst.map((s) => s.since))];
-  const many = r.stillWorst.length > 1;
-  const still = r.stillWorst.length
-    ? ' ' + rounds.map((k) => 'Still worst since round ' + k + ': ' + r.stillWorst.filter((s) => s.since === k).map((s) => 'shot ' + s.shot + ' (' + s.then + ' then, ' + s.now + ' now)').join(', ')).join('; ')
-      + '. Fix ' + (many ? 'them' : 'it') + ' or write down why ' + (many ? 'they stay' : 'it stays') + '.'
-    : '';
-  if (r.round < ROUNDS.least) return again + 'Round ' + r.round + ' of at least ' + ROUNDS.least + ': ' + LOOK + ', render again and compare again.' + still;
-  if (r.round < ROUNDS.most) return again + 'Round ' + r.round + ' (at least ' + ROUNDS.least + ', at most ' + ROUNDS.most + '): ' + LOOK + '.' + still + ' When every worst shot is written down, deliver this render; after a fix, render again and compare again (round ' + (r.round + 1) + ').';
-  return again + 'Round ' + r.round + ', the last asked for: ' + LOOK + '.' + still + ' Deliver this render with the notes; a fix needs one more render and compare.';
-};
-
 export interface CompareInput {
   /** The video compared and the reference, absolute; the text files when given. */
   file: string;
   reference: string;
   referenceText?: string;
   otherText?: string;
+  /** With the seconds of the render each one's look command shows, and the command. */
   worst: readonly WorstShot[];
   /** The mean score of all shots of the compare. */
   mean: number;
@@ -287,13 +314,88 @@ export const reviewCompare = async (rt: Runtime, c: CompareInput): Promise<Compa
   const [video, referenceHash] = await Promise.all([fileHash(rt, file), fileHash(rt, c.reference)]);
   const found = await findRender(rt, video, file);
   if (!found) return undefined;
+  const seq = (found.record.seq ?? 0) + 1;
   const entry: CompareEntry = {
     at: rt.now().toISOString(), video: found.render.video, picture: found.render.picture, file, reference: await real(rt, c.reference), referenceHash,
     ...(c.referenceText && c.otherText ? { referenceText: await real(rt, c.referenceText), otherText: await real(rt, c.otherText) } : {}),
-    worst: c.worst.map((w) => ({ shot: w.shot, score: w.score, by: w.by })), mean: c.mean,
+    worst: c.worst.map((w) => ({ shot: w.shot, score: w.score, by: w.by, ...(w.at?.length ? { at: [...w.at] } : {}), ...(w.look ? { look: w.look } : {}) })), mean: c.mean,
   };
   const compares = [...found.record.compares, entry];
-  await writeRecord(rt, found.file, { ...found.record, compares });
-  const draft = found.render.video === video ? found.render.draft : undefined;
-  return { ...roundsOf(compares), ...(Array.isArray(draft) && draft.length ? { draft } : {}) };
+  const record: ProjectRecord = { ...found.record, compares, seq };
+  await writeRecord(rt, found.file, record);
+  const mine = found.render.video === video;
+  const draft = mine ? found.render.draft : undefined;
+  const delivery = mine ? await deliveryOf(rt, record, found.render, { compare: false }) : undefined;
+  return { ...roundsOf(compares), ...(Array.isArray(draft) && draft.length ? { draft } : {}), ...(delivery ? { delivery } : {}) };
+};
+
+/** The render a file is, by its bytes only: a look counts for the picture it drew, not for a file written at that path since. */
+const renderOfBytes = async (rt: Runtime, file: string): Promise<{ file: string; record: ProjectRecord; render: RenderEntry } | undefined> => {
+  const abs = await real(rt, file);
+  const video = await fileHash(rt, abs).catch(() => undefined);
+  const found = video ? await findRender(rt, video, abs) : undefined;
+  return found && found.render.video === video ? found : undefined;
+};
+
+/** Tries to add a look's states when looks run side by side: one write in each round of tries wins, so this many looks at once all count. */
+const SEEN_TRIES = 8;
+
+/** A look at frames of a render: the states it showed, and the worst shots of the last compare of that state it showed. */
+interface Look { render: RenderEntry; states: readonly string[]; frames: readonly number[] }
+
+/** The record with a look added: its states seen at seq, and the worst shots it showed marked on the last compare of the render's state. */
+const withLook = (r: ProjectRecord, look: Look, seq: number): ProjectRecord => {
+  const last = lastCompareOf(r.compares, look.render);
+  const shown = last ? worstShown(last.worst, look.render.fps ?? 30, look.frames) : [];
+  const compares = last && shown.length ? r.compares.map((c) => (c === last ? { ...c, seen: [...new Set([...(c.seen ?? []), ...shown])] } : c)) : r.compares;
+  return { ...r, compares, seq, seen: withSeen(r.seen, look.states, seq) };
+};
+
+/** Whether a record holds a look: its states, and the worst shots it showed. */
+const holds = (r: ProjectRecord, look: Look): boolean => {
+  const last = lastCompareOf(r.compares, look.render);
+  const shown = last ? worstShown(last.worst, look.render.fps ?? 30, look.frames) : [];
+  return look.states.every((s) => r.seen?.[s] !== undefined) && shown.every((n) => last?.seen?.includes(n));
+};
+
+/**
+ * Adds a look to a project's record. Looks run side by side (the worst shots, say) each read, add and write; a look
+ * that another's write lost waits a moment (a few to some tens of milliseconds, so that the looks part) and adds itself
+ * again.
+ */
+const markSeen = async (rt: Runtime, file: string, project: string, look: Look): Promise<ProjectRecord | undefined> => {
+  for (let tries = 0; tries < SEEN_TRIES; tries++) {
+    const now = await readRecord(rt, file);
+    if (now?.project !== project) return undefined;
+    await writeRecord(rt, file, withLook(now, look, (now.seq ?? 0) + 1)).catch(() => undefined);
+    const after = await readRecord(rt, file);
+    if (after && holds(after, look)) return after;
+    await rt.sleep?.(5 + (parseInt(rt.randomUUID().slice(0, 2), 16) % 50));
+  }
+  return undefined;
+};
+
+/**
+ * Records a look at a file: when it is a recorded render, the states of the shots and transitions its pictures showed
+ * (frames of the render) are seen from now on. Says what the render still lacks; undefined for a file no render wrote.
+ */
+export const recordLook = async (rt: Runtime, file: string, frames: readonly number[]): Promise<Delivery | undefined> => {
+  const found = await renderOfBytes(rt, file);
+  if (!found) return undefined;
+  const states = [...new Set(unitsShowing(unitsOfEntry(found.render), frames).map((u) => u.state))];
+  const record = (states.length ? await markSeen(rt, found.file, found.record.project, { render: found.render, states, frames }) : undefined) ?? found.record;
+  return deliveryOf(rt, record, found.render, { compare: true });
+};
+
+/** What a recorded render lacks before it can be delivered (readback); undefined for a file no render wrote. */
+export const deliveryFor = async (rt: Runtime, file: string): Promise<Delivery | undefined> => {
+  const found = await renderOfBytes(rt, file);
+  return found ? deliveryOf(rt, found.record, found.render, { compare: true }) : undefined;
+};
+
+/** The unseen shots and transitions of a recorded render with its frame rate (look --unseen); undefined for a file no render wrote. */
+export const unseenOf = async (rt: Runtime, file: string): Promise<{ units: RecordedUnit[]; fps: number } | undefined> => {
+  const found = await renderOfBytes(rt, file);
+  const s = found ? seenState(found.record, found.render) : undefined;
+  return found && s ? { units: s.unseen, fps: found.render.fps ?? 30 } : undefined;
 };

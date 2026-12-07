@@ -1,6 +1,7 @@
 /**
  * Pictures of a video for whoever looks at them, now usually the agent that writes the fill and the scenes: three
- * frames of every shot and a sheet with the three side by side, or the frames at given moments. With a second video,
+ * frames of every shot and a sheet with the three side by side (and of a render's transitions, a sheet of each), or
+ * the frames at given moments. With a second video,
  * each picture is the first video's frame beside the other's frame at the same share of its length, labelled A and B,
  * so that a re-creation can be held against its reference although their lengths differ (or beside the other's frame
  * at a moment of its own, the matching moment compare names). Frames come from
@@ -10,30 +11,34 @@ import type { Runtime } from '../../runtime';
 import { withTempDir } from '../host';
 import { extractFrames, thumbSize } from '../media/decode';
 import { probe, runFfmpegOk } from '../media/ffmpeg';
+import { unitFrames, type PictureUnit } from '../render/units';
 import { lookTimes } from '../scene/pictures';
-import { LOOK_JPEG } from './sheets';
+import { LOOK_JPEG, LOOK_MAX_PIXELS } from './sheets';
 
 export type Part = 'a' | 'b' | 'c';
 
 /**
  * One frame to show: the file name it gets (without extension) and where it is in the first video; against: the
- * other video's frame to show beside it, when it is not the one at the same share of its length.
+ * other video's frame to show beside it, when it is not the one at the same share of its length. transition: the frame
+ * is one of a transition's (into the shot of that number), put on a sheet with the others of it.
  */
-export interface LookMoment { name: string; frame: number; shot?: number; part?: Part; against?: number }
+export interface LookMoment { name: string; frame: number; shot?: number; transition?: number; part?: Part; against?: number }
 
 export interface LookPicture {
   file: string;
   /** The frame of the first video, and its time in seconds. */
   frame: number;
   second: number;
-  /** The shot (from 1) and which of its three frames, for a shot's pictures. */
+  /** The shot (from 1) and which of its three frames, for a shot's pictures; the transition into a shot, for a transition's. */
   shot?: number;
+  transition?: number;
   part?: Part;
   /** With a second video: its frame at the same share of its length (B, on the right). */
   against?: { frame: number; second: number };
 }
 
-export interface LookSheet { file: string; shot: number; pictures: string[] }
+/** A sheet of a shot's three pictures (shot-NN.jpg), or of a transition's (transition-NN.jpg, NN the shot it leads into). */
+export interface LookSheet { file: string; shot?: number; transition?: number; pictures: string[] }
 
 export interface LookResult { pictures: LookPicture[]; sheets: LookSheet[] }
 
@@ -59,6 +64,17 @@ export const shotMoments = (shots: readonly { start: number; end: number }[]): L
   shots.flatMap((s, k) => lookTimes(s.start, s.end, 3).map((t, j): LookMoment => {
     const part = (['a', 'b', 'c'] as const)[j] ?? 'a';
     return { name: 'shot-' + two(k + 1) + '-' + part, frame: clamp(Math.round(t), s.start, Math.max(s.start, s.end - 1)), shot: k + 1, part };
+  }));
+
+/**
+ * The frames of shots and transitions of a render (render/units.ts): three of every shot, named shot-NN-a/-b/-c as
+ * shotMoments names them, and the first, middle and last of every transition, transition-NN-a/-b/-c (NN the shot it
+ * leads into), so that each gets a sheet.
+ */
+export const unitMoments = (units: readonly Pick<PictureUnit, 'kind' | 'n' | 'from' | 'to'>[]): LookMoment[] =>
+  units.flatMap((u) => unitFrames(u).map((frame, j): LookMoment => {
+    const part = (['a', 'b', 'c'] as const)[j] ?? 'a';
+    return { name: u.kind + '-' + two(u.n) + '-' + part, frame, ...(u.kind === 'shot' ? { shot: u.n } : { transition: u.n }), part };
   }));
 
 /** The frames at these seconds of a video of `frames` frames at `fps`, named at-01, at-02 … in the order given. */
@@ -87,12 +103,16 @@ const pair = async (rt: Runtime, a: string, b: string, height: number, out: stri
   await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', a, '-i', b, '-filter_complex', side(0, 'A') + ';' + side(1, 'B') + ';[A][B]hstack=inputs=2', '-frames:v', '1', ...JPEG, out]);
 };
 
-/** The pictures of one shot side by side. */
+/**
+ * The pictures of one shot side by side, scaled down to about LOOK_MAX_PIXELS when larger (three pairs of wide frames):
+ * a model scales a larger picture down after it was sent, so the pixels above it are sent and thrown away.
+ */
 const sheet = async (rt: Runtime, files: string[], out: string): Promise<void> => {
-  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', ...files.flatMap((f) => ['-i', f]), '-filter_complex', files.map((_f, i) => '[' + i + ':v]').join('') + 'hstack=inputs=' + files.length, '-frames:v', '1', ...JPEG, out]);
+  const fit = "scale='if(gt(iw*ih," + LOOK_MAX_PIXELS + "),2*trunc(sqrt(" + LOOK_MAX_PIXELS + "*iw/ih)/2),iw)':-1:flags=area";
+  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', ...files.flatMap((f) => ['-i', f]), '-filter_complex', files.map((_f, i) => '[' + i + ':v]').join('') + 'hstack=inputs=' + files.length + ',' + fit, '-frames:v', '1', ...JPEG, out]);
 };
 
-/** Writes one JPEG per moment into outDir (a pair with `against`), and a sheet for every shot that has all three frames. */
+/** Writes one JPEG per moment into outDir (a pair with `against`), a sheet for every shot that has all three frames, and one for every transition. */
 export const lookAt = async (rt: Runtime, o: LookOptions): Promise<LookResult> => {
   const width = o.width ?? 480;
   const a = await probe(rt, o.video);
@@ -108,7 +128,7 @@ export const lookAt = async (rt: Runtime, o: LookOptions): Promise<LookResult> =
     const right = b && against !== undefined ? await extractFrames(rt, against, others, rt.path.join(dir, 'b'), width) : undefined;
     for (const [i, m] of o.moments.entries()) {
       const file = rt.path.join(o.outDir, m.name + '.jpg');
-      const where = { ...(m.shot === undefined ? {} : { shot: m.shot }), ...(m.part ? { part: m.part } : {}) };
+      const where = { ...(m.shot === undefined ? {} : { shot: m.shot }), ...(m.transition === undefined ? {} : { transition: m.transition }), ...(m.part ? { part: m.part } : {}) };
       if (!b || against === undefined) {
         const picture = left.get(m.frame) as string;
         if (rt.fs.copyFile) await rt.fs.copyFile(picture, file);
@@ -121,14 +141,20 @@ export const lookAt = async (rt: Runtime, o: LookOptions): Promise<LookResult> =
       pictures.push({ file, frame: m.frame, second: r3(m.frame / a.fps), ...where, against: { frame: other, second: r3(other / b.fps) } });
     }
   });
-  const shots = [...new Set(pictures.flatMap((p) => (p.shot === undefined ? [] : [p.shot])))];
   const sheets: LookSheet[] = [];
-  for (const shot of shots) {
+  for (const shot of [...new Set(pictures.flatMap((p) => (p.shot === undefined ? [] : [p.shot])))]) {
     const mine = pictures.filter((p) => p.shot === shot).map((p) => p.file);
     if (mine.length !== 3) continue;
     const file = rt.path.join(o.outDir, 'shot-' + two(shot) + '.jpg');
     await sheet(rt, mine, file);
     sheets.push({ file, shot, pictures: mine });
+  }
+  for (const transition of [...new Set(pictures.flatMap((p) => (p.transition === undefined ? [] : [p.transition])))]) {
+    const mine = pictures.filter((p) => p.transition === transition).map((p) => p.file);
+    if (mine.length < 2) continue;
+    const file = rt.path.join(o.outDir, 'transition-' + two(transition) + '.jpg');
+    await sheet(rt, mine, file);
+    sheets.push({ file, transition, pictures: mine });
   }
   return { pictures, sheets };
 };

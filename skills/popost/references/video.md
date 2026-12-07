@@ -87,6 +87,8 @@ keep their previous behavior; an approved repair uses a separate project and doe
   source you fetched did not give.
 - Preserve every required scene, action and review. Do not shorten the work or lower its quality to meet a nominal
   completion time. Avoid repeating unchanged computation or waiting when the next authorized operation is ready.
+- Several videos in one session: every rule and check here holds for each video on its own; making many at once never
+  lowers the review of one (every shot of each render looked at, its compare rounds, its checks, its stop on a failure).
 - Do not run `preview` as a blocking foreground command. At delivery (step 7), run `preview --edit` as a background
   process to provide the editable Studio. Do not run `template test`, `template see`, `scene write`, `eval`, or `plan`
   without `--dry`: they are for people and configured models. Unclear fix: `<skill>/references/video-tools.md`, "Common failures".
@@ -143,10 +145,13 @@ or resolution. Reuse the described reference and its pictures instead of calling
 
 Every picture you open goes to your model over the user's connection, often a metered one, and some agent apps send
 it again with every later step of the session, so a picture opened early is paid for many times. Open each picture
-once and keep what it showed in your notes; never open the same unchanged picture again. Open the sheets the commands
-write (a shot's frames, a transition, a review page) rather than single frames, and only the ones a decision needs:
-a failed check, a changed shot, a doubt the numbers do not settle. Words on screen are in `text.json`, readback and
-`video text`, not a reason to open a picture. Frames you draw yourself go to a `.jpg` (`frame --out f.jpg`,
+once per state and keep what it showed in your notes; never open the same unchanged picture again. Once per state
+never means skipping: every shot and transition of the render you deliver is looked at once in the state it shows,
+and every worst shot of the last compare after that compare (step 7; `review` and `deliverable` in render, compare,
+look and readback say what is left). After a fix, only the shots the render drew anew are unseen: look at those,
+never at everything again. Open the sheets the commands write (a shot's frames, a transition, a review page) rather
+than single frames; beyond the review, open a picture only when a decision needs it: a failed check, a doubt the
+numbers do not settle. Words on screen are in `text.json`, readback and `video text`, not a reason to open a picture. Frames you draw yourself go to a `.jpg` (`frame --out f.jpg`,
 `--frames ... --format jpg`, a fifth to a tenth of a PNG's bytes); a `.png` only where exact pixels matter, and then
 read it with a tool rather than open it.
 
@@ -177,7 +182,7 @@ forward and distinguish quotes, cache hits, genuine failures and diagnosis time 
 | 4 | [Write the lines and the fill](video-step-4-lines.md) | the brief, the lines within the voice's budgets (`plan template --dry`), `fill.json`, `template check` |
 | 5 | [Write the scenes](video-step-5-scenes.md) | one HTML scene per designed shot, with the reference's layout and motion; `scene check` |
 | 6 | [Build with the voice, and check](video-step-6-voice.md) | `template fill --speak`: the narration in takes, the picture following it; sound effects, `preflight`, the checks |
-| 7 | [Render, compare, deliver](video-step-7-deliver.md) | render, `compare` with the reference, fix and review, deliver the editable Studio |
+| 7 | [Render, compare, deliver](video-step-7-deliver.md) | render, `compare` with the reference, look at every shot, fix and review, deliver the editable Studio; a check that still fails stops delivery until the user agrees |
 
 ## Pages
 

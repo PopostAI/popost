@@ -14,6 +14,7 @@ import { readReplication } from '../replication/io';
 import { PLAN_FILE, planSchema, readAudio, type ReplicationPlan } from '../replication/production';
 import { buildReview, matchingReviewClock, timelineJoins, spreadFrames, withVerdicts, type ReviewedVideo } from '../replication/review';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
+import { recordLook } from '../render/record';
 
 const DIR = { name: 'dir', help: 'reference, template or project directory' } as const;
 
@@ -173,6 +174,8 @@ const review = command('bind the review of a final video to its bytes: its SHA-2
   if (!judged) {
     const sheets = built.frames.filter((f) => f.frames.length).map(({ name, frames }) => ({ file: sheetOf(name), frames }));
     await writeSheets(rt, file, [...sheets, ...joinSheets], { width: 320, outDir: sheetsDir, probe: p });
+    // Sheets of a recorded render are a look at it: the shots and transitions they show count as looked at (render/seen.ts).
+    await recordLook(rt, file, [...sheets, ...joinSheets].flatMap((x) => x.frames)).catch(() => undefined);
     for (const join of joinSheets) {
       const start = Math.max(0, join.at / video.fps - 1.25);
       const end = Math.min(video.frames / video.fps, join.at / video.fps + 1.25);

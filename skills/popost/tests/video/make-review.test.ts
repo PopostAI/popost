@@ -78,11 +78,13 @@ describe.skipIf(!ready)('the record of renders and reviews', () => {
 
   it('a render names the compare to run; its compare is round 1 and says what the round asks', async () => {
     const r = await render('a', 'final.mp4');
-    expect(r).toMatchObject({ ok: true, out: 'final.mp4', next: 'Compare it with the reference: popost video compare reference.mp4 final.mp4' });
+    expect(r).toMatchObject({ ok: true, out: 'final.mp4', deliverable: false });
+    expect(String(r.next)).toMatch(/^Compare it with the reference: popost video compare reference\.mp4 final\.mp4\. Every shot and transition of a render is looked at once in the state it shows before it is delivered; 3 shots of this one were never looked at/);
     expect(r.warning).toBeUndefined();
     const c = await compare();
     expect(c.round).toBe(1);
-    expect(c.next).toBe('Round 1 (at least 1, at most 3): look at each worst shot at full size (its look command: popost video look … --at …), fix it or write it down with its reason in the delivery notes. When every worst shot is written down, deliver this render; after a fix, render again and compare again (round 2).');
+    expect(String(c.next)).toMatch(/^Round 1 \(at least 1, at most 3\): look at each worst shot at full size \(its look command: popost video look … --at …\), fix it or write it down in the delivery notes with a reason that holds \(the source lacks it, a tool or material is missing and the user was told, or the user asked for it; never "simplified", "no time", "the rounds are used up", "close enough" or "the effect is complex"\)\. When every worst shot is fixed or written down so and review says deliverable, deliver this render; after a fix, render again and compare again \(round 2\)\. /);
+    expect(c.deliverable).toBe(false);
     expect(c.stillWorst).toBeUndefined();
     expect(worstShots(c)).toEqual(expect.arrayContaining([2, 3]));
     // Small: one file for the project, a few hundred bytes a render.
@@ -97,7 +99,7 @@ describe.skipIf(!ready)('the record of renders and reviews', () => {
     await writeScene(scene('#20a040', { left: 40 }));
     const r = await render('a', 'final.mp4');
     expect(r.warning).toBeUndefined();
-    expect(r.next).toBe('Compare it with the reference: popost video compare reference.mp4 final.mp4');
+    expect(String(r.next)).toMatch(/^Compare it with the reference: popost video compare reference\.mp4 final\.mp4\. /);
     const c = await compare();
     expect(c.round).toBe(2);
     const still = c.stillWorst as Still[];
@@ -120,7 +122,7 @@ describe.skipIf(!ready)('the record of renders and reviews', () => {
     await writeScene(scene('#20a040', { left: 44 }));
     const r = await render('a', 'final.mp4');
     expect(r.warning).toBeUndefined();
-    expect(r.next).toBe('Read its text, then compare it with the reference: popost video text final.mp4 --out final.text.json, then popost video compare reference.mp4 final.mp4 --reference-text ref.text.json --other-text final.text.json');
+    expect(String(r.next)).toMatch(/^Read its text, then compare it with the reference: popost video text final\.mp4 --out final\.text\.json, then popost video compare reference\.mp4 final\.mp4 --reference-text ref\.text\.json --other-text final\.text\.json\. /);
   });
 
   it('a render after a render that was never compared warns, unless nothing that changes the picture changed', async () => {
