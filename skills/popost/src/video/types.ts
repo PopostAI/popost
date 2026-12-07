@@ -441,7 +441,15 @@ export type FootageFacts = Pick<Probe, 'width' | 'height' | 'fps' | 'frames' | '
   clipMusic?: string;
   /** Strict native speech measured from hash-bound actual ASR, independently of requested receipt slots. */
   speechObserved?: true;
+  /**
+   * Where `speech` comes from: 'measured' (the clip as it is now was transcribed: speech-check's measurement in its
+   * receipt, or a strict observation), 'asked' (the slots its lines were asked for), 'whole' (no time is known, so the
+   * whole clip counts as speech). Absent with `speech` (facts written by hand): read as 'asked'.
+   */
+  speechBasis?: SpeechBasis;
 };
+/** Where the speech times of a clip come from (FootageFacts.speechBasis). */
+export type SpeechBasis = 'measured' | 'asked' | 'whole';
 export type FootageInfo = FootageFacts | { error: string };
 
 /** One problem found by check: where, what, what is allowed, and one way to fix it. */

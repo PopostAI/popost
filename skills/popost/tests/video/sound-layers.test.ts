@@ -37,9 +37,9 @@ describe('native speech at a splice', () => {
   const footage = { talk: observed, show: clip };
   const check = (p: Project, facts: Readonly<Record<string, FootageFacts>> = footage) => nativeSpeechSplices(resolve(p, facts), p, facts);
 
-  it('warns when a talking clip gives way to different footage mid-speech', () => {
+  it('refuses a talking clip that gives way to different footage mid-speech', () => {
     expect(check(project({ tracks: [] }))).toMatchObject([
-      { at: 'segments.shot-01', level: 'warning', message: expect.stringContaining('ends inside observed speech at 4.00 s') },
+      { at: 'segments.shot-01', level: 'error', message: expect.stringContaining('"shot-01" ends inside speech at 4.00 s of the video: "assets/talk.mp4" is at 4.00 s, inside its speech 3.50-4.50 s (speech times measured'), fix: expect.stringContaining('15 frames longer (to 4.50 s of the source') },
     ]);
   });
 
@@ -47,26 +47,47 @@ describe('native speech at a splice', () => {
     const p = project({ second: { material: 'talk', in: 96, speed: 0.75 }, tracks: [] });
     p.segments[0] = { id: 'shot-01', frames: 120, base: { color: '#000000' } };
     expect(check(p)).toMatchObject([
-      { at: 'segments.shot-02', message: expect.stringContaining('starts inside observed speech at 4.00 s') },
+      { at: 'segments.shot-02', level: 'error', message: expect.stringContaining('starts inside speech at 4.00 s'), fix: expect.stringContaining('"in": 84 (before the words) or 108 (after them), in frames of the clip at its own 24 fps') },
     ]);
     p.segments[0] = { id: 'shot-01', frames: 120, base: { material: 'talk', in: 12, speed: 0.9 } };
     p.segments[1] = { id: 'shot-02', frames: 120, base: { material: 'show' } };
     expect(check(p)).toMatchObject([
-      { at: 'segments.shot-01', message: expect.stringContaining('4.10 s in the source') },
+      { at: 'segments.shot-01', message: expect.stringContaining('is at 4.10 s') },
     ]);
   });
 
-  it('accepts an uninterrupted recording through a framing cut and flags a discontinuity', () => {
+  it('accepts an uninterrupted recording through a framing cut, and names the speech a jump of the source skips', () => {
     expect(check(project({ second: { material: 'talk', in: 96 }, tracks: [] }))).toEqual([]);
-    expect(check(project({ second: { material: 'talk', in: 110 }, tracks: [] }))).toHaveLength(1);
+    // Within one source frame (1/24 s) is a framing cut that rounded its offset.
+    expect(check(project({ second: { material: 'talk', in: 97 }, tracks: [] }))).toEqual([]);
+    // "in" written in frames of the video (30 fps) instead of the clip's (24 fps): the take jumps 0.58 s ahead.
+    expect(check(project({ second: { material: 'talk', in: 110 }, tracks: [] }))).toMatchObject([{
+      at: 'segments.shot-02', level: 'error',
+      message: expect.stringContaining('"shot-01" and "shot-02" play "assets/talk.mp4" back to back, and "shot-02" starts 0.58 s later in the source than "shot-01" ends (4.00 s, then 4.58 s): it skips 0.50 s of its speech, 4.00-4.50 s in the source'),
+      fix: expect.stringContaining('"in": 96 on "shot-02" ("in" counts frames of the clip itself, at its own 24 fps'),
+    }]);
+    // Back over the speech: words heard twice.
+    expect(check(project({ second: { material: 'talk', in: 86 }, tracks: [] }))).toMatchObject([{ message: expect.stringContaining('0.42 s earlier in the source than "shot-01" ends (4.00 s, then 3.58 s): 0.42 s of its speech is heard twice, 3.58-4.00 s') }]);
+    // A jump over silence takes no word away.
+    const quiet = { talk: { ...observed, speech: [[1, 2], [5, 6]] as [number, number][] }, show: clip };
+    expect(check(project({ second: { material: 'talk', in: 108 }, tracks: [] }), quiet)).toEqual([]);
+    expect(check(project({ second: { material: 'talk', in: 130 }, tracks: [] }), quiet)).toMatchObject([{ message: expect.stringContaining('it skips 0.42 s of its speech, 5.00-5.42 s') }]);
   });
 
-  it('accepts a continuous native bed and skips footage that is muted or lacks observations', () => {
+  it('holds every speaking clip to its speech, on the basis its times rest on, and skips footage that is muted', () => {
     const carried = project({ tracks: [{ id: 'dialogue', type: 'audio', material: 'talk', bed: true }] });
     expect(check(carried)).toEqual([]);
     const p = project({ tracks: [] });
-    expect(check(p, { talk: { ...clip, speech: observed.speech }, show: clip })).toEqual([]);
+    // The slots the lines were asked for (a receipt without a measurement): an error that offers the measurement.
+    const asked = check(p, { talk: { ...clip, fps: 24, frames: 192, speech: observed.speech, speechBasis: 'asked' }, show: clip });
+    expect(asked).toMatchObject([{ level: 'error', message: expect.stringContaining('speech times are the slots its lines were asked for, not measured'), fix: expect.stringContaining('popost video speech-check <project> measures where the words really are') }]);
+    // Facts without a basis are read as asked slots; touching slots of two lines are one stretch.
+    expect(check(p, { talk: { ...clip, fps: 24, frames: 192, speech: [[3, 4], [4, 4.5]] }, show: clip })).toMatchObject([{ level: 'error', message: expect.stringContaining('inside its speech 3.00-4.50 s') }]);
+    // No time known: the whole clip counts as speech, a warning.
+    expect(check(p, { talk: { ...clip, fps: 24, frames: 192, speech: [[0, 8]], speechBasis: 'whole' }, show: clip })).toMatchObject([{ level: 'warning', message: expect.stringContaining('its speech times are not known') }]);
     p.segments[0] = { id: 'shot-01', frames: 120, base: { material: 'talk', audio: false } };
+    expect(check(p)).toEqual([]);
+    p.segments[0] = { id: 'shot-01', frames: 120, base: { material: 'talk', soundMode: 'ambience' } };
     expect(check(p)).toEqual([]);
   });
 });
