@@ -7,7 +7,7 @@ For AI-generated video clips, follow [the execution/audio contract](execution-co
 
 Put the reference at `reference.mp4` (`cp` a local file, `curl -L -o reference.mp4 <url to the file>`, or, for a post link,
 the `video` file `popost link parse` printed: it fetches a video post's original file, except on the `coverOnly`
-platforms of `popost link platforms` (now YouTube); only when it reports `videoMissing` ask the user for the file or a screen recording), then:
+platforms of `popost link platforms`, if it lists any; only when it reports `videoMissing` ask the user for the file or a screen recording), then:
 
 ```bash
 popost video describe reference.mp4 --out ref --project project --confirm --max-credits <left>

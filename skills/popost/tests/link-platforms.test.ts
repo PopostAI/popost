@@ -21,6 +21,17 @@ describe('popost link platforms', () => {
     expect(t.stub.requests[0]!.headers.authorization).toBeUndefined();
   });
 
+  it('has no coverOnly note when every platform brings the video file', async () => {
+    const t = await newScene({ env: { POPOST_API_KEY: '', POPOST_PROVIDER_CONFIG: '/work/no-config.json' } });
+    const all = LIVE.map((p) => ({ ...p, video: true }));
+    t.stub.set('GET', '/links/platforms', ok({ platforms: all }));
+    const r = await cli(t.rt, 'link', 'platforms');
+    expect(r.code).toBe(0);
+    expect(r.data).toMatchObject({ ok: true, platforms: all });
+    expect(r.data).not.toHaveProperty('coverOnly');
+    expect(r.data.next).not.toContain('coverOnly');
+  });
+
   it('says the live list could not be read and offers its own list as possibly out of date, never as the answer', async () => {
     const t = await newScene({ env: { POPOST_PROVIDER_CONFIG: '/work/no-config.json' } });
     t.stub.set('GET', '/links/platforms', err(404, 'NOT_FOUND'));
