@@ -122,7 +122,7 @@ describe('the voice sample', () => {
       return {};
     } };
     const says = (file: string, text: string) => ({ file, prompt: 'A presenter at a desk', seconds: 4, cast: ['host'], speech: { mode: 'native' as const, speaker: 'host', text } });
-    const requests = [says('assets/a.mp4', 'Hello there.'), { file: 'assets/street.mp4', prompt: 'A quiet street', seconds: 4 }, says('assets/b.mp4', 'Look at this.')];
+    const requests = [says('assets/a.mp4', 'Hello there.'), { file: 'assets/street.mp4', prompt: 'A quiet street', seconds: 4 }, { file: 'assets/b.mp4', prompt: 'Product close-up with the same host narrating offscreen', cast: [], seconds: 4, speech: { mode: 'native' as const, language: 'en-US', lines: [{ speaker: 'host', text: 'Look at this.', offscreen: true }] } }];
     // Sent and not back yet: the later clip of the speaker is not sent, nothing is registered.
     waiting.add('assets/a.mp4');
     const first = await makeMaterials(disk, { dir, generator, requests, submitOnly: true, anchor: false });

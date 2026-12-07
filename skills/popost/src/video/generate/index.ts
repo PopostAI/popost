@@ -28,6 +28,7 @@
  * makeMaterials turns a list of requests into files of a project and writes what each one shows into materials.json,
  * where the plan step reads it. A file that exists is never made again: asking twice costs once.
  */
+import { recordNativeClips } from '../native-audio';
 import type { Runtime } from '../../runtime';
 import { programsOf, toolCommand, withTempDir } from '../host';
 import { toolEnv } from '../tool';
@@ -209,8 +210,7 @@ export interface MaterialRequest extends GenerateRequest {
   speech?: VisibleSpeech;
   /**
    * The role of the clip's own sound in the video (sound/modes.ts; video-sound.md): "speech", "exhibit", "ambience"
-   * or "silent". Left out: speech for a clip with lines, else ambience (silent under a narrator when the reference's
-   * places are not heard).
+   * or "silent". Left out: speech for a clip with lines, else ambience; narration never implies silence.
    */
   sound?: SoundMode;
   /** Why this clip carries music of its own: one of the exceptions the project's music plan records (music plan --clip-music). */
@@ -556,6 +556,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   const before = Array.isArray(o.requests) && o.times ? await saidBefore(rt, o.dir, o.requests) : undefined;
   const problems = await checkRequests(rt, o.requests, o.dir, {selectedIdentity:!!o.picture, frames: o.frames, ...(o.times ? { times: o.times } : {}), ...(before ? { covered: before } : {}), clipMusic: await clipMusicExceptions(rt, o.dir)});
   if (problems.length) return { materials: [], credits: 0, chargedCredits: 0, problems };
+  if (o.requests.some(r => r.speech?.mode === 'lip-sync')) return { materials: [], credits: 0, chargedCredits: 0, problems: [error('speech.mode', 'AI-generated video uses native speech, not independently synthesized dubbing.', 'Register uploaded timbre as a native voice reference and use speech.mode=native. The separate audio/lip-sync workflow remains available for non-AI footage.')] };
   const said: string[] = [];
   // The video's music is one separate track (o.music): its clips are asked for without music of their own, unless the
   // video is one generated clip, whose own continuous soundtrack may stay.
@@ -597,6 +598,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   const sheet = await readProductSheet(rt, o.dir);
   const productProblems = await productRequestProblems(rt, o.requests, o.dir, { loaded: sheet, castPictures: await castPictureCount(rt, o.dir), ...o.product });
   if (productProblems.some((p) => p.level === 'error')) return { materials: [], credits: 0, chargedCredits: 0, problems: productProblems };
+  await recordNativeClips(rt, o.dir, o.requests.map(r => r.file));
   const pictureHash = o.picture ? await rt.fs.readFile(rt.path.resolve(o.dir, o.picture.file)).then(sha256, () => undefined) : undefined;
   /** The caller's anchor picture is one of the product's own pictures: a request that shows the product has it already. */
   const anchorIsProduct = (r: MaterialRequest): boolean => pictureHash !== undefined && (sheet.sheet?.products ?? []).some((p) => r.products?.includes(p.id) && p.pictures.some((x) => x.sha256.toLowerCase() === pictureHash));

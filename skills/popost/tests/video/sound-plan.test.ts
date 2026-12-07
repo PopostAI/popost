@@ -11,6 +11,7 @@ import { basisOf, departure, exceptionFor, letterOf, proposal, withException, ty
 import { readMusicPlan, writeMusicPlan } from '../../src/video/music/provenance';
 import { inferMode, modeContextOf, modeProblems, musicBasisOf, readModeReceipt, soundTail } from '../../src/video/sound/modes';
 import type { SoundFacts } from '../../src/video/sound/reading';
+import { generatedNarrationProblems } from '../../src/video/template/fill';
 import { ENV, fakePlatform, type FakeOptions } from './hosted-fake';
 
 const facts = (music: SoundFacts['music'], more: Partial<SoundFacts> = {}): SoundFacts => ({
@@ -19,11 +20,11 @@ const facts = (music: SoundFacts['music'], more: Partial<SoundFacts> = {}): Soun
 const reading = (music: SoundFacts['music'], more: Partial<SoundFacts> = {}, speech?: string[]): Reading => ({ facts: facts(music, more), from: 'ref/sound.json', seconds: 20, ...(speech ? { speech } : {}) });
 
 describe('the mode of a clip request', () => {
-  it('is the one it names; else speech for a clip with lines; else silent under a narrator whose places are not heard; else ambience', () => {
+  it('is the one it names; else speech for a clip with lines; else ambience even under narration', () => {
     expect(inferMode({ sound: 'exhibit' })).toBe('exhibit');
     expect(inferMode({ speech: { mode: 'native' } })).toBe('speech');
-    expect(inferMode({}, { narrated: true, ambience: 'no' })).toBe('silent');
-    expect(inferMode({}, { narrated: true, ambience: 'unknown' })).toBe('silent');
+    expect(inferMode({}, { narrated: true, ambience: 'no' })).toBe('ambience');
+    expect(inferMode({}, { narrated: true, ambience: 'unknown' })).toBe('ambience');
     expect(inferMode({}, { narrated: true, ambience: 'yes' })).toBe('ambience');
     expect(inferMode({}, { narrated: false })).toBe('ambience');
     expect(inferMode({})).toBe('ambience');
@@ -175,7 +176,8 @@ describe('popost video music plan', () => {
     const generator = keeping(rt);
     const made = await makeMaterials(rt, { requests: [{ file: 'assets/a.mp4', prompt: 'a street', seconds: 2, cast: [] }], dir: '/work/p', generator });
     expect(made.problems).toEqual([]);
-    expect(made.notes?.join(' ')).toContain('not available on popost.ai right now');
+    expect(made.notes?.join(' ')).not.toContain('not available on popost.ai right now');
+    expect(generator.asked[0]?.prompt).toContain('Generate the speech, narration, music');
     expect(quotes()).toBe(3);
   });
 
@@ -194,15 +196,14 @@ describe('popost video music plan', () => {
     const requests: MaterialRequest[] = [{ file: 'assets/band.mp4', prompt: 'a band plays on a small stage', seconds: 2, cast: [] }, { file: 'assets/street.mp4', prompt: 'a street', seconds: 2, cast: [] }];
     const made = await makeMaterials(rt, { requests, dir: '/work/p', generator, music: true, anchor: false });
     expect(made.problems).toEqual([]);
-    expect(generator.asked.map((a) => a.prompt)).toEqual(['a band plays on a small stage' + soundTail('ambience', { music: 'in-scene' }), 'a street' + soundTail('ambience', { externalMusic: true })]);
-    expect(made.clipMusic).toEqual(expect.arrayContaining([{ file: 'assets/band.mp4', basis: 'in-scene', means: expect.stringContaining('music is in the scene'), why: 'a band plays in the third shot' }]));
-    expect(await readModeReceipt(rt, '/work/p/assets/band.mp4')).toEqual({ version: 1, sound: 'ambience', clipMusic: 'in-scene' });
-    // One continuous clip for the whole video: no bed, and a bed cannot come back while it is recorded.
-    expect((await plan('--clip-music', 'all', '--basis', 'a', '--why', 'the reference is one continuous take')).code).toBe(0);
-    expect(rt.json()).toMatchObject({ plan: { music: 'none' }, note: expect.stringContaining('no bed') });
+    expect(generator.asked.map((a) => a.prompt)).toEqual(['a band plays on a small stage' + soundTail('ambience'), 'a street' + soundTail('ambience')]);
+    expect(made.clipMusic).toEqual(expect.arrayContaining([{ file: 'assets/band.mp4', basis: 'model-native', means: expect.stringContaining('AI video model'), why: '' }]));
+    expect(await readModeReceipt(rt, '/work/p/assets/band.mp4')).toEqual({ version: 1, sound: 'ambience', clipMusic: 'model-native' });
+    // Once AI production is selected, a text request cannot select a separate generated bed.
     expect((await plan('--music', 'generated')).code).toBe(2);
-    expect((await plan('--drop-clip-music', 'all')).code).toBe(0);
-    expect((await readMusicPlan(rt, '/work/p'))?.clipMusic?.map((c) => c.clip)).toEqual(['assets/band.mp4']);
+    expect((await plan()).code).toBe(0);
+    expect(rt.json()).toMatchObject({ plan: { music: 'none', clipMusic: [{ basis: 'model-native' }] } });
+
   });
 
   it('proposes the reference\'s own music where nobody speaks over it, free and with whose music it is, records it without breaks, and refuses it under spoken words', async () => {
@@ -236,5 +237,19 @@ describe('popost video music plan', () => {
     await writeMusicPlan(rt, '/work/p', { version: 1, music: 'own' });
     expect((await plan()).code).toBe(0);
     expect(rt.json()).toMatchObject({ plan: { music: 'own' }, show: ['Music: the user\'s own file, as the one bed of the video.'] });
+  });
+});
+
+
+describe('generated footage narration ownership', () => {
+  it('blocks a TTS refill of silent generated clips before synthesis, while preserving native and explicit audio work', async () => {
+    const rt = createTestRuntime();
+    const fill = { shots: [{ footage: 'assets/clip.mp4', in: 0 }], captions: ['Exact final words'] };
+    // Ordinary supplied footage can still use the separate narration workflow.
+    expect(await generatedNarrationProblems(rt, fill, '/work/project', { speak: true })).toEqual([]);
+    await rt.fs.writeFile('/work/project/assets/clip.mp4.material.json', JSON.stringify({ prompt: 'Product demonstration', sound: 'silent' }));
+    expect(await generatedNarrationProblems(rt, fill, '/work/project', { speak: true })).toMatchObject([{ level: 'error', at: 'speak', message: expect.stringContaining('native speech') }]);
+    expect(await generatedNarrationProblems(rt, fill, '/work/project', {})).toEqual([]);
+    expect(await generatedNarrationProblems(rt, fill, '/work/project', { speak: true, voiceAsked: 'Use my separate voice-over for these clips' })).toMatchObject([{ at: 'speak', level: 'error' }]);
   });
 });

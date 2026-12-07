@@ -1,3 +1,4 @@
+import { assertSeparateAudio } from '../native-audio';
 /**
  * A voice for new lines: each line is spoken into its own clip, the clips' lengths give the timing, and the clips are
  * laid on one track at the frames the timing says. With a connected popost.ai account the lines are spoken there in a
@@ -45,7 +46,7 @@ export const commandSpeaker = (rt: Runtime, wallet: Wallet = NOTHING()): Speaker
   return {
     remote: (voice) => !custom || Boolean(voice?.startsWith('popost:')),
     timed: (voice) => !custom || Boolean(voice?.startsWith('popost:')),
-    speak: (text, out, opts = {}) => !custom || opts.voice?.startsWith('popost:') ? hosted.speak(text, out, opts) : speakOwn(rt, custom, text, out, opts),
+    speak: async (text, out, opts = {}) => { await assertSeparateAudio(rt, rt.project?.dir); return !custom || opts.voice?.startsWith('popost:') ? hosted.speak(text, out, opts) : speakOwn(rt, custom, text, out, opts); },
   };
 };
 

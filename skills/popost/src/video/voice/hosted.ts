@@ -1,3 +1,4 @@
+import { assertSeparateAudio } from '../native-audio';
 import type { Runtime } from '../../runtime';
 import { sha256 } from '../../core/util';
 import { PopostClient } from '../../providers/api';
@@ -103,6 +104,7 @@ const speaking = new WeakMap<Runtime, Map<string, Promise<number>>>();
  * machine already has in the same voice and speed (cache.ts) is written from there: nothing sent, nothing charged.
  */
 export const hostedSpeech = async (rt: Runtime, voice: HostedVoice, text: string, out: string, wallet: Wallet, speed = 1, operationPath = out): Promise<number> => {
+  await assertSeparateAudio(rt, rt.project?.dir);
   const key = JSON.stringify([voice.id, text, speed]);
   let running = speaking.get(rt);
   if (!running) { running = new Map(); speaking.set(rt, running); }

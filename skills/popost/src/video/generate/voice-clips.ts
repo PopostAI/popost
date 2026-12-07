@@ -4,8 +4,7 @@
  * speech becomes the speaker's registered voice (native-reference, cut from the clip: voice/sample.ts), and every later
  * clip of theirs that is made from references takes that sample as its reference sound. So a host, on camera or heard
  * over the pictures, keeps the voice the model gave them in the first clip instead of a new one in each clip, and no
- * separate speech service is added. A clip made from frames takes no reference sounds: it keeps the model's own voice
- * (materials says so).
+ * separate speech service is added. Frame modes that cannot carry a registered voice stop before generation.
  */
 import type { Runtime } from '../../runtime';
 import { readVoices, registerVoice, voiceProfile, type VoiceProfile } from '../voice/profile';
@@ -46,14 +45,22 @@ export const planVoiceClips = <R extends Speaking>(order: readonly R[], register
  * The registered voices a natively speaking clip takes as reference sounds, in the order its speakers speak. A person
  * who speaks in a clip speaks natively whatever voice the project registered: the registered voice is the reference of
  * the voice where it can be one (a clip made from references); a clip made from frames takes no reference sounds and
- * speaks with the model's voice, which is said in notes, never refused.
+ * must carry the registered reference; unsupported frame modes are reported before paid generation.
  */
 export const clipVoices = async (rt: Runtime, dir: string, r: Speaking, fromFrames: boolean, notes: string[]): Promise<{ id: string; profile: VoiceProfile }[]> => {
   const refs: { id: string; profile: VoiceProfile }[] = [];
-  for (const id of nativeSpeakers(r)) { const profile = await voiceProfile(rt, dir, id).catch(() => undefined); if (profile) refs.push({ id, profile }); }
+  const registered = await readVoices(rt, dir);
+  for (const id of nativeSpeakers(r)) {
+    if (!registered.speakers.some(v => v.id === id)) continue;
+    const profile = await voiceProfile(rt, dir, id);
+    if (!profile) continue;
+    if (profile.origin === 'preset' || (!profile.origin && profile.providerVoice))
+      throw new Error('AI video uses native speech with an uploaded or native-take voice reference, not a catalog TTS voice. Register the actual uploaded audio.');
+    refs.push({ id, profile });
+  }
   if (!refs.length || !fromFrames) return refs;
-  notes.push(r.file + ': ' + refs.map((v) => v.id).join(', ') + ' speak' + (refs.length === 1 ? 's' : '') + ' with the video model\'s own voice; the voice registered for the project is not passed as a reference (this clip starts from a frame, and a clip made from frames takes no references). Listen to the clip beside the others.');
-  return [];
+  notes.push(r.file + ': the selected frame mode cannot carry the registered voice reference.');
+  throw new Error(r.file + ': cannot preserve the registered voice in frame mode. Keep existing clips and use a model/mode that carries the voice reference; do not drop the reference or substitute TTS.');
 };
 
 /** The voice clips a request still waits for: those of its speakers whose voice clip was not reached yet (settled). */
@@ -63,7 +70,7 @@ export const voiceClipsAwaited = (plan: VoiceClips, file: string, settled: Reado
 /**
  * Makes the voice of a made clip the registered voice of the speakers it is the voice clip of, and returns them: they
  * are settled, with a voice or without. A clip without usable speech (no sound, under two seconds of it) gives no
- * voice: its speakers' later clips then speak with the model's own voice, which is said in notes.
+ * voice: retain the paid clip and report the gap before any dependent clip is submitted.
  */
 export const adoptClipVoice = async (rt: Runtime, dir: string, plan: VoiceClips, file: string, notes: string[]): Promise<string[]> => {
   const registered = new Set((await readVoices(rt, dir)).speakers.map((v) => v.id));
@@ -71,11 +78,11 @@ export const adoptClipVoice = async (rt: Runtime, dir: string, plan: VoiceClips,
   for (const speaker of speakers) {
     const clip = rt.path.resolve(dir, file);
     try {
-      const profile = await registerVoice(rt, dir, speaker, clip, 'native-reference');
+      const profile = await registerVoice(rt, dir, speaker, clip, 'native-reference', undefined, 'native');
       await cutSample(rt, dir, profile, { file: clip, from: 'clip' });
       notes.push(file + ': the voice ' + speaker + ' speaks with here is now theirs: a sample of it (assets/voices/' + speaker + '.sample.wav) goes to their later clips as the reference sound, so they keep one voice.');
     } catch (e) {
-      notes.push(file + ': no voice sample could be cut from it for ' + speaker + ' (' + (e instanceof Error ? e.message : String(e)) + '); their later clips speak with the video model\'s own voice. To keep one voice, cut a sample from a clip in which they speak clearly: popost video voice sample <project> --speaker ' + speaker + ' --from <that clip>, after registering it from the same clip (popost video voice add <project> --speaker ' + speaker + ' --file <that clip> --mode native-reference).');
+      throw new Error(file + ': the paid clip is retained, but a shared native voice sample could not be established for ' + speaker + ' (' + (e instanceof Error ? e.message : String(e)) + '). Later clips were not submitted with a new voice. Register a usable uploaded/native reference and resume; do not synthesize a replacement.');
     }
   }
   return speakers;

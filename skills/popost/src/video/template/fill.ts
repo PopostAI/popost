@@ -3,6 +3,7 @@
  * a retarget takes and retarget builds the project, so a filled template and a retarget share one implementation of
  * the timing. With speech, the steps of "retarget --speak" run here too (speakRetarget).
  */
+import { nativeShots, uploadedSound, generatedClip, recordNativeClips } from '../native-audio';
 import type { Runtime } from '../../runtime';
 import { retarget, type RetargetPlan, type RetargetTiming } from '../retarget/index';
 import { itemFile } from '../retarget/items';
@@ -83,13 +84,16 @@ const copyAssets = async (rt: Runtime, fill: RetargetPlan, from: string, to: str
   const media = [...new Set([...filesOf(fill), ...clipsOf(fill)])];
   for (const f of new Set([...media, ...pictures])) await rt.fs.writeFile(rt.path.join(to, f), await rt.fs.readFile(rt.path.join(from, f)));
   for (const f of media) {
-    for (const ext of ['.sound.json', '.music.json', '.speech.json', '.voice.json', '.words.json']) {
+    for (const ext of ['.sound.json', '.music.json', '.speech.json', '.voice.json', '.words.json', '.material.json', '.generation.json', '.mode.json']) {
       const receipt = await rt.fs.readFile(rt.path.join(from, f) + ext).catch(() => undefined);
       if (receipt) await rt.fs.writeFile(rt.path.join(to, f) + ext, receipt);
     }
     if (await rt.fs.stat(rt.path.join(from, f) + REFERENCE_SOUND_RECEIPT)) await copyReplicationSoundEvidence(rt, from, to, f);
     await copyObservedSpeech(rt, from, to, f);
   }
+  const native = [];
+  for (const file of media) if (await generatedClip(rt, from, file)) native.push(file);
+  await recordNativeClips(rt, to, native);
   const voices = await rt.fs.stat(rt.path.join(from, 'replication.json')) ? await rt.fs.readText(rt.path.join(from, 'voices.json')).catch(() => undefined) : undefined;
   if (voices) {
     const data = JSON.parse(voices) as { speakers?: { reference?: string }[] };
@@ -104,8 +108,27 @@ const merge = (a: Problem[], b: Problem[]): Problem[] => {
   return [...a, ...b.filter((p) => !seen.has(p.level + p.at + p.message))];
 };
 
+/** Generated footage owns narration too. A reference's narration role is not permission to buy TTS. */
+export const generatedNarrationProblems = async (rt: Runtime, fill: RetargetPlan, dir: string, o: { speak?: boolean; voiceAsked?: string; nativeSkipped?: readonly number[] }, pkg?: TemplatePackage): Promise<Problem[]> => {
+  const shots = await nativeShots(rt, dir, fill);
+  if (!shots.size) return [];
+  const problems: Problem[] = [];
+  if (fill.sound && !await uploadedSound(rt, rt.path.resolve(dir, fill.sound))) problems.push(error('sound',
+    'AI video clips cannot use an independent generated soundtrack or reference soundtrack.',
+    'Keep model-native music, or import the actual user-uploaded music with video music own. In mixed projects place independent audio only on non-AI spans.'));
+  let skipped: readonly number[] = (fill.captions ?? []).map((_, i) => i);
+  if (shots.size < fill.shots.length) skipped = pkg
+    ? await dialogueOf(rt, pkg, fill, dir, o.voiceAsked)
+    : o.nativeSkipped ?? skipped;
+  if (o.speak && !(fill.captions ?? []).some((line, i) => line.trim() && !skipped.includes(i))) problems.push(error('speak',
+    'Generated video footage must keep its native speech and soundtrack; --speak would add separate TTS.',
+    'Fill without --speak. Use native speech.lines with offscreen:true and a shared speaker id. Uploaded timbre is a video-model voice reference; --voice-asked never authorizes TTS for AI clips.'));
+  return problems;
+};
+
 const preflight = async (rt: Runtime, pkg: TemplatePackage, o: Omit<FillOptions, 'templateDir'>): Promise<{ problems: Problem[]; speaker?: Speaker }> => {
-  const problems = [...await checkFill(rt, pkg, o.fill, { dir: o.assetsDir ?? o.outDir }),
+  const problems = [...await generatedNarrationProblems(rt, o.fill, o.assetsDir ?? o.outDir, o, pkg),
+    ...await checkFill(rt, pkg, o.fill, { dir: o.assetsDir ?? o.outDir }),
     ...await fillReplicationProblems(rt, pkg.dir, o.assetsDir ?? o.outDir, { speak: o.speak, sound: o.fill.sound, beds: o.fill.beds, projectDir: o.outDir })];
   if (!o.speak || hasErrors(problems)) return { problems };
   const speaker = o.speaker ?? commandSpeaker(rt, o.wallet);

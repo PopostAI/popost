@@ -228,10 +228,10 @@ describe.skipIf(!ffmpeg)('a clip made with lines', () => {
     await writeMusicPlan(rt, kept, { version: 1, music: 'none', clipMusic: [{ basis: 'single-clip', clip: 'all', why: 'the reference is one continuous take' }] });
     const own = keeping();
     const alone = await makeMaterials(rt, { requests: [scenery], dir: kept, generator: own, music: false });
-    expect(own.asked[0]?.prompt).toBe('A rainy street at night, neon signs.' + soundTail('ambience', { music: 'single-clip' }));
+    expect(own.asked[0]?.prompt).toBe('A rainy street at night, neon signs.' + soundTail('ambience'));
     expect(own.asked[0]?.prompt).not.toContain('No background music');
-    expect(alone.clipMusic).toEqual([{ file: 'assets/street.mp4', basis: 'single-clip', means: expect.stringContaining('one continuous clip'), why: 'the reference is one continuous take' }]);
-    expect(await readModeReceipt(rt, path.join(kept, 'assets/street.mp4'))).toEqual({ version: 1, sound: 'ambience', clipMusic: 'single-clip' });
+    expect(alone.clipMusic).toEqual([{ file: 'assets/street.mp4', basis: 'model-native', means: expect.stringContaining('AI video model'), why: '' }]);
+    expect(await readModeReceipt(rt, path.join(kept, 'assets/street.mp4'))).toEqual({ version: 1, sound: 'ambience', clipMusic: 'model-native' });
   }, 60_000);
 
   it('lets the person speak natively in a project with a registered voice, which is the timbre reference where it can be', async () => {

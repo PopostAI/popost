@@ -2,6 +2,8 @@
 
 Step 4 of [making a video](video.md), whose rules for every step hold here; before it: [step 3, Collect the new content](video-step-3-content.md); after it: [step 5, Write the scenes](video-step-5-scenes.md).
 
+For AI-generated footage, write the script into native `speech.lines` in the material requests, including `offscreen: true` for product-shot narration and one shared speaker id. Follow [video-sound.md](video-sound.md#native-narration-over-product-shots). Plan without `--voice`; fill without `--speak` and omit `fill.voice`. The separate voice and pace-calibration examples below apply only to non-AI-video work. A narration reference does not select TTS.
+
 Write the request in your own words into `brief.txt`: the topic, the audience, the language, what must be said.
 
 ```bash

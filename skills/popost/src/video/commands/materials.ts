@@ -209,7 +209,7 @@ export const materials = command(
     const template = args.string('template');
     const pkg = template === undefined ? undefined : await loadTemplate(rt, userPath(rt, template));
     const times = pkg ? beatTimesOf(pkg) : undefined;
-    // What the reading says of the reference's speech and places: a clip under a narrator whose places are not heard is silent by default.
+    // Reference voice roles describe the scene; they never select silence or a separate TTS service.
     const modes = pkg ? modeContextOf(pkg.template) : undefined;
     // The product sheet of the project (production/product.json) holds every request to it; the model's reference
     // limits are read for product references or exact-frame requests.
