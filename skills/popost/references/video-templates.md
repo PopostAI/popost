@@ -58,7 +58,7 @@ A shot is exactly one of:
 | Form | Keys | Notes |
 |---|---|---|
 | scene | `scene`, `slots` | an HTML page in the project that draws the shot (`video-scenes.md`); a slot of an `<img>` takes a picture path relative to the scene file (`"../assets/logo.png"`) |
-| footage | `footage`, `in`, `speed` (0.25 to 4), `audio` (false or -60 to 24 dB), `fit` (`cover` or `contain`), `ground` | `in` is the first frame to show; `audio`: the clip's own sound, below |
+| footage | `footage`, `in`, `speed` (0.25 to 4), `audio` (false or -60 to 24 dB), `fit` (`cover` or `contain`), `ground` | `in` is the first frame to show, counted in the clip's own frames (a generated clip is often 24 fps), never the video's; `"in": "continue"`: the shot before shows the same clip, and this one plays it on from where that one stopped; `audio`: the clip's own sound, below |
 | picture | `picture`, `zoom`, `fit`, `ground` | `zoom`: growth per second (0.04 is a slow push in), not a scale |
 | color | `color` | neighbouring colour shots need clearly different colours |
 | card | `card`: `title`, `lines`, `background`, `color` | a title and lines that enter one after another; 1 s or more |
@@ -72,6 +72,23 @@ The sound is mixed in layers, by itself, from times the program knows (no level 
   Without a voice and without speaking people it simply plays.
 - `"sound"`: under everything; lowered the same way while anybody speaks, back up in the pauses, and faded out over
   the last second when the video cuts it off.
+
+A clip cut over several shots in a row (a person who says two lines across a cut, one clip for a run of shots) is
+the clip's first shot with its `"in"` and each next shot with `"in": "continue"`: fill computes the frame where the
+shot before stopped, from that shot's final length, the video's and the clip's frame rates and the speed, so the
+clip plays on without a jump. Never compute that frame yourself: a number written in the video's frames on a 24 fps
+clip skips part of it, and words with it. `"continue"` on the first shot, or after a shot of other footage, is refused.
+
+A clip made with speech is heard whole. The shots in a row that show it with its sound last at least until its last
+word ends, with a short tail of air: from the words `popost video speech-check` heard in it, else from the slots its
+lines were asked for. When they are shorter, fill lengthens them in proportion and moves every later shot, caption
+and line of the voice later; its notes name the shots, the clip and the seconds (say in the delivery notes that the
+video is longer than the reference). `--keep-length` keeps a beat from getting shorter and does not stop this. The
+captions of the lines a clip says are laid where the clip says them. Refused, with the shot, the clip and the
+seconds: a shot that starts the clip inside a word (write `"in": "continue"`, or an earlier `"in"`), a word before the
+first frame a shot shows of it (an earlier `"in"`), and words two shots both play (`"continue"`). A later `"in"` that
+skips silence before the first word is fine. A shot that shows a speaking clip without wanting it heard says
+`"audio": false`.
 
 `"audio"` on a shot overrides this for its clip: `0` or another number of dB fixes its level (no lowering under
 speech), `false` mutes it. The sound plays at the clip's `speed`. Leave `"audio"` out unless a clip's sound is wrong

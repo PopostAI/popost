@@ -26,5 +26,5 @@
 
 - Lists are matched by position. Write no times or frames.
 - A caption line holds at most 20 full-width or 36 Latin characters (2 lines); a longer one is refused.
-- Footage lasts its shot from "in". Neighbouring colour shots need clearly different colours. No "keep". Limits: slots.json.
-- template check <this dir> --fill fill.json checks the fill; template fill <this dir> --fill fill.json --out <project> checks its files once they are in <project> (scenes, footage, pictures), then builds it.
+- Footage lasts its shot from "in" (its own frames; "continue": on from the shot before). Neighbouring colour shots differ clearly. No "keep". Limits: slots.json.
+- template check <this dir> --fill fill.json checks the fill; template fill <this dir> --fill fill.json --out <project> checks its files in <project> (scenes, footage, pictures), then builds it.

@@ -18,6 +18,7 @@ import { pictureSlotNames } from '../scene/lint';
 import { charsOf, scriptOf, usageOf } from './capacity';
 import { fitProblems, itemFitProblems } from './fit';
 import { itemSpan, shotItemProblems } from '../retarget/items';
+import { CONTINUE, continueProblems, sourceStarts, type FootageClock } from '../retarget/runs';
 import { barProblems, wordProblems } from '../retarget/titles';
 import { unmark } from '../retarget/marks';
 import { captionLookProblems } from './check-captions';
@@ -67,7 +68,8 @@ const valueProblems = (s: Shot, at: string): Problem[] => {
   const file = s.footage ?? s.picture ?? s.scene;
   if (file !== undefined && (typeof file !== 'string' || !file.trim())) out.push(error(at, 'The file of a shot is a path relative to the project, such as "assets/clip.mp4".', 'Write the path as a string.'));
   else if (typeof file === 'string' && isOutside(file)) out.push(error(at, quote(file) + ' lies outside the project directory.', 'Copy it under assets/ and write its path relative to the project, for example "assets/' + (file.split(/[\\/]/).pop() ?? file) + '".'));
-  if (s.in !== undefined && !(Number.isInteger(s.in) && (s.in as number) >= 0)) out.push(error(at + '.in', '"in" is the first frame of the clip, a whole number from 0; it is ' + JSON.stringify(s.in) + '.', 'Write for example "in": 0.'));
+  if (s.in !== undefined && s.in !== CONTINUE && !(Number.isInteger(s.in) && (s.in as number) >= 0))
+    out.push(error(at + '.in', '"in" is the first frame of the clip, counted in the clip\'s own frames (a whole number from 0), or "continue" to play on the clip of the shot before; it is ' + JSON.stringify(s.in) + '.', 'Write for example "in": 0, or "in": "continue" when the shot before shows the same clip.'));
   if (s.speed !== undefined && !(typeof s.speed === 'number' && s.speed >= 0.25 && s.speed <= 4)) out.push(error(at + '.speed', '"speed" is from 0.25 to 4; it is ' + JSON.stringify(s.speed) + '.', 'Write a number from 0.25 to 4, or remove it for normal speed.'));
   else if ('footage' in s) out.push(...slowProblems(s as { speed?: number }, at, 'The footage of this shot'));
   if ('color' in s && (typeof s.color !== 'string' || !s.color.trim())) out.push(error(at + '.color', 'A colour is a CSS colour such as "#101014".', 'Write "color": "#101014".'));
@@ -242,14 +244,14 @@ const stillProblems = async (rt: Runtime, pkg: TemplatePackage, fill: RetargetPl
   });
 };
 
-/** A footage fill against the frames its shot needs (lengths: the shots' lengths, the template's by default). */
-const footageLength = async (rt: Runtime, pkg: TemplatePackage, s: Shot, k: number, file: string, lengths?: number[]): Promise<Problem[]> => {
+/** A footage fill against the frames its shot needs (lengths: the shots' lengths, the template's by default; from: its source frame, "continue" resolved). */
+const footageLength = async (rt: Runtime, pkg: TemplatePackage, s: Shot, k: number, file: string, from: number, lengths?: number[]): Promise<Problem[]> => {
   const at = 'shots[' + k + ']';
   const f = await probe(rt, file).catch(() => undefined);
   if (!f || !(f.frames > 0)) return [error(at + '.footage', quote(String(s.footage)) + ' is not a video this engine can read.', 'Use an MP4, MOV or WebM file, for example converted with: ffmpeg -i input -c:v libx264 -pix_fmt yuv420p out.mp4.')];
   const fps = pkg.template.canvas.fps;
   const need = footageNeed(pkg.template, k, lengths);
-  const from = typeof s.in === 'number' ? s.in : 0, speed = typeof s.speed === 'number' ? s.speed : 1;
+  const speed = typeof s.speed === 'number' ? s.speed : 1;
   const used = Math.round(((need - 1) * f.fps * speed) / fps);
   const last = from + used;
   if (last <= f.frames - 1) return [];
@@ -258,7 +260,7 @@ const footageLength = async (rt: Runtime, pkg: TemplatePackage, s: Shot, k: numb
   const earlier = f.frames - 1 - used;
   const ways = [
     'use a clip with at least ' + ((need * speed) / fps).toFixed(2) + ' s after "in"',
-    ...(from > 0 && earlier >= 0 ? ['start earlier ("in": ' + earlier + ')'] : []),
+    ...(from > 0 && earlier >= 0 && s.in !== CONTINUE ? ['start earlier ("in": ' + earlier + ')'] : []),
     // Only a little: a clip slowed further plays visibly slowed down (project/check-footage.ts, SLOWED).
     ...(slower >= SLOWED ? ['slow it down a little ("speed": ' + slower + ')'] : []),
   ];
@@ -338,9 +340,21 @@ const itemFileProblems = async (rt: Runtime, pkg: TemplatePackage, s: Shot, k: n
   return out;
 };
 
+/** The source frame each shot of the fill starts at ("continue" counted on the clip's own rate; runs.ts), with the files in dir. */
+const fillStartsIn = async (rt: Runtime, pkg: TemplatePackage, fill: RetargetPlan, dir: string, lengths?: number[]): Promise<(number | undefined)[]> => {
+  const clocks: Record<string, FootageClock> = {};
+  for (const s of fill.shots as Shot[]) {
+    if (typeof s?.footage !== 'string' || s.footage in clocks || isOutside(s.footage) || !(await rt.fs.stat(rt.path.resolve(dir, s.footage)))) continue;
+    const p = await probe(rt, rt.path.resolve(dir, s.footage)).catch(() => undefined);
+    if (p && p.fps > 0) clocks[s.footage] = { fps: p.fps, frames: p.frames };
+  }
+  return sourceStarts(fill.shots, lengths ?? fillLengths(pkg.template), pkg.template.canvas.fps, clocks).ins;
+};
+
 const fileProblems = async (rt: Runtime, pkg: TemplatePackage, fill: RetargetPlan, dir: string, lengths?: number[]): Promise<Problem[]> => {
   const exists = async (p: string): Promise<boolean> => (await rt.fs.stat(p)) !== null;
   const out: Problem[] = [];
+  const ins = await fillStartsIn(rt, pkg, fill, dir, lengths);
   const missing = (at: string, file: string): Problem => error(at, quote(file) + ' does not exist in ' + dir + '.', 'Put the file there, or correct the path (it is relative to the project directory).');
   for (const [k, raw] of fill.shots.entries()) {
     const s = raw as Shot;
@@ -352,8 +366,8 @@ const fileProblems = async (rt: Runtime, pkg: TemplatePackage, fill: RetargetPla
       if (!(await exists(full))) { out.push(missing('shots[' + k + '].' + key, file)); continue; }
       if (key === 'picture' && !PICTURES.includes(rt.path.extname(file).toLowerCase())) out.push(error('shots[' + k + '].picture', quote(file) + ' is not a picture file (' + PICTURES.join(', ') + ').', 'Convert it to WebP or PNG.'));
       if (key === 'scene' && !PAGES.includes(rt.path.extname(file).toLowerCase())) out.push(error('shots[' + k + '].scene', quote(file) + ' is not an HTML file.', 'A scene is one HTML page, such as "scenes/shot-01.html" (references/video-scenes.md says what it may do).'));
-      if (key === 'footage') out.push(...(await footageLength(rt, pkg, s, k, full, lengths)));
-      if (key !== 'scene') out.push(...(await fitProblems(rt, pkg.template.canvas, { at: 'shots[' + k + ']', key, name: file, file: full, fit: s.fit, ground: s.ground, frame: typeof s.in === 'number' ? s.in : 0 })));
+      if (key === 'footage') out.push(...(await footageLength(rt, pkg, s, k, full, ins[k] ?? 0, lengths)));
+      if (key !== 'scene') out.push(...(await fitProblems(rt, pkg.template.canvas, { at: 'shots[' + k + ']', key, name: file, file: full, fit: s.fit, ground: s.ground, frame: key === 'footage' ? (ins[k] ?? 0) : 0 })));
     }
     out.push(...(await itemFileProblems(rt, pkg, s, k, dir, lengths)));
   }
@@ -376,7 +390,7 @@ export const checkFill = async (rt: Runtime, pkg: TemplatePackage, fill: Retarge
   if (shape.some((p) => p.level === 'error')) return shape;
   // Lengths are those of what is drawn and spoken: the *marks* of highlighted words are neither (retarget/marks.ts).
   const counted: RetargetPlan = fill.captions ? { ...fill, captions: fill.captions.map((l) => (typeof l === 'string' ? unmark(l).text : l)) } : fill;
-  const out = [...shape, ...countProblems(pkg, fill), ...fill.shots.flatMap((s, k) => [...shotProblems(pkg, s, k), ...(isObject(s) ? [...shotItemProblems(s, 'shots[' + k + ']'), ...wordSlotProblems(pkg, s, k)] : [])]), ...colourProblems(fill), ...barSlotProblems(pkg, fill), ...captionProblems(pkg, counted), ...fragmentProblems(pkg, counted), ...captionLookProblems(pkg.template.captions?.look, fill)];
+  const out = [...shape, ...countProblems(pkg, fill), ...fill.shots.flatMap((s, k) => [...shotProblems(pkg, s, k), ...(isObject(s) ? [...shotItemProblems(s, 'shots[' + k + ']'), ...wordSlotProblems(pkg, s, k)] : [])]), ...continueProblems(fill.shots), ...colourProblems(fill), ...barSlotProblems(pkg, fill), ...captionProblems(pkg, counted), ...fragmentProblems(pkg, counted), ...captionLookProblems(pkg.template.captions?.look, fill)];
   // What the reading of the frames says: an effect a scene must draw, the layout kept, the platform's words never shown.
   const reading = readingOfTemplate(pkg, (p) => (pkg.dir ? rt.path.relative(rt.cwd, rt.path.resolve(pkg.dir, p)) : p));
   const scenes = o.dir && hasReading(reading) ? await sceneSources(rt, o.dir, fill.shots.flatMap((s: unknown) => (isObject(s) && typeof s.scene === 'string' && !isOutside(s.scene) ? [s.scene] : []))) : new Map<string, string>();

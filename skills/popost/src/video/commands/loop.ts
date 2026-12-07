@@ -28,6 +28,7 @@ import { pictureUrl } from '../scene/pictures';
 import { roughTokens } from '../describe/index';
 import { reflowMeasure, retarget, type RetargetPlan } from '../retarget/index';
 import { speakRetarget, spokenLinesOf, spokenPrice, VOICE_FILE, WORDS_FILE } from '../retarget/speak';
+import { clipFacts } from '../retarget/clips';
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, transcriberKind } from '../speech/index';
 import { keptFor } from '../eval/readback-run';
@@ -246,7 +247,9 @@ const retargetCommand = command(
     const given = voiced.plan;
     const native = await nativeBeats(rt, outDir, given, measure.shots.map(s => s.start), measure.source.frames, sourceBeats(measure, text, transcript, kinds).beats);
     const dialogue = [...new Set([...sourceDialogue, ...native])];
-    const reference = { measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}) };
+    // The clips' own frame rates ("in": "continue") and what the speaking clips say (retarget/clips.ts).
+    const clips = await clipFacts(rt, outDir, given);
+    const reference = { measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}), ...clips };
     const first = retarget({ ...reference, plan: given });
     const askedVoice = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     const refusedSound = [

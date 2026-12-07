@@ -11,7 +11,7 @@ import type { ChatMessage } from './model';
 export const SYSTEM = [
   'You fill a video template. The template fixes every length, cut, transition and caption time. You write only the content: what fills each shot and the words of each caption beat.',
   'Answer with one JSON object and nothing else: no explanation and no code fence.',
-  'Write no times and no frame numbers, except "in" (the frame of a piece of footage to start from; 0 when unsure).',
+  'Write no times and no frame numbers, except "in" (the frame of a piece of footage to start from, counted in its own frames; 0 when unsure; "continue" when the shot before shows the same footage and this one goes on with it).',
   'Use only files that are listed under "Materials", spelled exactly as listed. Never invent a file.',
   '"zoom" of a picture is how much it grows per second (0.04 is a slow push in), not a scale.',
 ].join('\n');

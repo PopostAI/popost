@@ -207,6 +207,12 @@ Speech and sound follow what the reference has, and what was not asked for is re
   need a record of where the sound came from: `src/video/music/provenance.ts`, `src/video/project/check-sound.ts`.
 - A person who speaks in a generated clip: `speech.lines` with a language and the beat of each line; the program
   takes the times from the template and writes the dialogue block of the prompt (`src/video/generate/dialogue.ts`).
+- A clip over several shots of a fill: `"in": "continue"` plays it on from where the shot before stopped, counted on
+  the clip's own frame rate after any re-flow (`sourceStarts` in `src/video/retarget/runs.ts`). A clip with speech is
+  heard whole: the shots that sound it last until its last word ends (what `speech-check` heard, else the asked
+  slots; `src/video/retarget/clips.ts` reads them), lengthened by a map on top of the voice's re-flow when shorter
+  (`speechHolds`, `stretchMap`), and a fill whose cut falls inside a word, leaves words unheard or plays them twice
+  is refused.
 - The mix is layered from known times, no level detection (`src/video/timeline/mix.ts`): `resolve` gives a sound
   that gives way to speech a `duck` (spans, dB, ramp), the render writes it as an ffmpeg volume expression
   (`render/encode.ts`, `duckFilter`), the Studio applies it per frame, and a draft export bakes it into the audio file.

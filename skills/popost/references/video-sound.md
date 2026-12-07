@@ -278,7 +278,8 @@ The words are held against the script: a clip that says less than 80% of its wor
 (`speech-not-as-written`) with what is missing. Explain the required repair and apply the shared [authorization policy](onboarding.md):
 continue with the exact `materials --approve-unplanned <key>` only when that repair and price are already covered;
 otherwise obtain authorization first. Keep the failed result and receipt. The measured word times go into the clip's receipt: the mix lowers other
-sound on what was really said, and `template fill` puts the caption of each spoken line on the time it was said.
+sound on what was really said, and `template fill` puts the caption of each spoken line on the time it was said and
+makes the shots that sound the clip last until its last word (`video-templates.md`, "A fill").
 
 ## Sound effects: the `sfx` item
 

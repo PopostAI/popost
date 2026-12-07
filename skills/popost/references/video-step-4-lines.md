@@ -25,7 +25,8 @@ the most characters that can be said in its beat, the voice sped up at most 1.12
 
 - `shots`: exactly one entry per shot, in the template's order. A designed picture is a `scene` (written in step 5;
   every shot takes one). `footage` and `picture` name files of `materials`; `"in"` is the clip's first frame to
-  show (0 when unsure). Also possible: `{"color": "#101014"}`, `{"card": {"title": "...", "lines": ["..."]}}`.
+  show, counted in the clip's own frames, never the video's (0 when unsure); a shot that goes on with the clip of
+  the shot before writes `"in": "continue"`. Also possible: `{"color": "#101014"}`, `{"card": {"title": "...", "lines": ["..."]}}`.
   A file whose proportions differ from the canvas is cropped to fill the shot (`"fit": "cover"`, the default);
   `"fit": "contain"` shows it whole on a `"ground"` colour; `template fill` warns when cover would cut more than a tenth.
 - Every shot shows what its line says. When no file you have shows it, make the shot a `scene` (a still of the
@@ -57,7 +58,9 @@ the most characters that can be said in its beat, the voice sped up at most 1.12
   - `narration`: a voice-over. Its beats' lines are spoken by `--speak`.
   - `on-camera`: the line of such a beat (TEMPLATE.md: "on camera") is the line the person says in the clip of that
     shot; write the same words in `captions[i]` and in the clip's `speech.lines`. The voice-over never reads it, and
-    it is drawn as a caption when its beat is a shown one. Fill the shot with that clip from `"in": 0`.
+    it is drawn as a caption when its beat is a shown one. Fill the shot with that clip from `"in": 0`, and each
+    next shot its lines run over with the same clip and `"in": "continue"`; fill makes those shots last until its
+    last word (`video-templates.md`, "A fill").
   - `sung`, `fragments`, `none`, `unknown`: no voice. Leave out `--voice`, `"voice"`, `"say"`, `--speak`,
     `--keep-length`, `--fit-tempo` and `--pace` here and in step 6; the caption lines are still drawn. For `unknown`,
     write into the delivery notes that the speech was not transcribed and the video therefore has no voice-over.

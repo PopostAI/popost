@@ -398,8 +398,9 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   "on camera").
 - The program takes each line's time from its beat. The clip starts where a shot of the template starts: `"shot": N`
   (from 1) in `speech`, else the shot in which the first named beat begins; a line's slot is its beat's time counted
-  from there. Fill that shot with the clip from `"in": 0`. Never write seconds: `"at"` and `"to"` are only for a
-  project without a template's beats.
+  from there. Fill that shot with the clip from `"in": 0`, and each next shot its lines run over with the same clip
+  and `"in": "continue"` (never a frame number of your own: `"in"` counts the clip's frames, often 24 a second, not
+  the video's). Never write seconds: `"at"` and `"to"` are only for a project without a template's beats.
 - The program writes the dialogue into the prompt: the language in plain words, native lip-synced speech, each line
   with its slot (`0.5-2.8 s host says "..."`), nobody speaking outside the slots, no captions, no dubbing. Write the
   picture into `prompt` and leave the speech to `speech`.
