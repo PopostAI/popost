@@ -31,6 +31,8 @@ import { speakRetarget, spokenLinesOf, spokenPrice, VOICE_FILE, WORDS_FILE } fro
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, transcriberKind } from '../speech/index';
 import { keptFor } from '../eval/readback-run';
+import { draftOf } from '../render/record';
+import { speechGate, type SpeechGate } from '../sound/speech-gate';
 import type { Transcript } from '../speech/types';
 import { jsonText, loadTemplate } from '../template/save';
 import { FILES, SHOTS_FILE } from '../template/types';
@@ -289,6 +291,24 @@ const retargetCommand = command(
   captionTitle('plan'),
 );
 
+/**
+ * What readback says of the speech of the clips a render plays: what its captions and cuts follow (`timing`), the clips
+ * not measured, and whether it can be delivered. Not deliverable (an error): a render made with --draft while clips
+ * were unmeasured, and a project whose clips can be measured and are not. Nothing can measure them here: a warning,
+ * and the record says the captions and the cuts follow the asked slots, for the delivery notes.
+ */
+const clipSpeechOf = (gate: SpeechGate, draft: string[] | undefined, shown: string): { record?: Record<string, unknown>; problems: Problem[] } => {
+  if (!gate.playing.length && !draft) return { problems: [] };
+  const drafted: Problem[] = draft ? [{ level: 'error', at: 'render', message: 'This render was made with --draft while ' + draft.join(', ') + ' had no measured speech: it is a draft, not the video to deliver.', fix: 'Run popost video speech-check ' + shown + ' if it is not done, fill or check again, render again without --draft and read that render back.' }] : [];
+  const problems = [...drafted, ...(gate.problem ? [gate.problem] : [])];
+  const deliverable = !problems.some((p) => p.level === 'error');
+  const record = {
+    timing: gate.timing, playing: gate.playing.length, ...(gate.unmeasured.length ? { unmeasured: gate.unmeasured } : {}), ...(draft ? { draft: true } : {}), deliverable,
+    ...(gate.timing === 'asked-slots' ? { note: 'The captions and the cuts of the clips listed follow the slots their lines were asked for, not measured speech' + (gate.canMeasure ? '.' : ' (nothing here can measure it): say so in the delivery notes.') } : {}),
+  };
+  return { record, problems };
+};
+
 const readbackCommand = command(
   'reads a render with the text reader (POPOST_OCR_CMD) and the transcriber (POPOST_ASR_CMD, optional) and checks it against its project: is every caption legible, is every spoken line heard, do they line up, is the text of every shot large enough to read on a phone, does every caption stand out from what is behind it. Writes readback.json into the project',
   {
@@ -318,12 +338,17 @@ const readbackCommand = command(
     const transcriber = kind === 'own' || wallet ? commandTranscriber(rt, wallet) : undefined;
     const { text, transcript, contrast, took } = await runReadback(rt, { dir, video, resolved: page.resolved, reader, ...(transcriber ? { transcriber } : {}), ...(language ? { language } : {}), write: (line) => rt.stderr(line + '\n') });
     const planned = await optionalJson<RetargetPlan>(rt, rt.path.join(dir, 'plan.json'));
-    const r = readback(page.resolved, text, { contrast, ...(transcript && voiced ? { transcript, spokenTrack: 'captions', ...(planned?.say ? { say: planned.say } : {}) } : {}) });
+    const read = readback(page.resolved, text, { contrast, ...(transcript && voiced ? { transcript, spokenTrack: 'captions', ...(planned?.say ? { say: planned.say } : {}) } : {}) });
+    // Whether the render can be delivered as to the speech of its clips: measured, or a draft made without (sound/speech-gate.ts).
+    const gate = await speechGate(rt, dir, args.req('project-dir'));
+    const clipSpeech = clipSpeechOf(gate, await draftOf(rt, video).catch(() => undefined), args.req('project-dir'));
+    const r = { ...read, problems: [...read.problems, ...clipSpeech.problems], ...(clipSpeech.record ? { clipSpeech: clipSpeech.record } : {}) };
     const file = rt.path.join(dir, 'readback.json');
     await rt.fs.writeFile(file, JSON.stringify(r, null, 2) + '\n');
     const errors = errorsIn(r.problems);
     printJson(rt, {
       ok: errors === 0, file, texts: r.lines.length, legible: r.legibleShare,
+      ...(clipSpeech.record ? { clipSpeech: clipSpeech.record } : {}),
       ...(r.heardShare === undefined ? { speechChecked: false, ...(transcriber ? {} : { why: args.flag('no-speech') ? '--no-speech was given' : kind === 'hosted' ? 'the project has no voice' : NO_TRANSCRIBER }) } : { speechChecked: true, heard: r.heardShare, meanLag: r.meanLag ?? 0 }),
       lines: r.lines.map((l) => ({ start: l.start, end: l.end, legible: l.legible, ...(l.heardScore === undefined ? {} : { heard: l.heardScore }), ...(l.lag === undefined ? {} : { lag: l.lag }), text: l.text })),
       textSizes: r.shots.filter((s) => s.lines).map((s) => ({ at: s.at, seconds: s.seconds, lines: s.lines, smallest: s.smallest, median: s.median })),

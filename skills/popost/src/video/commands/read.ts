@@ -463,10 +463,15 @@ const compare = command(
       ...(scope.omitted ? { scope: { seconds: [0, a.source.frames / a.source.fps], omittedShots: scope.omitted, note: 'Only retained reference content is compared. Declared trailing platform shots are excluded after verifying the full reference visual fingerprint.' } } : {}),
       ...((textA === undefined) !== (textB === undefined) ? { note: 'Text is compared shot by shot only with both --reference-text and --other-text.' } : {}),
       ...(review ? { round: review.round, ...(review.stillWorst.length ? { stillWorst: review.stillWorst } : {}) } : {}),
-      ...(other.endsWith('.json') ? {} : { next: roundNext(review) }),
+      ...(other.endsWith('.json') ? {} : { next: (review?.draft ? draftNext(review.draft) : '') + roundNext(review) }),
+      // A render made with --draft before its clips' speech was measured is reviewed, never delivered (sound/speech-gate.ts).
+      ...(review?.draft ? { draft: true, deliverable: false } : {}),
     });
   },
 );
+
+/** What compare's next says first of a draft render: it is never delivered. */
+const draftNext = (clips: readonly string[]): string => 'This render is a draft (--draft): ' + clips.join(', ') + ' had no measured speech, so it is not delivered whatever its scores; run popost video speech-check on the project, render again without --draft and compare that render. ';
 
 const draft = command(
   'a first project built from the measurement of a video, no model',

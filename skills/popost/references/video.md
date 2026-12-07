@@ -158,8 +158,8 @@ commands, including commands from other agents; separate `POPOST_CPUS` limits do
 Submit remote work within its authorization, preserve its request key, and advance independent local work while
 waiting. Keep source/target event coverage, caption and sound checks, and editable delivery unchanged.
 
-For a repair, run `preflight` once on each changed project state: it already includes project, layout, scene and
-strict-replication pre-render checks. Do not repeat those component checks on the same unchanged state unless
+For a repair, run `preflight` once on each changed project state: it already includes project, layout, scene,
+measured-speech and strict-replication pre-render checks. Do not repeat those component checks on the same unchanged state unless
 locating a reported problem. Batch the requested preview frames and inspect the existing review sheets together
 where their resolution permits; retain every required event and audio finding. Read command help once when a form
 is unknown rather than guessing subcommands. `sheet --files a.jpg b.jpg` takes separate paths, not one comma-joined

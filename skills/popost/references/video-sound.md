@@ -255,16 +255,27 @@ A wholly AI video has no narration of this kind: `--speak` stays refused there.
 ## Did the clip say its lines: the speech check
 
 A model speaks the lines of its prompt, but not always all of them, and not exactly in their slots. After speaking
-clips are made:
+clips are made, and before the fill or the build:
 
 ```bash
 popost video speech-check project                                     # prices popost.ai's transcription: exit code 3
 popost video speech-check project --confirm --max-credits <left>
 ```
 
-Each clip with a script is transcribed once (the user's own transcriber, or popost.ai's, priced first), and its
-words are held against the script: a clip that says less than 80% of its words is an error (`speech-not-as-written`)
-that names what is missing. Explain the required repair and apply the shared [authorization policy](onboarding.md):
+Never skip it. Each clip with a script is transcribed once (the user's own transcriber, or popost.ai's, priced
+first), and its measurement is written into its receipt as soon as it is made. A dropped connection, a timeout, a
+5xx or a failed upload is tried again by itself (three tries, 5 s and 20 s apart; the same sound finds its job again
+and is never paid twice). When a clip still fails, the command stops with exit code 2 and says which clips are
+`measured` and which are `left`: run the same command again; it prices and hears only the clips left. The captions,
+the mix and the checks of the cuts then follow the measured times. `popost video render` refuses a project that
+plays a speaking clip without a measurement of the clip as it is now (exit code 2, naming the clips and this
+command). When nothing can measure speech here (no account connected, no transcriber of your own) it is a warning
+instead: the render, `readback` (`clipSpeech`) and the delivery notes say the captions and the cuts follow the
+asked slots. `render --draft` renders a project whose clips are not measured yet, as a draft to look at: it is never
+delivered (`compare` and `readback` say `deliverable: false`); render again without it once they are measured.
+
+The words are held against the script: a clip that says less than 80% of its words is reported
+(`speech-not-as-written`) with what is missing. Explain the required repair and apply the shared [authorization policy](onboarding.md):
 continue with the exact `materials --approve-unplanned <key>` only when that repair and price are already covered;
 otherwise obtain authorization first. Keep the failed result and receipt. The measured word times go into the clip's receipt: the mix lowers other
 sound on what was really said, and `template fill` puts the caption of each spoken line on the time it was said.

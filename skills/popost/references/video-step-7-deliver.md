@@ -21,6 +21,12 @@ popost video render project --out final.mp4
 popost video compare reference.mp4 final.mp4
 ```
 
+`render` refuses a project that plays speaking AI clips whose speech is not measured (`unmeasured` names them): run
+`popost video speech-check project` and render again (video-sound.md, "Did the clip say its lines"). A render to look
+at before then takes `--draft`; it prints `deliverable: false`, and `compare` and `readback` say the same of it: never
+deliver it. When nothing here can measure speech, `render` warns instead and prints `speechTiming: "asked-slots"`:
+write in the delivery notes that the captions and the cuts follow the asked slots of those clips.
+
 **The product check comes before any other review** when the user supplied a product
 ([video-product.md](video-product.md), "The product check"). None of `compare`, `replication check` or a valid
 materials list looks at it. Build the sheet of the finished video at the opening, middle and end of every shot that

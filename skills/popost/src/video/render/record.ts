@@ -8,7 +8,8 @@
  * A round is one state of the project's picture that was compared: renders whose picture files hash the same are one
  * state, so rendering again without a change (at another scale, say) and comparing does not make a new round. The
  * record is best effort: a record that is missing or cannot be read is an empty one, a render whose file was deleted
- * since is only a path in it, and only the latest entries are kept.
+ * since is only a path in it, and only the latest entries are kept. A render made with --draft while speaking clips
+ * had no measured speech keeps that mark (sound/speech-gate.ts): readback and compare say it is not deliverable.
  */
 import { isFile, isInside, relPosix, sha256, walkFiles, writeAtomic } from '../../core/util';
 import type { Runtime } from '../../runtime';
@@ -40,6 +41,8 @@ export interface RenderEntry {
   video: string;
   picture: string;
   at: string;
+  /** A render made with --draft while these speaking clips had no measured speech (sound/speech-gate.ts): never delivered. */
+  draft?: string[];
 }
 
 export interface WorstShot { shot: number; score: number; by: string }
@@ -160,14 +163,17 @@ export interface RenderReview {
   next: string;
 }
 
-/** Records a render of the project into out (as the user typed both) and says what comes next. */
-export const reviewRender = async (rt: Runtime, projectDir: string, out: string): Promise<RenderReview> => {
+/**
+ * Records a render of the project into out (as the user typed both) and says what comes next. draft: the speaking
+ * clips without measured speech of a render made with --draft, kept with it so that no later step delivers it.
+ */
+export const reviewRender = async (rt: Runtime, projectDir: string, out: string, o: { draft?: readonly string[] } = {}): Promise<RenderReview> => {
   const project = await real(rt, projectDir);
   const file = recordFile(rt, project);
   const found = await readRecord(rt, file);
   const record = found?.project === project ? found : { project, renders: [], compares: [] };
   const outAbs = await real(rt, out);
-  const entry: RenderEntry = { out: outAbs, video: await fileHash(rt, outAbs), picture: await pictureHash(rt, projectDir), at: rt.now().toISOString() };
+  const entry: RenderEntry = { out: outAbs, video: await fileHash(rt, outAbs), picture: await pictureHash(rt, projectDir), at: rt.now().toISOString(), ...(o.draft?.length ? { draft: [...o.draft] } : {}) };
   const before = record.renders.at(-1);
   const uncompared = before && before.picture !== entry.picture && !record.compares.some((c) => c.video === before.video) ? before : undefined;
   await writeRecord(rt, file, { ...record, renders: [...record.renders, entry] });
@@ -189,6 +195,8 @@ export interface CompareReview {
   /** This state of the project was compared before, by another render of it: the round does not advance. */
   again: boolean;
   stillWorst: StillWorst[];
+  /** The render compared was a draft (RenderEntry.draft): these clips had no measured speech, so it is never delivered. */
+  draft?: string[];
 }
 
 /** The render of a project that a file is: by its bytes (it may have moved), else the latest render written there. */
@@ -208,6 +216,15 @@ const findRender = async (rt: Runtime, video: string, path: string): Promise<{ f
 export const projectOf = async (rt: Runtime, file: string): Promise<string | undefined> => {
   const real_ = await real(rt, file);
   return (await findRender(rt, await fileHash(rt, real_), real_))?.record.project;
+};
+
+/** The clips without measured speech of a file that is a draft render (--draft), by its bytes; undefined for any other file. */
+export const draftOf = async (rt: Runtime, file: string): Promise<string[] | undefined> => {
+  const real_ = await real(rt, file);
+  const video = await fileHash(rt, real_).catch(() => undefined);
+  const found = video ? await findRender(rt, video, real_) : undefined;
+  const draft = found && found.render.video === video ? found.render.draft : undefined;
+  return Array.isArray(draft) && draft.length ? draft : undefined;
 };
 
 /** The round of the last compare, and the shots that stayed worst with a similar score since an earlier round. */
@@ -277,5 +294,6 @@ export const reviewCompare = async (rt: Runtime, c: CompareInput): Promise<Compa
   };
   const compares = [...found.record.compares, entry];
   await writeRecord(rt, found.file, { ...found.record, compares });
-  return roundsOf(compares);
+  const draft = found.render.video === video ? found.render.draft : undefined;
+  return { ...roundsOf(compares), ...(Array.isArray(draft) && draft.length ? { draft } : {}) };
 };

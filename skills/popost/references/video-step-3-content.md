@@ -88,7 +88,10 @@ program takes the times from the beats and writes the dialogue into the prompt (
 refuses a list that leaves an on-camera beat to no clip. Every clip is asked for by the role of its sound, never with
 music: a clip with lines for its speaker's voice, any other for the sound of its place, or silent under a narrator
 (`"sound"`: `speech`, `exhibit`, `ambience`, `silent`; `video-sound.md`); `--template` gives the inference what the
-reading says. After speaking clips are made, `popost video speech-check project` checks that each said its lines.
+reading says. After speaking clips are made, and before the fill, `popost video speech-check project` checks that each
+said its lines and measures when (priced first; it tries a dropped connection again by itself, and when it still
+fails, run it again: it hears only the clips left). Never skip it: the captions and the cuts follow the measured
+times, and `render` waits for them (video-sound.md, "Did the clip say its lines").
 The first such run of the project makes
 its clips the agreed clips; any other paid clip later is "unplanned" (the money rules above). Two rules about motion:
 

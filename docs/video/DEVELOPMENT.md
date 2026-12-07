@@ -274,9 +274,12 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   by `voice/narration.ts` (template fill, retarget), made by `voice/narrator.ts` (`popost video voice narrator`: a
   clone of the clips' speech or of the upload, else a recorded fallback).
 - One voice per character: `voice/sample.ts` (`popost video voice sample`). Did a clip say its lines:
-  `sound/speech-check.ts` (`popost video speech-check`); its measured spans go to the mix (`media/footage.ts`) and
-  its lines' times to the captions (`heardShifts` in `template/speech-rules.ts`). Speaking clips join by hard cuts
-  (`speakingCuts`).
+  `sound/speech-check.ts` (`popost video speech-check`; a clip is tried again after a failure that passes by itself,
+  `passesBy` in `speech/hosted.ts`, and never paid twice); its measured spans go to the mix (`media/footage.ts`, with
+  their basis: measured, asked slots or the whole clip) and its lines' times to the captions (`heardShifts` in
+  `template/speech-rules.ts`). Speaking clips join by hard cuts (`speakingCuts`), and no cut or jump of the source takes
+  speech away (`nativeSpeechSplices`, an error unless no time is known). The final render waits for measured speech
+  (`sound/speech-gate.ts`; `render --draft` is marked in `render/record.ts` and never delivered).
 
 ## 5. The evaluation loop
 

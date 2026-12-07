@@ -9,7 +9,7 @@ import { createDiskRuntime, type DiskRuntime } from '../../src/testing/disk';
 import { createTestRuntime, runCli } from '../../src/testing/memory';
 import { runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { readWav } from '../../src/video/media/wav';
-import { hostedTranscriber, rawTranscriptOf } from '../../src/video/speech/hosted';
+import { hostedTranscriber, passesBy, rawTranscriptOf, TranscriptionOutcomeUnknown } from '../../src/video/speech/hosted';
 import { commandTranscriber, toFrames, transcriberKind } from '../../src/video/speech/index';
 import { Wallet } from '../../src/video/wallet';
 import { ENV, fakePlatform, wav, type FakeOptions } from './hosted-fake';
@@ -193,6 +193,24 @@ describe('a transcription that runs long', () => {
     const runs = platform.sent.filter((x) => x.path.endsWith('/run'));
     expect(runs.map((x) => [x.path, x.body])).toEqual([['/transcriptions/t-1/run', { maxCredits: 1 }], ['/transcriptions/t-1/run', { maxCredits: 1 }]]);
     expect([platform.jobs.size, platform.puts.length, platform.account.charged, sleeps[0]]).toEqual([1, 1, 1, 2000]);
+  });
+
+  it('a sound tried again in the same command finds the job its lost run made, and counts that charge once', async () => {
+    // Every answer of the run is cut off: the outcome stays unknown, and the clip is tried again (speech-check does).
+    const { rt, platform } = clocked({}, { cutRuns: [1, 2, 3], runningReads: 3 });
+    await rt.fs.writeFile('/work/a.wav', wav({ seconds: 4 }));
+    const wallet = new Wallet(2);
+    const transcriber = hostedTranscriber(rt, wallet)!;
+    const lost = transcriber.transcribe('/work/a.wav');
+    await expect(lost).rejects.toBeInstanceOf(TranscriptionOutcomeUnknown);
+    await expect(lost).rejects.toMatchObject({ name: 'ToolError' });
+    expect(passesBy(await lost.catch((e: unknown) => e))).toBe(true);
+    expect((await transcriber.transcribe('/work/a.wav')).words).toHaveLength(4);
+    // One job, one upload, one charge on the platform, and the same one in the command's count.
+    expect([platform.jobs.size, platform.puts.length, platform.account.charged, wallet.spent]).toEqual([1, 1, 1, 1]);
+    // The same sound read back again (another clip with the same sound) charges nothing more, here or there.
+    await transcriber.transcribe('/work/a.wav');
+    expect([platform.account.charged, wallet.spent]).toEqual([1, 1]);
   });
 
   it('waits as long as a rate limit asks, and reports a failed job', async () => {

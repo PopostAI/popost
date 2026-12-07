@@ -7,10 +7,13 @@
  * A clip that says less than MATCH_FLOOR of its script is reported with a named problem that offers a remake: the
  * program never pays for one by itself.
  */
+import { errorText } from '../../core/error-text';
 import { sha256 } from '../../core/util';
+import { sleep } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { probe } from '../media/ffmpeg';
 import { warning } from '../project/check-common';
+import { passesBy } from '../speech/hosted';
 import { transcribe, type Transcriber } from '../speech/index';
 import type { Problem } from '../types';
 
@@ -185,4 +188,38 @@ export const measureClipSpeech = async (rt: Runtime, dir: string, file: string, 
   };
   await rt.fs.writeFile(receiptFile, JSON.stringify({ ...receipt, measured }, null, 2));
   return measured;
+};
+
+/**
+ * Tries of one clip against a failure that passes by itself (speech/hosted.ts, passesBy: a dropped connection, a
+ * timeout, a 5xx, a failed upload), and the pauses before the second and the third: an overloaded machine or network
+ * mostly recovers within seconds, and a few tries keep a command from failing on one lost answer.
+ */
+export const CLIP_TRIES = 3;
+export const CLIP_PAUSES_MS: readonly number[] = [5_000, 20_000];
+
+export interface PassingRetry {
+  tries?: number;
+  pausesMs?: readonly number[];
+  /** A line for the user before each new try. */
+  say?: (line: string) => void;
+}
+
+/**
+ * attempt, tried again after a failure that passes by itself, with the pauses of CLIP_PAUSES_MS (rt.sleep in tests);
+ * any other failure, and the last one, is thrown as it is. Safe for a paid transcription: the same sound finds its job
+ * again, and nothing is charged twice for it.
+ */
+export const retryPassing = async <T>(rt: Runtime, what: string, attempt: () => Promise<T>, o: PassingRetry = {}): Promise<T> => {
+  const tries = o.tries ?? CLIP_TRIES, pauses = o.pausesMs ?? CLIP_PAUSES_MS;
+  for (let n = 1; ; n += 1) {
+    try {
+      return await attempt();
+    } catch (e) {
+      if (n >= tries || !passesBy(e)) throw e;
+      const pause = pauses[Math.min(n - 1, pauses.length - 1)] ?? 0;
+      o.say?.(what + ' failed (' + errorText(e) + '); trying again in ' + Math.round(pause / 1000) + ' s (try ' + (n + 1) + ' of ' + tries + ')');
+      await sleep(rt, pause);
+    }
+  }
 };

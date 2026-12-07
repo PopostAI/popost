@@ -32,11 +32,15 @@ import { command, userPath, VideoCommandError, type Body, type Commands } from '
 import { sceneExample } from './example';
 import { REPLICATION_FILE } from '../replication/contract';
 import { preRenderProblems } from '../replication/production';
+import { speechGate, type SpeechGate } from '../sound/speech-gate';
 
 const PROJECT = { name: 'project-dir', help: 'the directory that holds video.json' } as const;
 const SCALE = { flag: '--scale', kind: 'number', help: 'size of the picture against the canvas, for example 0.5' } as const;
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
+
+/** What a render says of its clips' speech: what the captions and the cuts follow, and the clips not measured. */
+const speechFields = (gate: SpeechGate) => (gate.playing.length ? { speechTiming: gate.timing, ...(gate.unmeasured.length ? { unmeasured: gate.unmeasured } : {}) } : {});
 
 /**
  * What check finds in a project besides its build: with layout, text that does not fit its box (Chrome); the captions
@@ -100,11 +104,12 @@ const preflight = command(
     const project = await projectProblems(rt, dir, page, browser);
     const scenes = browser && page.resolved && errorsIn(page.problems) === 0 ? (await checkScenes(rt, dir)).problems : [];
     const replication = await preRenderProblems(rt, userPath(rt, dir), page.resolved);
-    const problems = once([...project, ...scenes, ...replication]);
+    const speech = (await speechGate(rt, userPath(rt, dir), dir)).problem;
+    const problems = once([...project, ...scenes, ...replication, ...(speech ? [speech] : [])]);
     const errors = errorsIn(problems);
     printJson(rt, {
       ok: errors === 0, errors, checked: ['project', ...(browser ? ['layout', 'scenes'] : []), ...(replication.length || (await rt.fs.stat(rt.path.join(userPath(rt, dir), REPLICATION_FILE))) ? ['replication'] : [])],
-      counts: { project: errorsIn(project), scenes: errorsIn(scenes), replication: errorsIn(replication) }, problems,
+      counts: { project: errorsIn(project), scenes: errorsIn(scenes), replication: errorsIn(replication), speech: speech?.level === 'error' ? 1 : 0 }, problems,
       next: errors ? 'Correct every error above, then run preflight again.' : 'popost video render ' + dir + ' --out <the MP4>',
     });
     return errors ? 2 : 0;
@@ -151,7 +156,7 @@ const frame = command(
 );
 
 const render = command(
-  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied, and drawnShots which shots the drawn ones show (the ones to look at again after a fix). The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again',
+  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run, a warning says when the render before it was never compared, and problems says when the music ends before the video does. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied, and drawnShots which shots the drawn ones show (the ones to look at again after a fix). The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again. A project that plays speaking AI clips whose speech is not measured yet (popost video speech-check) is refused when something can measure it; --draft renders it anyway as a draft that is never delivered',
   {
     positionals: [PROJECT],
     options: [
@@ -160,6 +165,7 @@ const render = command(
       { flag: '--pages', kind: 'int', help: 'Chrome pages that draw side by side (default: by the size of the job, or POPOST_RENDER_PAGES)' },
       { flag: '--no-reuse', kind: 'flag', help: 'draw everything again: a screenshot of every frame, also of frames that did not change, and no shot copied from the render before' },
       { flag: '--cloud', kind: 'string', help: 'auto (default): when a popost.ai account is connected and its cloud sync is on, sync the project to it after the render and report "cloud"; off: send nothing' },
+      { flag: '--draft', kind: 'flag', help: 'render although speaking clips have no measured speech yet: a draft to look at, never delivered (readback and compare say so); run speech-check and render again without it for the video you deliver' },
     ],
   },
   making(async (args, rt) => {
@@ -169,16 +175,26 @@ const render = command(
     const pages = args.number('pages');
     const cloudArg = args.string('cloud');
     if (cloudArg !== undefined && cloudArg !== 'auto' && cloudArg !== 'off') throw new VideoCommandError('Choose --cloud auto or --cloud off.');
+    // A final video waits for measured speech (sound/speech-gate.ts); --draft renders one that is never delivered.
+    const gate = await speechGate(rt, userPath(rt, projectDir), projectDir);
+    const draft = gate.problem?.level === 'error' ? gate.unmeasured : undefined;
+    if (draft && !args.flag('draft')) {
+      printJson(rt, { ok: false, error: gate.problem?.message, unmeasured: gate.unmeasured, problems: [gate.problem], next: 'popost video speech-check ' + projectDir + ', then render again' });
+      return 2;
+    }
     const r = await renderVideo(rt, { projectDir, out, ...(scale === undefined ? {} : { scale }), ...(pages === undefined ? {} : { pages }), ...(args.flag('no-reuse') ? { reuse: false } : {}) });
     // The record of renders counts the review rounds for compare; the render is done whatever becomes of it.
-    const review = await reviewRender(rt, projectDir, out).catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.' }));
+    const review = await reviewRender(rt, projectDir, out, draft ? { draft } : {}).catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.' }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
     // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.
     const cloud = cloudArg === 'off' ? undefined : await syncVideoProject(rt, projectDir, currentLang());
+    const problems = [...r.problems, ...(gate.problem ? [gate.problem] : [])];
     printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...(r.framesFreedBytes ? { framesFreedBytes: r.framesFreedBytes } : {}), ...review,
-      ...(r.problems.length ? { problems: r.problems } : {}),
+      ...speechFields(gate),
+      ...(problems.length ? { problems } : {}),
       ...(cloud ? { cloud } : {}),
       ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out } : {}),
+      ...(draft ? { draft: true, deliverable: false, next: 'This is a draft: ' + draft.length + ' speaking clip' + (draft.length === 1 ? ' has' : 's have') + ' no measured speech, so it is never delivered. Run popost video speech-check ' + projectDir + ', fill or check again, then render again without --draft.' } : {}),
     });
   }),
 );

@@ -91,6 +91,8 @@ export interface FakeOptions {
   cutRuns?: number[];
   /** Runs (1 for the first) whose job ends `failed` instead of `ready`. */
   failRuns?: number[];
+  /** Uploads of a transcription's sound (the first is 0) that fail: 'drop' drops the connection, a number is the HTTP status answered. */
+  uploadFaults?: ('drop' | number | null)[];
   /** Every new job has failed by the time it is made. */
   failAtCreate?: boolean;
   /** POST /voices/{id}/complete refuses the uploaded sample. */
@@ -146,7 +148,7 @@ export const fakePlatform = (o: FakeOptions = {}) => {
   const made = new Map<string, { id: string; done: boolean }>();
   type Job = { id: string; key: string; language?: string; uploaded?: Uint8Array; state: 'created' | 'running' | 'ready' | 'failed'; reads: number; charged: number; fails?: boolean };
   const jobs = new Map<string, Job>();
-  let runs = 0, runRequests = 0, reads = 0, speeches = 0, musicPosts = 0;
+  let runs = 0, runRequests = 0, reads = 0, speeches = 0, musicPosts = 0, soundUploads = 0;
   const account = { balance: o.balance ?? 0, charged: 0 };
   const charge = (credits: number): void => void ((account.balance -= credits), (account.charged += credits));
   const price = o.price ?? ((s: number) => Math.ceil(s / 10));
@@ -207,6 +209,9 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     const url = new URL(request.url);
     if (url.origin === UPLOADS) {
       expect(request.method).toBe('PUT');
+      const fault = url.pathname.startsWith('/transcriptions/') ? o.uploadFaults?.[soundUploads++] : undefined;
+      if (fault === 'drop') throw droppedConnection();
+      if (typeof fault === 'number') return new Response('<html>' + fault + '</html>', { status: fault, headers: { 'content-type': 'text/html' } });
       const bytes = new Uint8Array(await request.arrayBuffer());
       puts.push({ url: request.url, bytes, contentType: request.headers.get('content-type'), authorization: request.headers.get('authorization') });
       const job = [...jobs.values()].find((j) => request.url.endsWith('/' + j.id));

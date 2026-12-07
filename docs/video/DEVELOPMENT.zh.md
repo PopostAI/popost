@@ -183,8 +183,11 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   `"voice": "speaker:<id>"` 由 `voice/narration.ts` 解析和把关（template fill、retarget），由 `voice/narrator.ts`
   生成（`popost video voice narrator`：克隆片段里的语音或用户上传的声音，做不到时记录备用声音）。
 - 每个角色一个声音：`voice/sample.ts`（`popost video voice sample`）。片段有没有说出台词：`sound/speech-check.ts`
-  （`popost video speech-check`）；测得的语音区间用于混音（`media/footage.ts`），台词时间用于字幕
-  （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`）。
+  （`popost video speech-check`；遇到会自行恢复的失败（`speech/hosted.ts` 的 `passesBy`）自动重试该片段，不会重复付费）；
+  测得的语音区间用于混音（`media/footage.ts`，并记下依据：实测、请求的时间段或整段片段），台词时间用于字幕
+  （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`），剪切或源时间跳跃都不能
+  吃掉语音（`nativeSpeechSplices`，除非时间完全未知，否则是错误）。最终渲染要等语音测完（`sound/speech-gate.ts`；
+  `render --draft` 在 `render/record.ts` 里留标记，永不交付）。
 
 ## 5. 评测循环
 
