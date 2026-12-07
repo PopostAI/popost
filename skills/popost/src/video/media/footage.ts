@@ -2,8 +2,9 @@
  * Video footage on disk: what a video file is (probe() plus its colour tags), and its frames extracted as lossless PNG
  * pictures, colour-true, into a cache directory. The page shows footage as these pictures, one per source frame.
  */
+import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
-import type { FootageFacts } from '../types';
+import type { FootageFacts, SpeechBasis } from '../types';
 import { FRAME_DIGITS, framePath } from '../timeline/footage';
 import { probe, runFfmpeg, runFfmpegOk } from './ffmpeg';
 import { readObservedSpeech } from '../replication/speech-observed';
@@ -35,34 +36,53 @@ export const colourOf = (stderr: string, width: number, height: number): Footage
 export const readFootage = async (rt: Runtime, file: string, options: { strictSpeechRoot?: string } = {}): Promise<{ facts: FootageFacts; colour: FootageColour; native: boolean }> => {
   const [p, header] = await Promise.all([probe(rt, file), runFfmpeg(rt, ['-i', file])]);
   if (!(p.frames > 0) || !(p.fps > 0)) throw new Error('no video frames were found in ' + rt.path.basename(file));
-  let speech = p.hasAudio ? await speechSpans(rt, file, p.frames / p.fps) : undefined;
+  const read = p.hasAudio ? await speechReading(rt, file, p.frames / p.fps) : undefined;
+  let speech = read?.spans, basis = read?.basis;
   let speechObserved: true | undefined;
   if (p.hasAudio && options.strictSpeechRoot) {
     const observed = await readObservedSpeech(rt, options.strictSpeechRoot, rt.path.relative(options.strictSpeechRoot, file), { clock: p });
     if (observed.problems.length) throw new Error(observed.problems.map(x => x.message).join(' '));
     // A first strict draft protects the entire unobserved speaking clip. Requested slots are never an actual timing observation.
     speech = observed.spans ?? (speech ? [[0, p.frames / p.fps]] : undefined);
+    basis = observed.spans ? 'measured' : speech ? 'whole' : undefined;
     if (observed.spans) speechObserved = true;
   }
   // The role the clip's sound was made for, and the recorded basis of music inside it (sound/modes.ts).
   const mode = await readModeReceipt(rt, file);
-  return { native: /Video: (?:h264|vp8|vp9|av1)\b/.test(header.stderr) && /\byuv420p(?:[,( ]|$)/.test(header.stderr), facts: { width: p.width, height: p.height, fps: p.fps, frames: p.frames, hasAudio: p.hasAudio, ...(speech ? { speech } : {}), ...(speechObserved ? { speechObserved } : {}), ...(mode ? { sound: mode.sound } : {}), ...(mode?.clipMusic ? { clipMusic: mode.clipMusic } : {}) }, colour: colourOf(header.stderr, p.width, p.height) };
+  return { native: /Video: (?:h264|vp8|vp9|av1)\b/.test(header.stderr) && /\byuv420p(?:[,( ]|$)/.test(header.stderr), facts: { width: p.width, height: p.height, fps: p.fps, frames: p.frames, hasAudio: p.hasAudio, ...(speech ? { speech } : {}), ...(speech && basis ? { speechBasis: basis } : {}), ...(speechObserved ? { speechObserved } : {}), ...(mode ? { sound: mode.sound } : {}), ...(mode?.clipMusic ? { clipMusic: mode.clipMusic } : {}) }, colour: colourOf(header.stderr, p.width, p.height) };
+};
+
+type SpeechReceipt = { lines?: { at?: unknown; to?: unknown }[]; videoSha256?: unknown; measured?: { spans?: unknown; videoSha256?: unknown } } | null;
+
+/**
+ * When a person speaks in a clip made with speech, from its receipt beside it (<file>.speech.json, generate/speech.ts),
+ * and on what basis: the measured stretches of speech when the clip as it is now was transcribed (sound/speech-check.ts;
+ * a measurement of other bytes, made before the clip was made again, does not count), else the slot of every line, or
+ * the whole clip for a receipt without lines. undefined for a clip without a receipt.
+ */
+export const speechReading = async (rt: Runtime, file: string, seconds: number): Promise<{ spans: [number, number][]; basis: SpeechBasis } | undefined> => {
+  const receipt = await rt.fs.readText(file + '.speech.json').then((t) => JSON.parse(t) as SpeechReceipt, () => undefined);
+  if (!receipt || typeof receipt !== 'object') return undefined;
+  // Measured times go before the slots the lines were asked for.
+  const measured = (Array.isArray(receipt.measured?.spans) ? receipt.measured.spans : []).flatMap((x): [number, number][] => (Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'number' && x[1] > x[0] ? [[x[0], x[1]]] : []));
+  if (measured.length && await measuredHere(rt, file, receipt)) return { spans: measured, basis: 'measured' };
+  const lines = (Array.isArray(receipt.lines) ? receipt.lines : []).flatMap((l): [number, number][] => (typeof l?.at === 'number' && typeof l.to === 'number' && l.to > l.at ? [[l.at, l.to]] : []));
+  return lines.length ? { spans: lines, basis: 'asked' } : { spans: [[0, seconds]], basis: 'whole' };
 };
 
 /**
- * When a person speaks in a clip made with speech, from its receipt beside it (<file>.speech.json, generate/speech.ts):
- * the measured stretches of speech when the clip was transcribed, else the slot of every line, or the whole clip for a
- * receipt without lines. undefined for a clip without a receipt.
+ * The receipt's measurement was made of this very file: its hash is the receipt's own (the build refuses a clip whose
+ * bytes left its receipt: generate/speech-lock.ts), else the file's.
  */
-export const speechSpans = async (rt: Runtime, file: string, seconds: number): Promise<[number, number][] | undefined> => {
-  const receipt = await rt.fs.readText(file + '.speech.json').then((t) => JSON.parse(t) as { lines?: { at?: unknown; to?: unknown }[]; measured?: { spans?: unknown } } | null, () => undefined);
-  if (!receipt || typeof receipt !== 'object') return undefined;
-  // Measured times (sound/speech-check.ts: the clip was transcribed) go before the slots the lines were asked for.
-  const measured = (Array.isArray(receipt.measured?.spans) ? receipt.measured.spans : []).flatMap((x): [number, number][] => (Array.isArray(x) && typeof x[0] === 'number' && typeof x[1] === 'number' && x[1] > x[0] ? [[x[0], x[1]]] : []));
-  if (measured.length) return measured;
-  const lines = (Array.isArray(receipt.lines) ? receipt.lines : []).flatMap((l): [number, number][] => (typeof l?.at === 'number' && typeof l.to === 'number' && l.to > l.at ? [[l.at, l.to]] : []));
-  return lines.length ? lines : [[0, seconds]];
+const measuredHere = async (rt: Runtime, file: string, receipt: NonNullable<SpeechReceipt>): Promise<boolean> => {
+  const hash = receipt.measured?.videoSha256;
+  if (typeof hash !== 'string') return false;
+  return hash === receipt.videoSha256 || hash === sha256(await rt.fs.readFile(file));
 };
+
+/** The spans of speechReading: what the mix and the narration read. */
+export const speechSpans = async (rt: Runtime, file: string, seconds: number): Promise<[number, number][] | undefined> =>
+  (await speechReading(rt, file, seconds))?.spans;
 
 /** Bumped whenever the pictures an extraction writes would change, so that old caches are not reused. */
 export const EXTRACT_VERSION = 2;

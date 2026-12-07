@@ -13,6 +13,11 @@
  * The platform keeps a failed job under its key, so a key that failed is followed by the next one, made from the sound,
  * the language and the failed job's id: a retry after a failure starts one new job, and a retry after that finds it by
  * the same walk. Nothing is kept on this machine.
+ *
+ * A failure that passes by itself (passesBy: no answer, a 5xx, a failed upload, a run whose outcome stayed unknown)
+ * is tried again by the caller (speech-check, sound/speech-check.ts): the same sound finds its job again, nothing is
+ * charged before a run, and a failed job is refunded by the platform, so a clip is never paid twice. A job this
+ * transcriber ran whose answer was lost is counted against the command's ceiling once, when it is found again.
  */
 import { sha256 } from '../../core/util';
 import { sleep } from '../../providers/time';
@@ -79,6 +84,29 @@ export const waitAfter = (e: unknown, failures: number): number | undefined => {
   return PASSING.has(e.code ?? '') && failures <= READ_FAILURES ? POLL_MS : undefined;
 };
 
+/**
+ * The run of a job was sent and its answer never came (asked again a few times, submit-retry.ts): whether it was taken
+ * is unknown, and the same sound sent again finds the job by its key, so trying again pays nothing twice.
+ */
+export class TranscriptionOutcomeUnknown extends ToolError {}
+
+/**
+ * A failure of a transcription by popost.ai that passes by itself, so that the same sound tried again a little later
+ * may go through: no answer (a dropped or reset connection, a timeout), a gateway's or the platform's 5xx, a rate
+ * limit, an upload to storage that failed, a run whose outcome stayed unknown. Never one that would cost twice: the
+ * job of a sound is found again by its key, and nothing is charged before its run (a failed job is refunded). A failed
+ * job, a refusal and the user's own transcriber's failure are not such failures.
+ */
+export const passesBy = (e: unknown): boolean => {
+  if (e instanceof TranscriptionOutcomeUnknown || e instanceof AmbiguousSubmitError) return true;
+  if (!(e instanceof PopostApiError)) return false;
+  const status = e.status;
+  if (e.code === 'UPLOAD_FAILED') return status === undefined || status >= 500 || status === 408 || status === 429;
+  if (e.code === 'BAD_RESPONSE') return status === undefined || status >= 500;
+  if (e.code === 'RATE_LIMITED' || PASSING.has(e.code ?? '')) return true;
+  return e.code !== 'UPSTREAM_ERROR' && status !== undefined && status >= 500;
+};
+
 /** Reads a running job every 3 s until it is ready or failed, for at most 30 min; a line on stderr every 30 s. */
 const untilDone = async (rt: Runtime, job: Transcription, seconds: number): Promise<Transcription> => {
   const started = rt.now().getTime();
@@ -129,18 +157,26 @@ const currentJob = async (rt: Runtime, bytes: Uint8Array, language: string | und
   return job;
 };
 
-const sendAndRun = async (rt: Runtime, bytes: Uint8Array, language: string | undefined, remaining: number, seconds: number): Promise<{ result: Transcription; charged: number }> => {
+/**
+ * ran: the jobs this transcriber sent a run for whose charge is not counted yet. A job found running or ready that it
+ * ran itself (the answer was lost, and the clip is tried again) was charged by this command: its credits count, once;
+ * a job a command before ran does not.
+ */
+const sendAndRun = async (rt: Runtime, bytes: Uint8Array, language: string | undefined, remaining: number, seconds: number, ran: Set<string>): Promise<{ result: Transcription; charged: number }> => {
   const job = await currentJob(rt, bytes, language);
   const earlier = { id: job.id, state: job.state, language: '', seconds, chargedCredits: 0, words: [] };
-  if (job.state === 'ready') return { result: await readTranscription(rt, job.id), charged: 0 };
-  if (job.state === 'running') return { result: await untilDone(rt, earlier, seconds), charged: 0 };
+  const ours = (r: Transcription): number => (ran.delete(job.id) ? r.chargedCredits : 0);
+  if (job.state === 'ready') { const result = await readTranscription(rt, job.id); return { result, charged: ours(result) }; }
+  if (job.state === 'running') { const result = await untilDone(rt, earlier, seconds); return { result, charged: ours(result) }; }
   if (job.uploadUrl) await uploadWav(rt, job.uploadUrl, bytes, 'the sound to transcribe');
   const hint = 'Run the same command again: the same sound reuses the same transcription job.';
+  ran.add(job.id);
   try {
     const result = await untilDone(rt, await runTranscription(rt, job.id, remaining, hint), seconds);
+    ran.delete(job.id);
     return { result, charged: result.chargedCredits };
   } catch (e) {
-    if (e instanceof AmbiguousSubmitError) throw new ToolError(e.message);
+    if (e instanceof AmbiguousSubmitError) throw new TranscriptionOutcomeUnknown(e.message);
     throw e;
   }
 };
@@ -148,6 +184,7 @@ const sendAndRun = async (rt: Runtime, bytes: Uint8Array, language: string | und
 /** The popost.ai transcriber of a connected account (undefined without one); it pays within `wallet`. */
 export const hostedTranscriber = (rt: Runtime, wallet: Wallet = NOTHING()): Transcriber | undefined => {
   if (!connected(rt)) return undefined;
+  const ran = new Set<string>();
   const transcribe = async (file: string, language?: string): Promise<RawTranscript> => {
     const wav = readWav(await rt.fs.readFile(file));
     if (!isMono16(wav) || wav.sampleRate !== 16000) throw new ToolError('popost.ai transcribes 16 kHz, one-channel, 16-bit PCM WAV; ' + file + ' is not one.');
@@ -156,7 +193,7 @@ export const hostedTranscriber = (rt: Runtime, wallet: Wallet = NOTHING()): Tran
       throw new ToolError('popost.ai transcribes at most 30 min of sound; this is ' + (wav.seconds / 60).toFixed(1) + ' min. Use a transcriber of your own (POPOST_ASR_CMD) for it.');
     const seconds = pricedSeconds(wav.seconds);
     wallet.check(await quoteTranscription(rt, seconds), 'Transcribing ' + seconds.toFixed(1) + ' s of sound with popost.ai');
-    const { result, charged } = await sendAndRun(rt, bytes, language, wallet.left, seconds);
+    const { result, charged } = await sendAndRun(rt, bytes, language, wallet.left, seconds, ran);
     if (result.state === 'failed') throw new ToolError(FAILED);
     if (result.state !== 'ready') throw new ToolError('The popost.ai transcription is ' + (result.state || 'not ready') + '; run the same command again.');
     wallet.pay(charged);

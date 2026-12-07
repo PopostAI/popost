@@ -9,7 +9,15 @@ import { hostedSpeech, selectHostedVoice } from './hosted';
 import { NOTHING, type Wallet } from '../wallet';
 import { speechReplicationProblems } from '../replication/production';
 
-export interface VoiceProfile { id: string; reference: string; sha256: string; mode: 'audio-first' | 'native-reference'; providerVoice?: string; origin?: 'user' | 'native' | 'preset' }
+/**
+ * A speaker's registered voice. origin: 'user', a recording the user gave (voice add); 'native', the voice a video model
+ * gave the speaker in their first clip (voice-clips.ts); 'preset', a catalog voice (voice use). chosenByUser: the user's
+ * words that named a catalog voice. Only then does a preset also condition the speaker's AI clips; a catalog voice the
+ * agent picked never does (the clips keep the model's own voice). Files written before the field have none: picked.
+ */
+export interface VoiceProfile { id: string; reference: string; sha256: string; mode: 'audio-first' | 'native-reference'; providerVoice?: string; origin?: 'user' | 'native' | 'preset'; chosenByUser?: string }
+/** Whether a profile may be the voice reference of AI clips: an upload, a native take, or a catalog voice the user named. */
+export const conditionsClips = (p: VoiceProfile): boolean => p.origin === 'preset' ? Boolean(p.chosenByUser?.trim()) : !(!p.origin && p.providerVoice);
 interface Voices { version: 1; speakers: VoiceProfile[] }
 export const readVoices = async (rt: Runtime, dir: string): Promise<Voices> => {
   const path = rt.path.join(dir,'voices.json');
@@ -28,7 +36,7 @@ export const voiceProfile = async (rt: Runtime, dir: string, id: string): Promis
   }
   return profile;
 };
-export const registerVoice = async (rt: Runtime, dir: string, id: string, file: string, mode: VoiceProfile['mode'], providerVoice?: string, origin: NonNullable<VoiceProfile['origin']> = 'user'): Promise<VoiceProfile> => {
+export const registerVoice = async (rt: Runtime, dir: string, id: string, file: string, mode: VoiceProfile['mode'], providerVoice?: string, origin: NonNullable<VoiceProfile['origin']> = 'user', chosenByUser?: string): Promise<VoiceProfile> => {
   if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('Speaker id uses letters, numbers, _ and -.');
   if (!['audio-first','native-reference'].includes(mode)) throw new Error('Voice mode is audio-first or native-reference.');
   const duration=await audioSeconds(rt,file);
@@ -40,7 +48,8 @@ export const registerVoice = async (rt: Runtime, dir: string, id: string, file: 
     return rt.fs.readFile(wav);
   });
   const bytes=normalized;await rt.fs.writeFile(rt.path.join(dir,reference),bytes);
-  const profile:VoiceProfile={id,reference,sha256:sha256(bytes),mode,origin,...(providerVoice?{providerVoice}:{})};
+  const chosen=origin==='preset'?chosenByUser?.trim():undefined;
+  const profile:VoiceProfile={id,reference,sha256:sha256(bytes),mode,origin,...(providerVoice?{providerVoice}:{}),...(chosen?{chosenByUser:chosen}:{})};
   const voices=await readVoices(rt,dir);voices.speakers=[...voices.speakers.filter(v=>v.id!==id),profile];
   await rt.fs.writeFile(rt.path.join(dir,'voices.json'),JSON.stringify(voices,null,2));return profile;
 };

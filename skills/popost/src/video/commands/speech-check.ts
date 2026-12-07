@@ -2,16 +2,25 @@
  * `popost video speech-check`: whether the speaking clips of a project said their lines (sound/speech-check.ts). Each
  * clip with a script (its speech receipt) is transcribed once, by the user's own transcriber or popost.ai's; popost.ai's
  * is priced first and paid only with --confirm --max-credits N, as describe pays it. The measured word times go into
- * the receipt: the mix and the captions follow them. Model omissions are reported as limitations; outputs are kept without automatic regeneration.
+ * the receipt: the mix, the checks of the cuts and the captions follow them. Model omissions are reported as
+ * limitations; outputs are kept without automatic regeneration.
+ *
+ * The clips are heard one by one, and each measurement is written into its receipt as soon as it is made. A failure
+ * that passes by itself (a dropped connection, a timeout, a 5xx, a failed upload) is tried again for that clip, three
+ * tries 5 s and 20 s apart, never paying twice (the same sound finds its job again). When a clip still fails, the
+ * command stops with the clips measured and the clips left; the same command again hears only the ones left.
  */
+import { errorText } from '../../core/error-text';
 import { printJson } from '../../core/util';
+import { ImageProviderError } from '../../providers/errors';
 import type { Runtime } from '../../runtime';
-import { probe } from '../media/ffmpeg';
+import { VideoUnavailableError } from '../host';
+import { FfmpegError, probe } from '../media/ffmpeg';
 import { transcriptionPrice } from '../speech/hosted';
-import { commandTranscriber, NO_TRANSCRIBER, TRANSCRIBER_HINT, transcriberKind } from '../speech/index';
-import { keptMeasurement, MATCH_FLOOR, measureClipSpeech, silentClipProblems, speakingClips, speechMatchProblems, type MeasuredSpeech } from '../sound/speech-check';
+import { commandTranscriber, NO_TRANSCRIBER, TRANSCRIBER_HINT, transcriberKind, type Transcriber } from '../speech/index';
+import { keptMeasurement, MATCH_FLOOR, measureClipSpeech, retryPassing, silentClipProblems, speakingClips, speechMatchProblems, type MeasuredSpeech } from '../sound/speech-check';
 import type { Problem } from '../types';
-import type { PriceItem } from '../wallet';
+import type { PriceItem, Wallet } from '../wallet';
 import { CREDIT_OPTIONS, walletFor } from './credits';
 import { command, userPath, VideoCommandError } from './shared';
 
@@ -29,8 +38,64 @@ const entry = (file: string, m: MeasuredSpeech, kept: boolean) => ({
   spans: m.spans, ...(m.lines ? { lines: m.lines } : {}), ...(m.silent ? { silent: true } : {}), ...(kept ? { kept: true } : {}),
 });
 
+/** A failure of a clip's measurement the command reports with what is done and what is left; anything else is a bug. */
+const reportable = (e: unknown): boolean =>
+  e instanceof VideoUnavailableError || e instanceof ImageProviderError || e instanceof FfmpegError || e instanceof VideoCommandError;
+
+/** The measurements kept from before (a clip without an audio stream is measured here, free, as silence). */
+const keptOf = async (rt: Runtime, dir: string, files: readonly string[]): Promise<Map<string, MeasuredSpeech>> => {
+  const kept = new Map<string, MeasuredSpeech>();
+  for (const f of files) {
+    let m = await keptMeasurement(rt, dir, f).catch(() => undefined);
+    // Missing native audio is observable locally; it needs neither an ASR provider nor a paid quote.
+    if (!m && !(await probe(rt, rt.path.resolve(dir, f))).hasAudio) m = await measureClipSpeech(rt, dir, f);
+    if (m) kept.set(f, m);
+  }
+  return kept;
+};
+
+/** popost.ai's price of hearing the clips (free quotes, each tried again after a failure that passes by). */
+const priceOf = async (rt: Runtime, dir: string, todo: readonly string[]): Promise<PriceItem[]> => {
+  const say = (line: string): void => rt.stderr(line + '\n');
+  const items: PriceItem[] = [];
+  for (const f of todo) items.push(...await retryPassing(rt, 'Pricing ' + f, () => transcriptionPrice(rt, rt.path.resolve(dir, f), 'the speech of ' + f), { say }));
+  return items;
+};
+
+interface Heard { clips: ReturnType<typeof entry>[]; problems: Problem[]; failed?: { file: string; error: unknown } }
+
+/** Every clip in order, measured or read back; stops at the first clip that still fails after its tries. */
+const hearAll = async (rt: Runtime, dir: string, files: readonly string[], kept: ReadonlyMap<string, MeasuredSpeech>, transcriber: Transcriber | undefined): Promise<Heard> => {
+  const clips: ReturnType<typeof entry>[] = [], problems: Problem[] = [];
+  const say = (line: string): void => rt.stderr(line + '\n');
+  for (const f of files) {
+    let m: MeasuredSpeech | undefined;
+    try {
+      m = kept.get(f) ?? await retryPassing(rt, 'Hearing ' + f, () => measureClipSpeech(rt, dir, f, transcriber), { say });
+    } catch (error) {
+      if (!reportable(error)) throw error;
+      return { clips, problems, failed: { file: f, error } };
+    }
+    if (!m) { problems.push({ level: 'warning', at: f, message: f + ' has no script to say (no speech receipt with its text).', fix: 'Leave it out: only a clip made with "speech" is checked.' }); continue; }
+    clips.push(entry(f, m, kept.has(f)));
+    problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)));
+  }
+  return { clips, problems };
+};
+
+/** The answer of a command stopped by a clip that still failed: what is measured, what is left, and how to go on. */
+const stopped = (rt: Runtime, dir: string, files: readonly string[], heard: Heard, failed: { file: string; error: unknown }, wallet: Wallet | undefined): number => {
+  const left = files.slice(files.indexOf(failed.file));
+  printJson(rt, {
+    ok: false, error: failed.file + ' could not be heard: ' + errorText(failed.error), project: dir,
+    measured: heard.clips.map((c) => c.file), left, clips: heard.clips, chargedCredits: wallet?.spent ?? 0, problems: heard.problems,
+    next: 'Run the same command again (popost video speech-check ' + dir + ', priced first): the ' + heard.clips.length + ' clips measured are kept, and only the ' + left.length + ' left are heard and priced. Never skip it: the captions and the cuts follow the measured times, and the final render waits for them.',
+  });
+  return 2;
+};
+
 export const speechCheck = command(
-  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is an error with a remake to offer (never made here). The measured times go into the receipts, which the mix and the captions follow. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again',
+  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is reported as a limitation (never remade here). The measured times go into the receipts, which the mix, the checks of the cuts and the captions follow, and the final render needs them. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again. A dropped connection, a timeout or a failed upload is tried again by itself; a clip that still fails stops the command with the clips measured and the clips left: run it again',
   {
     positionals: [{ name: 'project', help: 'the project directory' }],
     options: [
@@ -46,26 +111,16 @@ export const speechCheck = command(
       printJson(rt, { ok: true, project: dir, clips: [], chargedCredits: 0, note: 'No clip of the project has a script to say (a speech receipt beside it, written when materials makes a clip with "speech").' });
       return 0;
     }
-    const kept = new Map<string, MeasuredSpeech>();
-    for (const f of files) {
-      let m = await keptMeasurement(rt, dir, f).catch(() => undefined);
-      // Missing native audio is observable locally; it needs neither an ASR provider nor a paid quote.
-      if (!m && !(await probe(rt, rt.path.resolve(dir, f))).hasAudio) m = await measureClipSpeech(rt, dir, f);
-      if (m) kept.set(f, m);
-    }
+    const kept = await keptOf(rt, dir, files);
     const todo = files.filter((f) => !kept.has(f));
     const kind = transcriberKind(rt);
     if (todo.length && !kind) throw new VideoCommandError('Nothing can hear the clips: ' + NO_TRANSCRIBER + '. To check what they say, ' + TRANSCRIBER_HINT + '.');
-    const items: PriceItem[] = kind === 'hosted' ? (await Promise.all(todo.map((f) => transcriptionPrice(rt, rt.path.resolve(dir, f), 'the speech of ' + f)))).flat() : [];
+    const items = kind === 'hosted' ? await priceOf(rt, dir, todo) : [];
     const wallet = todo.length && kind === 'hosted' ? await walletFor(rt, args, items) : undefined;
     const transcriber = todo.length ? commandTranscriber(rt, wallet) : undefined;
-    const clips: ReturnType<typeof entry>[] = [], problems: Problem[] = [];
-    for (const f of files) {
-      const m = kept.get(f) ?? await measureClipSpeech(rt, dir, f, transcriber);
-      if (!m) { problems.push({ level: 'warning', at: f, message: f + ' has no script to say (no speech receipt with its text).', fix: 'Leave it out: only a clip made with "speech" is checked.' }); continue; }
-      clips.push(entry(f, m, kept.has(f)));
-      problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)));
-    }
+    const heard = await hearAll(rt, dir, files, kept, transcriber);
+    if (heard.failed) return stopped(rt, dir, files, heard, heard.failed, wallet);
+    const { clips, problems } = heard;
     const errors = problems.filter((p) => p.level === 'error').length;
     printJson(rt, {
       ok: errors === 0, project: dir, clips, chargedCredits: wallet?.spent ?? 0, problems,

@@ -80,7 +80,7 @@ the `box` of each element from `--outline` (`<skill>/references/video-scenes.md`
    the middle and nothing covers it. Otherwise zoom closer or hide what covers it, and record again.
 
 A shot of filmed material that no file of the user's shows can be generated when `generate` is set (step 0): write
-the requests, show the user what will be sent (`popost video inputs voice project --speaker narrator --voice <voice> --fill fill.json` when the video has a voice, then `popost video inputs show project --requests requests.json --template template --lang <code>`; ONE message with the cost, the sheet and the summary; `popost video inputs confirm project --quote "<their words>"`; video.md, "Inputs first") and run `popost video materials requests.json --out project --template template --confirm --max-credits <left> --no-wait`
+the requests, show the user what will be sent (`popost video inputs voice project --speaker narrator --voice <voice> --fill fill.json` when the video has a voice; `--speaker host --voice speaker:host` when its narration takes the voice of the clips' host, video-sound.md, "One voice for clips and narration"; then `popost video inputs show project --requests requests.json --template template --lang <code>`; ONE message with the cost, the sheet and the summary; `popost video inputs confirm project --quote "<their words>"`; video.md, "Inputs first") and run `popost video materials requests.json --out project --template template --confirm --max-credits <left> --no-wait`
 (`video-tools.md`, "Generated clips": the request, the price, what it prints). The clips are made on popost.ai while
 you build the rest; run the same command again to pick them up before they are placed (nothing is paid twice). A shot in which a person says an
 on-camera beat is a clip with `"speech"`: the lines, who says each, their language and the beat each re-makes; the
@@ -88,7 +88,10 @@ program takes the times from the beats and writes the dialogue into the prompt (
 refuses a list that leaves an on-camera beat to no clip. Every clip is asked for by the role of its sound, never with
 music: a clip with lines for its speaker's voice, any other for the sound of its place, or silent under a narrator
 (`"sound"`: `speech`, `exhibit`, `ambience`, `silent`; `video-sound.md`); `--template` gives the inference what the
-reading says. After speaking clips are made, `popost video speech-check project` checks that each said its lines.
+reading says. After speaking clips are made, and before the fill, `popost video speech-check project` checks that each
+said its lines and measures when (priced first; it tries a dropped connection again by itself, and when it still
+fails, run it again: it hears only the clips left). Never skip it: the captions and the cuts follow the measured
+times, and `render` waits for them (video-sound.md, "Did the clip say its lines").
 The first such run of the project makes
 its clips the agreed clips; any other paid clip later is "unplanned" (the money rules above). Two rules about motion:
 

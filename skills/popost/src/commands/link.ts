@@ -67,8 +67,8 @@ export const main: CommandMain = (argv, rt) =>
       parse: {
         spec: {
           description: msg(
-            `Have popost.ai parse a social post link (${platformNameList('or')}), wait for the result, download the pictures and write a PostBundle (postbundle.v1). A video post also gets its original video file (video.mp4, free) for shot, subtitle and sound analysis; the coverOnly platforms of link platforms (now YouTube) give the cover and post details only. Get the live price with link quote first, then submit with --confirm --max-credits N, the ceiling the user authorized; the actual net charge is task.chargedCredits; a link already saved is reused without a new charge. The parsed post is also saved to My Inspirations.`,
-            `让 popost.ai 解析一条社媒帖子链接（${platformNameList('or')}），等待结果，把图片下载到本地并写出 PostBundle（postbundle.v1）。视频帖还会取回原视频文件（video.mp4，不另扣积分），用于分镜、字幕和声音分析；link platforms 里 coverOnly 的平台（目前是 YouTube）只有封面和帖子信息。先 link quote 查询动态价格，再带 --confirm --max-credits N 按已授权上限提交；实际净扣见 task.chargedCredits；已保存过的链接直接复用、不再扣。解析结果同时存入「我的灵感」。`,
+            `Have popost.ai parse a social post link (${platformNameList('or')}), wait for the result, download the pictures and write a PostBundle (postbundle.v1). A video post also gets its original video file (video.mp4, free) for shot, subtitle and sound analysis; platforms that link platforms lists as coverOnly, if any, give the cover and post details only. Get the live price with link quote first, then submit with --confirm --max-credits N, the ceiling the user authorized; the actual net charge is task.chargedCredits; a link already saved is reused without a new charge. The parsed post is also saved to My Inspirations.`,
+            `让 popost.ai 解析一条社媒帖子链接（${platformNameList('or')}），等待结果，把图片下载到本地并写出 PostBundle（postbundle.v1）。视频帖还会取回原视频文件（video.mp4，不另扣积分），用于分镜、字幕和声音分析；link platforms 列出 coverOnly 时，那些平台只有封面和帖子信息。先 link quote 查询动态价格，再带 --confirm --max-credits N 按已授权上限提交；实际净扣见 task.chargedCredits；已保存过的链接直接复用、不再扣。解析结果同时存入「我的灵感」。`,
           ),
           positionals: [{ name: 'url', help: msg('the post link (http/https)', '帖子链接（http/https）') }],
           options: [

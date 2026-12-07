@@ -207,6 +207,12 @@ Speech and sound follow what the reference has, and what was not asked for is re
   need a record of where the sound came from: `src/video/music/provenance.ts`, `src/video/project/check-sound.ts`.
 - A person who speaks in a generated clip: `speech.lines` with a language and the beat of each line; the program
   takes the times from the template and writes the dialogue block of the prompt (`src/video/generate/dialogue.ts`).
+- A clip over several shots of a fill: `"in": "continue"` plays it on from where the shot before stopped, counted on
+  the clip's own frame rate after any re-flow (`sourceStarts` in `src/video/retarget/runs.ts`). A clip with speech is
+  heard whole: the shots that sound it last until its last word ends (what `speech-check` heard, else the asked
+  slots; `src/video/retarget/clips.ts` reads them), lengthened by a map on top of the voice's re-flow when shorter
+  (`speechHolds`, `stretchMap`), and a fill whose cut falls inside a word, leaves words unheard or plays them twice
+  is refused.
 - The mix is layered from known times, no level detection (`src/video/timeline/mix.ts`): `resolve` gives a sound
   that gives way to speech a `duck` (spans, dB, ramp), the render writes it as an ffmpeg volume expression
   (`render/encode.ts`, `duckFilter`), the Studio applies it per frame, and a draft export bakes it into the audio file.
@@ -268,10 +274,18 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   `sfx/place.ts` (`popost video sfx place`) places them from the scenes' cues, unmarked transitions and caption reveals;
   `sfx/extract.ts` cuts candidates out of a reference for the user's own re-make (receipts, never uploaded: cloud save
   refuses them) and `sfx/library.ts` keeps the ones the user wants again on the machine.
+- One voice for clips and narration: the first clip of a speaker sets their voice (`generate/voice-clips.ts`); a
+  catalog voice conditions AI clips only when the user named it (`chosenByUser` in `voice/profile.ts`, `voice use
+  --asked`); the narration of a mixed video speaks with the clips' voice, `"voice": "speaker:<id>"` resolved and held
+  by `voice/narration.ts` (template fill, retarget), made by `voice/narrator.ts` (`popost video voice narrator`: a
+  clone of the clips' speech or of the upload, else a recorded fallback).
 - One voice per character: `voice/sample.ts` (`popost video voice sample`). Did a clip say its lines:
-  `sound/speech-check.ts` (`popost video speech-check`); its measured spans go to the mix (`media/footage.ts`) and
-  its lines' times to the captions (`heardShifts` in `template/speech-rules.ts`). Speaking clips join by hard cuts
-  (`speakingCuts`).
+  `sound/speech-check.ts` (`popost video speech-check`; a clip is tried again after a failure that passes by itself,
+  `passesBy` in `speech/hosted.ts`, and never paid twice); its measured spans go to the mix (`media/footage.ts`, with
+  their basis: measured, asked slots or the whole clip) and its lines' times to the captions (`heardShifts` in
+  `template/speech-rules.ts`). Speaking clips join by hard cuts (`speakingCuts`), and no cut or jump of the source takes
+  speech away (`nativeSpeechSplices`, an error unless no time is known). The final render waits for measured speech
+  (`sound/speech-gate.ts`; `render --draft` is marked in `render/record.ts` and never delivered).
 
 ## 5. The evaluation loop
 

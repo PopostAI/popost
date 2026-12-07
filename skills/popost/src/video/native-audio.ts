@@ -17,6 +17,9 @@ const planned = async (rt: Runtime, dir: string): Promise<string[]> => {
   return raw.files;
 };
 
+/** The generated clips of a project, in the order they were first asked for (made or still being made). */
+export const generatedClipFiles = (rt: Runtime, dir: string): Promise<string[]> => planned(rt, dir);
+
 /** Persist generation intent before submission, including pending jobs that have no material receipt yet. */
 export const recordNativeClips = async (rt: Runtime, dir: string, files: readonly string[]): Promise<void> => {
   const clips = files.filter(video);
@@ -99,5 +102,5 @@ export const withNonAiSpeech = async <T>(rt: Runtime, run: () => Promise<T>): Pr
 };
 export const assertSeparateAudio = async (rt: Runtime, dir: string | undefined, service: 'speech' | 'music' = 'speech'): Promise<void> => {
   if (service === 'speech' && (nonAiSpeech.get(rt) ?? 0) > 0) return;
-  if (dir && await nativeOnly(rt, dir)) throw new Error('AI video clips generate their own speech and music. Do not call TTS or the standalone music service. Use uploaded voice references with native speech and uploaded music files directly. Narration requests and --voice-asked do not change this route.');
+  if (dir && await nativeOnly(rt, dir)) throw new Error('AI video clips generate their own speech and music. Do not call TTS or the standalone music service. A voice the user uploaded or named is the clips\' voice reference (native speech), and uploaded music is used directly. Narration requests and --voice-asked do not change this route.');
 };

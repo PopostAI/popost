@@ -7,7 +7,7 @@
  * { format, createdAt, message, request?, client: { version, platform, arch?, node?, lang },
  *   agent: { id, sessionId?, transcriptPath? }, task: { dir?, id?, title?, kind? },
  *   project: { files: [{ path, bytes }], documents: { <path>: <text> } },
- *   transcript: { status, format?, text?, lines, bytes, truncated, omittedImages }, redactions,
+ *   transcript: { status, format?, text?, lines, bytes, truncated, omittedImages, source? }, redactions,
  *   media: [{ role, from, path, name, contentType, bytes, sha256 }] }
  * ```
  *
@@ -35,6 +35,8 @@ export interface FeedbackOptions {
   readonly dir?: string;
   readonly transcript?: string;
   readonly noTranscript?: boolean;
+  /** The file --transcript names is sent in place of this session's own transcript, because the user asked for it. */
+  readonly otherTranscript?: boolean;
   readonly session?: string;
   /** Send no pictures and no video. */
   readonly noMedia?: boolean;
@@ -107,6 +109,7 @@ const documentOf = (rt: Runtime, built: Omit<BuiltFeedback, 'gzip' | 'sha256'>, 
     bytes: built.transcript.bytes,
     truncated: built.transcript.truncated,
     omittedImages: built.transcript.omittedImages,
+    ...(built.transcript.source ? { source: built.transcript.source } : {}),
   },
   redactions: built.stats.redactions,
   media: mediaList(rt, built),
@@ -118,7 +121,7 @@ export const buildFeedback = async (rt: Runtime, options: FeedbackOptions): Prom
   const message = cleanMessage(options.message, cleaner.text);
   const agent = detectAgent(rt, options.session);
   const before = cleaner.stats.omittedImages;
-  const transcript = await readTranscript(rt, agent, cleaner, { file: options.transcript, skip: options.noTranscript });
+  const transcript = await readTranscript(rt, agent, cleaner, { file: options.transcript, skip: options.noTranscript, other: options.otherTranscript });
   const transcriptImages = cleaner.stats.omittedImages - before;
   const projectDir = await projectDirOf(rt, options.dir);
   const task = projectDir ? await projectTask(rt, { dir: projectDir, kind: 'found' }, false).catch(() => undefined) : undefined;

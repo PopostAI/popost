@@ -12,7 +12,8 @@ import { encodeArgs, heardSeconds, type EncodeJob } from './encode';
 import { verifyVideo } from './verify';
 import { openSession, type ImageFormat, type Session } from './session';
 import { JPEG_QUALITY, screenshots } from './shots';
-import { renderInChunks } from './chunked';
+import { renderInChunks, type ChunkedResult } from './chunked';
+import { unitsOf, type PictureUnit } from './units';
 import { sweepFrames } from '../cache/frames';
 import { LOOK_MAX_PIXELS } from '../look/sheets';
 
@@ -60,6 +61,8 @@ export interface RenderVideoResult {
    * shots (segment ids) the drawn ones show: the ones a review after a fix opens again.
    */
   chunks?: { total: number; reused: number; drawnShots?: string[] };
+  /** A whole render: its shots and transitions with the state of each one's picture (render/units.ts), for the record of reviews. */
+  units?: PictureUnit[];
   /** A whole render: what was removed of the frame cache once the video was written (cache/frames.ts). */
   framesFreedBytes?: number;
 }
@@ -164,7 +167,7 @@ const drawVideo = async (rt: Runtime, opts: RenderVideoOptions): Promise<{ resul
     const root = rt.path.resolve(rt.cwd, opts.projectDir);
     const audio = await cutSounds(rt, r.audio.map((a) => ({ ...a, src: rt.path.resolve(root, a.src) })), r.frames, r.canvas.fps);
     const threads = opts.encoderThreads === undefined ? {} : { threads: opts.encoderThreads };
-    const chunks = inChunks(opts, r.frames, r.canvas.fps)
+    const chunked: ChunkedResult | undefined = inChunks(opts, r.frames, r.canvas.fps)
       ? await renderInChunks(rt, { sessions, root, image, quality: JPEG_QUALITY, crf: opts.crf ?? 18, audio, audioEnabled: opts.audioEnabled, out: partial, keep: opts.reuse !== false && rt.env.POPOST_VIDEO_CACHE !== 'off', ...threads, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) })
       : await renderOnce(rt, sessions, { out: partial, fps: r.canvas.fps, from, to, image, crf: opts.crf ?? 18, audio, outputFps: opts.outputFps, bitrate: opts.bitrate, audioEnabled: opts.audioEnabled, ...threads }, opts.onProgress);
     const outputFps = opts.outputFps ?? r.canvas.fps;
@@ -174,7 +177,9 @@ const drawVideo = async (rt: Runtime, opts: RenderVideoOptions): Promise<{ resul
     const whole = from === 0 && to === r.frames && opts.audioEnabled !== false;
     // The build's warnings that are about the render itself (the frame cache above its cap), then the sound's.
     const problems = [...session.problems.filter((p) => p.at === '.cache/video'), ...(whole ? await musicEndingProblems(rt, root, session.project, r) : [])];
-    const result = { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems, ...(chunks ? { chunks } : {}) };
+    // The shots and transitions of a whole render at the project's frame rate, each with its picture's state when the chunks were keyed.
+    const units = from === 0 && to === r.frames && outputFps === r.canvas.fps ? { units: unitsOf(r, chunked?.keys) } : {};
+    const result = { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems, ...(chunked ? { chunks: chunked.chunks } : {}), ...units };
     return { result, whole: from === 0 && to === r.frames, footageDirs: session.footageDirs };
   } catch (e) {
     await rt.fs.rm(partial);

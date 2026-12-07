@@ -130,6 +130,23 @@ describe('popost feedback: dry run', () => {
     expect(old.data.wouldSend.transcript).toMatchObject({ status: 'found', path: `/opt/codex/archived_sessions/rollout-2026-10-01T00-00-00-${THREAD}.jsonl` });
   });
 
+  it("refuses a file of the agent's own in place of the session it found, unless the user asked for that file", async () => {
+    const rollout = `${HOME}/.codex/sessions/2026/12/03/rollout-2026-12-03T10-00-00-${THREAD}.jsonl`;
+    const t = scene({ env: { CLAUDE_CODE_SESSION_ID: '', CODEX_THREAD_ID: THREAD }, files: { [rollout]: JSON.stringify({ type: 'session_meta', payload: { id: THREAD } }) } });
+    await t.rt.fs.writeFile('/work/summary.jsonl', '{"step":"render","seconds":120}');
+    const refused = await cli(t.rt, 'feedback', '--message', 'x', '--transcript', '/work/summary.jsonl');
+    expect(refused.data).toMatchObject({ ok: false, code: 'NOT_THIS_SESSION' });
+    expect(refused.data.error).toContain('Leave out --transcript');
+    const own = await cli(t.rt, 'feedback', '--message', 'x', '--transcript', rollout);
+    expect(own.data.wouldSend.transcript).toMatchObject({ status: 'found', source: 'named' });
+    const asked = await cli(t.rt, 'feedback', '--message', 'x', '--transcript', '/work/summary.jsonl', '--other-transcript', '--out', '/work/r.gz');
+    expect(asked.data.wouldSend.transcript).toMatchObject({ status: 'found', source: 'other', path: '/work/summary.jsonl' });
+    expect(bundleOf(await t.rt.fs.readFile('/work/r.gz')).transcript).toMatchObject({ source: 'other' });
+    const found = await cli(t.rt, 'feedback', '--message', 'x');
+    expect(found.data.wouldSend.transcript).toMatchObject({ source: 'session' });
+    expect((await cli(t.rt, 'feedback', '--message', 'x', '--other-transcript')).data).toMatchObject({ ok: false, code: 'BAD_ARGUMENT' });
+  });
+
   it('says why there is no transcript, and takes one named with --transcript', async () => {
     const t = scene({ env: { CLAUDE_CODE_SESSION_ID: 'not-here' } });
     const missing = await cli(t.rt, 'feedback', '--message', 'x');
@@ -151,7 +168,7 @@ describe('popost feedback: dry run', () => {
     // Random text that does not compress: base64 broken by spaces, so it is not taken for a picture and omitted.
     const noise = randomBytes(27 * 1024 * 1024).toString('base64').replace(/(.{76})/g, '$1 ');
     const big = scene({ files: { '/work/big.txt': noise } });
-    const result = await cli(big.rt, 'feedback', '--message', 'x', '--transcript', '/work/big.txt', '--confirm');
+    const result = await cli(big.rt, 'feedback', '--message', 'x', '--transcript', '/work/big.txt', '--other-transcript', '--confirm');
     expect(result.code).toBe(2);
     expect(result.data).toMatchObject({ ok: false, code: 'TOO_LARGE' });
     expect(big.stub.requests).toHaveLength(0);

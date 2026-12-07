@@ -28,6 +28,7 @@ import { captionSizeProblems } from '../template/project';
 import { notSaidBy, projectReadingProblems, projectSceneSources, readingOfTemplate } from '../elements/findings';
 import { FACTS_FILE } from '../template/facts';
 import { generatedNarrationProblems, fillPackage, STRUCTURE_FILE } from '../template/fill';
+import { narrationPlan } from '../voice/narration';
 import { RETIMING_FILE } from '../replication/retiming';
 import { fillReplicationProblems } from '../replication/production';
 import { loadTemplate, saveTemplate } from '../template/save';
@@ -250,7 +251,7 @@ const fill = command(
   },
   looping(async (args, rt) => {
     const pkg = await loadTemplate(rt, userPath(rt, args.req('template-dir')));
-    const plan = await readFill(rt, args.req('fill'));
+    const asWritten = await readFill(rt, args.req('fill'));
     const outDir = userPath(rt, args.req('out'));
     const assets = args.string('assets');
     const assetsDir = assets === undefined ? undefined : userPath(rt, assets);
@@ -260,8 +261,12 @@ const fill = command(
     // The user's words that asked for a narration: given now, or kept in the project by an earlier fill.
     const voiceAsked = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     // The replication record is read before the voice is priced too: a fill it refuses costs no price round trip.
-    const nativeAudio = await generatedNarrationProblems(rt, plan, assetsDir ?? outDir, { speak, voiceAsked }, pkg);
+    const nativeAudio = await generatedNarrationProblems(rt, asWritten, assetsDir ?? outDir, { speak, voiceAsked }, pkg);
     if (nativeAudio.length) return refused(rt, 'Generated footage keeps its native soundtrack; separate TTS was not requested.', nativeAudio);
+    // The narration of the spans that are not AI clips speaks with the voice of the clips ("voice": "speaker:<id>").
+    const voiced = await narrationPlan(rt, assetsDir ?? outDir, asWritten, speak);
+    if (voiced.problems.length) return refused(rt, 'The narration would not speak with the voice of the AI clips; nothing was written.', voiced.problems);
+    const plan = voiced.plan;
     const before = [
       ...await fillProblems(rt, pkg, plan, assetsDir ?? outDir, args.number('pace'), fitTempo, { speak, ...(voiceAsked ? { asked: voiceAsked } : {}) }),
       ...await fillReplicationProblems(rt, pkg.dir, assetsDir ?? outDir, { speak, sound: plan.sound, beds: plan.beds, projectDir: outDir }),
@@ -270,7 +275,7 @@ const fill = command(
     // The lines a popost.ai voice speaks are priced before anything is written: without --confirm the price is all there is.
     const dialogue = speak ? await dialogueOf(rt, pkg, plan, assetsDir ?? outDir, voiceAsked) : [];
     // A popost.ai voice speaks only the voice and the lines the user confirmed among the inputs (inputs/record.ts).
-    if (speak && speaksHosted(rt, plan.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(plan.voice ? { voice: plan.voice } : {}), lines: spokenLinesOf(plan, dialogue) });
+    if (speak && speaksHosted(rt, plan.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(asWritten.voice ? { voice: asWritten.voice } : {}), lines: spokenLinesOf(plan, dialogue) });
     const wallet = speak ? await walletFor(rt, args, await spokenPrice(rt, plan, dialogue)) : undefined;
     const r = await fillPackage(rt, pkg, { fill: plan, outDir, speak, ...(args.flag('keep-length') ? { hold: true } : {}), ...(args.flag('keep-pauses') ? { keepPauses: true } : {}), ...(fitTempo ? { fitTempo } : {}), ...(assetsDir ? { assetsDir } : {}), ...(wallet ? { wallet } : {}), ...(voiceAsked ? { voiceAsked } : {}) });
     if (!r.project) return refused(rt, 'The fill has ' + errorsIn(r.problems).length + ' error(s); nothing was written. Correct them and run it again.', r.problems);
@@ -282,7 +287,7 @@ const fill = command(
       ok: true, dir: outDir, project: rt.path.join(outDir, 'video.json'), written,
       segments: r.project.segments.length, tracks: r.project.tracks.length, frames: r.project.segments.reduce((n, s) => n + (s.frames ?? 0), 0),
       ...(r.spoken ? { spoken: r.spoken } : {}), problems: r.problems,
-      notes: [...r.notes, ...(askedFor ? ['The reference has no narration; the voice-over is there because the user asked for it ("' + askedFor + '"). Say so in the delivery notes.'] : [])],
+      notes: [...r.notes, ...(r.spoken ? voiced.notes : []), ...(askedFor ? ['The reference has no narration; the voice-over is there because the user asked for it ("' + askedFor + '"). Say so in the delivery notes.'] : [])],
       chargedCredits: wallet?.spent ?? 0,
       // A fill writes video.json anew: the effects sfx place laid are gone, and the reference's effects ask for them.
       next: (pkg.template.sound?.sfx === 'yes' ? 'popost video sfx place ' + outDir + ' (the reference has sound effects; a fill drops placed ones), then ' : '') + 'popost video check ' + outDir + ' --layout',

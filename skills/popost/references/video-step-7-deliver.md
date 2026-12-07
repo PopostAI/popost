@@ -21,6 +21,12 @@ popost video render project --out final.mp4
 popost video compare reference.mp4 final.mp4
 ```
 
+`render` refuses a project that plays speaking AI clips whose speech is not measured (`unmeasured` names them): run
+`popost video speech-check project` and render again (video-sound.md, "Did the clip say its lines"). A render to look
+at before then takes `--draft`; it prints `deliverable: false`, and `compare` and `readback` say the same of it: never
+deliver it. When nothing here can measure speech, `render` warns instead and prints `speechTiming: "asked-slots"`:
+write in the delivery notes that the captions and the cuts follow the asked slots of those clips.
+
 **The product check comes before any other review** when the user supplied a product
 ([video-product.md](video-product.md), "The product check"). None of `compare`, `replication check` or a valid
 materials list looks at it. Build the sheet of the finished video at the opening, middle and end of every shot that
@@ -62,24 +68,44 @@ text reader, run `popost video text final.mp4 --out final.text.json` first and a
 2. Fix it: a scene (edit its HTML, run `popost video scene check project`), or the fill (edit fill.json, run step 6 again).
 3. Render again; its `next` names the compare to run.
 
-A round is finished when every shot of `worst` is fixed or written into the delivery notes with the reason it stays (a
-source that does not have it, a missing tool or material). `compare` counts the rounds: `round` is how many states of
+A round is finished when every shot of `worst` is fixed or written into the delivery notes with a reason that holds.
+Only these hold: the source does not have it; a tool or material is missing, and the user was told; the user asked for
+it. Never a reason: simplified, no time, the rounds are used up, close enough, the effect is complex. An effect, a
+motion or a transition of the reference that your render lacks, or that is there but cannot be seen (a pale glyph on a
+white page, a move too fast to read), is fixed, not noted. `compare` counts the rounds: `round` is how many states of
 the project have been compared, this one included (rendering again without a change is the same state), and `next`
 says what the round asks. Deliver only a render that was compared: one round is enough when it finds nothing to fix
-(every worst shot written down with its reason); after a fix, render and compare again (`"round": 2`, then 3), so
-every change is checked; at most three rounds. `stillWorst` names the shots that stayed among the worst
+(every worst shot looked at and holding a reason that holds); after a fix, render and compare again (`"round": 2`,
+then 3), so every change is checked; at most three rounds. `stillWorst` names the shots that stayed among the worst
 with a similar score since an earlier round: fix them or write down why they stay. When `render` prints a `warning`,
 the render before it was never compared: compare before changing more. When it prints `problems`, the music ends
-before the video does: fix it as their `fix` says (video-tools.md, "Generated music") before delivering. To see the effects as the reference shows
-them, `popost video look final.mp4 --shots-like ref --out review/frames` draws the pictures of `ref/` again from your
-render, at the same share of its length and under the same names: in the first round open
+before the video does: fix it as their `fix` says (video-tools.md, "Generated music") before delivering.
+
+**Every shot is looked at.** Each `look` at a render that `render` wrote is recorded: the shots and transitions its
+pictures show count as looked at, in the state the render shows them, until a render draws them differently.
+`render`, `compare`, `look` and `readback` print `review`: `unseen` lists the shots and transitions of the render that
+no look showed yet, `worstUnseen` the worst shots of the last compare not looked at since that compare (with their
+`look` commands), and `compared: false` a state of the project that was never compared. `deliverable` stays `false`
+while any of them is left (and always for a `--draft`), and `next` names the exact command. To see the effects as the
+reference shows them, `popost video look final.mp4 --shots-like ref --out review/frames` draws the pictures of `ref/`
+again from your render, at the same share of its length and under the same names: in the first round open
 `review/frames/transitions/NN.jpg` for every effect and `review/frames/shots/NN-frames.jpg` for every shot, and hold
 each against what you wrote of `ref/` in step 1 (open the `ref/` picture again only for a detail your notes do not
-have). In a later round open only the pictures of the shots the fix changed (`render` lists them in
-`chunks.drawnShots`; the copied chunks show the same frames) and of `worst` and `stillWorst`: every picture opened is
-sent to the model again.
-An overview (`popost video look final.mp4 --against reference.mp4 --out review`, one sheet per shot) is fine too; neither
-replaces opening the single shots of `worst`. With a text reader, `popost video readback project final.mp4 --confirm --max-credits <left>` says whether every
+have): is every effect there, and as visible as in the reference? After a fix the render redraws only the shots the
+fix changed (`chunks.drawnShots`), and only they are unseen: `popost video look final.mp4 --unseen --against
+reference.mp4 --out review/<name>` draws a sheet of each of them (`shot-NN.jpg`, `transition-NN.jpg`), never the
+whole video again; open those and the pictures of `worst` and `stillWorst`, nothing else: every picture opened is
+sent to the model again. An overview (`popost video look final.mp4 --against reference.mp4 --out review`, one sheet
+per shot) covers every shot too, not the transitions between them; none of these replaces the `look` command of each
+shot of `worst`, which shows where it differs most. Without a reference, `popost video look final.mp4 --unseen --out
+review/<name>` shows your render alone. The program records what the looks drew; you open every picture they write.
+
+**A failing check stops delivery.** When after the rounds a check still fails (a worst shot neither fixed nor with a
+reason that holds; anything in `review`; a `readback`, product check or speech-gate error), stop and ask the user:
+show what fails and its look pictures, and deliver with the failure only when they agree, writing their words into the
+delivery notes. Several videos in one session are reviewed each on its own, as fully as a single one.
+
+With a text reader, `popost video readback project final.mp4 --confirm --max-credits <left>` says whether every
 caption is legible (and heard, with a transcriber; popost.ai transcription of the voice is paid, `--no-speech` leaves it out: write it for a video with music and no voice), and warns for each shot whose text stays on screen smaller than
 1.8% of the height (`textSizes`: the smallest and median per shot): zoom in, take the still at `--scale 2`, or show
 fewer words. It also warns for each shot whose captions do not stand out from what is behind them
@@ -126,7 +152,8 @@ user's product, how many pictures they gave and that all went with every product
 picture and which are generated, each product check's verdict, what was made again or replaced, and any inferred
 fact they did not confirm; what is as in
 the reference, what differs and why (no voice, a missing tool, a source that did not have something), each shot of
-the last `worst` that was not fixed, with its reason, and under "Not recovered" every entry of `compare`'s
+the last `worst` that was not fixed, with its reason, a check delivered failing with the user's words that agreed to
+it, and under "Not recovered" every entry of `compare`'s
 `notRecovered` (the reading's list and what you added to `elements.json`): what was not recovered and what the video
-does instead. Never leave an entry out because the result looks fine: the user decides whether the assumption holds. Say what the video's sound is (the voice-over, people who speak in clips, the user's file, the clips' own sound, or none), its effects (how many, from the catalogue or the reference's own sounds; none, and why: the reading heard none), the reference's speech kind and what followed from it (a voice-over the user asked for is quoted with their words; `unknown`: not transcribed, so no voice-over), and that the user
+does instead. Never leave an entry out because the result looks fine: the user decides whether the assumption holds. Say what the video's sound is (the voice-over, people who speak in clips, the user's file, the clips' own sound, or none) and whose voice the narration has (the clips' voice cloned, with the personal voice it made on the account; the voice the user gave; or a fallback voice and why, as `template fill`'s notes say), its effects (how many, from the catalogue or the reference's own sounds; none, and why: the reading heard none), the reference's speech kind and what followed from it (a voice-over the user asked for is quoted with their words; `unknown`: not transcribed, so no voice-over), and that the user
 can add or swap music in the Studio or when they post. Say the Studio is open only after it has actually loaded.

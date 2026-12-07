@@ -8,8 +8,9 @@
  *   keys), the signature and token parameters of signed URLs, values under a secret's name (isSecretName: a word of the
  *   name is secret, token, password, passwd, pwd, credential(s) or apikey, or `key` after api, access, secret, private,
  *   client, auth, signing, encryption, master, service or account) when the value is quoted (`"name": "value"`) or the
- *   name is a variable's (`NAME=value`), and the exact values of such variables of this process's environment (counted in
- *   `redactions`). A bare `key` (a map key, a storage key) and code (`token: params.token`) are left alone, so the
+ *   name is a variable's (`NAME=value`), a credential pasted in prose or chat (`secret：…`, `密钥: …`, PROSE_CREDENTIAL;
+ *   a full-width `：` or `＝` also separates a name from its value), and the exact values of such variables of this process's
+ *   environment (counted in `redactions`). A bare `key` (a map key, a storage key) and code (`token: params.token`) are left alone, so the
  *   source an agent read stays readable;
  * - the user's home directory, written as `~`.
  *
@@ -73,7 +74,15 @@ const BEARER = /\b(Bearer)\s+[A-Za-z0-9._~+/=-]{12,}/gi;
 /** The signature and token parameters of a signed or keyed URL: the parameter name stays. */
 const URL_PARAM = /([?&](?:X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|Signature|sig|token|access_token|api_key|apikey|key)=)[^&\s"'<>#]+/gi;
 /** `NAME=value`, `NAME: value`, `"name": "value"`: the name and the quotes stay when the name is a secret's. */
-const ASSIGNMENT = /(["']?)\b([A-Za-z_][A-Za-z0-9_.-]*)\1(\s*[:=]\s*)(["']?)([^\s"'`,;&<>]+)\4/g;
+const ASSIGNMENT = /(["']?)\b([A-Za-z_][A-Za-z0-9_.-]*)\1(\s*[:=：＝]\s*)(["']?)([^\s"'`,;&<>，；、。）]+)\4/g;
+/**
+ * A credential pasted in prose or chat: a secret's word (secret, token, password, api key, app secret, client secret, or
+ * 密钥, 秘钥, 密码, 口令, 令牌, 私钥), `:` or `=` (also the full-width `：` `＝`), then at least 12 letters and digits with both in
+ * them. Code (`token: params.token`, `secret = readSecret()`) does not match: the value stops at a dot or a bracket.
+ */
+const PROSE_CREDENTIAL = /((?:\b(?:app[ _-]?secret|client[ _-]?secret|secret|token|password|passwd|pwd|api[ _-]?key|access[ _-]?key)\b|密钥|秘钥|密码|口令|令牌|私钥)\s*[:=：＝]\s*)([A-Za-z0-9_+/=-]{12,})(?![A-Za-z0-9_.(\[])/gi;
+const MIXED = /[A-Za-z]/;
+const DIGIT = /[0-9]/;
 /** `data:<mime>;base64,<at least 1 KB>` inside a longer text (an HTML page with an inline picture). */
 const INLINE_DATA_URL = /data:([\w.+/-]+)?(?:;[\w=.+-]+)*;base64,[A-Za-z0-9+/=]{1024,}/g;
 const DATA_URL = /^data:([\w.+/-]+)?[;,]/;
@@ -122,6 +131,11 @@ export const createCleaner = (options: { readonly homeDir?: string; readonly sec
     out = out.replace(URL_PARAM, (_all, name: string) => {
       stats.redactions += 1;
       return name + REDACTED;
+    });
+    out = out.replace(PROSE_CREDENTIAL, (all, head: string, value: string) => {
+      if (!MIXED.test(value) || !DIGIT.test(value)) return all;
+      stats.redactions += 1;
+      return head + REDACTED;
     });
     return out.replace(ASSIGNMENT, (all, quote: string, name: string, sep: string, valueQuote: string, secret: string, at: number, whole: string) => {
       // `NAME = envName(…)` is code that names a variable, not its value.

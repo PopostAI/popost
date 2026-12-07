@@ -10,6 +10,9 @@ import { CONSENT, createHostedVoice } from '../voice/create';
 import { PopostApiError } from '../../providers/errors';
 import { command, PROJECT_OPTION, userPath, VideoCommandError, type Commands } from './shared';
 import { voiceSampleCommand } from './voice-sample';
+import { ClipsFirst, makeNarrator } from '../voice/narrator';
+import { forgetNarration, narrationNote } from '../voice/narration';
+import { PENDING_EXIT } from '../generate/index';
 
 const add=command('register an uploaded voice reference shared by every spoken shot and voice-over in a project',{
  positionals:[{name:'project',help:'project directory'}],options:[
@@ -21,7 +24,8 @@ const add=command('register an uploaded voice reference shared by every spoken s
  try{
   const mode=args.string('mode')??'audio-first';
   if(mode!=='audio-first'&&mode!=='native-reference')throw new Error('Choose audio-first or native-reference.');
-  printJson(rt,{ok:true,profile:await registerVoice(rt,userPath(rt,args.req('project')),args.req('speaker'),userPath(rt,args.req('file')),mode,args.string('provider-voice'))});
+  const project=userPath(rt,args.req('project'));const profile=await registerVoice(rt,project,args.req('speaker'),userPath(rt,args.req('file')),mode,args.string('provider-voice'));
+  await forgetNarration(rt,project,args.req('speaker'));printJson(rt,{ok:true,profile});
  }catch(e){throw new VideoCommandError(String(e));}
 });
 const speak=command('generate final dialogue or voice-over from the same registered voice; visible speaking footage must lip-sync to this exact result',{
@@ -74,7 +78,29 @@ const list=command('read the current published official and personal voice catal
 const quote=command('quote speech for a selected platform voice without charging',{
  options:[{flag:'--voice',required:true,help:'platform voice id, default-male or default-female'},{flag:'--text',required:true,help:'final spoken words'}],
 },async(args,rt)=>{const voice=await selectHostedVoice(rt,args.req('voice'));printJson(rt,{ok:true,voice:voice.id,name:voice.name,credits:await quoteHostedVoice(rt,voice.id,args.req('text'))});});
-const use=command('select a platform voice for a project speaker and download its real preview; never clones it again',{
- positionals:[{name:'project',help:'project directory'}],options:[{flag:'--speaker',required:true,help:'stable project speaker id'},{flag:'--voice',required:true,help:'platform voice id, default-male or default-female'}],
-},async(args,rt)=>{const voice=await selectHostedVoice(rt,args.req('voice'));await withTempDir(rt,'popost-selected-voice-',async dir=>{const sample=rt.path.join(dir,'sample.wav');await downloadVoiceAudio(rt,voice.sampleUrl,sample);const profile=await registerVoice(rt,userPath(rt,args.req('project')),args.req('speaker'),sample,'audio-first','popost:'+voice.id,'preset');printJson(rt,{ok:true,voice:voice.id,name:voice.name,profile});});},(args)=>args.string('project'));
-export const voiceProfileCommands:Commands={list,create,use,quote,add,speak,complete,sample:voiceSampleCommand};
+const use=command('select a platform voice for a project speaker and download its real preview; never clones it again. With --asked (the user named this voice) it is also the voice of the speaker\'s AI clips: its preview is their reference sound, and the narration speaks with it',{
+ positionals:[{name:'project',help:'project directory'}],options:[{flag:'--speaker',required:true,help:'stable project speaker id'},{flag:'--voice',required:true,help:'platform voice id, default-male or default-female'},
+  {flag:'--asked',metavar:'WORDS',help:'the user\'s own words that named this voice; without them a catalog voice never speaks in AI clips (they keep the model\'s own voice)'}],
+},async(args,rt)=>{const voice=await selectHostedVoice(rt,args.req('voice'));const asked=args.string('asked')?.trim();await withTempDir(rt,'popost-selected-voice-',async dir=>{const sample=rt.path.join(dir,'sample.wav');await downloadVoiceAudio(rt,voice.sampleUrl,sample);const profile=await registerVoice(rt,userPath(rt,args.req('project')),args.req('speaker'),sample,'audio-first','popost:'+voice.id,'preset',asked);await forgetNarration(rt,userPath(rt,args.req('project')),args.req('speaker'));printJson(rt,{ok:true,voice:voice.id,name:voice.name,profile,...(asked?{note:'The user named this voice: every speaking AI clip of '+args.req('speaker')+' gets its preview as the reference sound, and a narration of '+args.req('speaker')+' speaks with it ("voice": "speaker:'+args.req('speaker')+'").'}:{})});});},(args)=>args.string('project'));
+const narrator=command('the narration voice of a speaker whose AI clips speak, for the spans of the video that are not AI clips: the same voice. A catalog voice the user named is used as it is; an upload is cloned (--consent); the model\'s own voice is cloned from the speaker\'s speech in their generated clips, so make those clips first. Recorded in production/narration-voice.json; the fill then says "voice": "speaker:<id>". Making a voice charges nothing',{
+ positionals:[{name:'project',help:'project directory'}],options:[
+  {flag:'--speaker',required:true,metavar:'ID',help:'the speaker of the AI clips whose voice the narration takes'},
+  {flag:'--fallback',metavar:'VOICE',help:'the one catalog voice (default-male, default-female or an id) the narration speaks with when the voice cannot be cloned; the reason is recorded and the fill repeats it for the delivery notes'},
+  {flag:'--consent',kind:'flag',help:'for a voice the user uploaded only (never for the model\'s own voice): '+CONSENT},
+  {flag:'--name',help:'the name of the new personal voice, 1 to 100 characters (default: the speaker and the project)'},
+  {flag:'--language',choices:['zh','en'],help:'what the voice speaks (default: the language of the clips)'},
+  {flag:'--ignore-missing',kind:'flag',help:'decide with the clips that are made: the planned clips not made yet will not be made'},
+ ]},async(args,rt)=>{
+ const project=userPath(rt,args.req('project')),speaker=args.req('speaker'),language=args.string('language') as 'zh'|'en'|undefined;
+ try{
+  const r=await makeNarrator(rt,project,{speaker,consent:args.flag('consent'),ignoreMissing:args.flag('ignore-missing'),...(args.string('fallback')?{fallback:args.req('fallback')}:{}),...(args.string('name')?{name:args.req('name')}:{}),...(language?{language}:{})});
+  printJson(rt,{ok:true,speaker,voice:r.narration.voice,from:r.narration.from,...(r.narration.name?{name:r.narration.name}:{}),...(r.narration.sources?{sources:r.narration.sources}:{}),...(r.narration.seconds!==undefined?{seconds:r.narration.seconds}:{}),...(r.narration.reason?{reason:r.narration.reason}:{}),made:r.made,
+   notes:[...r.notes,narrationNote(r.narration),...(r.made&&r.narration.from==='clone'?['A personal voice named "'+(r.narration.name??'')+'" is now on the account (popost video voice list --scope mine).']:[])],
+   next:'Write "voice": "speaker:'+speaker+'" in the fill (and in the voice plan: popost video inputs voice '+args.req('project')+' --speaker '+speaker+' --voice speaker:'+speaker+' --fill fill.json), then template fill --speak: the narration speaks only the lines of the spans that are not AI clips.'});
+ }catch(e){
+  if(e instanceof ClipsFirst){printJson(rt,{ok:false,pending:true,error:e.message});return PENDING_EXIT;}
+  if(e instanceof PopostApiError)throw e;
+  throw new VideoCommandError(e instanceof Error?e.message:String(e));
+ }
+},(args)=>args.string('project'));
+export const voiceProfileCommands:Commands={list,create,use,quote,add,speak,complete,narrator,sample:voiceSampleCommand};

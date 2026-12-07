@@ -19,6 +19,7 @@ import { targetFps } from './fps';
 import { footageAudioProblems, itemTracks, shotItemProblems, type ShotItem } from './items';
 import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
+import { continueProblems, holdNotes, saidBeats, sourceStarts, speechHolds, stretchMap, type ClipSpeech, type FootageClock } from './runs';
 
 /**
  * What fills one shot of the reference; items: clips and pictures drawn over it (retarget/items.ts); words: a line
@@ -30,9 +31,11 @@ export type { ShotItem };
 export type ShotBase =
   /**
    * fit: 'cover' (default) fills the canvas and crops; 'contain' shows the whole picture, with "ground" (a colour,
-   * default black) around it: a 16:9 recording on a 9:16 canvas.
+   * default black) around it: a 16:9 recording on a 9:16 canvas. in: the first frame shown, counted in the clip's own
+   * frames (a generated clip is often 24 fps), never the canvas's; "continue": the shot before shows the same clip, and
+   * this one plays it on from where that one stopped (runs.ts).
    */
-  | { footage: string; in?: number; speed?: number; audio?: false | number; fit?: 'cover' | 'contain'; ground?: string }
+  | { footage: string; in?: number | 'continue'; speed?: number; audio?: false | number; fit?: 'cover' | 'contain'; ground?: string }
   /** zoom: how much the picture grows per second (0.04 = 4% a second, a slow push in; negative pulls out). Not a scale. */
   | { picture: string; zoom?: number; fit?: 'cover' | 'contain'; ground?: string }
   | { color: string }
@@ -180,6 +183,17 @@ export interface RetargetInput {
    * records them: the music track gets a gap on each, moved with the shots when time is re-flowed.
    */
   musicBreaks?: readonly { from: number; to: number }[];
+  /**
+   * The frame rate and length of each footage file the plan names, by its path in the plan: "in": "continue" and the
+   * speech of clips are counted on them. The caller reads them (retarget/clips.ts); retarget reads no files.
+   */
+  footage?: Readonly<Record<string, FootageClock>>;
+  /**
+   * What each clip made with speech says, by its path (retarget/clips.ts): the shots that play and sound it last until
+   * its last word ends, lengthened when they are shorter (runs.ts), and the captions of the beats it says are laid
+   * where it says them.
+   */
+  clipSpeech?: Readonly<Record<string, ClipSpeech>>;
 }
 
 /** How far music lies under a spoken line, in dB (timeline/mix.ts, DUCK_DB); in the pauses and without speech it plays at its own level. */
@@ -246,7 +260,7 @@ export const fillValueProblems = (s: Record<string, unknown>, at: string): Probl
 };
 
 const checkPlan = (plan: RetargetPlan, shots: number, beats: { shown: boolean }[], places: number[]): Problem[] => {
-  const out: Problem[] = [...captionOptionProblems(plan), ...(Array.isArray(plan.shots) ? bedProblems(plan.beds, shots) : [])];
+  const out: Problem[] = [...captionOptionProblems(plan), ...(Array.isArray(plan.shots) ? [...bedProblems(plan.beds, shots), ...continueProblems(plan.shots)] : [])];
   if (!Array.isArray(plan.shots)) return [{ level: 'error', at: 'shots', message: 'The plan needs "shots": one entry per shot of the reference (' + shots + ').', fix: 'Add "shots": [ ... ] with ' + shots + ' entries.' }];
   if (plan.shots.length !== shots) {
     out.push({ level: 'error', at: 'shots', message: 'The plan has ' + plan.shots.length + ' shots; the reference has ' + shots + '. They are matched by position.', fix: plan.shots.length < shots ? 'Add ' + (shots - plan.shots.length) + ' more entries (see timeline.md for what each shot is).' : 'Remove the last ' + (plan.shots.length - shots) + ' entries.' });
@@ -384,10 +398,22 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const slots = beats.map((b) => b.end - b.start);
   if (!input.spoken) problems.push(...paceWarnings(plan.captions ?? [], slots, fps, input.pace ?? paceOf(input.transcript)));
   const flow = input.spoken ? reflow(beats, input.spoken.frames, refTotal, input.spoken.hold === true, input.spoken.next) : undefined;
-  const at = (frame: number): number => (flow ? flow.map(frame) : frame);
-  const total = flow ? flow.total : refTotal;
+  const voiced = (frame: number): number => (flow ? flow.map(frame) : frame);
+  // A clip made with speech is heard whole: the shots that play it last until its last word ends (runs.ts), on top of the voice's re-flow.
+  const held = holdSpeech(input, m.shots.map((s) => voiced(toFrames(s.start))), flow ? flow.total : refTotal, fps);
+  problems.push(...held.problems);
+  if (held.problems.some((p) => p.level === 'error')) return { problems, notes: [] };
+  const stretch = held.stretch.map;
+  const at = (frame: number): number => stretch(voiced(frame));
+  const total = held.stretch.total;
+  const retimed = Boolean(flow || held.holds.length);
   const starts = m.shots.map((s) => at(toFrames(s.start)));
   const lengths = m.shots.map((_s, k) => Math.max(1, (starts[k + 1] ?? total) - (starts[k] ?? 0)));
+  // The source frame of every footage shot: "continue" from where the shot before stopped, on the final lengths.
+  const placed = sourceStarts(plan.shots, lengths, fps, input.footage);
+  if (placed.problems.length) return { problems: [...problems, ...placed.problems], notes: [] };
+  const ins = placed.ins;
+  const said = saidBeats({ shots: plan.shots, starts, lengths, ins, fps, ...(input.footage ? { footage: input.footage } : {}), ...(input.clipSpeech ? { speech: input.clipSpeech } : {}), ...(plan.beds ? { beds: plan.beds } : {}) });
   const materials: Material[] = [];
   const use = (file: string, kind: Material['kind']): string => {
     const found = materials.find((x) => x.file === file);
@@ -398,7 +424,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   };
   const baseOf = (fill: ShotFill, k: number): Base => {
     const view = 'footage' in fill || 'picture' in fill ? { fit: fill.fit ?? ('cover' as const), ...(fill.ground ? { ground: fill.ground } : {}) } : { fit: 'cover' as const };
-    if ('footage' in fill) return { material: use(fill.footage, 'video'), ...view, ...(fill.in ? { in: fill.in } : {}), ...(fill.speed && fill.speed !== 1 ? { speed: fill.speed } : {}), ...(fill.audio !== undefined ? { audio: fill.audio } : {}) };
+    if ('footage' in fill) return { material: use(fill.footage, 'video'), ...view, ...(ins[k] ? { in: ins[k] } : {}), ...(fill.speed && fill.speed !== 1 ? { speed: fill.speed } : {}), ...(fill.audio !== undefined ? { audio: fill.audio } : {}) };
     if ('picture' in fill) return { material: use(fill.picture, 'image'), ...view, ...(fill.zoom ? { camera: { zoom: fill.zoom } } : {}) };
     if ('color' in fill) return { color: fill.color };
     if ('scene' in fill) return { scene: fill.scene, ...(fill.slots ? { slots: fill.slots } : {}) };
@@ -439,13 +465,15 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     const cues = beats.flatMap((b, i) => {
       const text = (lines[i] ?? '').trim();
       if (!text || !b.shown) return [];
-      // The next line may start where this one ends; a cue never runs into the next one. A line a clip says follows
-      // the time it was measured at (input.heard), by the same offset from its slot.
-      const shift = input.heard?.[i];
-      const asked = flow ? (flow.starts[i] ?? 0) : b.start;
-      const from = shift ? Math.max(0, asked + Math.round(shift.start * fps)) : asked;
-      const end = (flow ? (flow.ends[i] ?? from) : b.end) + (shift ? Math.round(shift.end * fps) : 0);
-      const next = flow ? (flow.starts[i + 1] ?? total) : shift ? (beats[i + 1]?.start ?? total) : total;
+      // The next line may start where this one ends; a cue never runs into the next one. A line a clip of the plan
+      // says lies where the clip says it in its shots (runs.ts, saidBeats); else it follows the time it was measured
+      // at (input.heard), by the same offset from its slot.
+      const clip = said.get(i), shift = clip ? undefined : input.heard?.[i];
+      const asked = stretch(flow ? (flow.starts[i] ?? 0) : b.start);
+      const from = clip ? clip.from : shift ? Math.max(0, asked + Math.round(shift.start * fps)) : asked;
+      const end = clip ? clip.to : stretch(flow ? (flow.ends[i] ?? 0) : b.end) + (shift ? Math.round(shift.end * fps) : 0);
+      const after = beats[i + 1];
+      const next = said.get(i + 1)?.from ?? (flow ? stretch(flow.starts[i + 1] ?? flow.total) : (shift || clip) && after ? stretch(after.start) : total);
       const to = Math.min(end, next, total);
       const marks = marked[i]?.marks ?? [];
       return to > from ? [{ text, during: { segment: first, from, to }, ...(marks.length ? { spans: markSpans(marks, lit) } : {}) }] : [];
@@ -470,22 +498,22 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   (plan.beds ?? []).forEach((bed, i) => {
     const [a, b] = bed.shots;
     const first = plan.shots[a - 1];
-    const from = bed.in ?? (first && 'footage' in first && first.footage === bed.footage ? (first.in ?? 0) : 0);
+    const from = bed.in ?? (first && 'footage' in first && first.footage === bed.footage ? (ins[a - 1] ?? 0) : 0);
     const frames = lengths.slice(a - 1, b).reduce((n, x) => n + x, 0);
     tracks.push({ id: 'bed-' + (i + 1), type: 'audio', material: use(bed.footage, 'video'), bed: true, ...(from ? { in: from } : {}), ...(bed.audio !== undefined ? { gain: bed.audio } : {}), during: { segment: 'shot-' + two(a), from: 0, to: frames } });
   });
   // The music stops where the reference's does: gaps on the music track, on the re-flowed clock when time was re-flowed.
-  const gaps = gapsOf(input.musicBreaks ?? [], { fps, ...(flow ? { map: flow.map } : {}), total: total / fps });
+  const gaps = gapsOf(input.musicBreaks ?? [], { fps, ...(retimed ? { map: at } : {}), total: total / fps });
   const gapped = gaps.length ? { gaps } : {};
   const musicHere = Boolean((plan.sound && !input.wordsFile) || (input.music && input.music !== plan.sound));
-  if (gaps.length && musicHere) notes.push('The music stops where the reference\'s does (the music plan\'s breaks): "gaps" ' + gaps.map(([a, b]) => a.toFixed(2) + '-' + b.toFixed(2) + ' s').join(', ') + (flow ? ', moved with the re-flowed shots.' : ', at the reference\'s times.'));
+  if (gaps.length && musicHere) notes.push('The music stops where the reference\'s does (the music plan\'s breaks): "gaps" ' + gaps.map(([a, b]) => a.toFixed(2) + '-' + b.toFixed(2) + ' s').join(', ') + (retimed ? ', moved with the re-flowed shots.' : ', at the reference\'s times.'));
   if (plan.sound) {
     const id = use(plan.sound, 'audio');
     const material = materials.find((x) => x.id === id);
     if (material && input.wordsFile) material.words = input.wordsFile;
     // The voice the engine mixed is as long as the video; a file of the plan's own may be longer and then ends softly.
     // The layers of the mix (timeline/mix.ts): the voice with the frames its lines are spoken on, or the plan's sound as music.
-    const spokenLines = flow && input.spoken ? input.spoken.frames.flatMap((n, i): [number, number][] => (n > 0 ? [[flow.starts[i] ?? 0, Math.min(total, (flow.starts[i] ?? 0) + n)]] : [])) : [];
+    const spokenLines = flow && input.spoken ? input.spoken.frames.flatMap((n, i): [number, number][] => (n > 0 ? [[stretch(flow.starts[i] ?? 0), Math.min(total, stretch(flow.starts[i] ?? 0) + n)]] : [])) : [];
     tracks.push(input.wordsFile ? { id: 'sound', type: 'audio', material: id, role: 'voice', lines: spokenLines } : { id: 'sound', type: 'audio', material: id, role: 'music', fadeOut: SOUND_FADE_SECONDS, ...gapped });
   }
   if (input.music && input.music !== plan.sound) {
@@ -507,5 +535,14 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   };
   if (Math.abs(m.source.fps - fps) > 1) notes.push('The reference runs at ' + Number(m.source.fps.toFixed(2)) + ' frames a second; the project is made at ' + fps + ', keeping every cut, caption and word where it is in time.');
   if (flow) notes.push('Time was re-flowed to the spoken lines: ' + refTotal + ' frames in the reference, ' + total + ' now.');
-  return { project, problems, notes, ...(flow ? { timing: { starts: flow.starts, total, map: flow.map, slots, reference: refTotal } } : {}) };
+  notes.push(...holdNotes(held.holds, fps));
+  const timing = { starts: flow ? flow.starts.map(stretch) : beats.map((b) => at(b.start)), total, map: at, slots, reference: refTotal };
+  return { project, problems, notes, ...(retimed ? { timing } : {}) };
+};
+
+/** The runs of clips made with speech that must be lengthened to hold it (runs.ts), and the map that does it. */
+const holdSpeech = (input: RetargetInput, starts: number[], total: number, fps: number) => {
+  const lengths = starts.map((s, k) => Math.max(1, (starts[k + 1] ?? total) - s));
+  const r = speechHolds({ shots: input.plan.shots, starts, lengths, fps, tail: LINE_TAIL, ...(input.footage ? { footage: input.footage } : {}), ...(input.clipSpeech ? { speech: input.clipSpeech } : {}), ...(input.plan.beds ? { beds: input.plan.beds } : {}) });
+  return { ...r, stretch: stretchMap(r.holds, total) };
 };

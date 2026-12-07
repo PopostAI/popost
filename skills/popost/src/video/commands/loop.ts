@@ -1,5 +1,6 @@
 import { assertSeparateAudio, nativeBeats } from '../native-audio';
 import { generatedNarrationProblems } from '../template/fill';
+import { narrationPlan } from '../voice/narration';
 /**
  * `popost video` commands that turn a reference into a new video: plan (a fill for a template, by a model or by the
  * agent itself with --dry), materials (clips and pictures from prompts), retarget (a plan on a described reference),
@@ -15,7 +16,7 @@ import { buildPage } from '../compile/index';
 import { readback } from '../eval/readback';
 import { runReadback } from '../eval/readback-run';
 import { contrastByShot } from '../eval/contrast';
-import { lookAt, secondMoments, shotMoments, type LookMoment } from '../look/index';
+import { lookAt, secondMoments, shotMoments, unitMoments, type LookMoment, type LookPicture } from '../look/index';
 import { sheetsLike } from '../look/like';
 import { probe } from '../media/ffmpeg';
 import { measureCached as measureVideo } from '../measure/cache';
@@ -27,9 +28,12 @@ import { pictureUrl } from '../scene/pictures';
 import { roughTokens } from '../describe/index';
 import { reflowMeasure, retarget, type RetargetPlan } from '../retarget/index';
 import { speakRetarget, spokenLinesOf, spokenPrice, VOICE_FILE, WORDS_FILE } from '../retarget/speak';
+import { clipFacts } from '../retarget/clips';
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, transcriberKind } from '../speech/index';
 import { keptFor } from '../eval/readback-run';
+import { deliveryFor, draftOf, recordLook, unseenOf, type Delivery } from '../render/record';
+import { speechGate, type SpeechGate } from '../sound/speech-gate';
 import type { Transcript } from '../speech/types';
 import { jsonText, loadTemplate } from '../template/save';
 import { FILES, SHOTS_FILE } from '../template/types';
@@ -231,20 +235,26 @@ const retargetCommand = command(
     const text = await optionalJson<TextTrack>(rt, rt.path.join(ref, 'text.json'));
     const transcript = await optionalJson<Transcript>(rt, rt.path.join(ref, 'transcript.json'));
     const planFile = userPath(rt, args.req('plan'));
-    const given = await optionalJson<RetargetPlan>(rt, planFile);
-    if (!given) throw new VideoCommandError('The plan file ' + planFile + ' could not be read as JSON.');
+    const written = await optionalJson<RetargetPlan>(rt, planFile);
+    if (!written) throw new VideoCommandError('The plan file ' + planFile + ' could not be read as JSON.');
     // The kind of the reference's speech (speech.json): confirmed before its beats are used, and what was not asked for is refused.
     const speech = await speechIn(rt, ref);
     if (speech && !speech.confirmed) throw new VideoCommandError('The kind of the reference\'s speech is not confirmed. Run popost video speech-kind show ' + args.req('reference-dir') + ', then popost video speech-kind confirm, and run this again.');
     const kinds = kindRanges(speech);
     const sourceDialogue = kinds ? sourceBeats(measure, text, transcript, kinds).beats.flatMap((b, i) => (b.speech === 'on-camera' ? [i] : [])) : [];
+    // The narration of the spans that are not AI clips speaks with the voice of the clips ("voice": "speaker:<id>").
+    const voiced = await narrationPlan(rt, outDir, written, args.flag('speak'));
+    const given = voiced.plan;
     const native = await nativeBeats(rt, outDir, given, measure.shots.map(s => s.start), measure.source.frames, sourceBeats(measure, text, transcript, kinds).beats);
     const dialogue = [...new Set([...sourceDialogue, ...native])];
-    const reference = { measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}) };
+    // The clips' own frame rates ("in": "continue") and what the speaking clips say (retarget/clips.ts).
+    const clips = await clipFacts(rt, outDir, given);
+    const reference = { measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}), ...clips };
     const first = retarget({ ...reference, plan: given });
     const askedVoice = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     const refusedSound = [
       ...await generatedNarrationProblems(rt, given, outDir, { speak: args.flag('speak'), nativeSkipped: native }),
+      ...voiced.problems,
       ...voiceProblems(speech ? factsOfSpeech(speech) : undefined, voiceWanted(given, { speak: args.flag('speak') }), askedVoice),
       ...(typeof given.sound === 'string' ? await soundProblems(rt, outDir, given.sound, 'sound') : []),
     ];
@@ -254,7 +264,7 @@ const retargetCommand = command(
       return 2;
     }
     // The lines a popost.ai voice speaks are priced before anything is written: without --confirm the price is all there is.
-    if (args.flag('speak') && speaksHosted(rt, given.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(given.voice ? { voice: given.voice } : {}), lines: spokenLinesOf(given, dialogue) });
+    if (args.flag('speak') && speaksHosted(rt, given.voice)) await holdVoice(rt, outDir, args.req('out'), args.flag('confirm'), { ...(written.voice ? { voice: written.voice } : {}), lines: spokenLinesOf(given, dialogue) });
     const wallet = args.flag('speak') ? await walletFor(rt, args, await spokenPrice(rt, given, dialogue)) : undefined;
     await rt.fs.mkdir(outDir);
     if (askedVoice && speech && !factsOfSpeech(speech).kinds.includes('narration') && voiceWanted(given, { speak: args.flag('speak') }).length) await recordVoiceAsked(rt, outDir, askedVoice);
@@ -277,15 +287,33 @@ const retargetCommand = command(
       written: ['video.json', ...(spoken ? ['reference.measure.json', VOICE_FILE, WORDS_FILE, 'assets/voice/'] : [])],
       segments: r.project.segments.length, tracks: r.project.tracks.length,
       ...(spoken ? { spoken: { lines: spoken.lines.filter((l) => l.file).length, seconds: Number((spoken.lines.reduce((n, l) => n + l.frames, 0) / fps).toFixed(1)) } } : {}),
-      problems: r.problems, notes: [...(spoken ? spoken.notes : []), ...r.notes], chargedCredits: wallet?.spent ?? 0, next: 'popost video check ' + outDir,
+      problems: r.problems, notes: [...(spoken ? [...spoken.notes, ...voiced.notes] : []), ...r.notes], chargedCredits: wallet?.spent ?? 0, next: 'popost video check ' + outDir,
     });
   },
   (args) => args.string('out'),
   captionTitle('plan'),
 );
 
+/**
+ * What readback says of the speech of the clips a render plays: what its captions and cuts follow (`timing`), the clips
+ * not measured, and whether it can be delivered. Not deliverable (an error): a render made with --draft while clips
+ * were unmeasured, and a project whose clips can be measured and are not. Nothing can measure them here: a warning,
+ * and the record says the captions and the cuts follow the asked slots, for the delivery notes.
+ */
+const clipSpeechOf = (gate: SpeechGate, draft: string[] | undefined, shown: string): { record?: Record<string, unknown>; problems: Problem[] } => {
+  if (!gate.playing.length && !draft) return { problems: [] };
+  const drafted: Problem[] = draft ? [{ level: 'error', at: 'render', message: 'This render was made with --draft while ' + draft.join(', ') + ' had no measured speech: it is a draft, not the video to deliver.', fix: 'Run popost video speech-check ' + shown + ' if it is not done, fill or check again, render again without --draft and read that render back.' }] : [];
+  const problems = [...drafted, ...(gate.problem ? [gate.problem] : [])];
+  const deliverable = !problems.some((p) => p.level === 'error');
+  const record = {
+    timing: gate.timing, playing: gate.playing.length, ...(gate.unmeasured.length ? { unmeasured: gate.unmeasured } : {}), ...(draft ? { draft: true } : {}), deliverable,
+    ...(gate.timing === 'asked-slots' ? { note: 'The captions and the cuts of the clips listed follow the slots their lines were asked for, not measured speech' + (gate.canMeasure ? '.' : ' (nothing here can measure it): say so in the delivery notes.') } : {}),
+  };
+  return { record, problems };
+};
+
 const readbackCommand = command(
-  'reads a render with the text reader (POPOST_OCR_CMD) and the transcriber (POPOST_ASR_CMD, optional) and checks it against its project: is every caption legible, is every spoken line heard, do they line up, is the text of every shot large enough to read on a phone, does every caption stand out from what is behind it. Writes readback.json into the project',
+  'reads a render with the text reader (POPOST_OCR_CMD) and the transcriber (POPOST_ASR_CMD, optional) and checks it against its project: is every caption legible, is every spoken line heard, do they line up, is the text of every shot large enough to read on a phone, does every caption stand out from what is behind it. Writes readback.json into the project. For a render popost video render wrote: review (what no look showed yet), deliverable (no error here, nothing unseen, no draft) and next',
   {
     positionals: [{ name: 'project-dir', help: 'the directory that holds video.json' }, { name: 'render', help: 'the video rendered from it' }],
     options: [
@@ -313,12 +341,20 @@ const readbackCommand = command(
     const transcriber = kind === 'own' || wallet ? commandTranscriber(rt, wallet) : undefined;
     const { text, transcript, contrast, took } = await runReadback(rt, { dir, video, resolved: page.resolved, reader, ...(transcriber ? { transcriber } : {}), ...(language ? { language } : {}), write: (line) => rt.stderr(line + '\n') });
     const planned = await optionalJson<RetargetPlan>(rt, rt.path.join(dir, 'plan.json'));
-    const r = readback(page.resolved, text, { contrast, ...(transcript && voiced ? { transcript, spokenTrack: 'captions', ...(planned?.say ? { say: planned.say } : {}) } : {}) });
+    const read = readback(page.resolved, text, { contrast, ...(transcript && voiced ? { transcript, spokenTrack: 'captions', ...(planned?.say ? { say: planned.say } : {}) } : {}) });
+    // Whether the render can be delivered as to the speech of its clips: measured, or a draft made without (sound/speech-gate.ts).
+    const gate = await speechGate(rt, dir, args.req('project-dir'));
+    const clipSpeech = clipSpeechOf(gate, await draftOf(rt, video).catch(() => undefined), args.req('project-dir'));
+    const r = { ...read, problems: [...read.problems, ...clipSpeech.problems], ...(clipSpeech.record ? { clipSpeech: clipSpeech.record } : {}) };
     const file = rt.path.join(dir, 'readback.json');
     await rt.fs.writeFile(file, JSON.stringify(r, null, 2) + '\n');
     const errors = errorsIn(r.problems);
+    // A recorded render: what of it no look showed yet (render/seen.ts). It is delivered only with every check passed and every shot seen.
+    const delivery = await deliveryFor(rt, video).catch(() => undefined);
     printJson(rt, {
       ok: errors === 0, file, texts: r.lines.length, legible: r.legibleShare,
+      ...(delivery ? { review: delivery.review, deliverable: errors === 0 && delivery.deliverable, ...(delivery.left.length ? { next: delivery.left.join(' ') } : {}) } : {}),
+      ...(clipSpeech.record ? { clipSpeech: clipSpeech.record } : {}),
       ...(r.heardShare === undefined ? { speechChecked: false, ...(transcriber ? {} : { why: args.flag('no-speech') ? '--no-speech was given' : kind === 'hosted' ? 'the project has no voice' : NO_TRANSCRIBER }) } : { speechChecked: true, heard: r.heardShare, meanLag: r.meanLag ?? 0 }),
       lines: r.lines.map((l) => ({ start: l.start, end: l.end, legible: l.legible, ...(l.heardScore === undefined ? {} : { heard: l.heardScore }), ...(l.lag === undefined ? {} : { lag: l.lag }), text: l.text })),
       textSizes: r.shots.filter((s) => s.lines).map((s) => ({ at: s.at, seconds: s.seconds, lines: s.lines, smallest: s.smallest, median: s.median })),
@@ -337,22 +373,44 @@ const secondsOf = (text: string): number[] => {
   return list;
 };
 
+/**
+ * What a look at a recorded render adds to its answer (render/seen.ts): what of the render is still to look at, whether
+ * it can be delivered, and next, the look's own advice first.
+ */
+const reviewFields = (d: Delivery | undefined, own?: string): Record<string, unknown> => {
+  const next = [...(own ? [own] : []), ...(d?.left ?? [])].join(' ');
+  return { ...(d ? { review: d.review, deliverable: d.deliverable } : {}), ...(next ? { next } : {}) };
+};
+
+/** Records a look at whichever video is a recorded render: the first, else the one beside it, by the frames its pictures show of it. */
+const recordPictures = async (rt: Runtime, video: string, against: string | undefined, pictures: readonly LookPicture[]): Promise<Delivery | undefined> =>
+  (await recordLook(rt, video, pictures.map((p) => p.frame)).catch(() => undefined))
+  ?? (against === undefined ? undefined : await recordLook(rt, against, pictures.flatMap((p) => (p.against ? [p.against.frame] : []))).catch(() => undefined));
+
 /** look --shots-like: describe's pictures of a reference made again of this video, to open beside the reference's. */
 const lookLike = async (rt: Runtime, video: string, typed: string, out: string): Promise<void> => {
   const like = userPath(rt, typed);
   const m = await optionalJson<Measure>(rt, rt.path.join(like, 'measure.json'));
   if (!m) throw new VideoCommandError('No measure.json in ' + like + '. --shots-like takes what popost video describe wrote for the reference: popost video describe <reference> --out ' + like);
   const r = await sheetsLike(rt, video, m, out);
+  const delivery = await recordLook(rt, video, r.sheets.flatMap((s) => s.frames)).catch(() => undefined);
   printJson(rt, {
     ok: true, video, like, dir: out, scale: r.scale,
     pictures: r.sheets.map((s) => ({ file: s.file, frames: s.frames.length, from: s.seconds[0] ?? 0, to: s.seconds[s.seconds.length - 1] ?? 0 })),
-    next: 'Hold each against the reference\'s picture of the same name in ' + like + ' (shots/NN-frames.jpg, transitions/NN.jpg, opening.jpg): the same frames, the same effects? Open a reference picture again only for a detail your notes lack, and after a fix only the pictures of the shots the render drew again (chunks.drawnShots) and of worst: every picture opened is sent to the model.',
+    ...reviewFields(delivery, 'Hold each against the reference\'s picture of the same name in ' + like + ' (shots/NN-frames.jpg, transitions/NN.jpg, opening.jpg): the same frames, the same effects, each effect as visible as there? An effect, motion or transition the reference has and yours lacks or hides is fixed, not noted. Open a reference picture again only for a detail your notes lack. After a fix, look only at what the new render drew anew (its next names popost video look <render> --unseen) and at the worst shots of its compare: every picture opened is sent to the model.'),
     ...(r.notes.length ? { notes: r.notes } : {}),
   });
 };
 
+/** look --unseen: the shots and transitions of a recorded render that no look showed in the state it shows them. */
+const unseenMomentsOf = async (rt: Runtime, video: string, typed: string): Promise<LookMoment[]> => {
+  const left = await unseenOf(rt, video);
+  if (!left) throw new VideoCommandError('--unseen draws what was never looked at of a render that popost video render wrote from this working directory (or with the same POPOST_VIDEO_WORK), found by its bytes; ' + video + ' is not one (rendered elsewhere, or changed since). For three frames of every shot: popost video look ' + typed + ' --out DIR.');
+  return unitMoments(left.units);
+};
+
 const look = command(
-  'pictures of a video to open: three frames of every shot (shot-NN-a/-b/-c.jpg) and a sheet of them side by side (shot-NN.jpg), the shots read from --reference-dir or measured; or the frames at --at seconds (at-NN.jpg). --against puts each beside the other video\'s frame at the same share of its length, labelled A and B. --shots-like <describe dir> makes the pictures describe wrote of the reference (opening.jpg, shots/NN-frames.jpg, transitions/NN.jpg) of this video at the matching moments',
+  'pictures of a video to open: three frames of every shot (shot-NN-a/-b/-c.jpg) and a sheet of them side by side (shot-NN.jpg), the shots read from --reference-dir or measured; or the frames at --at seconds (at-NN.jpg). --against puts each beside the other video\'s frame at the same share of its length, labelled A and B. --shots-like <describe dir> makes the pictures describe wrote of the reference (opening.jpg, shots/NN-frames.jpg, transitions/NN.jpg) of this video at the matching moments. --unseen draws only the shots and transitions of a render that no look showed yet. A look at a render popost video render wrote is recorded: the shots and transitions its pictures show count as looked at until a render draws them differently, and review, deliverable and next say what is left',
   {
     positionals: [{ name: 'video', help: 'a video file ffmpeg can read' }],
     options: [
@@ -363,6 +421,7 @@ const look = command(
       { flag: '--against-at', help: 'with --against and --at: the other video\'s seconds to show beside them, one for each of --at (default: the same share of its length); compare prints them' },
       { flag: '--width', kind: 'int', default: 480, help: 'width of one frame in pixels' },
       { flag: '--shots-like', metavar: 'DIR', help: 'what popost video describe wrote for the reference: writes its pictures (opening.jpg, shots/NN-frames.jpg, transitions/NN.jpg) of this video, a render of it, at the same share of its length, to open beside the reference\'s; frames as wide as the reference\'s' },
+      { flag: '--unseen', kind: 'flag', help: 'for a render popost video render wrote: only its shots and transitions that no look showed yet in the state it shows them (review.unseen of render, compare and readback), a sheet of each (shot-NN.jpg, transition-NN.jpg); with --against, beside the reference' },
     ],
   },
   async (args, rt) => {
@@ -370,7 +429,7 @@ const look = command(
     if (!(await isFile(rt, video))) throw new VideoCommandError('There is no file at ' + video + '. Check the path; a relative one is read from ' + rt.cwd + '.');
     const like = args.string('shots-like');
     if (like !== undefined) {
-      if (['at', 'against', 'against-at', 'reference-dir'].some((o) => args.string(o) !== undefined)) throw new VideoCommandError('--shots-like makes the pictures of a describe directory; it takes no --at, --against, --against-at or --reference-dir.');
+      if (args.flag('unseen') || ['at', 'against', 'against-at', 'reference-dir'].some((o) => args.string(o) !== undefined)) throw new VideoCommandError('--shots-like makes the pictures of a describe directory; it takes no --at, --against, --against-at, --reference-dir or --unseen.');
       await lookLike(rt, video, like, userPath(rt, args.req('out')));
       return;
     }
@@ -379,44 +438,48 @@ const look = command(
     if (against !== undefined && !(await isFile(rt, against))) throw new VideoCommandError('There is no file at ' + against + ' (--against).');
     const width = args.number('width') ?? 480;
     if (width < 16) throw new VideoCommandError('--width is the width of one frame in pixels, at least 16; got ' + width + '.');
-    const at = args.string('at');
-    const againstAt = args.string('against-at');
-    if (againstAt !== undefined && (against === undefined || at === undefined)) throw new VideoCommandError('--against-at goes with --against and --at: one second of the other video for each of --at.');
-    const refTyped = args.string('reference-dir');
-    const p = await probe(rt, video);
-    const notes: string[] = [];
-    let moments: LookMoment[];
-    let shotsFrom: string;
-    if (at !== undefined) {
-      moments = secondMoments(secondsOf(at), p.fps, p.frames);
-      shotsFrom = '--at';
-      if (againstAt !== undefined && against !== undefined) {
-        const theirs = secondsOf(againstAt);
-        if (theirs.length !== moments.length) throw new VideoCommandError('--against-at has ' + theirs.length + ' second(s) and --at ' + moments.length + ': give one for each.');
-        const fps = (await probe(rt, against)).fps;
-        moments = moments.map((m, i) => ({ ...m, against: Math.round((theirs[i] ?? 0) * fps) }));
-      }
-    } else if (refTyped !== undefined) {
-      const ref = userPath(rt, refTyped);
-      const m = await optionalJson<Measure>(rt, rt.path.join(ref, 'measure.json'));
-      if (!m) throw new VideoCommandError('No measure.json in ' + ref + '. Run: popost video describe <video> --out ' + ref);
-      // The shots are in frames of the described video; they are placed by their time in this one.
-      const ratio = p.fps / m.source.fps;
-      if (Math.abs(m.source.frames * ratio - p.frames) > 1) notes.push('The reference directory describes a video of ' + m.source.frames + ' frames at ' + m.source.fps + ' fps; this one has ' + p.frames + ' at ' + p.fps + '. Is it the same video?');
-      moments = shotMoments(m.shots.map((s) => ({ start: Math.round(s.start * ratio), end: Math.round(s.end * ratio) })));
-      shotsFrom = rt.path.join(ref, 'measure.json');
-    } else {
-      moments = shotMoments((await measureVideo(rt, video)).shots);
-      shotsFrom = 'measured';
-    }
+    const { moments, shotsFrom, notes } = await lookMoments(rt, args, video, against);
     const dir = userPath(rt, args.req('out'));
+    if (!moments.length) {
+      printJson(rt, { ok: true, video, dir, width, shotsFrom, pictures: [], sheets: [], ...reviewFields(await deliveryFor(rt, video).catch(() => undefined), 'Every shot and transition of this render was looked at in the state it shows them: nothing to draw.') });
+      return;
+    }
     const r = await lookAt(rt, { video, outDir: dir, moments, width, ...(against ? { against } : {}) });
     printJson(rt, {
       ok: true, video, ...(against ? { against, sides: { A: video, B: against } } : {}), dir, width, shotsFrom,
-      pictures: r.pictures, sheets: r.sheets, ...(notes.length ? { notes } : {}),
+      pictures: r.pictures, sheets: r.sheets, ...(notes.length ? { notes } : {}), ...reviewFields(await recordPictures(rt, video, against, r.pictures)),
     });
   },
 );
+
+/** The moments a look shows: --unseen's, --at's, three of each shot of --reference-dir's, or of each shot measured. */
+const lookMoments = async (rt: Runtime, args: ParsedArgs, video: string, against: string | undefined): Promise<{ moments: LookMoment[]; shotsFrom: string; notes: string[] }> => {
+  const at = args.string('at');
+  const againstAt = args.string('against-at');
+  if (againstAt !== undefined && (against === undefined || at === undefined)) throw new VideoCommandError('--against-at goes with --against and --at: one second of the other video for each of --at.');
+  const refTyped = args.string('reference-dir');
+  if (args.flag('unseen')) {
+    if (at !== undefined || refTyped !== undefined) throw new VideoCommandError('--unseen draws the shots the record says were never looked at; it takes no --at, --against-at or --reference-dir.');
+    return { moments: await unseenMomentsOf(rt, video, args.req('video')), shotsFrom: 'unseen', notes: [] };
+  }
+  const p = await probe(rt, video);
+  if (at !== undefined) {
+    const moments = secondMoments(secondsOf(at), p.fps, p.frames);
+    if (againstAt === undefined || against === undefined) return { moments, shotsFrom: '--at', notes: [] };
+    const theirs = secondsOf(againstAt);
+    if (theirs.length !== moments.length) throw new VideoCommandError('--against-at has ' + theirs.length + ' second(s) and --at ' + moments.length + ': give one for each.');
+    const fps = (await probe(rt, against)).fps;
+    return { moments: moments.map((m, i) => ({ ...m, against: Math.round((theirs[i] ?? 0) * fps) })), shotsFrom: '--at', notes: [] };
+  }
+  if (refTyped === undefined) return { moments: shotMoments((await measureVideo(rt, video)).shots), shotsFrom: 'measured', notes: [] };
+  const ref = userPath(rt, refTyped);
+  const m = await optionalJson<Measure>(rt, rt.path.join(ref, 'measure.json'));
+  if (!m) throw new VideoCommandError('No measure.json in ' + ref + '. Run: popost video describe <video> --out ' + ref);
+  // The shots are in frames of the described video; they are placed by their time in this one.
+  const ratio = p.fps / m.source.fps;
+  const notes = Math.abs(m.source.frames * ratio - p.frames) > 1 ? ['The reference directory describes a video of ' + m.source.frames + ' frames at ' + m.source.fps + ' fps; this one has ' + p.frames + ' at ' + p.fps + '. Is it the same video?'] : [];
+  return { moments: shotMoments(m.shots.map((s) => ({ start: Math.round(s.start * ratio), end: Math.round(s.end * ratio) }))), shotsFrom: rt.path.join(ref, 'measure.json'), notes };
+};
 
 export const loopCommands: Commands = { plan, materials, retarget: retargetCommand, readback: readbackCommand, look };
 

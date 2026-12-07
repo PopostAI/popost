@@ -413,7 +413,7 @@ const projectWindows = async (rt: Runtime, other: string, shots: number, m: Meas
 };
 
 const compare = command(
-  'two videos, or two measure.json files, scored dimension by dimension (1 is the same); then shots (each shot of the reference against the matching part of the other, with its motion amount in both), motionAmount (how much the picture moves in both videos, and the shots that move much less or more than the reference\'s), paths (each measured path of the reference against the other\'s: path angle, size, duration, edge shape, and what differs), notRecovered (what the reading of the reference did not recover, for the delivery notes) stillShots (the shots that stand still for more than 40% of their length while the reference shot moves throughout: each a named problem with its fix, to be fixed, not noted) and worst (the shots that differ most, each with the dimension that makes it so, its seconds in both and a look command that shows it, and the still shots with their problem); for a render, round (the review rounds so far), stillWorst and next',
+  'two videos, or two measure.json files, scored dimension by dimension (1 is the same); then shots (each shot of the reference against the matching part of the other, with its motion amount in both), motionAmount (how much the picture moves in both videos, and the shots that move much less or more than the reference\'s), paths (each measured path of the reference against the other\'s: path angle, size, duration, edge shape, and what differs), notRecovered (what the reading of the reference did not recover, for the delivery notes) stillShots (the shots that stand still for more than 40% of their length while the reference shot moves throughout: each a named problem with its fix, to be fixed, not noted) and worst (the shots that differ most, each with the dimension that makes it so, its seconds in both and a look command that shows it, and the still shots with their problem); for a render, round (the review rounds so far), stillWorst, review (the shots and transitions never looked at, and the worst shots not looked at since this compare), deliverable and next',
   {
     positionals: [{ name: 'reference', help: 'a video, or the measure.json of one' }, { name: 'other', help: 'a video, or the measure.json of one' }],
     options: [
@@ -448,9 +448,10 @@ const compare = command(
       const problem = still.find((p) => p.shot === d.shot);
       return { shot: d.shot, by: d.by, score: d.score, scores: d.scores, reference: { ...d.reference, at: d.at.reference }, other: { ...d.other, at: d.at.other }, ...(look ? { look } : {}), ...(problem ? { problem: { name: problem.name, message: problem.message, fix: problem.fix } } : {}) };
     });
-    // A render is recorded with its worst shots, and the round it is in is said where the agent reads (render/record.ts).
+    // A render is recorded with its worst shots, where each one's look points, and the round it is in is said where the agent reads (render/record.ts).
+    const lookSeconds = new Map(listed.map((d) => [d.shot, d.change ? momentsOf(d.change.other) : [d.at.other]]));
     const review = other.endsWith('.json') ? undefined : await reviewCompare(rt, {
-      file: other, reference, worst: worst.map((w) => ({ shot: w.shot, score: w.score, by: w.by })),
+      file: other, reference, worst: worst.map((w) => ({ shot: w.shot, score: w.score, by: w.by, at: lookSeconds.get(w.shot) ?? [], ...(w.look ? { look: w.look } : {}) })),
       mean: Math.round((shots.shots.reduce((n, s) => n + s.score, 0) / Math.max(1, shots.shots.length)) * 1000) / 1000,
       ...(text && textA && textB ? { referenceText: userPath(rt, textA), otherText: userPath(rt, textB) } : {}),
     }).catch(() => undefined);
@@ -463,10 +464,17 @@ const compare = command(
       ...(scope.omitted ? { scope: { seconds: [0, a.source.frames / a.source.fps], omittedShots: scope.omitted, note: 'Only retained reference content is compared. Declared trailing platform shots are excluded after verifying the full reference visual fingerprint.' } } : {}),
       ...((textA === undefined) !== (textB === undefined) ? { note: 'Text is compared shot by shot only with both --reference-text and --other-text.' } : {}),
       ...(review ? { round: review.round, ...(review.stillWorst.length ? { stillWorst: review.stillWorst } : {}) } : {}),
-      ...(other.endsWith('.json') ? {} : { next: roundNext(review) }),
+      ...(other.endsWith('.json') ? {} : { next: (review?.draft ? draftNext(review.draft) : '') + roundNext(review) + (review?.delivery?.left.length ? ' ' + review.delivery.left.join(' ') : '') }),
+      // What of the render no look showed yet, and the worst shots just named (render/seen.ts): not deliverable until each was looked at.
+      ...(review?.delivery ? { review: review.delivery.review, deliverable: review.delivery.deliverable } : {}),
+      // A render made with --draft before its clips' speech was measured is reviewed, never delivered (sound/speech-gate.ts).
+      ...(review?.draft ? { draft: true, deliverable: false } : {}),
     });
   },
 );
+
+/** What compare's next says first of a draft render: it is never delivered. */
+const draftNext = (clips: readonly string[]): string => 'This render is a draft (--draft): ' + clips.join(', ') + ' had no measured speech, so it is not delivered whatever its scores; run popost video speech-check on the project, render again without --draft and compare that render. ';
 
 const draft = command(
   'a first project built from the measurement of a video, no model',

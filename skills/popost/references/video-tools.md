@@ -1,6 +1,6 @@
 # Video tools and common failures
 
-For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS or the standalone music service for these clips. Actual user-uploaded timbre is a native voice reference; actual user-uploaded music replaces only the music. A narration request, catalog voice selection, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans.
+For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS or the standalone music service for these clips, and never ask the user to upload or record a voice. A voice the user uploads or names (a catalog voice, registered with their words) is the clips' native voice reference; actual user-uploaded music replaces only the music. A narration request, a catalog voice you picked, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans, and a narration of the other spans speaks with the clips' voice ([one voice for clips and narration](video-sound.md#one-voice-for-clips-and-narration)).
 
 `popost video` needs ffmpeg and a Chrome or Chromium; everything else is an optional tool that you or the user
 plug in through an environment variable. `popost video doctor` says what is there:
@@ -135,8 +135,10 @@ With a connected account, `popost video voice list` shows the live voice catalog
 `popost:default-female` or `popost:VOICE_ID` (recommended over a speaker of your own) and follow
 [people and shared voices](video-performers.md). Listing and quoting are free. Hosted speech comes with the time of
 every word, so a spoken fill needs no transcriber to time its captions. `popost video voice create` makes a personal
-voice from the user's own recording (with their consent, on a paid plan; same page). Provider credentials and clone
-ids stay on the server.
+voice from the user's own recording (with their consent, on a paid plan; same page). `popost video voice narrator`
+gives the narration of a mixed video the voice of its AI clips: cloned from them once they are made, or the voice the
+user gave ([video-sound.md](video-sound.md#one-voice-for-clips-and-narration)). Provider credentials and clone ids
+stay on the server.
 
 Transcription is popost.ai's with a connected account, unless `POPOST_ASR_CMD` names a transcriber of the user's own:
 
@@ -396,8 +398,9 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   "on camera").
 - The program takes each line's time from its beat. The clip starts where a shot of the template starts: `"shot": N`
   (from 1) in `speech`, else the shot in which the first named beat begins; a line's slot is its beat's time counted
-  from there. Fill that shot with the clip from `"in": 0`. Never write seconds: `"at"` and `"to"` are only for a
-  project without a template's beats.
+  from there. Fill that shot with the clip from `"in": 0`, and each next shot its lines run over with the same clip
+  and `"in": "continue"` (never a frame number of your own: `"in"` counts the clip's frames, often 24 a second, not
+  the video's). Never write seconds: `"at"` and `"to"` are only for a project without a template's beats.
 - The program writes the dialogue into the prompt: the language in plain words, native lip-synced speech, each line
   with its slot (`0.5-2.8 s host says "..."`), nobody speaking outside the slots, no captions, no dubbing. Write the
   picture into `prompt` and leave the speech to `speech`.

@@ -132,6 +132,7 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 - `describe` 写出 `speech.json`（`src/video/describe/speech-kind.ts`）：参考视频里语音的类型。程序能判定 `none`、`unknown`（跳过、失败、没有转写工具，各自如实说明）和 `fragments`（`FRAGMENT_SHARE`、`FRAGMENT_SYLLABLES`）；旁白（narration）、出镜说话（on-camera）、演唱（sung）要看画面按短语区间确认（`popost video speech-kind show|confirm`）。`template save` 保存这些类型；演唱和零碎词不成为 beat，出镜说话的 beat 是对白 beat。
 - 只有参考视频有旁白，或用户亲口要求（`--voice-asked`，记在工程里），才配旁白：`src/video/template/speech-rules.ts`。fill 的 `"sound"` 以及由参考视频生成的工程里每条音轨，都必须有来源记录：`src/video/music/provenance.ts`、`src/video/project/check-sound.ts`。
 - 生成片段里出镜说话的人：`speech.lines` 写明语言和每句对应的 beat，时间由程序从模板取，并由程序把对白段写进提示词（`src/video/generate/dialogue.ts`）。
+- 一个片段跨填充的几个镜头：`"in": "continue"` 从上一镜停下的地方接着放，按片段自己的帧率、在任何重排之后计算（`src/video/retarget/runs.ts` 的 `sourceStarts`）。有台词的片段要完整地被听到：播放并发声它的那几个镜头至少持续到最后一个字说完（用 `speech-check` 实测的时间，没有就用请求的时段；由 `src/video/retarget/clips.ts` 读取），不够长时在配音重排之上再用一个映射把它们拉长（`speechHolds`、`stretchMap`）；切点落在字中间、有字听不到或被放两遍的填充会被拒绝。
 - 混音按已知时间分层，不做电平检测（`src/video/timeline/mix.ts`）：`resolve` 给需要避让语音的声音一个 `duck`（区间、分贝、过渡），渲染时写成 ffmpeg 的 volume 表达式（`render/encode.ts` 的 `duckFilter`），Studio 逐帧应用，草稿导出则直接烘进音频文件。
 
 用户的商品（带货视频里商品必须和用户给的图是同一件）：
@@ -178,9 +179,16 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   `sfx/place.ts`（`popost video sfx place`）按场景的声音提示、没有提示的转场和字幕出现方式放置音效；
   `sfx/extract.ts` 从参考视频里切出候选音效，只供用户自己的同款使用（带回执，从不上传：云端保存会拒绝），
   `sfx/library.ts` 把用户想再用的音效保存在本机。
+- 片段和旁白同一个声音：说话人的第一个片段确定他的声音（`generate/voice-clips.ts`）；目录里的声音只有用户点名时才用于
+  AI 片段（`voice/profile.ts` 的 `chosenByUser`，`voice use --asked`）；混合视频的旁白用片段的声音，
+  `"voice": "speaker:<id>"` 由 `voice/narration.ts` 解析和把关（template fill、retarget），由 `voice/narrator.ts`
+  生成（`popost video voice narrator`：克隆片段里的语音或用户上传的声音，做不到时记录备用声音）。
 - 每个角色一个声音：`voice/sample.ts`（`popost video voice sample`）。片段有没有说出台词：`sound/speech-check.ts`
-  （`popost video speech-check`）；测得的语音区间用于混音（`media/footage.ts`），台词时间用于字幕
-  （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`）。
+  （`popost video speech-check`；遇到会自行恢复的失败（`speech/hosted.ts` 的 `passesBy`）自动重试该片段，不会重复付费）；
+  测得的语音区间用于混音（`media/footage.ts`，并记下依据：实测、请求的时间段或整段片段），台词时间用于字幕
+  （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`），剪切或源时间跳跃都不能
+  吃掉语音（`nativeSpeechSplices`，除非时间完全未知，否则是错误）。最终渲染要等语音测完（`sound/speech-gate.ts`；
+  `render --draft` 在 `render/record.ts` 里留标记，永不交付）。
 
 ## 5. 评测循环
 
