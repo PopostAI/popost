@@ -1,3 +1,5 @@
+import { nativeBeats, withNonAiSpeech } from '../native-audio';
+import { sourceBeats } from '../template/structure';
 /**
  * A plan with a voice: the lines of every beat are spoken (a beat the reference only said is spoken and not drawn),
  * time is re-flowed to the spoken lines, the clips are laid on one track, and the words of that track are written token
@@ -199,6 +201,13 @@ const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarge
 
 export const speakRetarget = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarget> => {
   const { measure, plan } = o.input;
+  const native = await nativeBeats(rt, o.outDir, plan, measure.shots.map(s => s.start), measure.source.frames, o.input.beats ?? sourceBeats(measure, o.input.text, o.input.transcript, o.input.kinds).beats);
+  if (native.length) {
+    o = { ...o, input: { ...o.input, dialogue: [...new Set([...(o.input.dialogue ?? []), ...native])] } };
+    const speaker = o.speaker;
+    o = { ...o, speaker: { ...speaker, remote: speaker.remote?.bind(speaker), timed: speaker.timed?.bind(speaker), speak: (text, out, opts) => withNonAiSpeech(rt, () => speaker.speak(text, out, opts)) } };
+    if (!spokenLinesOf(plan, o.input.dialogue).some(line => line.trim())) throw new Error('AI video narration stays native. Fill without --speak; uploaded timbre is a video-model reference.');
+  }
   // A speaker that times its words reads the narration in takes; one that does not says each line on its own.
   if (o.speaker.timed?.(plan.voice) && spokenLinesOf(plan, o.input.dialogue).some((l) => l.trim())) return speakInTakes(rt, o);
   const notes: string[] = [];

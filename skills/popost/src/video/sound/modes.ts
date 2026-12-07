@@ -40,10 +40,10 @@ export const modeContextOf = (t: { speech?: { kinds: readonly string[] }; sound?
  * The mode of a request: an explicit legacy mode wins. Generated materials omit narration context so
  * an AI clip never loses its soundtrack merely because the reference contains narration.
  */
-export const inferMode = (r: { sound?: unknown; speech?: unknown }, ctx: ModeContext = {}): SoundMode => {
+export const inferMode = (r: { sound?: unknown; speech?: unknown }, _ctx: ModeContext = {}): SoundMode => {
   if (isSoundMode(r.sound)) return r.sound;
   if (r.speech !== undefined && r.speech !== null) return 'speech';
-  return ctx.narrated && ctx.ambience !== 'yes' ? 'silent' : 'ambience';
+  return 'ambience';
 };
 
 /** The video model owns its soundtrack unless an explicit external audio route is selected. */

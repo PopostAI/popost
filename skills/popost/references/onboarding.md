@@ -112,3 +112,8 @@ Missing/invalid Key, permission refusal and insufficient balance are different d
 Follow the existing editor/cloud contract unchanged: a configured Popost Key retains current account-linked web delivery; anonymous local delivery retains Save to Cloud, and cloud conflicts/errors keep their current handling. Do not introduce a new project-upload consent flow or disable synchronization as part of this onboarding change. Already held local projects can still be edited and exported without parsing or generating.
 
 Deliver according to the operation: image posts supply the reviewed editable canvas, PNGs/image ZIP and complete project archive (the web host supplies its own canvas); videos supply the reviewed MP4, editable Studio/project and requested Jianying/CapCut export; saving supplies the inspiration ID/link and actual charge. Keep existing local/cloud editor behavior. Report actual fees and any unresolved tasks/refunds. Creating or saving content does not authorize social posting. A mock test proves command behavior, not real model output or real billing.
+
+
+## Stale Skill paths during an update
+
+Use the active `popost/SKILL.md` exposed by the host, and keep its resources paired with the selected CLI. Installation staging/rollback directories named `.popost.new-*` or `.popost.old-*` are not active Skills. Do not continue reading their resources after an update. A CLI version alone cannot verify the document content: compare the actual active execution/audio contract as well. If the host still lists a backup path, refresh its Skill discovery or start a new chat after the supported installation refresh; preserve project files, profiles, receipts and paid media. Do not delete user backups to repair discovery.

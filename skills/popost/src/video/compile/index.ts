@@ -13,7 +13,7 @@ import { extractFootage, probeFootage, releaseFootage, type FootageStats } from 
 import type { FootageHold } from '../cache/holds';
 import { loadWords } from './words';
 import { checkSpeechLocks } from '../generate/speech-lock';
-import { clipMusicRecords, musicBreakProblems, musicEndingProblems, musicOverlap, nativeSpeechSplices, soundRecords, speakingCuts, speechOverlap } from '../project/check-sound';
+import { nativeAudioRecords, clipMusicRecords, musicBreakProblems, musicEndingProblems, musicOverlap, nativeSpeechSplices, soundRecords, speakingCuts, speechOverlap } from '../project/check-sound';
 import { fetchEffects, withEffectFiles } from '../sfx/project';
 import { effectLevels } from '../sfx/levels';
 
@@ -84,7 +84,7 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   const problems = [...parsed.problems, ...named.problems, ...fetched.problems, ...checkProject(project, { files, footage: probed.info, words })];
   if (problems.some((p) => p.level === 'error')) return { problems, project };
   const plain = resolve(project, probed.info, words);
-  problems.push(...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));
+  problems.push(...await nativeAudioRecords(rt, dir, project, plain), ...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));
   if (problems.some(p => p.level === 'error')) return { problems, project };
   const shows = Object.keys(plain.footage ?? {}).length > 0;
   const native = opts.nativeFootage && Object.keys(plain.footage ?? {}).every(id => probed.native?.[id] === true);

@@ -1,3 +1,4 @@
+import { nativeOnly, uploadedMusic } from '../native-audio';
 /**
  * `popost video music plan`: the music of a video as agreed with the user (music-plan.json; references/video-sound.md,
  * R2, R4, R5): the user's file first, else the reference's own music when nobody speaks over it, else a generated bed
@@ -144,9 +145,13 @@ export const musicPlan = command(
   async (args, rt) => {
     const project = userPath(rt, args.req('project'));
     const kept = await readMusicPlan(rt, project);
-    if (args.flag('native-clips')) {
-      if (kept && kept.music !== 'none') throw new VideoCommandError('A separate soundtrack is already recorded. Preserve the existing explicit audio selection; do not replace it implicitly.');
-      const plan: MusicPlan = { version: 1, music: 'none', clipMusic: [{ clip: 'all', basis: 'model-native', why: 'AI video models produce speech, narration and soundtrack together; other soundtrack continuity is best effort.' }] };
+    if (args.flag('native-clips') || await nativeOnly(rt, project)) {
+      const choice = args.string('music');
+      if (choice === 'generated' || choice === 'reference') throw new VideoCommandError('AI clips use native music or an actual user-uploaded music file; the standalone music service and reference soundtrack are not selected.');
+      const own = await uploadedMusic(rt, project);
+      if (choice === 'own' && !own) throw new VideoCommandError('Import the actual user-uploaded music with video music own first.');
+      if (kept && kept.music !== 'none' && kept.music !== 'own') await rt.fs.writeFile(rt.path.join(project, 'production/prior-audio-plan.json'), JSON.stringify(kept, null, 2));
+      const plan: MusicPlan = { version: 1, music: own ? 'own' : 'none', clipMusic: [{ clip: 'all', basis: 'model-native', why: 'AI video models produce speech, narration and soundtrack together; other soundtrack continuity is best effort.' }] };
       await writeMusicPlan(rt, project, plan);
       printJson(rt, { ok: true, project, plan, show: ['The video model produces all clip audio. No separate voice/music selection is needed.'], next: 'Continue Popost materials, render and actual-output review. Disclose model-output limitations; do not automatically regenerate or replace native audio.' });
       return;

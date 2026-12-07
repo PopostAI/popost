@@ -3,7 +3,7 @@
 
 Step 1 of [making a video](video.md), whose rules for every step hold here; before it: [step 0, What the machine has](video-step-0-machine.md); after it: [step 2, Keep its structure](video-step-2-structure.md).
 
-For AI-generated video clips, apply [the execution/audio contract](execution-contract.md) first: the video model produces speech, narration and all other sound; do not ask separate voice/music questions or add TTS/music services unless the user explicitly supplies audio for use. Keep the same speaker across clips; other soundtrack continuity is best effort. Preserve and honestly disclose imperfect/missing model speech or audio without automatically failing or regenerating the clip. Separate-audio instructions on this page apply to non-AI-video production or explicit supplied-audio work.
+For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS or the standalone music service for these clips. Actual user-uploaded timbre is a native voice reference; actual user-uploaded music replaces only the music. A narration request, catalog voice selection, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans.
 
 Put the reference at `reference.mp4` (`cp` a local file, `curl -L -o reference.mp4 <url to the file>`, or, for a post link,
 the `video` file `popost link parse` printed: it fetches a video post's original file, except on the `coverOnly`
@@ -140,7 +140,7 @@ of its own: it goes to the user in the one message that also shows the inputs (`
 costs anything, so prepare it first; the user answers once, for the budget and for what is sent. Ask for a budget
 alone only when paid work must run before the list can exist, and then only for that work.
 
-- Voice-over, only when the kinds include `narration`: `popost video voice quote --voice default-male --text "<a
+- For non-AI footage only, voice-over when the kinds include `narration`: `popost video voice quote --voice default-male --text "<a
   script as long as the reference's narration>"` (an estimate until the lines are written), and a little for pace
   calibration (`plan --voice` speaks one sentence). No narration: no voice-over in the overview, and none is made,
   unless the user asks for one in their own words.

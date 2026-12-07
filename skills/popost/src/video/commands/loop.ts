@@ -1,3 +1,5 @@
+import { assertSeparateAudio, nativeBeats } from '../native-audio';
+import { generatedNarrationProblems } from '../template/fill';
 /**
  * `popost video` commands that turn a reference into a new video: plan (a fill for a template, by a model or by the
  * agent itself with --dry), materials (clips and pictures from prompts), retarget (a plan on a described reference),
@@ -141,6 +143,8 @@ const plan = command(
     const speed = args.number('speed');
     const pace = args.number('pace');
     // A voice the reference gives no reason for is refused before it is timed (timing a popost.ai voice is paid).
+    if (voice && generate) throw new VideoCommandError('AI-generated video uses native speech; plan without --voice. Uploaded timbre is a native voice reference.');
+    if (voice) await assertSeparateAudio(rt, assetsDir);
     const noVoice = voiceProblems(pkg.template.speech, voice ? ['--voice'] : [], await voiceAskedOf(rt, args.string('voice-asked'), assetsDir));
     if (noVoice.length) {
       printJson(rt, { ok: false, error: noVoice[0]?.message + ' ' + noVoice[0]?.fix, errors: noVoice.length, problems: noVoice });
@@ -233,11 +237,14 @@ const retargetCommand = command(
     const speech = await speechIn(rt, ref);
     if (speech && !speech.confirmed) throw new VideoCommandError('The kind of the reference\'s speech is not confirmed. Run popost video speech-kind show ' + args.req('reference-dir') + ', then popost video speech-kind confirm, and run this again.');
     const kinds = kindRanges(speech);
-    const dialogue = kinds ? sourceBeats(measure, text, transcript, kinds).beats.flatMap((b, i) => (b.speech === 'on-camera' ? [i] : [])) : [];
+    const sourceDialogue = kinds ? sourceBeats(measure, text, transcript, kinds).beats.flatMap((b, i) => (b.speech === 'on-camera' ? [i] : [])) : [];
+    const native = await nativeBeats(rt, outDir, given, measure.shots.map(s => s.start), measure.source.frames, sourceBeats(measure, text, transcript, kinds).beats);
+    const dialogue = [...new Set([...sourceDialogue, ...native])];
     const reference = { measure, ...(args.number('fps') !== undefined ? { fps: args.number('fps') } : {}), ...(text ? { text } : {}), ...(transcript ? { transcript } : {}), ...(kinds ? { kinds } : {}), ...(dialogue.length ? { dialogue } : {}) };
     const first = retarget({ ...reference, plan: given });
     const askedVoice = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     const refusedSound = [
+      ...await generatedNarrationProblems(rt, given, outDir, { speak: args.flag('speak'), nativeSkipped: native }),
       ...voiceProblems(speech ? factsOfSpeech(speech) : undefined, voiceWanted(given, { speak: args.flag('speak') }), askedVoice),
       ...(typeof given.sound === 'string' ? await soundProblems(rt, outDir, given.sound, 'sound') : []),
     ];

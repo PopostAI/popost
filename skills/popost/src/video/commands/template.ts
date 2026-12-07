@@ -27,7 +27,7 @@ import { speechIn } from './speech-kind';
 import { captionSizeProblems } from '../template/project';
 import { notSaidBy, projectReadingProblems, projectSceneSources, readingOfTemplate } from '../elements/findings';
 import { FACTS_FILE } from '../template/facts';
-import { fillPackage, STRUCTURE_FILE } from '../template/fill';
+import { generatedNarrationProblems, fillPackage, STRUCTURE_FILE } from '../template/fill';
 import { RETIMING_FILE } from '../replication/retiming';
 import { fillReplicationProblems } from '../replication/production';
 import { loadTemplate, saveTemplate } from '../template/save';
@@ -260,6 +260,8 @@ const fill = command(
     // The user's words that asked for a narration: given now, or kept in the project by an earlier fill.
     const voiceAsked = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     // The replication record is read before the voice is priced too: a fill it refuses costs no price round trip.
+    const nativeAudio = await generatedNarrationProblems(rt, plan, assetsDir ?? outDir, { speak, voiceAsked }, pkg);
+    if (nativeAudio.length) return refused(rt, 'Generated footage keeps its native soundtrack; separate TTS was not requested.', nativeAudio);
     const before = [
       ...await fillProblems(rt, pkg, plan, assetsDir ?? outDir, args.number('pace'), fitTempo, { speak, ...(voiceAsked ? { asked: voiceAsked } : {}) }),
       ...await fillReplicationProblems(rt, pkg.dir, assetsDir ?? outDir, { speak, sound: plan.sound, beds: plan.beds, projectDir: outDir }),

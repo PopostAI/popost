@@ -1,3 +1,4 @@
+import { generatedClip, uploadedSound } from '../native-audio';
 /**
  * What the sound of a project is held to once its files are at hand (the build step, so render, preview and check all
  * ask): the voice-over never speaks while the person of a clip speaks, and in a project made from a reference every
@@ -89,7 +90,7 @@ export const clipMusicRecords = async (rt: Runtime, dir: string, r: Resolved): P
   const recorded = await clipMusicExceptions(rt, dir);
   const name = (id: string): string => id.replace(/\.audio$/, '');
   const carrying = (r.music?.clips ?? []).filter((c) => !c.exhibit && c.basis);
-  const out = carrying.filter((c) => !recorded.some((e) => e.basis === c.basis && (e.clip === c.file || e.clip === 'all'))).map((c) =>
+  const out = carrying.filter((c) => c.basis !== 'model-native' && !recorded.some((e) => e.basis === c.basis && (e.clip === c.file || e.clip === 'all'))).map((c) =>
     error('tracks.' + name(c.id), 'The clip of "' + name(c.id) + '" (' + c.file + ') was made with music of its own ("' + c.basis + '"), and the project\'s music plan records no such exception for it.',
       'Record what it rests on and show it to the user with the plan: popost video music plan --project <dir> --clip-music ' + c.file + ' --basis ' + c.basis + ' --why "<the reference reading, or the user\'s words>". Or use the clip without its sound ("soundMode": "silent").'));
   const whole = recorded.find((e) => e.clip === 'all' && (e.basis === 'single-clip' || e.basis === 'per-segment'));
@@ -272,4 +273,44 @@ export const musicBreakProblems = async (rt: Runtime, dir: string, project: Proj
   if (!r.music?.tracks.length) return [];
   const plan = await readMusicPlan(rt, dir);
   return plan && !plan.breaksOff && plan.music !== 'none' ? musicBreakGaps(r, project, plan.breaks ?? []) : [];
+};
+
+
+/** Independent audio may cover non-AI spans in mixed projects, never replace generated clip sound. */
+export const nativeAudioRecords = async (rt: Runtime, dir: string, project: Project, r: Resolved): Promise<Problem[]> => {
+  const native: [number, number][] = [];
+  const add = async (id: string, start: number, end: number): Promise<void> => {
+    const file = project.materials.find(m => m.id === id)?.file;
+    if (file && await generatedClip(rt, dir, file)) native.push([start, end]);
+  };
+  for (const segment of r.segments) if (segment.base.kind === 'video') await add(segment.base.play.material, segment.start, segment.end);
+  for (const item of r.items) if (item.play) await add(item.play.material, item.start, item.end);
+  if (!native.length) return [];
+  const out: Problem[] = [];
+  for (const track of project.tracks) {
+    if (track.type !== 'audio' || track.role === 'sfx') continue;
+    const file = project.materials.find(m => m.id === track.material)?.file;
+    if (!file || await generatedClip(rt, dir, file) || await uploadedSound(rt, rt.path.resolve(dir, file))) continue;
+    const resolved = r.audio.find(a => a.id === track.id);
+    if (!resolved) continue;
+    // Voice lines and explicit gaps are audible windows; the padded mixed file need not speak throughout.
+    const spans: [number, number][] = track.role === 'voice' && r.speech?.voice.length ? r.speech.voice : [[resolved.start, resolved.end ?? r.frames]];
+    const audible = spans.flatMap(span => {
+      let windows: [number, number][] = [span];
+      for (const gap of track.gaps ?? []) {
+        const a = Math.round(gap[0] * r.canvas.fps), b = Math.round(gap[1] * r.canvas.fps);
+        windows = windows.flatMap(([from, to]): [number, number][] => {
+          const parts: [number, number][] = [];
+          if (from < Math.min(to, a)) parts.push([from, Math.min(to, a)]);
+          if (Math.max(from, b) < to) parts.push([Math.max(from, b), to]);
+          return parts;
+        });
+      }
+      return windows;
+    });
+    if (audible.some(span => native.some(n => overlap(span, n)))) out.push(error('tracks.' + track.id,
+      'Independent audio overlaps AI-generated video. Its speech and soundtrack must stay native.',
+      'Use a verified user-uploaded audio file, or restrict this track to non-AI spans with during/at/gaps. Do not replace model speech with TTS or model music with the standalone music service.'));
+  }
+  return out;
 };

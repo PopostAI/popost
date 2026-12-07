@@ -4,6 +4,7 @@
  * (voice-asked.json in the project). A beat the reference said on camera is said by the person of a generated clip:
  * the voice-over never reads it, and a fill whose clips do not say it is refused. Each refusal is an error with its fix.
  */
+import { nativeBeats } from '../native-audio';
 import type { Runtime } from '../../runtime';
 import { hasNarration, type SpeechFacts } from '../describe/speech-kind';
 import type { BeatTimes } from '../generate/dialogue';
@@ -115,7 +116,7 @@ export const beatsNotSpoken = (pkg: TemplatePackage, said: ReadonlyMap<number, s
 
 /** beatsNotSpoken of a fill whose files are in dir. */
 export const dialogueOf = async (rt: Runtime, pkg: TemplatePackage, fill: RetargetPlan, dir: string, asked: string | undefined): Promise<number[]> =>
-  beatsNotSpoken(pkg, await saidByClips(rt, pkg, fill, dir), asked);
+  [...new Set([...beatsNotSpoken(pkg, await saidByClips(rt, pkg, fill, dir), asked), ...await nativeBeats(rt, dir, fill, fillStarts(pkg.template), pkg.template.frames, pkg.template.captions?.beats ?? [])])];
 
 /**
  * The fill against the on-camera beats, with its files at hand: each such line is said by exactly one clip of the

@@ -89,7 +89,7 @@ const MUSIC_RECEIPT = '.music.json';
 /** A video is not a sound file: the sound of a reference or of another video is never taken as a video's music. */
 const VIDEO_FILES = ['.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v'];
 
-export interface UserSound { version: 1; source: 'user'; given: string; from: string; audioSha256: string }
+export interface UserSound { version: 1; source: 'user'; given: string; from: string; audioSha256: string; generated?: true }
 
 /** Takes a sound file the user gave into the project, with the record that says so. given: the user's words that gave it. */
 export const ownSound = async (rt: Runtime, o: { file: string; out: string; given: string }): Promise<UserSound> => {
@@ -97,7 +97,9 @@ export const ownSound = async (rt: Runtime, o: { file: string; out: string; give
   if (VIDEO_FILES.includes(rt.path.extname(o.file).toLowerCase())) throw new Error(rt.path.basename(o.file) + ' is a video, not a sound file. The sound of a reference or of another video is never taken as this video\'s sound: use a sound file the user gave, generated music (popost video music make), or none.');
   if (await rt.fs.stat(o.file + '.voice.json')) throw new Error(rt.path.basename(o.file) + ' is speech made by a voice tool, not a sound file of the user\'s. A voice-over is the fill\'s "voice", spoken by template fill --speak.');
   const bytes = await rt.fs.readFile(o.file);
-  const receipt: UserSound = { version: 1, source: 'user', given: o.given.trim(), from: rt.path.basename(o.file), audioSha256: sha256(bytes) };
+  const prior = await rt.fs.readText(o.file + USER_RECEIPT).then(t => JSON.parse(t) as { generated?: boolean }, () => undefined);
+  const generated = !!await rt.fs.stat(o.file + MUSIC_RECEIPT) || prior?.generated === true;
+  const receipt: UserSound = { ...(generated ? { generated: true as const } : {}), version: 1, source: 'user', given: o.given.trim(), from: rt.path.basename(o.file), audioSha256: sha256(bytes) };
   await rt.fs.mkdir(rt.path.dirname(o.out));
   if (rt.path.resolve(o.file) !== rt.path.resolve(o.out)) await rt.fs.writeFile(o.out, bytes);
   await rt.fs.writeFile(o.out + USER_RECEIPT, JSON.stringify(receipt, null, 2) + '\n');

@@ -1,3 +1,4 @@
+import { assertSeparateAudio } from '../native-audio';
 import type { Runtime } from '../../runtime';
 import { sha256 } from '../../core/util';
 import { withTempDir } from '../host';
@@ -8,7 +9,7 @@ import { hostedSpeech, selectHostedVoice } from './hosted';
 import { NOTHING, type Wallet } from '../wallet';
 import { speechReplicationProblems } from '../replication/production';
 
-export interface VoiceProfile { id: string; reference: string; sha256: string; mode: 'audio-first' | 'native-reference'; providerVoice?: string }
+export interface VoiceProfile { id: string; reference: string; sha256: string; mode: 'audio-first' | 'native-reference'; providerVoice?: string; origin?: 'user' | 'native' | 'preset' }
 interface Voices { version: 1; speakers: VoiceProfile[] }
 export const readVoices = async (rt: Runtime, dir: string): Promise<Voices> => {
   const path = rt.path.join(dir,'voices.json');
@@ -27,7 +28,7 @@ export const voiceProfile = async (rt: Runtime, dir: string, id: string): Promis
   }
   return profile;
 };
-export const registerVoice = async (rt: Runtime, dir: string, id: string, file: string, mode: VoiceProfile['mode'], providerVoice?: string): Promise<VoiceProfile> => {
+export const registerVoice = async (rt: Runtime, dir: string, id: string, file: string, mode: VoiceProfile['mode'], providerVoice?: string, origin: NonNullable<VoiceProfile['origin']> = 'user'): Promise<VoiceProfile> => {
   if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('Speaker id uses letters, numbers, _ and -.');
   if (!['audio-first','native-reference'].includes(mode)) throw new Error('Voice mode is audio-first or native-reference.');
   const duration=await audioSeconds(rt,file);
@@ -39,7 +40,7 @@ export const registerVoice = async (rt: Runtime, dir: string, id: string, file: 
     return rt.fs.readFile(wav);
   });
   const bytes=normalized;await rt.fs.writeFile(rt.path.join(dir,reference),bytes);
-  const profile:VoiceProfile={id,reference,sha256:sha256(bytes),mode,...(providerVoice?{providerVoice}:{})};
+  const profile:VoiceProfile={id,reference,sha256:sha256(bytes),mode,origin,...(providerVoice?{providerVoice}:{})};
   const voices=await readVoices(rt,dir);voices.speakers=[...voices.speakers.filter(v=>v.id!==id),profile];
   await rt.fs.writeFile(rt.path.join(dir,'voices.json'),JSON.stringify(voices,null,2));return profile;
 };
@@ -48,6 +49,7 @@ export const registerVoice = async (rt: Runtime, dir: string, id: string, file: 
  * Word times the synthesizer gave (hosted speech does) are kept beside out as <out>.words.json; returns that path.
  */
 export const speakProfile = async (rt: Runtime, dir: string, id: string, text: string, out: string, wallet: Wallet = NOTHING()): Promise<{ words?: string }> => {
+  await assertSeparateAudio(rt, dir);
   const replication = await speechReplicationProblems(rt, dir);
   if (replication.some(p => p.level === 'error')) throw new Error(replication.map(p => p.message).join(' '));
   const profile=await voiceProfile(rt,dir,id);
@@ -71,6 +73,7 @@ export const speakProfile = async (rt: Runtime, dir: string, id: string, text: s
 
 /** Import speech actually produced by the host's selected voice service, preserving its real provenance. */
 export const completeVoice = async (rt: Runtime, dir: string, id: string, text: string, file: string, out: string, tool: string): Promise<void> => {
+  await assertSeparateAudio(rt, dir);
   const replication = await speechReplicationProblems(rt, dir);
   if (replication.some(p => p.level === 'error')) throw new Error(replication.map(p => p.message).join(' '));
   const profile=await voiceProfile(rt,dir,id);

@@ -6,17 +6,41 @@ why and what to do.
 
 ## Audio ownership
 
-For any clip produced by an AI video model, that model makes all required speech, off-camera narration, music, ambience and effects together with the pictures. Follow the actual reference and brief in its prompt; do not ask the user to choose voice/music services. External audio is selected only when the user explicitly asks to use their supplied voice/music/audio files. A dedicated speech API field is not required for prompt-driven native dialogue.
+For any clip produced by an AI video model, that model makes all required speech, off-camera narration, music, ambience and effects together with the pictures. Follow the actual reference and brief in its prompt; do not ask the user to choose voice/music services. The only exceptions are actual user uploads: timbre goes to the video model as a voice reference, and music is used directly. A text-only request for narration or a catalog voice is not an upload. A dedicated speech API field is not required for prompt-driven native dialogue.
 
 Across clips preserve one speaker, language, timbre and delivery; use a supported reference from the accepted take when possible. Complete words and synchronized cuts matter. Background music/effect continuity is best effort, not a delivery gate or a reason to ask for separate music. Missing audio, omissions and imperfect speech are model-output limitations to describe honestly. Preserve the generated file; do not automatically regenerate, replace the native voice, or mark the provider generation failed. Actual editing mistakes still need fixing. A review must report what was heard, never infer success from requested lines.
 
-Only one lead voice should be heard at a time. Native picture and audio use identical source trims and speed. Never overlay duplicate TTS on native speech. Separate audio tools below are for non-AI-video production and explicit user-supplied audio work; they are not additional setup steps for AI-generated clips. `clipMusic: "model-native"` is the standard generated soundtrack route and requires no exception confirmation.
+Only one lead voice should be heard at a time. Native picture and audio use identical source trims and speed. Never overlay duplicate TTS on native speech. Separate synthesis tools below are for non-AI-video production; they are not additional setup steps for AI-generated clips. `clipMusic: "model-native"` is the standard generated soundtrack route and requires no exception confirmation.
 
 Record this route locally without any audio interview or separate paid music call:
 
 ```sh
 popost video music plan --project project --native-clips
 ```
+
+## Routing by actual source
+
+| Video source | Speech / narration | Background music |
+|---|---|---|
+| AI video model | Native video-model speech | Native video-model music |
+| AI video with uploaded timbre | Native speech conditioned by that upload | Native music |
+| AI video with uploaded music | Native speech | Uploaded music file |
+| AI video with both uploads | Native speech conditioned by uploaded timbre | Uploaded music file |
+| Non-AI footage / other video | Existing audio workflow | Existing music workflow |
+
+In mixed projects keep independent narration and generated music outside AI spans. An old generated/reference music plan does not select the upload exception. Keep its paid files and receipts, but use model-native music for new AI clips. `music plan --native-clips` reconciles the plan without deleting prior assets. If a required voice reference cannot be carried by the selected model/mode, report that capability gap and preserve the checkpoint; never switch to a preset or synthesis service.
+
+## Native narration over product shots
+
+For generated selling videos, put the exact final script in every relevant material request before generation. Use the same `speaker` for the host and product inserts, with `offscreen: true` for narration:
+
+```json
+{"file":"assets/detail.mp4","seconds":5,"prompt":"Product detail demonstration. The same host narrates offscreen in Mandarin; match the accepted first take. Generate the requested upbeat instrumental background quietly under the voice, with fabric and zipper sounds.","speech":{"mode":"native","language":"zh-CN","lines":[{"speaker":"host","text":"里面是抓绒内胆，保暖又舒服。","offscreen":true}]}}
+```
+
+Add the actual template `beat` to lines when using `materials --template`. Do not set `sound: "silent"` or buy TTS because a product shot has no visible face. Record `music plan --native-clips` before materials; fill without `--speak`. A missing standalone music service says nothing about the video model's native soundtrack.
+
+Generate the first clear speaking take before dependent takes. Reuse its registered `native-reference` voice sample in later native requests with the same speaker id. Check the actual reference-audio receipt and listen across each boundary: matching face images or repeating a voice description alone does not establish matching timbre. If the selected mode cannot carry that sample, disclose the gap; never silently claim consistency or substitute TTS.
 
 ## Sound modes of a clip
 
@@ -25,14 +49,12 @@ A material request names its clip's sound mode in `"sound"`; a use of the clip o
 
 | Mode | What the clip is | Prompt | Mix |
 |---|---|---|---|
-| `speech` | its person is the video's speaker | the requested voice leads; the video model makes the prompt’s soundtrack | full level; no voice-over over it (R1) |
+| `speech` | native on-camera speech or offscreen narration | the requested voice leads; the video model makes the prompt’s soundtrack | full level; no voice-over over it (R1) |
 | `exhibit` | the thing shown (a song, a demo, a performance): all its sound belongs to it | left free | lowered 18 dB under narration or presenter speech, full level in its pauses; the bed gives way |
 | `ambience` | a place or an action: its sound, nobody speaks | the model makes the sound requested by the prompt | lowered 18 dB under every voice |
 | `silent` | B-roll under a narrator, never heard | nobody speaks to the camera | not heard |
 
-Left out, the mode is inferred: a request with `"speech"` lines is `speech`; in a re-make of a reference whose
-speech is narration and whose places are not heard (`materials --template`, from the reading), a clip without lines
-is `silent`; any other clip is `ambience`. `"sound": "speech"` without lines, and `"silent"` or `"ambience"` with
+Left out, the mode is inferred: a request with `"speech"` lines is `speech`; a clip without lines is `ambience`, including a reference classified as `narration`. That classification describes where the voice is heard, not which service generates it. Never infer silence or TTS from it. `"sound": "speech"` without lines, and `"silent"` or `"ambience"` with
 lines, are refused before anything is paid.
 
 A `silent` clip is asked for without a sound track (`generateAudio: false`) only on a model whose
@@ -57,7 +79,7 @@ A clip made without sound has no audio stream at
 all: everything that reads a clip's sound (the mix, the render, the Studio, the draft export, the checks) takes it as
 silence. A speaking clip that comes back that way has a model-output limitation: retain it and disclose the missing sound without an automatic remake.
 
-## Separate music for non-AI-video and explicit supplied-audio work
+## Separate music for non-AI-video work
 
 Skip this section for AI-generated clips using their native soundtrack. Do not run music planning, music generation or voice selection as mandatory onboarding for those clips.
 
@@ -174,9 +196,7 @@ Without `--start`/`--end` it takes the cleanest run of speech. When nobody gave 
 this by itself: the first clip in which the speaker speaks alone is their voice clip; it is made first (their later
 clips wait for it, `"queued"` with `"waitsFor"`), its voice is registered as theirs (`native-reference`) with a sample
 cut from it, and every later clip of theirs made from references takes the sample, so the whole video has one voice
-for them. Write that first clip with a clear, calm line, so the sample is clean. A clip made from a first frame takes
-no reference sounds and keeps the model's own voice: for a speaker in several clips, make their clips from references
-(the cast's pictures) rather than from frames. A clip of several speakers gets each one's sample,
+for them. Write that first clip with a clear, calm line, so the sample is clean. A first-frame mode that cannot carry the registered voice reports a capability gap before generation. For recurring speakers, use a supported reference-conditioned mode; never discard the voice sample. A clip of several speakers gets each one's sample,
 shorter so that they fit the model's reference sounds together; a model that takes fewer reference sounds than a
 clip needs is refused before anything is uploaded or paid. Ask the user then: another model only when they name one,
 and the voice sample is not left out without them.
