@@ -55,6 +55,7 @@ describe.skipIf(!ok)('voice create from a recording', () => {
     expect(out).toMatchObject({ ok: true, voice: { id: 'v-1', name: 'Made v-1' }, sample: { seconds: 60, start: 5, trimmed: true } });
     expect(out.next).toContain('--voice v-1');
     expect(platform.paths()).toEqual(['POST /voices', 'POST /voices/v-1/complete']);
+    expect(platform.sent[1]?.body).toEqual({});
     expect(platform.sent[0]?.body).toMatchObject({ name: 'My voice', language: 'zh', description: 'Calm narration', consent: true, sizeBytes: out.sample.bytes });
     const put = platform.puts[0]!;
     expect(put).toMatchObject({ contentType: 'audio/wav', authorization: null });
