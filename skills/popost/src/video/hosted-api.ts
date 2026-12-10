@@ -126,9 +126,12 @@ export const startVoice = async (rt: Runtime, v: NewVoice): Promise<{ id: string
   return { id: data.id, uploadUrl: data.uploadUrl };
 };
 
-/** Says the sample is uploaded; the answer is the voice as the catalog lists it. */
+/**
+ * Says the sample is uploaded; the answer is the voice as the catalog lists it. The empty JSON body is sent on purpose:
+ * a server can refuse a POST that carries no body at all.
+ */
 export const finishVoice = async (rt: Runtime, id: string): Promise<Record<string, unknown> & { id: string }> => {
-  const data = await platform(rt).request('POST', '/voices/' + encodeURIComponent(id) + '/complete', {});
+  const data = await platform(rt).request('POST', '/voices/' + encodeURIComponent(id) + '/complete', { body: {} });
   if (!isRecord(data) || typeof data.id !== 'string') throw new Error('Invalid voice completion response.');
   return data as Record<string, unknown> & { id: string };
 };
