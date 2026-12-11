@@ -196,13 +196,19 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
 
   it('falls back to one named catalog voice, with the reason, when there is too little speech or the platform refuses', async () => {
     const { rt, p, platform } = await project();
-    await makeMaterials(rt, { dir: p, generator: generator(rt, 4, new Map()), requests: [says('assets/a.mp4', 'Hi.', 4), offscreen('assets/b.mp4', 4)], anchor: false });
+    await makeMaterials(rt, { dir: p, generator: generator(rt, 2, new Map()), requests: [says('assets/a.mp4', 'Hi.', 2)], anchor: false });
     expect((await narrator(rt, p)).code).toBe(2);
-    expect(String(rt.json().error)).toMatch(/host speaks [4-6]\.\d s alone in the AI clips, and a voice needs 10 s.*--fallback/);
+    expect(String(rt.json().error)).toMatch(/host speaks [1-2]\.\d s alone in the AI clips, and a voice needs 3 s.*--fallback/);
     expect((await narrator(rt, p, '--fallback', 'default-male')).code).toBe(0);
-    expect(rt.json()).toMatchObject({ ok: true, from: 'fallback', voice: 'popost:' + MALE.id, reason: expect.stringContaining('a voice needs 10 s') });
+    expect(rt.json()).toMatchObject({ ok: true, from: 'fallback', voice: 'popost:' + MALE.id, reason: expect.stringContaining('a voice needs 3 s') });
     expect((rt.json().notes as string[]).join(' ')).toContain('Say so in the delivery notes');
     expect(platform.sent.filter((s) => s.path === '/voices' && s.method === 'POST')).toEqual([]);
+    // A few seconds are enough for a voice; the answer says that 10 to 20 s gives a closer one.
+    const brief = await project();
+    await makeMaterials(brief.rt, { dir: brief.p, generator: generator(brief.rt, 2, new Map()), requests: [says('assets/a.mp4', 'Hi.', 2), offscreen('assets/b.mp4', 2)], anchor: false });
+    expect((await narrator(brief.rt, brief.p)).code).toBe(0);
+    expect(brief.rt.json()).toMatchObject({ from: 'clone', voice: 'popost:v-1' });
+    expect((brief.rt.json().notes as string[]).join(' ')).toMatch(/made from 3\.\d s of speech.*10 to 20 s gives a closer voice/);
     // Enough speech, but the account has no room for another voice.
     const full = await project({ voiceRefusal: 'VOICE_PLAN_LIMIT' });
     await makeMaterials(full.rt, { dir: full.p, generator: generator(full.rt, 6, new Map()), requests: [says('assets/a.mp4', 'Hi.', 6), says('assets/c.mp4', 'Bye.', 6)], anchor: false });
