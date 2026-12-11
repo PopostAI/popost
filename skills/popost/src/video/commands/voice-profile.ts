@@ -6,7 +6,7 @@ import { CREDIT_OPTIONS, walletFor } from './credits';
 import { withTempDir } from '../host';
 import { voiceProfile } from '../voice/profile';
 import { completeVoice, registerVoice, speakProfile } from '../voice/profile';
-import { CONSENT, createHostedVoice } from '../voice/create';
+import { CONSENT, createHostedVoice, SAMPLE } from '../voice/create';
 import { PopostApiError } from '../../providers/errors';
 import { command, PROJECT_OPTION, userPath, VideoCommandError, type Commands } from './shared';
 import { voiceSampleCommand } from './voice-sample';
@@ -69,7 +69,7 @@ const create=command('create a personal voice on the connected popost.ai account
   const language=args.string('language') as 'zh'|'en'|undefined, description=args.string('description'), start=args.number('start');
   const made=await createHostedVoice(rt,{file:userPath(rt,args.req('file')),name:args.req('name'),consent:args.flag('consent'),...(language?{language}:{}),...(description!==undefined?{description}:{}),...(start!==undefined?{start}:{})});
   const id=String(made.voice.id);
-  printJson(rt,{ok:true,voice:made.voice,sample:made.sample,...(made.again?{note:'This voice was already made from the same sample and name; nothing new was created.'}:{}),next:'popost video voice use <project> --speaker <speaker> --voice '+id+' (or popost:'+id+' for plan --voice and template fill --speak)'});
+  printJson(rt,{ok:true,voice:made.voice,sample:made.sample,...(made.sample.seconds<SAMPLE.goodSeconds?{shortSample:'The voice was made from '+made.sample.seconds+' s of speech. '+SAMPLE.goodSeconds+' to '+SAMPLE.bestSeconds+' s gives a closer voice: tell the user, and make it again from a longer recording if they have one.'}:{}),...(made.again?{note:'This voice was already made from the same sample and name; nothing new was created.'}:{}),next:'popost video voice use <project> --speaker <speaker> --voice '+id+' (or popost:'+id+' for plan --voice and template fill --speak)'});
  }catch(e){if(e instanceof PopostApiError)throw e;throw new VideoCommandError(e instanceof Error?e.message:String(e));}
 },(args)=>args.string('project'));
 const list=command('read the current published official and personal voice catalog (--scope all, mine or official); never charges',{

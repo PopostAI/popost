@@ -1,6 +1,6 @@
 /**
  * A personal voice on the connected popost.ai account, made from a recording of one person: the sound of an audio or a
- * video file becomes a sample (one channel, 16-bit PCM WAV at 24 kHz, 10 to 60 s, at most 10 MB, the rules the
+ * video file becomes a sample (one channel, 16-bit PCM WAV at 24 kHz, 3 to 60 s with 10 to 20 s recommended, at most 10 MB, the rules the
  * platform checks again), which is uploaded once. The voice then appears in `voice list` beside the official ones and
  * is used like them (`voice use`, `voice quote`, `voice speak`, `popost:<id>`). Making a voice needs the user's
  * statement that they own the voice or have the speaker's permission: there is no voice without it.
@@ -15,7 +15,8 @@ import { isMono16, readWav } from '../media/wav';
 import { lastLines } from '../tool';
 import { hostedVoicePage } from './hosted';
 
-export const SAMPLE = { minSeconds: 10, maxSeconds: 60, maxBytes: 10 * 1024 * 1024, rate: 24000 } as const;
+/** `minSeconds` is the least a voice can be made from; `goodSeconds` to `bestSeconds` is the length that gives the closest voice. */
+export const SAMPLE = { minSeconds: 3, goodSeconds: 10, bestSeconds: 20, maxSeconds: 60, maxBytes: 10 * 1024 * 1024, rate: 24000 } as const;
 export const CONSENT = 'the user owns this voice or has the speaker\'s permission to make a voice of it';
 
 export interface VoiceSample { bytes: Uint8Array; seconds: number; start: number; trimmed: boolean }
@@ -37,7 +38,7 @@ export const voiceSample = async (rt: Runtime, file: string, start = 0): Promise
     const wav = readWav(bytes);
     if (!isMono16(wav) || wav.sampleRate !== SAMPLE.rate) throw new Error('ffmpeg did not write a mono 16-bit PCM WAV.');
     if (wav.seconds < SAMPLE.minSeconds)
-      throw new Error('The recording has ' + round(wav.seconds) + ' s of sound' + (start > 0 ? ' from ' + start + ' s' : '') + '; a voice needs ' + SAMPLE.minSeconds + ' to ' + SAMPLE.maxSeconds + ' s of one person speaking clearly. Give a longer recording' + (start > 0 ? ' or an earlier --start' : '') + '.');
+      throw new Error('The recording has ' + round(wav.seconds) + ' s of sound' + (start > 0 ? ' from ' + start + ' s' : '') + '; a voice needs at least ' + SAMPLE.minSeconds + ' s of one person speaking clearly (' + SAMPLE.goodSeconds + ' to ' + SAMPLE.bestSeconds + ' s gives the closest voice). Give a longer recording' + (start > 0 ? ' or an earlier --start' : '') + '.');
     if (bytes.length > SAMPLE.maxBytes) throw new Error('The sample is ' + bytes.length + ' bytes; at most ' + SAMPLE.maxBytes + ' are accepted.');
     return { bytes, seconds: round(wav.seconds), start, trimmed: wav.seconds >= SAMPLE.maxSeconds - 0.05 };
   });
@@ -89,7 +90,7 @@ export const createHostedVoice = async (rt: Runtime, o: NewVoiceOptions): Promis
   const voice = made ?? (await finishVoice(rt, started.id).catch((e: unknown) => {
     // The platform checked the sample and refused it: another recording makes another sample (and another key).
     if (!(e instanceof PopostApiError) || e.code !== 'INVALID_REQUEST') throw e;
-    throw new PopostApiError('popost.ai could not use this recording as a voice sample (' + e.message + '). Give another recording: 10 to 60 s of one person speaking clearly, alone and without music.', { code: e.code, ...(e.status ? { status: e.status } : {}), details: e.details });
+    throw new PopostApiError('popost.ai could not use this recording as a voice sample (' + e.message + '). Give another recording: ' + SAMPLE.goodSeconds + ' to ' + SAMPLE.bestSeconds + ' s of one person speaking clearly, alone and without music (at least ' + SAMPLE.minSeconds + ' s, at most ' + SAMPLE.maxSeconds + ' s).', { code: e.code, ...(e.status ? { status: e.status } : {}), details: e.details });
   }));
   return { voice, sample: { seconds: sample.seconds, start: sample.start, trimmed: sample.trimmed, bytes: sample.bytes.length }, again: started.uploadUrl === null };
 };

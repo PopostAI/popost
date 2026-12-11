@@ -3,7 +3,7 @@
  * that the narration over the video's other spans speaks with the voice of the clips. A catalog voice the user named
  * is that voice as it is; an upload is cloned with the user's statement (--consent); the model's own voice is cloned
  * from the speaker's speech in the generated clips: the first (voice) clip's, and, while that is under the platform's
- * minimum (SAMPLE.minSeconds), the speech of their next clips joined to it. When the clips are not made yet the command
+ * recommended length (SAMPLE.goodSeconds), the speech of their next clips joined to it. When the clips are not made yet the command
  * says so and makes nothing (the clone comes after the clips). When cloning is not possible it records the --fallback
  * catalog voice with the reason, which every fill that speaks it repeats for the delivery notes.
  */
@@ -28,8 +28,8 @@ export class NoClone extends Error { override name = 'NoClone'; }
 /** The speaker's clips are not all made yet: nothing was made; run again once they are (no fallback). */
 export class ClipsFirst extends Error { override name = 'ClipsFirst'; }
 
-/** A little over the platform's minimum, so that rounding never takes a sample under it. */
-const TARGET = SAMPLE.minSeconds + 0.5;
+/** A little over the recommended length: speech is gathered up to here; a voice is still made from as little as SAMPLE.minSeconds. */
+const TARGET = SAMPLE.goodSeconds + 0.5;
 const PAD = 0.1;
 
 interface Spoken { file: string; seconds: number; spans: [number, number][]; language?: string }
@@ -101,7 +101,7 @@ const cloneNative = async (rt: Runtime, dir: string, profile: VoiceProfile | und
   const { made, heard, missing } = await soloClips(rt, dir, o.speaker);
   const { pieces, seconds } = gather(made);
   const waiting = missing.length > 0 && !o.ignoreMissing;
-  if (seconds < SAMPLE.minSeconds && waiting) throw new ClipsFirst(o.speaker + '\'s narration voice is made from their speech in the AI clips, and ' + (made.length ? 'the clips made so far hold ' + seconds.toFixed(1) + ' s of it (' + SAMPLE.minSeconds + ' s are needed)' : 'none of their clips is made yet') + '. Make the planned clips first (not made yet: ' + missing.slice(0, 3).join(', ') + (missing.length > 3 ? ', …' : '') + '), then run this again; if those clips will not be made, add --ignore-missing.');
+  if (seconds < SAMPLE.goodSeconds && waiting) throw new ClipsFirst(o.speaker + '\'s narration voice is made from their speech in the AI clips, and ' + (made.length ? 'the clips made so far hold ' + seconds.toFixed(1) + ' s of it (' + SAMPLE.goodSeconds + ' s make a good voice)' : 'none of their clips is made yet') + '. Make the planned clips first (not made yet: ' + missing.slice(0, 3).join(', ') + (missing.length > 3 ? ', …' : '') + '), then run this again; if those clips will not be made, add --ignore-missing.');
   if (!heard) throw new Error(o.speaker + ' speaks in no AI clip of this project, so there is no voice of theirs to keep. A narrator who is in no clip gets a catalog voice as usual: popost video voice use <project> --speaker ' + o.speaker + ' --voice <voice>.');
   if (!made.length) throw new NoClone(o.speaker + ' speaks in the AI clips only together with others, and a voice is made from one person speaking alone');
   if (seconds < SAMPLE.minSeconds) throw new NoClone(o.speaker + ' speaks ' + seconds.toFixed(1) + ' s alone in the AI clips, and a voice needs ' + SAMPLE.minSeconds + ' s');
@@ -113,6 +113,7 @@ const cloneNative = async (rt: Runtime, dir: string, profile: VoiceProfile | und
     await joinSpeech(rt, dir, pieces, joined);
     return clone(rt, joined, { name, description: 'Made from the speech a video model generated for this project; it is no real person\'s voice.', ...(language ? { language } : {}) });
   });
+  if (got.seconds < SAMPLE.goodSeconds) notes.push('The narration voice of ' + o.speaker + ' was made from ' + got.seconds.toFixed(1) + ' s of speech, all the clips hold of them speaking alone; ' + SAMPLE.goodSeconds + ' to ' + SAMPLE.bestSeconds + ' s gives a closer voice. Listen to a narration line against a clip, and say so in the delivery notes if they differ.');
   return { speaker: o.speaker, voice: got.voice, from: 'clone', sources: [...new Set(pieces.map((p) => p.file))], seconds: got.seconds, name };
 };
 

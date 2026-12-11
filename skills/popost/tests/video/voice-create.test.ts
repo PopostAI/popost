@@ -1,6 +1,6 @@
 /**
  * `popost video voice create`: consent first, the sound of an audio or video file made into a 24 kHz mono 16-bit sample
- * of 10 to 60 s, then create, upload to the signed address and complete; the new voice is in `voice list` and can be
+ * of 3 to 60 s, then create, upload to the signed address and complete; the new voice is in `voice list` and can be
  * quoted. The platform is the in-memory fake; the recordings are synthesized with ffmpeg (skipped without it).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +33,8 @@ describe.skipIf(!ok)('voice create from a recording', () => {
   const recording = (name: string) => maker.path.join(maker.dir, name);
   beforeAll(async () => {
     maker = await createDiskRuntime();
-    await runFfmpegOk(maker, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=5', '-ac', '2', '-ar', '44100', recording('short.wav')]);
+    await runFfmpegOk(maker, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2', '-ac', '2', '-ar', '44100', recording('short.wav')]);
+    await runFfmpegOk(maker, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=5', '-ac', '2', '-ar', '44100', recording('brief.wav')]);
     await runFfmpegOk(maker, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=14', '-c:a', 'aac', recording('talk.m4a')]);
     await runFfmpegOk(maker, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=64x64:r=5:d=75', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=75',
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', recording('long.mp4')]);
@@ -81,11 +82,20 @@ describe.skipIf(!ok)('voice create from a recording', () => {
     expect(platform.puts).toHaveLength(1);
   });
 
-  it('refuses a recording under 10 s or without sound before asking the platform, and passes a refusal on', async () => {
+  it('makes a voice from a recording under 10 s, and says a longer one gives a closer voice', async () => {
+    const { rt, platform } = withPlatform();
+    expect((await create(rt, 'brief.wav')).code).toBe(0);
+    const out = rt.json() as { sample: { seconds: number }; shortSample?: string };
+    expect(out.sample.seconds).toBeCloseTo(5, 1);
+    expect(out.shortSample).toMatch(/made from 5(\.\d+)? s of speech\. 10 to 20 s gives a closer voice/);
+    expect(platform.paths()).toEqual(['POST /voices', 'POST /voices/v-1/complete']);
+  });
+
+  it('refuses a recording under 3 s or without sound before asking the platform, and passes a refusal on', async () => {
     const { rt, platform } = withPlatform();
     expect((await create(rt, 'short.wav')).code).toBe(2);
-    expect(String(rt.json().error)).toMatch(/has 5(\.\d+)? s of sound; a voice needs 10 to 60 s/);
-    expect((await create(rt, 'talk.m4a', '--start', '8')).code).toBe(2);
+    expect(String(rt.json().error)).toMatch(/has 2(\.\d+)? s of sound; a voice needs at least 3 s .*10 to 20 s/);
+    expect((await create(rt, 'talk.m4a', '--start', '12')).code).toBe(2);
     expect(String(rt.json().error)).toContain('or an earlier --start');
     expect((await create(rt, 'mute.mp4')).code).toBe(2);
     expect(String(rt.json().error)).toContain('There is no sound in');
