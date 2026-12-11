@@ -7,6 +7,7 @@ import type { Runtime } from '../../runtime';
 import type { FootageInfo, Problem, Project, Segment, WordsInfo } from '../types';
 import { timelineOf } from '../timeline/spans';
 import { trackWords } from '../timeline/words';
+import { spokenTokens } from '../timeline/spoken';
 import { error, materialRef, warning, type CheckContext } from './check-common';
 import { checkTracks } from './check-tracks';
 import { checkFootageFiles, checkPlay } from './check-footage';
@@ -135,6 +136,7 @@ export const checkProject = (project: Project, opts: { files?: ProjectFiles; foo
     wordsRead: opts.words ?? {},
     words: trackWords(project, tl, opts.words ?? {}),
   };
+  ctx.spoken = spokenTokens(project, tl, ctx.words, opts.words ?? {}, opts.footage ?? {});
   return [
     ...checkCanvas(project),
     ...duplicates(project.materials, 'materials', 'Material'),

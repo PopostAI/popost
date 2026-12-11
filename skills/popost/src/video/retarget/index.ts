@@ -90,6 +90,13 @@ export interface RetargetPlan {
    */
   captionReveal?: 'words' | 'whole';
   /**
+   * Which lines are drawn as captions. 'reference' (default): the lines of the beats the reference showed as captions,
+   * in its band. 'all': every line, also of a beat the reference only said and of a reference whose captions were not
+   * read: each lies where it is said (in the clip that says it, or in the voice-over), in the reference's band when it
+   * had one, else in a band near the bottom.
+   */
+  captionShow?: 'reference' | 'all';
+  /**
    * Caption colour and the colour of its outline. Defaults: as the reference's captions looked when that was measured
    * (text.json captionLook: on a plate, outlined, plain), else white on a dark outline.
    */
@@ -244,6 +251,7 @@ export const MAX_ZOOM_RATE = 0.3;
 /** Reject malformed caption overrides before a fill writes a project or requests speech. */
 export const captionOptionProblems = (plan: RetargetPlan): Problem[] => [
   ...(['captionColor', 'captionOutline'] as const).flatMap((key) => plan[key] === undefined || (typeof plan[key] === 'string' && plan[key].trim()) ? [] : [{ level: 'error' as const, at: key, message: key + ' is a CSS colour string.', fix: 'Write "' + key + '": "#111111", or remove it.' }]),
+  ...(plan.captionShow === undefined || plan.captionShow === 'reference' || plan.captionShow === 'all' ? [] : [{ level: 'error' as const, at: 'captionShow', message: 'captionShow is "reference" (the lines the reference showed as captions) or "all" (every line, where it is said); it is ' + JSON.stringify(plan.captionShow) + '.', allowed: ['reference', 'all'], fix: 'Write "captionShow": "all", or remove it.' }]),
   ...(plan.captionReveal === undefined || plan.captionReveal === 'words' || plan.captionReveal === 'whole' ? [] : [{ level: 'error' as const, at: 'captionReveal', message: 'captionReveal is "words" (each word shows when it is spoken) or "whole" (every line whole at once); it is ' + JSON.stringify(plan.captionReveal) + '.', allowed: ['words', 'whole'], fix: 'Write "captionReveal": "words" or "whole", or remove it to follow the source.' }]),
 ];
 
@@ -297,6 +305,12 @@ const captionLayout = (cues: TextCue[]): { box: Box; size: number } => {
   // moving, so that a single line still sits where the reference's lines sit.
   const half = Math.max(size * 0.6, Math.min(size * 1.4, centre - 0.01, 0.99 - centre));
   return { box: [0.08, r4(centre - half), 0.84, r4(2 * half)], size: r4(size * 0.92) };
+};
+
+/** The band of captions drawn for a reference that showed none ("captionShow": "all"): near the bottom, clear of the edge. */
+const defaultLayout = (width: number, height: number): { box: Box; size: number } => {
+  const wide = width > height, size = wide ? 0.052 : 0.034, centre = wide ? 0.87 : 0.8, half = size * 1.4;
+  return { box: [0.08, r4(centre - half), 0.84, r4(2 * half)], size };
 };
 
 /** A caption line as it is to be spoken: every "say" entry applied. */
@@ -431,7 +445,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const placed = sourceStarts(plan.shots, lengths, fps, input.footage);
   if (placed.problems.length) return { problems: [...problems, ...placed.problems], notes: [] };
   const ins = placed.ins;
-  const said = saidBeats({ shots: plan.shots, starts, lengths, ins, fps, ...(input.footage ? { footage: input.footage } : {}), ...(input.clipSpeech ? { speech: input.clipSpeech } : {}), ...(plan.beds ? { beds: plan.beds } : {}) });
+  const said = saidBeats({ shots: plan.shots, starts, lengths, ins, fps, itemSpans: itemsCleared.spans, ...(input.footage ? { footage: input.footage } : {}), ...(input.clipSpeech ? { speech: input.clipSpeech } : {}), ...(plan.beds ? { beds: plan.beds } : {}) });
   const materials: Material[] = [];
   const use = (file: string, kind: Material['kind']): string => {
     const found = materials.find((x) => x.file === file);
@@ -472,8 +486,10 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   if (bar && plan.bar?.length) tracks.push(...barTracks(bar, plan.bar, segments, total));
   for (const n of [emptyWords(plan.shots as unknown as Record<string, unknown>[], places), barNote(bar, plan.bar)]) if (n) notes.push(n);
   const lines = plan.captions ?? [];
-  if (captionCues.length && lines.some((l, i) => l.trim() && beats[i]?.shown)) {
-    const layout = captionLayout(captionCues);
+  const showAll = plan.captionShow === 'all';
+  const drawn = (i: number): boolean => showAll || beats[i]?.shown === true;
+  if ((captionCues.length || showAll) && lines.some((l, i) => l.trim() && drawn(i))) {
+    const layout = captionCues.length ? captionLayout(captionCues) : defaultLayout(m.source.width, m.source.height);
     const first = segments[0]?.id ?? 'shot-01';
     // As the reference's lines looked (its plate, outline or plain letters); without that measured, an outline and a
     // soft shadow keep a line legible on light and dark footage alike.
@@ -482,7 +498,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     // Only a beat the reference showed is drawn; a beat it only said keeps the picture as it was.
     const cues = beats.flatMap((b, i) => {
       const text = (lines[i] ?? '').trim();
-      if (!text || !b.shown) return [];
+      if (!text || !drawn(i)) return [];
       // The next line may start where this one ends; a cue never runs into the next one. A line a clip of the plan
       // says lies where the clip says it in its shots (runs.ts, saidBeats); else it follows the time it was measured
       // at (input.heard), by the same offset from its slot.
@@ -511,7 +527,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
       ...(follows && built ? { reveal: 'words' as const } : {}),
       cues,
     });
-    notes.push(cues.length + ' caption lines placed on the reference\'s caption beats (band at ' + Math.round((layout.box[1] + layout.box[3] / 2) * 100) + '% of the height).');
+    notes.push(cues.length + ' caption lines placed ' + (showAll ? 'where each is said ("captionShow": "all"; band at ' : 'on the reference\'s caption beats (band at ') + Math.round((layout.box[1] + layout.box[3] / 2) * 100) + '% of the height).');
   }
   (plan.beds ?? []).forEach((bed, i) => {
     const [a, b] = bed.shots;
@@ -543,8 +559,8 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   if ((plan.captionSpoken || plan.captionReveal === 'words') && !input.wordsFile) notes.push('captionSpoken and captionReveal need a voice with words; they were left out. Use --speak.');
   const kept = plan.shots.filter((s) => 'keep' in s).length;
   if (kept) notes.push(kept + ' shot(s) keep the reference\'s own footage; copy the reference to assets/reference.mp4 in the project.');
-  const unshown = lines.flatMap((l, i) => (l.trim() && beats[i] && !beats[i]?.shown && !(input.dialogue ?? []).includes(i) ? [i] : []));
-  if (unshown.length) notes.push(unshown.length + ' line(s) belong to beats the reference only said (' + unshown.map((i) => 'captions[' + i + ']').join(', ') + '): ' + (input.spoken ? 'they are spoken and not drawn.' : 'without a voice (--speak) they are neither shown nor heard.'));
+  const unshown = showAll ? [] : lines.flatMap((l, i) => (l.trim() && beats[i] && !beats[i]?.shown && !(input.dialogue ?? []).includes(i) ? [i] : []));
+  if (unshown.length) notes.push(unshown.length + ' line(s) belong to beats the reference only said (' + unshown.map((i) => 'captions[' + i + ']').join(', ') + '): ' + (input.spoken ? 'they are spoken and not drawn.' : 'without a voice (--speak) they are neither shown nor heard.') + ' To draw every line where it is said, write "captionShow": "all" in the fill; never add a caption track to video.json by hand.');
   const marks = [...new Set((read.text?.cues ?? []).filter((c) => c.role === 'watermark').map((c) => c.text))];
   if (marks.length) notes.push('The reference\'s watermark (' + marks.slice(0, 3).join(', ') + ') is not re-created.');
   const project: Project = {

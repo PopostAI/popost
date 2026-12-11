@@ -9,6 +9,7 @@
  * rates and what they say are read by retarget/clips.ts.
  */
 import { error } from '../project/check-common';
+import { itemSpan } from './items';
 import type { Problem } from '../types';
 
 export const CONTINUE = 'continue';
@@ -206,9 +207,10 @@ export const holdNotes = (holds: readonly SpeechHold[], fps: number): string[] =
 /**
  * Where the lines of the beats a clip says fall on the canvas, from its runs as they finally are (starts, lengths and
  * source starts after any lengthening): a line at t seconds of the clip is on the frame of its run where the clip
- * shows t. A beat is placed by the run that plays its line's start (the last that starts before it).
+ * shows t. A beat is placed by the run that plays its line's start (the last that starts before it). The lines of a
+ * clip laid over a shot (an item) fall where the item plays them.
  */
-export const saidBeats = (o: { shots: readonly unknown[]; starts: readonly number[]; lengths: readonly number[]; ins: readonly (number | undefined)[]; fps: number; footage?: Readonly<Record<string, FootageClock>>; speech?: Readonly<Record<string, ClipSpeech>>; beds?: readonly { shots: readonly [number, number] }[] }): Map<number, { from: number; to: number }> => {
+export const saidBeats = (o: { shots: readonly unknown[]; starts: readonly number[]; lengths: readonly number[]; ins: readonly (number | undefined)[]; fps: number; itemSpans?: ReadonlyMap<number, ReadonlyMap<number, readonly [number, number]>>; footage?: Readonly<Record<string, FootageClock>>; speech?: Readonly<Record<string, ClipSpeech>>; beds?: readonly { shots: readonly [number, number] }[] }): Map<number, { from: number; to: number }> => {
   const out = new Map<number, { from: number; to: number }>();
   const runs = soundingRuns(o.shots, o.beds ?? []);
   for (const [file, said] of Object.entries(o.speech ?? {})) {
@@ -224,5 +226,21 @@ export const saidBeats = (o: { shots: readonly unknown[]; starts: readonly numbe
       out.set(Number(beat), { from: frameAt(run, line.at), to: frameAt(run, line.to) });
     }
   }
+  // A clip laid over a shot (a picture-in-picture) says its lines where it plays: from its span of the shot, at its own "in" and speed.
+  o.shots.forEach((shot, k) => {
+    const items = field(shot, 'items');
+    (Array.isArray(items) ? items : []).forEach((item: unknown, j) => {
+      const file = field(item, 'video'), said = typeof file === 'string' ? o.speech?.[file] : undefined, clock = typeof file === 'string' ? o.footage?.[file] : undefined;
+      if (typeof file !== 'string' || !said || !clock || field(item, 'audio') === false) return;
+      const length = o.lengths[k] ?? 1, part = field(item, 'span');
+      const [f0, f1] = o.itemSpans?.get(k)?.get(j) ?? itemSpan(length, Array.isArray(part) ? [Number(part[0]), Number(part[1])] : undefined);
+      const start = (o.starts[k] ?? 0) + f0, end = (o.starts[k] ?? 0) + f1, given = field(item, 'in');
+      const frameAt = (t: number): number => start + Math.round(((t - (typeof given === 'number' ? given : 0) / clock.fps) / speedOf(item)) * o.fps);
+      for (const [beat, line] of Object.entries(said.beats)) {
+        const from = Math.max(start, frameAt(line.at)), to = Math.min(end, frameAt(line.to));
+        if (to > from && !out.has(Number(beat))) out.set(Number(beat), { from, to });
+      }
+    });
+  });
   return out;
 };
