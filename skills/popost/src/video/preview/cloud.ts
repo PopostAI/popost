@@ -19,6 +19,25 @@ interface File { path: string; hash: string; bytes: number; absolute: string }
 const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const rows=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v.map(object):[];
 const hashes=new Map<string,{signature:string;hash:string}>();
+/**
+ * The finished film of a project: the MP4 the last `popost video render` wrote. The render notes where it is
+ * (.studio/film.json), and a save carries it with the project under FILM_PATH, so the project in the account shows
+ * what was delivered and not only the pieces. A film that is gone, or larger than a file may be, is left out.
+ */
+export const FILM_NOTE='.studio/film.json';
+export const FILM_PATH='.studio/film/final.mp4';
+export const noteFilm=async(rt:Runtime,dir:string,out:string):Promise<void>=>{
+ const note=rt.path.join(dir,FILM_NOTE);await rt.fs.mkdir(rt.path.dirname(note));
+ await rt.fs.writeFile(note,JSON.stringify({file:rt.path.resolve(rt.cwd,out),at:rt.now().toISOString()},null,2));
+};
+const filmFile=async(rt:Runtime,dir:string):Promise<File|undefined>=>{
+ let absolute:unknown;try{absolute=object(JSON.parse(await rt.fs.readText(rt.path.join(dir,FILM_NOTE)))).file;}catch{return undefined;}
+ if(typeof absolute!=='string'||!/\.mp4$/i.test(absolute))return undefined;
+ const stat=await rt.fs.stat(absolute);if(!stat?.isFile||stat.size<=0||stat.size>MAX_FILE)return undefined;
+ const signature=stat.size+':'+stat.mtimeMs;let hash=hashes.get(absolute)?.signature===signature?hashes.get(absolute)!.hash:undefined;
+ if(!hash){hash=sha256(await rt.fs.readFile(absolute));hashes.set(absolute,{signature,hash});}
+ return {path:FILM_PATH,hash,bytes:stat.size,absolute};
+};
 const MAX_FILE=250*1024*1024;
 /** The platform takes this many files in one project; stills are left out before a project is refused for them. */
 const MAX_FILES=300;
@@ -63,7 +82,7 @@ export const createVideoCloud = (base: Runtime, dir: string, state: ()=>Promise<
  const read=async():Promise<Saved>=>{try{return JSON.parse(await rt.fs.readText(path)) as Saved;}catch{return {projectId:rt.randomUUID()};}};
  const write=async(value:Saved):Promise<void>=>{const temp=path+'.tmp';await rt.fs.writeFile(temp,JSON.stringify(value,null,2));await rt.fs.rename(temp,path);};
  const saved=async():Promise<Saved>=>{let value:Saved|undefined;queue=queue.then(async()=>{value=await read();if(!await rt.fs.stat(path))await write(value);});await queue;return value!;};
- const snapshot=async()=>{const s=await state();if(!s.source||!s.resolved)throw new Error('Fix the project before saving it to the cloud.');const files=await projectFiles(rt,dir,s.source);return {state:s,files,fingerprint:sha256(JSON.stringify([s.source,files.map(f=>[f.path,f.hash])]))};};
+ const snapshot=async()=>{const s=await state();if(!s.source||!s.resolved)throw new Error('Fix the project before saving it to the cloud.');const own=await projectFiles(rt,dir,s.source),film=await filmFile(rt,dir).catch(()=>undefined);const files=film&&!own.some(f=>f.path===FILM_PATH)?[...own,film]:own;return {state:s,files,fingerprint:sha256(JSON.stringify([s.source,files.map(f=>[f.path,f.hash])]))};};
  const push=async(client:PopostClient,force:boolean,lang:'zh'|'en'):Promise<void>=>{
   const local=await saved(),snap=await snapshot();const uploads=local.scope===scope()?{...local.uploads}:{};const files=[];
   // The cover and one still a shot (stills.ts), drawn here because nothing draws the project where it is shown. They are

@@ -10,7 +10,7 @@ import { readUserJson, readUserText } from '../../workflow/io';
 import { CaptureError, capturePage, outlinePage, stillPage, type CaptureStep } from '../capture/index';
 import { buildPage } from '../compile/index';
 import { envModel, type Model } from '../plan/model';
-import { syncVideoProject } from '../preview/cloud';
+import { noteFilm, syncVideoProject } from '../preview/cloud';
 import { openPreview, PreviewInputError } from '../preview/index';
 import { checkLayout, renderFrame, renderFrames, renderVideo, RenderRangeError } from '../render/index';
 import { reviewRender } from '../render/record';
@@ -188,6 +188,8 @@ const render = command(
       .catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.', delivery: undefined }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
     // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.
+    // Where the film is, for the save: a draft is never delivered, so it is not the project's film.
+    if (!draft) await noteFilm(rt, userPath(rt, projectDir), out).catch(() => undefined);
     const cloud = cloudArg === 'off' ? undefined : await syncVideoProject(rt, projectDir, currentLang());
     const problems = [...r.problems, ...(gate.problem ? [gate.problem] : [])];
     // What is left before delivery: the shots and transitions no look showed yet (render/seen.ts), after the compare.
