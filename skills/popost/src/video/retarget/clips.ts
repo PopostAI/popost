@@ -9,6 +9,7 @@
  */
 import type { Runtime } from '../../runtime';
 import { probe } from '../media/ffmpeg';
+import { generatedClip } from '../native-audio';
 import { readObservedSpeech } from '../replication/speech-observed';
 import { keptMeasurement } from '../sound/speech-check';
 import type { RetargetPlan } from './index';
@@ -17,7 +18,16 @@ import type { ClipSpeech, FootageClock } from './runs';
 interface Line { beat?: unknown; at?: unknown; to?: unknown }
 
 const footageFiles = (plan: RetargetPlan): string[] =>
-  [...new Set((Array.isArray(plan.shots) ? plan.shots : []).flatMap((s) => (s && typeof s === 'object' && 'footage' in s && typeof s.footage === 'string' ? [s.footage] : [])))];
+  [...new Set([
+    ...(Array.isArray(plan.shots) ? plan.shots : []).flatMap((s) => {
+      if (!s || typeof s !== 'object') return [];
+      const out: string[] = [];
+      if ('footage' in s && typeof s.footage === 'string') out.push(s.footage);
+      if (Array.isArray(s.items)) for (const item of s.items) if (item && typeof item === 'object' && 'video' in item && typeof item.video === 'string') out.push(item.video);
+      return out;
+    }),
+    ...(Array.isArray(plan.beds) ? plan.beds : []).flatMap((b) => (b && typeof b === 'object' && typeof b.footage === 'string' ? [b.footage] : [])),
+  ])];
 
 const asked = (lines: readonly Line[]): [number, number][] =>
   lines.flatMap((l): [number, number][] => (typeof l.at === 'number' && typeof l.to === 'number' && l.to > l.at ? [[l.at, l.to]] : []));
@@ -42,10 +52,11 @@ const speechOf = async (rt: Runtime, dir: string, file: string): Promise<ClipSpe
   return { spans: words, heard: Boolean(measured || observed), beats };
 };
 
-/** The clocks of the plan's footage files and what its speaking clips say, by their paths in the plan (files in dir). */
-export const clipFacts = async (rt: Runtime, dir: string, plan: RetargetPlan): Promise<{ footage: Record<string, FootageClock>; clipSpeech: Record<string, ClipSpeech> }> => {
-  const footage: Record<string, FootageClock> = {}, clipSpeech: Record<string, ClipSpeech> = {};
+/** The clocks of the plan's footage files, what its speaking clips say, and which files are AI-generated clips (files in dir). */
+export const clipFacts = async (rt: Runtime, dir: string, plan: RetargetPlan): Promise<{ footage: Record<string, FootageClock>; clipSpeech: Record<string, ClipSpeech>; nativeClips?: string[] }> => {
+  const footage: Record<string, FootageClock> = {}, clipSpeech: Record<string, ClipSpeech> = {}, nativeClips: string[] = [];
   for (const file of footageFiles(plan)) {
+    if (await generatedClip(rt, dir, file)) nativeClips.push(file);
     const full = rt.path.resolve(dir, file);
     // A file that is missing or not a video is the template check's to report: it has no clock here.
     const p = (await rt.fs.stat(full)) ? await probe(rt, full).catch(() => undefined) : undefined;
@@ -54,5 +65,5 @@ export const clipFacts = async (rt: Runtime, dir: string, plan: RetargetPlan): P
     const said = p.hasAudio ? await speechOf(rt, dir, file) : undefined;
     if (said) clipSpeech[file] = said;
   }
-  return { footage, clipSpeech };
+  return { footage, clipSpeech, ...(nativeClips.length ? { nativeClips } : {}) };
 };

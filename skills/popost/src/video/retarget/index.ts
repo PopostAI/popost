@@ -16,7 +16,7 @@ import { gapsOf } from '../sound/breaks';
 import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
 import { targetFps } from './fps';
-import { footageAudioProblems, itemTracks, shotItemProblems, type ShotItem } from './items';
+import { footageAudioProblems, itemSpan, itemTracks, shotItemProblems, type ShotItem } from './items';
 import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
 import { continueProblems, holdNotes, saidBeats, sourceStarts, speechHolds, stretchMap, type ClipSpeech, type FootageClock } from './runs';
@@ -194,6 +194,8 @@ export interface RetargetInput {
    * where it says them.
    */
   clipSpeech?: Readonly<Record<string, ClipSpeech>>;
+  /** Paths (as written in the plan) of AI-generated clips whose spans separate narration must never overlap. */
+  nativeClips?: readonly string[];
 }
 
 /** How far music lies under a spoken line, in dB (timeline/mix.ts, DUCK_DB); in the pauses and without speech it plays at its own level. */
@@ -397,17 +399,33 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const beats = read.beats.map((b) => ({ start: toFrames(b.start), end: Math.min(toFrames(b.end), refTotal), shown: b.shown }));
   const slots = beats.map((b) => b.end - b.start);
   if (!input.spoken) problems.push(...paceWarnings(plan.captions ?? [], slots, fps, input.pace ?? paceOf(input.transcript)));
-  const flow = input.spoken ? reflow(beats, input.spoken.frames, refTotal, input.spoken.hold === true, input.spoken.next) : undefined;
+  const refShotStarts = m.shots.map((s) => toFrames(s.start));
+  const nativeFiles = new Set<string>([...(input.nativeClips ?? []), ...Object.keys(input.clipSpeech ?? {})]);
+  const cleared = input.spoken && nativeFiles.size
+    ? clearNativeCuts(beats, input.spoken.frames, refShotStarts, refTotal, plan.shots, nativeFiles)
+    : { beats, shotStarts: refShotStarts };
+  const flow = input.spoken ? reflow(cleared.beats, input.spoken.frames, refTotal, input.spoken.hold === true, input.spoken.next) : undefined;
   const voiced = (frame: number): number => (flow ? flow.map(frame) : frame);
+  const voicedShotStarts = cleared.shotStarts.reduce<number[]>((acc, f, k) => {
+    const v = voiced(f);
+    return [...acc, k === 0 ? v : Math.max(v, (acc[k - 1] ?? 0) + 1)];
+  }, []);
   // A clip made with speech is heard whole: the shots that play it last until its last word ends (runs.ts), on top of the voice's re-flow.
-  const held = holdSpeech(input, m.shots.map((s) => voiced(toFrames(s.start))), flow ? flow.total : refTotal, fps);
+  const held = holdSpeech(input, voicedShotStarts, flow ? flow.total : refTotal, fps);
   problems.push(...held.problems);
   if (held.problems.some((p) => p.level === 'error')) return { problems, notes: [] };
-  const stretch = held.stretch.map;
+  const baseStretch = held.stretch.map;
+  const preStarts = voicedShotStarts.map(baseStretch);
+  const preTotal = held.stretch.total;
+  const preBeatStarts = flow ? flow.starts.map(baseStretch) : beats.map((b) => baseStretch(b.start));
+  const itemsCleared = flow && input.spoken && nativeFiles.size
+    ? clearNativeItems(plan.shots, preStarts, preTotal, preBeatStarts, input.spoken.frames, nativeFiles, fps, input.footage, input.clipSpeech)
+    : { map: (f: number) => f, total: preTotal, spans: new Map<number, Map<number, [number, number]>>() };
+  const stretch = (frame: number): number => itemsCleared.map(baseStretch(frame));
   const at = (frame: number): number => stretch(voiced(frame));
-  const total = held.stretch.total;
-  const retimed = Boolean(flow || held.holds.length);
-  const starts = m.shots.map((s) => at(toFrames(s.start)));
+  const total = itemsCleared.total;
+  const retimed = Boolean(flow || held.holds.length || total !== preTotal);
+  const starts = preStarts.map(itemsCleared.map);
   const lengths = m.shots.map((_s, k) => Math.max(1, (starts[k + 1] ?? total) - (starts[k] ?? 0)));
   // The source frame of every footage shot: "continue" from where the shot before stopped, on the final lengths.
   const placed = sourceStarts(plan.shots, lengths, fps, input.footage);
@@ -448,7 +466,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   });
   const tracks: Track[] = plan.shots.flatMap((fill, k) => [
     ...('card' in fill ? cardItems('shot-' + two(k + 1), fill.card, lengths[k] ?? 1) : []),
-    ...(fill.items?.length ? itemTracks('shot-' + two(k + 1), fill.items, use, lengths[k] ?? 1) : []),
+    ...(fill.items?.length ? itemTracks('shot-' + two(k + 1), fill.items, use, lengths[k] ?? 1, itemsCleared.spans.get(k)) : []),
     ...(fill.words?.length ? wordTracks('shot-' + two(k + 1), fill.words, places[k] ?? [], (f) => at(toFrames((m.shots[k]?.start ?? 0) + f)) - (starts[k] ?? 0), lengths[k] ?? 1) : []),
   ]);
   if (bar && plan.bar?.length) tracks.push(...barTracks(bar, plan.bar, segments, total));
@@ -545,4 +563,140 @@ const holdSpeech = (input: RetargetInput, starts: number[], total: number, fps: 
   const lengths = starts.map((s, k) => Math.max(1, (starts[k + 1] ?? total) - s));
   const r = speechHolds({ shots: input.plan.shots, starts, lengths, fps, tail: LINE_TAIL, ...(input.footage ? { footage: input.footage } : {}), ...(input.clipSpeech ? { speech: input.clipSpeech } : {}), ...(input.plan.beds ? { beds: input.plan.beds } : {}) });
   return { ...r, stretch: stretchMap(r.holds, total) };
+};
+
+const shotHasNativeEdge = (shot: ShotFill | undefined, native: ReadonlySet<string>, edge: 'start' | 'end'): boolean => {
+  if (!shot) return false;
+  if ('footage' in shot && native.has(shot.footage)) return true;
+  return (shot.items ?? []).some((item) => 'video' in item && native.has(item.video) && (edge === 'start' ? !item.span || item.span[0] === 0 : !item.span || item.span[1] === 1));
+};
+
+/**
+ * Keeps spoken narration beats from straddling an AI-clip shot boundary in reference time:
+ * - A narration beat starting slightly before a preceding AI shot ends moves its start to that cut (so it starts after the AI clip).
+ * - A narration beat starting before a following AI shot and crossing into it pushes that AI shot's cut to the beat's end (so the narration finishes before the AI clip begins).
+ */
+const clearNativeCuts = <T extends { start: number; end: number }>(
+  beats: readonly T[],
+  spoken: readonly number[],
+  refShotStarts: readonly number[],
+  refTotal: number,
+  shots: readonly ShotFill[],
+  native: ReadonlySet<string>,
+): { beats: T[]; shotStarts: number[] } => {
+  const nextBeats = beats.map((b) => ({ ...b }));
+  const shotStarts = [...refShotStarts];
+  for (let k = 1; k < shots.length; k++) {
+    const cut = refShotStarts[k] ?? 0;
+    const shotEnd = refShotStarts[k + 1] ?? refTotal;
+    const prevEndsNative = shotHasNativeEdge(shots[k - 1], native, 'end');
+    const currStartsNative = shotHasNativeEdge(shots[k], native, 'start');
+    if (prevEndsNative && !currStartsNative) {
+      for (let i = 0; i < nextBeats.length; i++) {
+        if (!spoken[i]) continue;
+        const b = nextBeats[i] as T;
+        if (b.start < cut && b.end > cut) {
+          b.start = cut;
+          b.end = Math.max(b.end, cut + 1);
+        }
+      }
+    } else if (!prevEndsNative && currStartsNative) {
+      for (let i = 0; i < nextBeats.length; i++) {
+        if (!spoken[i]) continue;
+        const b = nextBeats[i] as T;
+        if (b.start < cut && b.end > cut) {
+          shotStarts[k] = Math.max(shotStarts[k] ?? cut, Math.min(shotEnd - 1, b.end));
+        }
+      }
+    }
+  }
+  return { beats: nextBeats, shotStarts };
+};
+
+/**
+ * Keeps partial-shot AI video items (such as picture-in-picture clips) clear of narration lines in the same shot:
+ * - Nudges a PiP item's entry past a preceding narration line that runs a few frames over it.
+ * - Stretches the segment before a following narration line when the PiP clip's speech needs more room, and ends the
+ *   PiP item before that narration line starts so voice-over and AI clip never overlap.
+ */
+const clearNativeItems = (
+  shots: readonly ShotFill[],
+  starts: readonly number[],
+  total: number,
+  beatStarts: readonly number[],
+  spoken: readonly number[],
+  native: ReadonlySet<string>,
+  fps: number,
+  footage?: Readonly<Record<string, FootageClock>>,
+  clipSpeech?: Readonly<Record<string, ClipSpeech>>,
+): { map: (frame: number) => number; total: number; spans: Map<number, Map<number, [number, number]>> } => {
+  interface ItemHold { start: number; frames: number; need: number }
+  const holds: ItemHold[] = [];
+  const pending: { k: number; j: number; fromOffset: number; beforeBeat?: number; span?: [number, number] }[] = [];
+  const lines = spoken.flatMap((n, i) => (n > 0 ? [{ i, start: beatStarts[i] ?? 0, end: (beatStarts[i] ?? 0) + n }] : []));
+  for (let k = 0; k < shots.length; k++) {
+    const shot = shots[k];
+    if (!shot?.items?.length) continue;
+    const segStart = starts[k] ?? 0;
+    const segEnd = starts[k + 1] ?? total;
+    const segLen = Math.max(1, segEnd - segStart);
+    shot.items.forEach((item, j) => {
+      if (!('video' in item) || !native.has(item.video) || !item.span) return;
+      const [f0, f1] = itemSpan(segLen, item.span);
+      let from = f0;
+      const itemStart = segStart + f0;
+      const itemEnd = segStart + f1;
+      // Preceding narration line ending slightly inside this PiP item's start: delay entry past that line.
+      for (const line of lines) {
+        if (line.start >= segStart && line.start < itemStart && line.end > itemStart && line.end < itemEnd) {
+          from = Math.max(from, line.end - segStart);
+        }
+      }
+      // Following narration line starting inside this PiP item's span (when the item exits inside this shot).
+      let beforeBeat: number | undefined;
+      if (item.span[1] < 1) {
+        const nextLine = lines.find((line) => line.start >= segStart + from && line.start < segEnd);
+        if (nextLine) {
+          beforeBeat = nextLine.i;
+          const said = clipSpeech?.[item.video], clock = footage?.[item.video];
+          let requiredEnd = segStart + from + 1;
+          if (said?.spans.length && clock && item.audio !== false) {
+            const clipIn = (item.in ?? 0) / clock.fps;
+            const lastWord = Math.max(...said.spans.map(([, e]) => e));
+            if (lastWord > clipIn) {
+              const speed = item.speed && item.speed > 0 ? item.speed : 1;
+              const needFrames = Math.ceil(((lastWord - clipIn) / speed) * fps) + LINE_TAIL;
+              requiredEnd = segStart + from + needFrames;
+            }
+          }
+          const holdStart = segStart + from;
+          if (requiredEnd > nextLine.start && nextLine.start > holdStart) {
+            holds.push({ start: holdStart, frames: nextLine.start - holdStart, need: requiredEnd - holdStart });
+          }
+        }
+      }
+      if (from !== f0 || beforeBeat !== undefined) pending.push({ k, j, fromOffset: from, ...(beforeBeat !== undefined ? { beforeBeat } : {}), span: item.span });
+    });
+  }
+  holds.sort((a, b) => a.start - b.start);
+  const stretched = holds.length
+    ? stretchMap(holds.map((h) => ({ run: { file: '', first: 0, last: 0 }, start: h.start, frames: h.frames, need: h.need, from: 0, speech: [0, 0] as [number, number], heard: true })), total)
+    : { map: (f: number) => f, total };
+  const spans = new Map<number, Map<number, [number, number]>>();
+  for (const p of pending) {
+    const segStart = stretched.map(starts[p.k] ?? 0);
+    const segEnd = stretched.map(starts[p.k + 1] ?? total);
+    const segLen = Math.max(1, segEnd - segStart);
+    const [, defaultTo] = itemSpan(segLen, p.span);
+    const from = Math.min(segLen - 1, p.fromOffset);
+    let to = defaultTo;
+    if (p.beforeBeat !== undefined) {
+      const limit = stretched.map(beatStarts[p.beforeBeat] ?? 0) - segStart;
+      to = Math.min(to, Math.max(from + 1, limit));
+    }
+    const perShot = spans.get(p.k) ?? new Map<number, [number, number]>();
+    perShot.set(p.j, [from, Math.max(from + 1, Math.min(segLen, to))]);
+    spans.set(p.k, perShot);
+  }
+  return { map: stretched.map, total: stretched.total, spans };
 };

@@ -1,4 +1,4 @@
-import { nativeBeats, withNonAiSpeech } from '../native-audio';
+import { nativeBeats, nativeClipFiles, withNonAiSpeech } from '../native-audio';
 import { sourceBeats } from '../template/structure';
 /**
  * A plan with a voice: the lines of every beat are spoken (a beat the reference only said is spoken and not drawn),
@@ -201,6 +201,8 @@ const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarge
 
 export const speakRetarget = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarget> => {
   const { measure, plan } = o.input;
+  const nativeFiles = o.input.nativeClips ?? await nativeClipFiles(rt, o.outDir, plan);
+  if (nativeFiles.length && !o.input.nativeClips) o = { ...o, input: { ...o.input, nativeClips: nativeFiles } };
   const native = await nativeBeats(rt, o.outDir, plan, measure.shots.map(s => s.start), measure.source.frames, o.input.beats ?? sourceBeats(measure, o.input.text, o.input.transcript, o.input.kinds).beats);
   if (native.length) {
     o = { ...o, input: { ...o.input, dialogue: [...new Set([...(o.input.dialogue ?? []), ...native])] } };
