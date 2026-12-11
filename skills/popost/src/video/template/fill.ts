@@ -3,7 +3,7 @@
  * a retarget takes and retarget builds the project, so a filled template and a retarget share one implementation of
  * the timing. With speech, the steps of "retarget --speak" run here too (speakRetarget).
  */
-import { nativeShots, uploadedSound, generatedClip, recordNativeClips } from '../native-audio';
+import { nativeBeatFacts, nativeShots, uploadedSound, generatedClip, recordNativeClips } from '../native-audio';
 import type { Runtime } from '../../runtime';
 import { retarget, type RetargetPlan, type RetargetTiming } from '../retarget/index';
 import { itemFile } from '../retarget/items';
@@ -11,7 +11,7 @@ import { clipFacts } from '../retarget/clips';
 import { speakRetarget } from '../retarget/speak';
 import { commandTranscriber } from '../speech/index';
 import type { Problem, Project } from '../types';
-import { error } from '../project/check-common';
+import { error, warning } from '../project/check-common';
 import { hasErrors, isOutside } from '../project/check';
 import { commandSpeaker, type Speaker } from '../voice/index';
 import type { Wallet } from '../wallet';
@@ -19,7 +19,7 @@ import { checkFill, slotPictures } from './check';
 import { clipsOf, dialogueOf, heardShifts } from './speech-rules';
 import { writeFacts } from './facts';
 import { jsonText, loadTemplate } from './save';
-import { retargetInputs, structureMeasure } from './structure';
+import { fillStarts, retargetInputs, structureMeasure } from './structure';
 import type { TemplatePackage } from './types';
 import { copyReplication } from '../replication/io';
 import { AUDIO_FILE, fillReplicationProblems, readAudio } from '../replication/production';
@@ -124,6 +124,13 @@ export const generatedNarrationProblems = async (rt: Runtime, fill: RetargetPlan
   if (o.speak && !(fill.captions ?? []).some((line, i) => line.trim() && !skipped.includes(i))) problems.push(error('speak',
     'Generated video footage must keep its native speech and soundtrack; --speak would add separate TTS.',
     'Fill without --speak. Use native speech.lines with offscreen:true and a shared speaker id. Uploaded timbre is a video-model voice reference; --voice-asked never authorizes TTS for AI clips.'));
+  // A line drawn over a generated clip made without speech is said by nobody: the narration leaves the clip alone.
+  if (o.speak && pkg) {
+    const silent = (await nativeBeatFacts(rt, dir, fill, fillStarts(pkg.template), pkg.template.frames, pkg.template.captions?.beats ?? [])).silent.filter((i) => (fill.captions?.[i] ?? '').trim());
+    if (silent.length) problems.push(warning('captions[' + silent[0] + ']',
+      'Caption line' + (silent.length === 1 ? ' ' : 's ') + silent.join(', ') + ' ' + (silent.length === 1 ? 'is' : 'are') + ' shown and nobody says ' + (silent.length === 1 ? 'it' : 'them') + ': ' + (silent.length === 1 ? 'it falls' : 'they fall') + ' on AI clips made without speech, which the voice-over never reads over.',
+      'Make the clip of that span with the line in its request ("speech": {"mode": "native", "lines": [{"speaker": "...", "text": "...", "offscreen": true, "beat": ' + silent[0] + '}]}), fill the span with pictures that are not AI clips, or clear the line. Listen to the result at that time before delivery.'));
+  }
   return problems;
 };
 

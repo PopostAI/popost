@@ -35,22 +35,73 @@ export const generatedClip = async (rt: Runtime, dir: string, file: string): Pro
   return false;
 };
 
-/** The generated parts of a fill. Non-generated shots retain their existing narration workflow. */
-export const nativeShots = async (rt: Runtime, dir: string, fill: RetargetPlan): Promise<Set<number>> => {
-  const out = new Set<number>();
+/** The generated clips of each shot of a fill (its footage, its clip items, the beds over it), by shot index. */
+const nativeClips = async (rt: Runtime, dir: string, fill: RetargetPlan): Promise<Map<number, string[]>> => {
+  const out = new Map<number, string[]>();
+  const add = (i: number, file: string): void => { if (!out.get(i)?.includes(file)) out.set(i, [...(out.get(i) ?? []), file]); };
   for (const [i, shot] of fill.shots.entries()) {
     const files = [...('footage' in shot ? [shot.footage] : []), ...(shot.items ?? []).flatMap(item => 'video' in item ? [item.video] : [])];
-    for (const file of files) if (await generatedClip(rt, dir, file)) out.add(i);
+    for (const file of files) if (await generatedClip(rt, dir, file)) add(i, file);
   }
-  for (const bed of fill.beds ?? []) if (await generatedClip(rt, dir, bed.footage)) for (let i = bed.shots[0] - 1; i < bed.shots[1]; i++) out.add(i);
+  for (const bed of fill.beds ?? []) if (await generatedClip(rt, dir, bed.footage)) for (let i = bed.shots[0] - 1; i < bed.shots[1]; i++) add(i, bed.footage);
   return out;
 };
 
-/** Beats overlapping generated pictures cannot be synthesized as a separate narration. */
-export const nativeBeats = async (rt: Runtime, dir: string, fill: RetargetPlan, starts: readonly number[], frames: number, beats: readonly { start: number; end: number }[]): Promise<number[]> => {
-  const shots = await nativeShots(rt, dir, fill);
-  return beats.flatMap((b, i) => [...shots].some(k => b.start < (starts[k + 1] ?? frames) && b.end > (starts[k] ?? 0)) ? [i] : []);
+/** The generated parts of a fill. Non-generated shots retain their existing narration workflow. */
+export const nativeShots = async (rt: Runtime, dir: string, fill: RetargetPlan): Promise<Set<number>> => new Set((await nativeClips(rt, dir, fill)).keys());
+
+/**
+ * What a generated clip's speech receipt says of the beats: `named`, the beats its lines name, when every line names
+ * one (the clip then says those beats and no other); undefined when it does not tell (no receipt, speech over the
+ * whole clip, a line without a beat). `mute`: the clip is made and has no speech receipt, so it says nothing.
+ */
+const clipBeats = async (rt: Runtime, dir: string, file: string): Promise<{ named?: Set<number>; mute: boolean }> => {
+  const full = rt.path.resolve(dir, file);
+  const receipt = await read(rt, full + '.speech.json').catch(() => undefined) as { lines?: { beat?: unknown }[] } | undefined;
+  if (!receipt) return { mute: Boolean(await rt.fs.stat(full)) };
+  const lines = Array.isArray(receipt.lines) ? receipt.lines : [];
+  const named = lines.length > 0 && lines.every(l => Number.isInteger(l?.beat));
+  return { ...(named ? { named: new Set(lines.map(l => l.beat as number)) } : {}), mute: false };
 };
+
+export interface NativeBeats {
+  /** The beats a separate narration leaves alone: the generated clips say them, or generated pictures hold most of them. */
+  native: number[];
+  /** Those of them that fall on generated clips made without speech: their lines are shown and nobody says them. */
+  silent: number[];
+}
+
+/**
+ * The beats that belong to the generated clips, which a separate narration never reads. A clip whose receipt names the
+ * beat of each of its lines owns exactly those beats: a line beside them in its shot (before a picture-in-picture
+ * speaks, after it has finished) is left to the narration. Any other generated clip owns the beats that lie mostly in
+ * its shots: a beat that only touches such a shot at a cut is not its line.
+ */
+export const nativeBeatFacts = async (rt: Runtime, dir: string, fill: RetargetPlan, starts: readonly number[], frames: number, beats: readonly { start: number; end: number }[]): Promise<NativeBeats> => {
+  const said = new Set<number>(), open = new Map<number, boolean>();
+  const facts = new Map<string, { named?: Set<number>; mute: boolean }>();
+  for (const [k, files] of await nativeClips(rt, dir, fill)) {
+    for (const file of files) {
+      const f = facts.get(file) ?? await clipBeats(rt, dir, file);
+      facts.set(file, f);
+      if (f.named) f.named.forEach(i => said.add(i));
+      else open.set(k, (open.get(k) ?? true) && f.mute);
+    }
+  }
+  const held = (b: { start: number; end: number }, shots: readonly number[]): number =>
+    shots.reduce((sum, k) => sum + Math.max(0, Math.min(b.end, starts[k + 1] ?? frames) - Math.max(b.start, starts[k] ?? 0)), 0);
+  const out: NativeBeats = { native: [], silent: [] };
+  beats.forEach((b, i) => {
+    const mostly = held(b, [...open.keys()]) * 2 > b.end - b.start;
+    if (!said.has(i) && !mostly) return;
+    out.native.push(i);
+    if (!said.has(i) && held(b, [...open].filter(([, mute]) => mute).map(([k]) => k)) * 2 > b.end - b.start) out.silent.push(i);
+  });
+  return out;
+};
+
+export const nativeBeats = async (rt: Runtime, dir: string, fill: RetargetPlan, starts: readonly number[], frames: number, beats: readonly { start: number; end: number }[]): Promise<number[]> =>
+  (await nativeBeatFacts(rt, dir, fill, starts, frames, beats)).native;
 
 /** An upload receipt binds the exception to actual bytes; a music plan or a text request is insufficient. */
 export const uploadedSound = async (rt: Runtime, file: string): Promise<boolean> => {

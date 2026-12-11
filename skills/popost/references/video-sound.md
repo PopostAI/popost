@@ -235,17 +235,20 @@ In a mixed video whose AI clips speak, the order is fixed: the narration's voice
 2. `popost video voice narrator project --speaker host --fallback default-female` makes the narration voice and
    records it (`production/narration-voice.json`). The model's own voice is cloned from the speaker's speech in the
    generated clips: the first clip's, joined with the spoken stretches of their next clips while it is under the 10 s a
-   voice needs. That voice is no real person's: the command makes the consent statement itself, for speech of the
+   good voice needs (a voice is made from as little as 3 s, with a note that 10 to 20 s gives a closer one). That voice is no real person's: the command makes the consent statement itself, for speech of the
    project's own generated clips only. An upload needs the user's statement (`--consent`, as `voice create`); a catalog
    voice the user named is used as it is. Before the clips are made it makes nothing (exit code 4: run it again once
-   they are). When the voice cannot be cloned (no account, under 10 s of the speaker speaking alone, the platform
+   they are). When the voice cannot be cloned (no account, under 3 s of the speaker speaking alone, the platform
    refuses, no statement for an upload), it records the `--fallback` catalog voice with the reason: choose the one that
    fits the speaker. Making a voice charges nothing; the new personal voice is listed by `voice list --scope mine`.
 3. Write `"voice": "speaker:host"` in the fill, and in the voice plan with the other inputs
    (`popost video inputs voice project --speaker host --voice speaker:host --fill fill.json`). Shown before the clips,
    it is the voice of host's clips, priced with the default voice; making it later asks nothing again.
 4. `popost video template fill ... --speak`: only the lines of the spans that are not AI clips are spoken, in that
-   voice. Its notes say which voice spoke, and a fallback with its reason: put them in the delivery notes.
+   voice. A clip whose speech lines each name their `beat` owns those beats only, so a line beside them (before a
+   picture-in-picture speaks, after it has finished) is spoken too; any other AI clip keeps the lines that lie mostly
+   in its shots, and a line that only touches it at a cut is spoken. A warning names a line that falls on an AI clip
+   made without speech: nobody says it. Its notes say which voice spoke, and a fallback with its reason: put them in the delivery notes.
 
 `template fill --speak` (and `retarget --speak`) refuse a narration voice that belongs to no speaker while people speak
 in the clips: the video would have two unrelated voices. A narrator who is another person than everyone in the clips

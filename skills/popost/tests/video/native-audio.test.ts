@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTestRuntime, runCli } from '../../src/testing/memory';
 import { sha256 } from '../../src/core/util';
-import { assertSeparateAudio, generatedClip, nativeBeats, nativeOnly, recordNativeClips, uploadedMusic, uploadedSound } from '../../src/video/native-audio';
+import { assertSeparateAudio, generatedClip, nativeBeatFacts, nativeBeats, nativeOnly, recordNativeClips, uploadedMusic, uploadedSound } from '../../src/video/native-audio';
 import { ownSound, writeMusicPlan } from '../../src/video/music/provenance';
 import { clipSoundOf } from '../../src/video/generate/clip-sound';
 import { nativeAudioRecords } from '../../src/video/project/check-sound';
@@ -58,16 +58,41 @@ describe('native AI audio ownership', () => {
     expect(await generatedNarrationProblems(rt, fill, dir, { speak: true, voiceAsked: 'Please narrate this' })).toMatchObject([{ at: 'speak', level: 'error' }]);
   });
 
-  it('filters only AI beats from mixed-project TTS, including a beat crossing the boundary', async () => {
+  it('filters only AI beats from mixed-project TTS: a beat belongs to the AI clip when most of it lies there', async () => {
     const rt = createTestRuntime();
     await recordNativeClips(rt, dir, ['assets/ai.mp4']);
-    expect(await nativeBeats(rt, dir, plan, [0, 30], 60, [...beats, { start: 25, end: 35 }])).toEqual([0, 2]);
+    // 20-35 lies mostly in the AI shot; 25-35 and 28-60 only touch it at the cut and stay with the narration.
+    expect(await nativeBeats(rt, dir, plan, [0, 30], 60, [...beats, { start: 20, end: 35 }, { start: 25, end: 35 }, { start: 28, end: 60 }])).toEqual([0, 2]);
     const skipped = await dialogueOf(rt, pkg, plan, dir, 'Please narrate everything');
     expect(spokenLinesOf(plan, skipped)).toEqual(['', 'Existing narration']);
     expect(await generatedNarrationProblems(rt, plan, dir, { speak: true }, pkg)).toEqual([]);
     await rt.fs.writeFile(dir + '/video.json', JSON.stringify(project()));
     expect(await nativeOnly(rt, dir)).toBe(false);
     await assertSeparateAudio(rt, dir);
+  });
+
+  it('a clip whose receipt names its beats owns those beats only: the lines beside them are narrated', async () => {
+    const rt = createTestRuntime();
+    // Shot 1 is an AI clip that says beat 0; shot 2 is a scene with an AI picture-in-picture that says beat 2 only.
+    const fill = { shots: [{ footage: 'assets/host.mp4' }, { footage: 'assets/scene.mp4', items: [{ video: 'assets/pip.mp4' }] }], captions: ['Said by the host', 'Before the inset speaks', 'Said by the inset', 'After the inset'] };
+    const four = [{ start: 0, end: 25 }, { start: 25, end: 50 }, { start: 50, end: 70 }, { start: 70, end: 90 }];
+    await rt.fs.writeFile(dir + '/assets/host.mp4.speech.json', JSON.stringify({ version: 1, mode: 'native', lines: [{ speaker: 'host', text: 'Said by the host', beat: 0 }] }));
+    await rt.fs.writeFile(dir + '/assets/pip.mp4.speech.json', JSON.stringify({ version: 1, mode: 'native', lines: [{ speaker: 'host', text: 'Said by the inset', beat: 2 }] }));
+    expect(await nativeBeatFacts(rt, dir, fill as never, [0, 30], 90, four)).toEqual({ native: [0, 2], silent: [] });
+    expect(spokenLinesOf(fill as never, await nativeBeats(rt, dir, fill as never, [0, 30], 90, four))).toEqual(['', 'Before the inset speaks', '', 'After the inset']);
+    // A line without a beat: the receipt no longer tells what the clip says, so its shot's beats stay with the clip.
+    await rt.fs.writeFile(dir + '/assets/pip.mp4.speech.json', JSON.stringify({ version: 1, mode: 'native', lines: [{ speaker: 'host', text: 'Said by the inset' }] }));
+    expect((await nativeBeatFacts(rt, dir, fill as never, [0, 30], 90, four)).native).toEqual([0, 1, 2, 3]);
+  });
+
+  it('warns of a caption over an AI clip made without speech: it is shown and nobody says it', async () => {
+    const rt = createTestRuntime();
+    await recordNativeClips(rt, dir, ['assets/ai.mp4']);
+    await rt.fs.writeFile(dir + '/assets/ai.mp4', 'clip');
+    expect(await nativeBeatFacts(rt, dir, plan, [0, 30], 60, beats)).toEqual({ native: [0], silent: [0] });
+    expect(await generatedNarrationProblems(rt, plan, dir, { speak: true }, pkg)).toMatchObject([{ level: 'warning', at: 'captions[0]' }]);
+    await rt.fs.writeFile(dir + '/assets/ai.mp4.speech.json', JSON.stringify({ version: 1, mode: 'native', speaker: 'host', text: 'Native model words' }));
+    expect(await generatedNarrationProblems(rt, plan, dir, { speak: true }, pkg)).toEqual([]);
   });
 
   it('does not let a stale generated/reference plan turn off native clip music', async () => {
