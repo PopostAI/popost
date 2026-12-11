@@ -47,8 +47,24 @@ const nativeClips = async (rt: Runtime, dir: string, fill: RetargetPlan): Promis
   return out;
 };
 
+/** Unique paths (as written in the fill) of all generated video clips used in a fill. */
+export const nativeClipFiles = async (rt: Runtime, dir: string, fill: RetargetPlan): Promise<string[]> =>
+  [...new Set([...(await nativeClips(rt, dir, fill)).values()].flat())];
+
 /** The generated parts of a fill. Non-generated shots retain their existing narration workflow. */
 export const nativeShots = async (rt: Runtime, dir: string, fill: RetargetPlan): Promise<Set<number>> => new Set((await nativeClips(rt, dir, fill)).keys());
+
+/** Whether a clip is explicitly muted (audio: false) on shot k with no bed sounding it there. */
+const clipMutedOnShot = (fill: RetargetPlan, k: number, file: string): boolean => {
+  if ((fill.beds ?? []).some(b => b.footage === file && k >= b.shots[0] - 1 && k <= b.shots[1] - 1)) return false;
+  const shot = fill.shots[k];
+  if (!shot) return false;
+  const uses: (false | number | undefined)[] = [
+    ...('footage' in shot && shot.footage === file ? [shot.audio] : []),
+    ...(shot.items ?? []).flatMap(item => 'video' in item && item.video === file ? [item.audio] : []),
+  ];
+  return uses.length > 0 && uses.every(a => a === false);
+};
 
 /**
  * What a generated clip's speech receipt says of the beats: `named`, the beats its lines name, when every line names
@@ -67,7 +83,7 @@ const clipBeats = async (rt: Runtime, dir: string, file: string): Promise<{ name
 export interface NativeBeats {
   /** The beats a separate narration leaves alone: the generated clips say them, or generated pictures hold most of them. */
   native: number[];
-  /** Those of them that fall on generated clips made without speech: their lines are shown and nobody says them. */
+  /** Those of them that fall on generated clips made without speech (or muted in the fill): their lines are shown and nobody says them. */
   silent: number[];
 }
 
@@ -78,14 +94,20 @@ export interface NativeBeats {
  * its shots: a beat that only touches such a shot at a cut is not its line.
  */
 export const nativeBeatFacts = async (rt: Runtime, dir: string, fill: RetargetPlan, starts: readonly number[], frames: number, beats: readonly { start: number; end: number }[]): Promise<NativeBeats> => {
-  const said = new Set<number>(), open = new Map<number, boolean>();
+  const said = new Set<number>(), mutedNamed = new Set<number>(), audibleNamed = new Set<number>(), open = new Map<number, boolean>();
   const facts = new Map<string, { named?: Set<number>; mute: boolean }>();
   for (const [k, files] of await nativeClips(rt, dir, fill)) {
     for (const file of files) {
       const f = facts.get(file) ?? await clipBeats(rt, dir, file);
       facts.set(file, f);
-      if (f.named) f.named.forEach(i => said.add(i));
-      else open.set(k, (open.get(k) ?? true) && f.mute);
+      const muted = f.mute || clipMutedOnShot(fill, k, file);
+      if (f.named) {
+        f.named.forEach(i => {
+          said.add(i);
+          if (muted) mutedNamed.add(i);
+          else audibleNamed.add(i);
+        });
+      } else open.set(k, (open.get(k) ?? true) && muted);
     }
   }
   const held = (b: { start: number; end: number }, shots: readonly number[]): number =>
@@ -95,7 +117,7 @@ export const nativeBeatFacts = async (rt: Runtime, dir: string, fill: RetargetPl
     const mostly = held(b, [...open.keys()]) * 2 > b.end - b.start;
     if (!said.has(i) && !mostly) return;
     out.native.push(i);
-    if (!said.has(i) && held(b, [...open].filter(([, mute]) => mute).map(([k]) => k)) * 2 > b.end - b.start) out.silent.push(i);
+    if ((said.has(i) && mutedNamed.has(i) && !audibleNamed.has(i)) || (!said.has(i) && held(b, [...open].filter(([, mute]) => mute).map(([k]) => k)) * 2 > b.end - b.start)) out.silent.push(i);
   });
   return out;
 };

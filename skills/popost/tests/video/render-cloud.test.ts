@@ -86,16 +86,21 @@ describe.skipIf(!ffmpeg)('the video project syncs without the Studio', () => {
     const { rt, platform } = await scene();
     expect(await syncVideoProject(rt, 'P', 'zh')).toEqual({ state: 'saved', webUrl: WEB });
     expect(platform.syncs).toHaveLength(1);
-    expect(platform.syncs[0].video).toMatchObject({ source: VIDEO, files: [{ path: 'assets/card.png', uploadId: 'file-upload' }] });
+    expect(platform.syncs[0].video).toMatchObject({ source: VIDEO });
+    // the file video.json names, then the cover and the still of the one shot, drawn here (preview/stills.ts)
+    expect((platform.syncs[0].video as { files: { path: string }[] }).files.map((f) => f.path)).toEqual(['assets/card.png', '.studio/stills/cover.jpg', '.studio/stills/f000006.jpg']);
     expect(platform.syncs[0].locale).toBe('zh');
-    expect(platform.puts).toBe(1);
+    const sent = platform.puts;
+    expect(sent).toBeGreaterThanOrEqual(2);
     expect(await syncVideoProject(rt, 'P', 'zh')).toEqual({ state: 'saved', webUrl: WEB });
     expect(platform.syncs).toHaveLength(1);
     // a change of the project is sent; the picture is not uploaded again
     await writeFile(path.join(rt.dir, 'P', 'video.json'), JSON.stringify({ ...VIDEO, segments: [{ id: 'a', frames: 12, base: { color: '#e01010' } }] }));
     expect(await syncVideoProject(rt, 'P', 'zh')).toMatchObject({ state: 'saved' });
     expect(platform.syncs).toHaveLength(2);
-    expect(platform.puts).toBe(1);
+    // only the stills of the changed picture went up
+    expect(platform.uploads.filter((u) => u.fileName === 'card.png')).toHaveLength(1);
+    expect(platform.puts).toBeGreaterThan(sent);
     expect(await readFile(path.join(rt.dir, 'P', '.studio', 'cloud.json'), 'utf8')).not.toContain(KEY);
   });
 
@@ -133,7 +138,7 @@ describe.skipIf(!ffmpeg)('the video project syncs without the Studio', () => {
     // nothing of the failed attempts is remembered as synced: the next one uploads nothing twice and saves
     platform.stall = null;
     expect(await syncVideoProject(rt, 'P', 'en', limits)).toEqual({ state: 'saved', webUrl: WEB });
-    expect(platform.puts).toBe(2);
+    expect(platform.uploads.filter((u) => u.fileName === 'card.png')).toHaveLength(2);
   });
 
   it('the switch is off: paused and nothing uploaded; a platform from before the switch syncs; no account: no request', async () => {

@@ -26,7 +26,7 @@ import { fillLengths, footageNeed } from './structure';
 import type { Capacity, FillKind, TemplatePackage } from './types';
 import { fillReadingProblems, hasReading, readingOfTemplate, sceneSources } from '../elements/findings';
 
-const PLAN_KEYS = ['shots', 'captions', 'sound', 'beds', 'say', 'voice', 'speed', 'captionSpoken', 'captionReveal', 'captionColor', 'captionOutline', 'bar', 'note'];
+const PLAN_KEYS = ['shots', 'captions', 'sound', 'beds', 'say', 'voice', 'speed', 'captionSpoken', 'captionReveal', 'captionShow', 'captionColor', 'captionOutline', 'bar', 'note'];
 const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.svg'];
 const PAGES = ['.html', '.htm'];
 /** Two flat colours closer than this (CIE76 ΔE) hide the change between them from the eye and from the measurement. */

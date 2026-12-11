@@ -34,7 +34,7 @@ and a copyable link while it waits for the approval on popost.ai, then the accou
 control reads "Cloud sync is on" (hover: to turn it off, go to Connections & API Key on the platform). The account's
 cloud-sync switch lives on that page of popost.ai; while it is off nothing is synced and the control reads "Cloud sync
 is off", a link to the page. Conflicts never overwrite a newer cloud revision automatically. The controls mirror the
-image editor: waiting and uploading states, retries, conflict overwrite and an Open link after saving. Cloud actions first flush focused fields and pending JSON edits; an invalid local draft prevents upload. The editor's `.studio/cloud.json` stores the stable project id, file upload receipts
+image editor: waiting and uploading states, retries, conflict overwrite and an Open link after saving. Cloud actions first flush focused fields and pending JSON edits; an invalid local draft prevents upload. Every save also carries the project's cover and one still per shot (`.studio/stills/`: `cover.jpg`, and `f<frame>.jpg` for the middle frame of each shot), drawn on this machine when the project changed, because the web page and the hosted Studio draw nothing themselves: they show these pictures on the project card and the timeline. A machine that cannot draw them saves the project without them. The editor's `.studio/cloud.json` stores the stable project id, file upload receipts
 and sync revision; it never stores credentials.
 
 Video sync preserves the source document, scene HTML/CSS/scripts and referenced media. Files upload directly to signed

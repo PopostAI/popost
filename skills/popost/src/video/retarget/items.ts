@@ -76,13 +76,14 @@ export const itemSpan = (frames: number, span?: [number, number]): [number, numb
 };
 
 /** The tracks of a shot's items, during its segment: "<segment>-video-1", "<segment>-image-2", in the order given (later is nearer). */
-export const itemTracks = (segment: string, items: readonly ShotItem[], use: (file: string, kind: 'video' | 'image') => string, frames = 1): Track[] =>
+export const itemTracks = (segment: string, items: readonly ShotItem[], use: (file: string, kind: 'video' | 'image') => string, frames = 1, spans?: ReadonlyMap<number, [number, number]>): Track[] =>
   items.map((item, j): Track => {
     const { file, kind } = itemFile(item);
     const look = { box: item.box, fit: item.fit ?? 'cover', ...(item.radius ? { radius: item.radius } : {}), ...(item.mask ? { mask: item.mask } : {}) };
     const id = segment + '-' + kind + '-' + (j + 1);
-    const [from, to] = itemSpan(frames, item.span);
-    const timing = { during: { segment, ...(item.span ? { from, to } : {}) }, ...(item.enter ? { enter: item.enter } : {}), ...(item.exit ? { exit: item.exit } : {}) };
+    const override = spans?.get(j);
+    const [from, to] = override ?? itemSpan(frames, item.span);
+    const timing = { during: { segment, ...(item.span || override ? { from, to } : {}) }, ...(item.enter ? { enter: item.enter } : {}), ...(item.exit ? { exit: item.exit } : {}) };
     if ('video' in item) return { id, type: 'video', material: use(file, 'video'), ...look, ...(item.in !== undefined ? { in: item.in } : {}), ...(item.speed && item.speed !== 1 ? { speed: item.speed } : {}), ...(item.audio !== undefined ? { audio: item.audio } : {}), ...timing };
     return { id, type: 'image', material: use(file, 'image'), ...look, ...timing };
   });

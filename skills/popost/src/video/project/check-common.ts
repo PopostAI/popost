@@ -2,7 +2,7 @@
 import type { Box, FootageInfo, Material, MotionSpec, Problem, Project, WordsInfo } from '../types';
 import { motionFrames } from '../presets/motion';
 import type { Timeline } from '../timeline/spans';
-import type { TrackWords } from '../timeline/words';
+import type { PlacedToken, TrackWords } from '../timeline/words';
 
 export interface CheckContext {
   project: Project;
@@ -15,6 +15,8 @@ export interface CheckContext {
   wordsRead: Readonly<Record<string, WordsInfo>>;
   /** Every audio track whose material names a words file, with its words on the timeline when they were read. */
   words: TrackWords[];
+  /** Every word heard in the video, in time order: those of the audio tracks and those measured in the clips (timeline/spoken.ts). */
+  spoken?: readonly PlacedToken[];
 }
 
 export const error = (at: string, message: string, fix: string, allowed?: string[]): Problem => ({ level: 'error', at, message, fix, ...(allowed ? { allowed } : {}) });
