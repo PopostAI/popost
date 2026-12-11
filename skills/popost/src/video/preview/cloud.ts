@@ -11,6 +11,7 @@ import { fromReference } from '../sfx/extract';
 import { createLoader } from './project';
 import type { PreviewState } from './protocol';
 import { REFERENCE_INFO, savedReference } from './reference';
+import { projectStills } from './stills';
 
 interface Saved { scope?: string; projectId: string; record?: CloudRecord; uploads?: Record<string,string> }
 interface File { path: string; hash: string; bytes: number; absolute: string }
@@ -18,6 +19,8 @@ const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value=
 const rows=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v.map(object):[];
 const hashes=new Map<string,{signature:string;hash:string}>();
 const MAX_FILE=250*1024*1024;
+/** The platform takes this many files in one project; stills are left out before a project is refused for them. */
+const MAX_FILES=300;
 /**
  * How long one request of a sync may take before it is given up: a minute, plus a second for every MB it carries (the
  * upload of a file) or refers to (the sync of the project, which the platform checks file by file), fifteen minutes at
@@ -59,7 +62,11 @@ export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<Pr
  const snapshot=async()=>{const s=await state();if(!s.source||!s.resolved)throw new Error('Fix the project before saving it to the cloud.');const files=await projectFiles(rt,dir,s.source);return {state:s,files,fingerprint:sha256(JSON.stringify([s.source,files.map(f=>[f.path,f.hash])]))};};
  const push=async(client:PopostClient,force:boolean,lang:'zh'|'en'):Promise<void>=>{
   const local=await saved(),snap=await snapshot();const uploads=local.scope===scope()?{...local.uploads}:{};const files=[];
-  for(const file of snap.files){
+  // The cover and one still a shot (stills.ts), drawn here because nothing draws the project where it is shown. They are
+  // no part of the fingerprint: they follow from the project, and a machine that cannot draw them still saves it.
+  const stills=(await projectStills(rt,dir,snap.state.resolved!,snap.fingerprint)).files;
+  const sent=[...snap.files,...stills.slice(0,Math.max(0,MAX_FILES-snap.files.length))];
+  for(const file of sent){
    let uploadId=uploads[file.hash];
    if(!uploadId){
     const ticket=object(await client.request('POST','/uploads',{body:{purpose:'video-project',projectId:local.projectId,fileName:rt.path.basename(file.path),mimeType:'application/octet-stream',bytes:file.bytes,sha256:file.hash},timeoutSec:limits.baseMs/1000}));
@@ -76,7 +83,7 @@ export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<Pr
    files.push({path:file.path,sha256:file.hash,bytes:file.bytes,uploadId});
   }
   const r=snap.state.resolved!;
-  const reply=object(await client.request('POST','/projects/sync',{body:{projectId:local.projectId,title:object(snap.state.source).title??snap.state.project.name,width:r.canvas.width,height:r.canvas.height,assets:[],force,locale:lang,video:{source:snap.state.source,files,duration:r.frames/r.canvas.fps,fps:r.canvas.fps}},timeoutSec:cloudTimeoutMs(snap.files.reduce((sum,file)=>sum+file.bytes,0),limits)/1000}));
+  const reply=object(await client.request('POST','/projects/sync',{body:{projectId:local.projectId,title:object(snap.state.source).title??snap.state.project.name,width:r.canvas.width,height:r.canvas.height,assets:[],force,locale:lang,video:{source:snap.state.source,files,duration:r.frames/r.canvas.fps,fps:r.canvas.fps}},timeoutSec:cloudTimeoutMs(sent.reduce((sum,file)=>sum+file.bytes,0),limits)/1000}));
   if(typeof reply.deckId!=='string'||!reply.deckId||!Number.isSafeInteger(reply.version)||Number(reply.version)<0||typeof reply.webUrl!=='string')throw new Error('Cloud save returned an invalid project revision.');
   const webUrl=String(reply.webUrl);if(new URL(webUrl).origin!==new URL(client.baseUrl).origin)throw new Error('Cloud save returned an invalid project URL.');
   await write({scope:scope(),projectId:local.projectId,uploads,record:{assets:uploads,projectId:local.projectId,deckId:String(reply.deckId),webUrl,assetsUrl:String(reply.assetsUrl),version:Number(reply.version),fingerprint:snap.fingerprint,syncedAt:rt.now().toISOString()}});
