@@ -77,7 +77,8 @@ A clip cut over several shots in a row (a person who says two lines across a cut
 the clip's first shot with its `"in"` and each next shot with `"in": "continue"`: fill computes the frame where the
 shot before stopped, from that shot's final length, the video's and the clip's frame rates and the speed, so the
 clip plays on without a jump. Never compute that frame yourself: a number written in the video's frames on a 24 fps
-clip skips part of it, and words with it. `"continue"` on the first shot, or after a shot of other footage, is refused.
+clip skips part of it, and words with it. The render reads the sound of such a run once, from its first shot to its
+last, so the cuts inside it are not heard. `"continue"` on the first shot, or after a shot of other footage, is refused.
 
 A clip made with speech is heard whole. The shots in a row that show it with its sound last at least until its last
 word ends, with a short tail of air: from the words `popost video speech-check` heard in it, else from the slots its

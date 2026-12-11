@@ -45,8 +45,9 @@ const errors = (ps: Problem[]): Problem[] => ps.filter((p) => p.level === 'error
 describe('"in": "continue"', () => {
   it('starts where the shot before stopped, counted in the clip\'s own frames and at that shot\'s speed', () => {
     const shots = [{ footage: CLIP, in: 5 }, { footage: CLIP, in: 'continue' }, { footage: CLIP, in: 'continue', speed: 2 }, { footage: CLIP, in: 'continue' }];
-    // 40 frames at 30 fps are 32 frames of a 24 fps clip; at speed 2, 39 frames are 62.4 of them.
-    expect(sourceStarts(shots, [40, 39, 39, 10], 30, footage)).toEqual({ ins: [5, 37, 68, 130], problems: [] });
+    // Counted from the start of the run: 40 frames at 30 fps are 32 frames of a 24 fps clip, 79 are 63.2, and with 39
+    // more at speed 2 the clip has moved 125.6 frames (130.6 from its start, not 68 + 62 from the shot before).
+    expect(sourceStarts(shots, [40, 39, 39, 10], 30, footage)).toEqual({ ins: [5, 37, 68, 131], problems: [] });
     expect(sourceStarts([{ picture: 'a.png' }, { footage: CLIP }], [10, 10], 30, footage).ins).toEqual([undefined, 0]);
     expect(sourceStarts(shots, [40, 39, 39, 10], 30, {}).problems[0]).toMatchObject({ level: 'error', at: 'shots[1].in', message: expect.stringContaining('frame rate was not read') });
   });
