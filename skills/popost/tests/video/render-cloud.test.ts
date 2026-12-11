@@ -38,6 +38,8 @@ interface Platform {
   readonly uploads: Json[];
   puts: number;
   requests: number;
+  /** the task named by each save and each upload ticket */
+  tasks: (string | null)[];
 }
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -47,7 +49,7 @@ afterAll(async () => {
 
 /** A project directory `P` on disk, and a runtime whose network is the fake platform. */
 const scene = async (env: Record<string, string> = { POPOST_API_KEY: KEY }): Promise<{ rt: DiskRuntime; platform: Platform }> => {
-  const platform: Platform = { me: { ...ME, cloudSync: { enabled: true } }, syncReply: null, stall: null, syncs: [], uploads: [], puts: 0, requests: 0 };
+  const platform: Platform = { me: { ...ME, cloudSync: { enabled: true } }, syncReply: null, stall: null, syncs: [], uploads: [], puts: 0, requests: 0, tasks: [] };
   const fetchHandler: FetchHandler = async (request) => {
     platform.requests += 1;
     const url = new URL(request.url);
@@ -60,6 +62,7 @@ const scene = async (env: Record<string, string> = { POPOST_API_KEY: KEY }): Pro
     }
     if (url.pathname.endsWith('/me')) return platform.me ? Response.json({ success: true, data: platform.me }) : fail(404, 'NOT_FOUND');
     const body = (await request.json()) as Json;
+    platform.tasks.push(request.headers.get('x-popost-task'));
     if (url.pathname.endsWith('/uploads')) {
       platform.uploads.push(body);
       return Response.json({ success: true, data: { uploadId: 'file-upload', uploadUrl: 'https://stub.popost.test/storage/file-upload', headers: {} } });
@@ -102,6 +105,16 @@ describe.skipIf(!ffmpeg)('the video project syncs without the Studio', () => {
     expect(platform.uploads.filter((u) => u.fileName === 'card.png')).toHaveLength(1);
     expect(platform.puts).toBeGreaterThan(sent);
     expect(await readFile(path.join(rt.dir, 'P', '.studio', 'cloud.json'), 'utf8')).not.toContain(KEY);
+  });
+
+  it('names the task of the project on the save and on its uploads', async () => {
+    const { rt, platform } = await scene();
+    await mkdir(path.join(rt.dir, 'P', 'production'), { recursive: true });
+    await writeFile(path.join(rt.dir, 'P', 'production', 'task.json'), JSON.stringify({ id: 'c752c0fa82b44e0cbf38e9a6eff158ac', title: 'A task' }));
+    expect(await syncVideoProject(rt, 'P', 'zh')).toMatchObject({ state: 'saved' });
+    expect(platform.syncs).toHaveLength(1);
+    expect(platform.tasks.length).toBeGreaterThan(1);
+    expect(new Set(platform.tasks)).toEqual(new Set(['c752c0fa82b44e0cbf38e9a6eff158ac']));
   });
 
   it('a failed sync is an answer, never an exception', async () => {

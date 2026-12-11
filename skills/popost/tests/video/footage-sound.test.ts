@@ -4,7 +4,7 @@ import type { FootageInfo, Project } from '../../src/video/types';
 import { checkProject } from '../../src/video/project/check';
 import { resolve } from '../../src/video/timeline/resolve';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
-import { encodeArgs, tempoChain } from '../../src/video/render/encode';
+import { encodeArgs, joinedSounds, tempoChain } from '../../src/video/render/encode';
 
 const FACTS: Record<string, FootageInfo> = {
   clip: { width: 180, height: 320, fps: 30, frames: 90, hasAudio: true },
@@ -74,5 +74,35 @@ describe.skipIf(!(await hasFfmpeg(rt)))('the footage\'s own sound in a render (f
     // At speed 2 the tone of the file's second second starts half a second in.
     expect(level(0.05, 0.4)).toBeLessThan(-50);
     expect(level(0.6, 0.95)).toBeGreaterThan(-20);
+  });
+});
+
+describe('a clip cut over shots in a row', () => {
+  // A 24 fps clip on a 30 fps canvas, as a fill writes it: each shot starts at a whole source frame.
+  const part = (id: string, start: number, end: number, frame: number, more: object = {}) => ({ id, src: '/clip.mp4', start, end, gain: 0, from: { frame, fps: 24 }, ...more });
+  const shots = [part('shot-01', 0, 280, 0), part('shot-02', 280, 304, 224), part('shot-03', 304, 337, 243), part('shot-04', 337, 361, 269)];
+
+  it('sounds in one piece, from the first shot to the last', () => {
+    expect(joinedSounds(shots, 30)).toEqual([part('shot-01', 0, 361, 0)]);
+    const graph = encodeArgs({ out: 'o.mp4', fps: 30, from: 0, to: 361, image: 'png', crf: 18, audio: shots }).join(' ');
+    expect(graph.match(/atrim=start=/g)).toHaveLength(1);
+    expect(graph).toContain('atrim=start=0:duration=12.033333');
+  });
+
+  it('keeps apart what does not play the clip on', () => {
+    const other = [part('a', 0, 30, 0), { ...part('b', 30, 60, 24), src: '/other.mp4' }];
+    expect(joinedSounds(other, 30)).toHaveLength(2);
+    // a jump in the clip, a gap in the video, another level, another speed
+    expect(joinedSounds([part('a', 0, 30, 0), part('b', 30, 60, 48)], 30)).toHaveLength(2);
+    expect(joinedSounds([part('a', 0, 30, 0), part('b', 40, 60, 24)], 30)).toHaveLength(2);
+    expect(joinedSounds([part('a', 0, 30, 0), part('b', 30, 60, 24, { gain: -6 })], 30)).toHaveLength(2);
+    expect(joinedSounds([part('a', 0, 30, 0), part('b', 30, 60, 24, { speed: 2 })], 30)).toHaveLength(2);
+    // sounds that are not footage (no place in a file) are left as they are
+    const music = { id: 'm', src: '/m.mp3', start: 0, gain: -12 };
+    expect(joinedSounds([music, ...shots], 30)).toEqual([music, part('shot-01', 0, 361, 0)]);
+  });
+
+  it('takes the fade and the end of the last part', () => {
+    expect(joinedSounds([part('a', 0, 30, 0), part('b', 30, 60, 24, { fadeOut: 0.5 })], 30)).toEqual([part('a', 0, 60, 0, { fadeOut: 0.5 })]);
   });
 });

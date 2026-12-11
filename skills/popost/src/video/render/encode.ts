@@ -87,13 +87,43 @@ export const tempoChain = (rate: number): string => {
 /** Seconds of sound an item plays in the whole video, at the timeline's clock: from its start to its end, or the video's. */
 export const heardSeconds = (a: ResolvedAudio, frames: number, fps: number): number => Math.max(0, ((a.end ?? frames) - a.start) / fps);
 
+const sameDuck = (a: ResolvedAudio, b: ResolvedAudio): boolean => JSON.stringify(a.duck ?? null) === JSON.stringify(b.duck ?? null);
+
+/** b plays the file of a on from where a stops: right after it in the video, same file, rate, gain and lowering, and its place in the file within one source frame of a's end. */
+const playsOn = (a: ResolvedAudio, b: ResolvedAudio, fps: number): boolean => {
+  if (!a.from || !b.from || a.end === undefined || a.end !== b.start || a.src !== b.src || a.fadeOut) return false;
+  if (a.gain !== b.gain || (a.speed ?? 1) !== (b.speed ?? 1) || a.from.fps !== b.from.fps || !sameDuck(a, b)) return false;
+  const reached = a.from.frame / a.from.fps + ((a.end - a.start) / fps) * (a.speed ?? 1);
+  return Math.abs(b.from.frame / b.from.fps - reached) <= 1 / a.from.fps + 1e-6;
+};
+
+/**
+ * A clip cut over several shots in a row sounds in one piece. Each shot starts the clip's sound anew at a whole source
+ * frame, which is up to a frame away from where the shot before stopped when the clip's rate is not the canvas's
+ * (24 fps footage on a 30 fps canvas): a few milliseconds heard twice or skipped at every cut, a stutter inside a
+ * spoken sentence. Sounds that play one file on are joined here, so the file is read once, from the first one's start.
+ */
+export const joinedSounds = (audio: readonly ResolvedAudio[], fps: number): ResolvedAudio[] => {
+  const rest = [...audio], out: ResolvedAudio[] = [];
+  while (rest.length) {
+    let head = rest.shift() as ResolvedAudio;
+    for (let next = rest.findIndex((b) => playsOn(head, b, fps)); next >= 0; next = rest.findIndex((b) => playsOn(head, b, fps))) {
+      const [b] = rest.splice(next, 1) as [ResolvedAudio];
+      const { end: _end, fadeOut: _fade, ...kept } = head;
+      head = { ...kept, ...(b.end !== undefined ? { end: b.end } : {}), ...(b.fadeOut ? { fadeOut: b.fadeOut } : {}) };
+    }
+    out.push(head);
+  }
+  return out;
+};
+
 /**
  * One filter chain per audio item that sounds inside the range: trimmed, played at its rate, delayed to its start, gain
  * applied; an item with fadeOut fades to silence over its last seconds (at most half of what is heard of it).
  */
 const audioInputs = (job: EncodeJob): AudioInput[] => {
   const duration = (job.to - job.from) / job.fps;
-  return job.audio.flatMap((a) => {
+  return joinedSounds(job.audio, job.fps).flatMap((a) => {
     const start = (a.start - job.from) / job.fps;
     const end = a.end === undefined ? duration : Math.min(duration, (a.end - job.from) / job.fps);
     if (end <= Math.max(0, start) || start >= duration) return [];

@@ -5,6 +5,7 @@
  * reference's on-screen text by shot. The facts are copied, not pointed to, so the project stays whole when the
  * template moves. A project made by hand has no record, and every check works without one.
  */
+import { segmentOfShot } from '../timeline/shot-segment';
 import type { Runtime } from '../../runtime';
 import { looksText } from '../describe/kind';
 import type { Box, Canvas, Measure, Project, Unrecovered } from '../types';
@@ -97,7 +98,7 @@ export const factsOf = (rt: Runtime, pkg: TemplatePackage, project: Project, pro
     canvas: t.canvas,
     ...(c ? { captions: { box: c.box, style: c.style.size === undefined ? {} : { size: c.style.size }, line: c.line } } : {}),
     shots: t.shots.map((s, k): ShotFacts => ({
-      index: k, segment: project.segments[k]?.id ?? 'shot-' + two(k + 1), frames: s.frames, source: s.source,
+      index: k, segment: project.segments[segmentOfShot(project, k)]?.id ?? 'shot-' + two(k + 1), frames: s.frames, source: s.source,
       ...(s.looks ? { looks: looksText(s.looks) } : {}), ...(s.fill === undefined ? {} : { fill: s.fill }),
       ...(pkg.text ? { text: pkg.text[k] ?? [] } : {}), ...readingFacts(rt, pkg, s, projectDir),
     })),

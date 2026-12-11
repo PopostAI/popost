@@ -148,14 +148,14 @@ const MARKED_STYLE = { weight: 800, color: '#111111', align: 'center' as const, 
  * The items of a bar: each word through the whole video ("bar-1" from the left), and over it, in each shot that marks
  * it, the word marked. segments: the project's, in order; total: the video's frames.
  */
-export const barTracks = (bar: BarPlaces, words: readonly string[], segments: readonly { id: string }[], total: number): Track[] =>
+export const barTracks = (bar: BarPlaces, words: readonly string[], segments: readonly { id: string; key?: string; from?: number; to?: number }[], total: number): Track[] =>
   words.flatMap((raw, j): Track[] => {
     const text = raw.trim();
     if (!text || !bar.places[j]) return [];
     const { box, size } = barBox(bar.places, j);
     const first = segments[0]?.id ?? 'shot-01';
     const plain: Track = { id: 'bar-' + (j + 1), type: 'text', text, box, style: { ...captionStyle(undefined, {}, size), align: 'center' }, during: { segment: first, from: 0, to: total } };
-    const lit = segments.flatMap((s, k): Track[] => (bar.marked[k] === j ? [{ id: 'bar-' + (j + 1) + '-' + s.id, type: 'text', text, box, style: { size, ...MARKED_STYLE }, during: { segment: s.id } }] : []));
+    const lit = segments.flatMap((s, k): Track[] => (bar.marked[k] === j ? [{ id: 'bar-' + (j + 1) + '-' + (s.key ?? s.id), type: 'text', text, box, style: { size, ...MARKED_STYLE }, during: s.from !== undefined && s.to !== undefined ? { segment: s.id, from: s.from, to: s.to } : { segment: s.id } }] : []));
     return [plain, ...lit];
   });
 

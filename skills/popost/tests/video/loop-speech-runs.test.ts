@@ -45,8 +45,9 @@ const errors = (ps: Problem[]): Problem[] => ps.filter((p) => p.level === 'error
 describe('"in": "continue"', () => {
   it('starts where the shot before stopped, counted in the clip\'s own frames and at that shot\'s speed', () => {
     const shots = [{ footage: CLIP, in: 5 }, { footage: CLIP, in: 'continue' }, { footage: CLIP, in: 'continue', speed: 2 }, { footage: CLIP, in: 'continue' }];
-    // 40 frames at 30 fps are 32 frames of a 24 fps clip; at speed 2, 39 frames are 62.4 of them.
-    expect(sourceStarts(shots, [40, 39, 39, 10], 30, footage)).toEqual({ ins: [5, 37, 68, 130], problems: [] });
+    // Counted from the start of the run: 40 frames at 30 fps are 32 frames of a 24 fps clip, 79 are 63.2, and with 39
+    // more at speed 2 the clip has moved 125.6 frames (130.6 from its start, not 68 + 62 from the shot before).
+    expect(sourceStarts(shots, [40, 39, 39, 10], 30, footage)).toEqual({ ins: [5, 37, 68, 131], problems: [] });
     expect(sourceStarts([{ picture: 'a.png' }, { footage: CLIP }], [10, 10], 30, footage).ins).toEqual([undefined, 0]);
     expect(sourceStarts(shots, [40, 39, 39, 10], 30, {}).problems[0]).toMatchObject({ level: 'error', at: 'shots[1].in', message: expect.stringContaining('frame rate was not read') });
   });
@@ -67,30 +68,34 @@ describe('a clip made with speech over its shots', () => {
     expect(errors(r.problems)).toEqual([]);
     const segments = r.project?.segments ?? [];
     // 3.75 s and 4 frames of air at 30 fps: 117 frames instead of 48, in proportion; the shot after starts 69 frames later.
-    expect(segments.map((s) => s.frames)).toEqual([71, 46, 102]);
-    expect(segments.map((s) => ('in' in s.base ? s.base.in : undefined))).toEqual([undefined, 57, undefined]);
+    // The two shots of the clip are one segment; "keepCuts" makes each a segment, the second from where the first stopped.
+    expect(segments.map((s) => [s.id, s.frames])).toEqual([['shot-01', 117], ['shot-03', 102]]);
+    expect(segments.map((s) => ('in' in s.base ? s.base.in : undefined))).toEqual([undefined, undefined]);
+    const cut = run({ ...plan({ footage: CLIP, in: 'continue' }), keepCuts: true }).project?.segments ?? [];
+    expect(cut.map((s) => s.frames)).toEqual([71, 46, 102]);
+    expect(cut.map((s) => ('in' in s.base ? s.base.in : undefined))).toEqual([undefined, 57, undefined]);
     // The clip says beat 0 from 0.1 s to 1.4 s and beat 1 from 1.8 s to 3.75 s (2.375 s is where shot 2 starts in it); beat 2 moved with its shot.
     expect(cuesOf(r.project)).toEqual([[3, 42], [54, 112], [129, 209]]);
     expect(r.timing?.total).toBe(219);
     expect(r.timing?.map(48)).toBe(117);
     expect(r.notes.join(' ')).toContain('shots 1-2 ("assets/talk.mp4") lengthened from 1.60 s to 3.90 s');
     // Speech that fits leaves the shots as they are; without its speech nothing is held.
-    expect(run(plan({ footage: CLIP, in: 'continue' }), { spans: [[0.1, 1.4]], heard: true, beats: {} }).project?.segments.map((s) => s.frames)).toEqual([29, 19, 102]);
-    expect(run(plan({ footage: CLIP, in: 'continue' }), null).project?.segments.map((s) => s.frames)).toEqual([29, 19, 102]);
+    expect(run(plan({ footage: CLIP, in: 'continue' }), { spans: [[0.1, 1.4]], heard: true, beats: {} }).project?.segments.map((s) => s.frames)).toEqual([48, 102]);
+    expect(run(plan({ footage: CLIP, in: 'continue' }), null).project?.segments.map((s) => s.frames)).toEqual([48, 102]);
     // A clip silent for 2.1 s before its first word keeps the silence, and the note names the "in" that skips most of it.
     const late = run(plan({ footage: CLIP, in: 'continue' }), { spans: [[2.1, 3.75]], heard: true, beats: {} });
-    expect(late.project?.segments.map((s) => s.frames)).toEqual([71, 46, 102]);
+    expect(late.project?.segments.map((s) => s.frames)).toEqual([117, 102]);
     expect(late.notes.join(' ')).toContain('silent for 2.10 s before its first word: "in": 45 on shot 1');
   });
 
   it('holds the slots its lines were asked for when it was not heard, and nothing where its sound is not heard', () => {
     const asked: ClipSpeech = { spans: [[0.07, 0.93], [1, 2.2]], heard: false, beats: { 0: { at: 0.07, to: 0.93 }, 1: { at: 1, to: 2.2 } } };
     const r = run(plan({ footage: CLIP, in: 'continue' }), asked);
-    expect(r.project?.segments.map((s) => s.frames)).toEqual([42, 28, 102]);
+    expect(r.project?.segments.map((s) => s.frames)).toEqual([70, 102]);
     expect(r.notes.join(' ')).toContain('as asked; run popost video speech-check to measure them');
     // Muted, or under a bed of its own sound, the shots keep their lengths.
     expect(run({ ...plan({ footage: CLIP, in: 'continue' }), shots: [{ footage: CLIP, audio: false }, { footage: CLIP, in: 'continue' }, { color: '#101014' }] }).project?.segments.map((s) => s.frames)).toEqual([29, 19, 102]);
-    expect(run({ ...plan({ footage: CLIP, in: 'continue' }), beds: [{ footage: CLIP, shots: [1, 2] }] }).project?.segments.map((s) => s.frames)).toEqual([29, 19, 102]);
+    expect(run({ ...plan({ footage: CLIP, in: 'continue' }), beds: [{ footage: CLIP, shots: [1, 2] }] }).project?.segments.map((s) => s.frames)).toEqual([48, 102]);
   });
 
   it('is refused where a shot would start inside a word, leave words unheard, or play them twice, with the fix', () => {
@@ -113,7 +118,7 @@ describe('a clip made with speech over its shots', () => {
     const voiced = { ...plan({ footage: CLIP, in: 'continue' }), captions: ['', '', 'three'], sound: 'assets/voice.m4a' };
     // The voice says beat 2 in 60 frames (64 with its tail, 16 fewer than the beat had); the clip's shots grow 69 frames.
     const r = retarget({ measure, text, beats, plan: voiced, footage, clipSpeech: { [CLIP]: heard }, spoken: { frames: [0, 0, 60] }, wordsFile: 'assets/voice.words.json' });
-    expect(r.project?.segments.map((s) => s.frames)).toEqual([71, 46, 86]);
+    expect(r.project?.segments.map((s) => s.frames)).toEqual([117, 86]);
     expect(r.timing?.starts[2]).toBe(129);
     expect(r.project?.tracks.find((t) => t.type === 'audio' && t.role === 'voice')).toMatchObject({ lines: [[129, 189]] });
   });
@@ -142,7 +147,7 @@ describe.skipIf(!ffmpeg)('template fill with a speaking clip over two shots (ffm
     expect(await cli('template', 'fill', 'tpl', '--fill', 'fill.json', '--out', 'project')).toBe(0);
     expect((rt.json() as { notes: string[] }).notes.join(' ')).toContain('lengthened from 1.60 s to 3.90 s');
     const project = JSON.parse(await rt.fs.readText(at('project', 'video.json'))) as Project;
-    expect(project.segments.map((s) => [s.frames, 'in' in s.base ? s.base.in : undefined])).toEqual([[71, undefined], [46, 57], [102, undefined]]);
+    expect(project.segments.map((s) => [s.frames, 'in' in s.base ? s.base.in : undefined])).toEqual([[117, undefined], [102, undefined]]);
     expect(cuesOf(project).slice(0, 2)).toEqual([[3, 42], [54, 112]]);
     // The template's structure follows the lengthened shots.
     const structure = JSON.parse(await rt.fs.readText(at('project', 'reference.measure.json'))) as Measure;

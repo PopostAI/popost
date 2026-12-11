@@ -66,17 +66,22 @@ export const continueProblems = (shots: readonly unknown[]): Problem[] => shots.
  */
 export const sourceStarts = (shots: readonly unknown[], lengths: readonly number[], fps: number, clocks: Readonly<Record<string, FootageClock>> = {}): { ins: (number | undefined)[]; problems: Problem[] } => {
   const ins: (number | undefined)[] = [], problems: Problem[] = [];
+  // Counted from the start of the run, not from the shot before: the rounding of one shot is not carried into the next,
+  // so the picture of the last shot of a long run is as close to the clip's sound as the first.
+  let base = 0, moved = 0;
   shots.forEach((s, k) => {
     const file = footageOf(s), given = field(s, 'in');
     if (file === undefined) { ins.push(undefined); return; }
-    if (given !== CONTINUE) { ins.push(typeof given === 'number' ? given : 0); return; }
+    if (given !== CONTINUE) { base = typeof given === 'number' ? given : 0; moved = 0; ins.push(base); return; }
     const clock = clocks[file], prev = ins[k - 1];
     if (!clock || prev === undefined) {
       if (!clock) problems.push(error('shots[' + k + '].in', '"in": "continue" counts the frames of "' + file + '", and its frame rate was not read.', 'Put the file in the project (template fill reads it there), or write the frame to start at.'));
+      base = 0; moved = 0;
       ins.push(0);
       return;
     }
-    ins.push(prev + Math.round(((lengths[k - 1] ?? 0) * speedOf(shots[k - 1]) * clock.fps) / fps));
+    moved += (lengths[k - 1] ?? 0) * speedOf(shots[k - 1]);
+    ins.push(base + Math.round((moved * clock.fps) / fps));
   });
   return { ins, problems };
 };

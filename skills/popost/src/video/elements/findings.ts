@@ -7,6 +7,7 @@
  * scene with small pictures, or a designed picture shown as full-frame material, is a warning. The facts come from the
  * template (template check) or from the project's record of it (video check). Pure, but for reading scene files.
  */
+import { segmentOfShot } from '../timeline/shot-segment';
 import type { Runtime } from '../../runtime';
 import { warning } from '../project/check-common';
 import type { RetargetPlan } from '../retarget/index';
@@ -96,7 +97,7 @@ const effectFillProblems = (rf: ReadingFacts, fill: RetargetPlan): Problem[] =>
 const effectProjectProblems = (rf: ReadingFacts, project: Project): Problem[] =>
   rf.shots.flatMap((s, k) => {
     const e = s.effect, o = e?.by === 'before' ? k - 1 : k;
-    const seg = project.segments[k], own = project.segments[o];
+    const seg = project.segments[segmentOfShot(project, k)], own = project.segments[segmentOfShot(project, o)];
     if (!e || !seg || !own) return [];
     const out: Problem[] = [];
     if (seg.in && seg.in.transition !== 'cut')
@@ -218,7 +219,7 @@ const isPicture = (t: Track, id: string): t is Extract<Track, { type: 'video' | 
 
 const frameProjectProblems = (rf: ReadingFacts, project: Project): Problem[] =>
   rf.shots.flatMap((s, k) => {
-    const seg = project.segments[k];
+    const seg = project.segments[segmentOfShot(project, k)];
     if (!s.frame || !seg) return [];
     const items = project.tracks.filter((t) => isPicture(t, seg.id)).map((t) => ('box' in t ? t.box : [0, 0, 0, 0] as Box));
     const b = seg.base;

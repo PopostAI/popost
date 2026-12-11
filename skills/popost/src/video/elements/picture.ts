@@ -4,6 +4,7 @@
  * new subject, and what the re-make shows there is about as large and in about the same place. (2) Its motion: a
  * recording that scrolls, zooms, changes page or moves a pointer is not built from a still. Pure.
  */
+import { segmentOfShot } from '../timeline/shot-segment';
 import { warning } from '../project/check-common';
 import type { Box, Problem, Project } from '../types';
 import type { ReadingFacts, ShotReadingFacts } from './findings';
@@ -110,7 +111,7 @@ const fillParts = (s: Record<string, unknown>): Parts => {
 };
 
 const projectParts = (project: Project, k: number): Parts | undefined => {
-  const seg = project.segments[k];
+  const seg = project.segments[segmentOfShot(project, k)];
   if (!seg) return undefined;
   const items = project.tracks.flatMap((t) => ((t.type === 'video' || t.type === 'image') && t.during.segment === seg.id ? [{ box: t.box, still: t.type === 'image' }] : []));
   const b = seg.base;
@@ -171,7 +172,7 @@ export const motionFillProblems = (rf: ReadingFacts, fill: { shots: unknown[] },
 
 export const motionProjectProblems = (rf: ReadingFacts, project: Project, scenes: ReadonlyMap<string, string>): Problem[] =>
   rf.shots.flatMap((s, k) => {
-    const seg = project.segments[k];
+    const seg = project.segments[segmentOfShot(project, k)];
     const parts = s.motion && seg ? projectParts(project, k) : undefined;
     if (!parts || !seg) return [];
     const mine = project.tracks.filter((t) => (t.type === 'video' || t.type === 'image') && t.during.segment === seg.id);
