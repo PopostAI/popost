@@ -4,6 +4,7 @@ import { CloudService, type CloudProjectAdapter } from '../../cloud/service';
 import type { CloudRecord } from '../../cloud/state';
 import { sha256 } from '../../core/util';
 import { PopostClient, isTimeout } from '../../providers/api';
+import { inProject } from '../../providers/task';
 import { timeoutSignal } from '../../providers/time';
 import type { Runtime } from '../../runtime';
 import { resolveInside } from './files';
@@ -53,7 +54,10 @@ export const projectFiles = async (rt: Runtime, dir: string, source: unknown): P
  }
  return files.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
 };
-export const createVideoCloud = (rt: Runtime, dir: string, state: ()=>Promise<PreviewState>, enabled=true, limits: CloudLimits = CLOUD_LIMITS): CloudService => {
+export const createVideoCloud = (base: Runtime, dir: string, state: ()=>Promise<PreviewState>, enabled=true, limits: CloudLimits = CLOUD_LIMITS): CloudService => {
+ // The save is a request of this project: it carries the project's task, as the paid calls that made its clips do, so
+ // the platform can tell which task a saved project belongs to. `render` and `preview` run outside a project context.
+ const rt=base.project?base:inProject(base,dir,'video');
  const path=rt.path.join(dir,'.studio','cloud.json');let queue=Promise.resolve();
  const scope=():string=>{const current=rt.refreshAccount?{...rt,...rt.refreshAccount()}:rt;return sha256(new PopostClient(current).baseUrl+'|'+(current.credentialScope??current.env.POPOST_API_KEY??'browser-or-device'));};
  const read=async():Promise<Saved>=>{try{return JSON.parse(await rt.fs.readText(path)) as Saved;}catch{return {projectId:rt.randomUUID()};}};
