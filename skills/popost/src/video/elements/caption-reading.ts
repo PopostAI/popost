@@ -4,6 +4,7 @@
  * marked words in the highlight colour: retarget/marks.ts); a reading that says words or letters appear one by one wants
  * captionReveal: "words" (each word shows when it is spoken). Pure.
  */
+import { segmentOfShot } from '../timeline/shot-segment';
 import { warning } from '../project/check-common';
 import { unmark } from '../retarget/marks';
 import type { Problem, Project } from '../types';
@@ -47,7 +48,7 @@ export const captionProjectProblems = (rf: ReadingFacts, project: Project): Prob
   const tracks = project.tracks.flatMap((t, i) => (t.type === 'caption' ? [{ t, i }] : []));
   if (!tracks.length) return [];
   const out: Problem[] = [];
-  const lit = rf.shots.flatMap((s, k) => (s.highlight && project.segments[k] ? [{ n: k + 1, id: project.segments[k]?.id, words: s.highlight }] : []));
+  const lit = rf.shots.flatMap((s, k) => (s.highlight && project.segments[segmentOfShot(project, k)] ? [{ n: k + 1, id: project.segments[segmentOfShot(project, k)]?.id, words: s.highlight }] : []));
   const cues = tracks.flatMap(({ t }) => t.cues).filter((c) => lit.some((s) => s.id === c.during.segment) && c.text.trim() !== '');
   if (lit.length && cues.length && !cues.some((c) => c.spans?.length || unmark(c.text).marks.length))
     out.push(warning('tracks[' + (tracks[0]?.i ?? 0) + '].cues', markWhat(lit.map((s) => s.n), unique(lit.map((s) => s.words)), 'the caption track'), MARK_FIX.replace('the engine draws them in the highlight colour', 'give the cue "spans" with the highlight colour')));

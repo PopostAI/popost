@@ -20,6 +20,7 @@ import { footageAudioProblems, itemSpan, itemTracks, shotItemProblems, type Shot
 import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
 import { continueProblems, holdNotes, saidBeats, sourceStarts, speechHolds, stretchMap, type ClipSpeech, type FootageClock } from './runs';
+import { shotBlocks, type ShotSpan } from './blocks';
 
 /**
  * What fills one shot of the reference; items: clips and pictures drawn over it (retarget/items.ts); words: a line
@@ -61,6 +62,12 @@ export interface RetargetPlan {
   captions?: string[];
   /** One entry per shot of the reference, in order. */
   shots: ShotFill[];
+  /**
+   * true: every shot is a segment of its own, also the shots that play one clip on ("in": "continue"). Default: a clip
+   * that plays on over shots in a row is ONE segment, a single block of the timeline: the cuts between those shots are
+   * the reference's, and the clip has its own. A continued shot that carries items or words stays a segment.
+   */
+  keepCuts?: boolean;
   /**
    * An audio file for the whole video (music, a recording), relative to the project directory: from the start, at its
    * own level, cut at the video's end with a fade-out when it is longer, not repeated when it is shorter. With a
@@ -466,9 +473,19 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     }
     return { material: use('assets/reference.mp4', 'video'), fit: 'cover', in: m.shots[k]?.start ?? 0 };
   };
-  const segments: Segment[] = m.shots.map((_shot, k) => {
+  // A clip that plays on over shots in a row is one segment (blocks.ts): blockOf[k] is the shot its block starts with.
+  const blockOf = shotBlocks(plan.shots, plan.keepCuts === true);
+  const shotAt = (k: number): ShotSpan => {
+    const b = blockOf[k] ?? k, from = (starts[k] ?? 0) - (starts[b] ?? 0);
+    return { id: 'shot-' + two(b + 1), key: 'shot-' + two(k + 1), ...(blockOf.filter((x) => x === b).length > 1 ? { from, to: from + (lengths[k] ?? 1) } : {}) };
+  };
+  const joined = blockOf.filter((b, k) => b !== k).length;
+  if (joined) notes.push(joined + ' shot(s) play the clip of the shot before on and are one segment with it (' + [...new Set(blockOf.filter((b, k) => b !== k))].map((b) => '"shot-' + two(b + 1) + '"').join(', ') + '): a single block of the timeline, cut where the clip itself cuts. "keepCuts": true makes every shot a segment.');
+  const segments: Segment[] = m.shots.flatMap((_shot, k): Segment[] => {
+    if (blockOf[k] !== k) return [];
     const fill = plan.shots[k] as ShotFill;
-    const segment: Segment = { id: 'shot-' + two(k + 1), frames: lengths[k] ?? 1, base: baseOf(fill, k) };
+    const frames = lengths.reduce((n, x, j) => (blockOf[j] === k ? n + x : n), 0);
+    const segment: Segment = { id: 'shot-' + two(k + 1), frames: frames || 1, base: baseOf(fill, k) };
     const into = k > 0 ? m.boundaries[k - 1] : undefined;
     // Footage that is kept carries its own transition; new content gets the measured one.
     const keptBoth = 'keep' in fill && k > 0 && 'keep' in (plan.shots[k - 1] as ShotFill);
@@ -476,14 +493,14 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
       const spec = transitionSpec(into, toFrames, Math.min(lengths[k - 1] ?? 1, lengths[k] ?? 1));
       if (spec) segment.in = spec;
     }
-    return segment;
+    return [segment];
   });
   const tracks: Track[] = plan.shots.flatMap((fill, k) => [
     ...('card' in fill ? cardItems('shot-' + two(k + 1), fill.card, lengths[k] ?? 1) : []),
     ...(fill.items?.length ? itemTracks('shot-' + two(k + 1), fill.items, use, lengths[k] ?? 1, itemsCleared.spans.get(k)) : []),
     ...(fill.words?.length ? wordTracks('shot-' + two(k + 1), fill.words, places[k] ?? [], (f) => at(toFrames((m.shots[k]?.start ?? 0) + f)) - (starts[k] ?? 0), lengths[k] ?? 1) : []),
   ]);
-  if (bar && plan.bar?.length) tracks.push(...barTracks(bar, plan.bar, segments, total));
+  if (bar && plan.bar?.length) tracks.push(...barTracks(bar, plan.bar, m.shots.map((_s, k) => shotAt(k)), total));
   for (const n of [emptyWords(plan.shots as unknown as Record<string, unknown>[], places), barNote(bar, plan.bar)]) if (n) notes.push(n);
   const lines = plan.captions ?? [];
   const showAll = plan.captionShow === 'all';
@@ -534,7 +551,8 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     const first = plan.shots[a - 1];
     const from = bed.in ?? (first && 'footage' in first && first.footage === bed.footage ? (ins[a - 1] ?? 0) : 0);
     const frames = lengths.slice(a - 1, b).reduce((n, x) => n + x, 0);
-    tracks.push({ id: 'bed-' + (i + 1), type: 'audio', material: use(bed.footage, 'video'), bed: true, ...(from ? { in: from } : {}), ...(bed.audio !== undefined ? { gain: bed.audio } : {}), during: { segment: 'shot-' + two(a), from: 0, to: frames } });
+    const place = shotAt(a - 1), off = place.from ?? 0;
+    tracks.push({ id: 'bed-' + (i + 1), type: 'audio', material: use(bed.footage, 'video'), bed: true, ...(from ? { in: from } : {}), ...(bed.audio !== undefined ? { gain: bed.audio } : {}), during: { segment: place.id, from: off, to: off + frames } });
   });
   // The music stops where the reference's does: gaps on the music track, on the re-flowed clock when time was re-flowed.
   const gaps = gapsOf(input.musicBreaks ?? [], { fps, ...(retimed ? { map: at } : {}), total: total / fps });
