@@ -503,7 +503,11 @@ are read-only access/preparation; paid submissions still follow the shared autho
 The request never chooses the model, the resolution or the budget, and neither does the agent's own judgment: clips
 are made with the platform's default model unless the user names another, whatever another model offers (native
 speech, price, length, reference limits). Name the model in the plan; when the default cannot do what a clip needs
-(frames, reference sounds, more reference pictures), say so and let the user choose. A request's `"aspect"` goes to
+(frames, reference sounds, more reference pictures), say so and let the user choose. The plan recommends the
+default first, at its default resolution (`--models` marks both: Seedance 2 Mini at 480p as shipped): the cheapest way
+to see whether the plan works, and a higher resolution or another model can follow once it does. A request that names
+a higher resolution or another model is quoted as asked, with the default and its price beside it as the recommended
+first pass, and the user picks. A request's `"aspect"` goes to
 the model as it is (some models take `"adaptive"`; `--models` lists each model's ratios), and a clip without
 `"seconds"` is 5 seconds long.
 References are uploaded to the account first: `"images"` JPEG, PNG or WebP, `"videos"` MP4 or MOV, `"audios"` MP3 or
