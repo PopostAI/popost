@@ -251,7 +251,11 @@ export interface FootageClock { frame: number; position: number; fps: number; fr
  * canvas). Default: black.
  */
 export type Base =
-  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec; focus?: Focus; overlay?: Overlay } & FootageSpec)
+  /**
+   * continues: written "in": "continue" (a video material only): the segment plays the clip of the segment before on
+   * from the source frame where that one stopped, whatever its length; the build sets "in" (timeline/follow.ts).
+   */
+  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec; focus?: Focus; overlay?: Overlay; continues?: true } & FootageSpec)
   | { color: Fill }
   /**
    * A scene: the path of an HTML file in the project (scenes/hook.html), written for this video. It fills the
@@ -263,10 +267,32 @@ export type Base =
    */
   | { scene: string; slots?: Record<string, string>; offset?: number };
 
+/**
+ * A length that follows the speech of a clip the segment plays, instead of a fixed "frames" (timeline/follow.ts): from
+ * where the clip starts in the segment to the end of its speech, or of one of its lines, and a tail of air. The words
+ * are those heard in the clip (popost video speech-check), else the slots its lines were asked for. The build turns it
+ * into frames, so render, the Studio, the draft export, compare and every check see a plain length, and the video's
+ * length is the sum as ever.
+ */
+export interface Follow {
+  /** The clip: the id of a video track placed in this segment (a window). Default: the segment's own footage. */
+  clip?: string;
+  /**
+   * The last line it plays (from 1, in the order of the clip's speech receipt): the segment ends after that line,
+   * before the next one starts, and a next segment of the same clip ("in": "continue") plays on from there. Default:
+   * the clip's last word.
+   */
+  until?: number;
+  /** Frames of air after the last word: the trim to change. Default FOLLOW_TAIL. Never past the clip's end or into the next line. */
+  tail?: number;
+}
+
 export interface Segment {
   id: string;
-  /** Length in frames. Required for a segment without speech (the only kind in v1 of the engine). */
+  /** Length in frames. Required unless the segment follows speech ("follow"). */
   frames?: number;
+  /** The length follows the speech of a clip of the segment; leave "frames" out. */
+  follow?: Follow;
   base: Base;
   /** The transition from the segment before this one. Absent = a hard cut. Not allowed on the first segment. */
   in?: TransitionSpec;

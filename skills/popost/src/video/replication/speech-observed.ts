@@ -98,6 +98,14 @@ export const readObservedSpeech = async (rt: Runtime, dir: string, file: string,
   } catch (e) { return { problems: [failure(file, e instanceof Error ? e.message : String(e))] }; }
 };
 
+/** The words of a clip's valid observation, in seconds of the clip; undefined without one. */
+export const observedWords = async (rt: Runtime, dir: string, file: string): Promise<{ text: string; start: number; end: number }[] | undefined> => {
+  const read = await readObservedSpeech(rt, dir, file).catch(() => undefined);
+  if (!read?.observation) return undefined;
+  const t = transcriptSchema.parse(JSON.parse(await rt.fs.readText(rt.path.resolve(dir, read.observation.transcript.file))));
+  return t.words.flatMap((w) => (w.text.trim() && w.end > w.start ? [{ text: w.text, start: w.start / t.fps, end: w.end / t.fps }] : []));
+};
+
 const copyEvidence = async (rt: Runtime, from: string, to: string, e: { file: string; sha256: string }, mediaFile?: string): Promise<void> => {
   if (e.file === mediaFile) return;
   const ext = rt.path.extname(e.file).replace(/[^.a-z0-9]/gi, '') || '.bin';

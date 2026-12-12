@@ -13,6 +13,7 @@ import { extractFootage, probeFootage, releaseFootage, type FootageStats } from 
 import type { FootageHold } from '../cache/holds';
 import { loadWords } from './words';
 import { checkSpeechLocks } from '../generate/speech-lock';
+import { settleOnDisk } from './settle';
 import { nativeAudioRecords, clipMusicRecords, musicBreakProblems, musicEndingProblems, musicOverlap, nativeSpeechSplices, soundRecords, speakingClipsOf, speakingCuts, speechOverlap } from '../project/check-sound';
 import { fetchEffects, withEffectFiles } from '../sfx/project';
 import { effectLevels } from '../sfx/levels';
@@ -80,10 +81,12 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   const dir = rt.path.resolve(rt.cwd, projectDir);
   // Effects named by their id in the catalogue: their files filled in, and fetched where the build is for playing.
   const named = await withEffectFiles(rt, parsed.project);
-  const project = named.project;
-  const fetched = opts.fetchEffects && !named.problems.length ? await fetchEffects(rt, dir, project) : { problems: [] };
-  const [probed, words, files] = await Promise.all([probeFootage(rt, project, projectDir), loadWords(rt, project, projectDir), readProjectFiles(rt, project, projectDir)]);
-  const problems = [...parsed.problems, ...named.problems, ...fetched.problems, ...checkProject(project, { files, footage: probed.info, words })];
+  const fetched = opts.fetchEffects && !named.problems.length ? await fetchEffects(rt, dir, named.project) : { problems: [] };
+  const [probed, words, files] = await Promise.all([probeFootage(rt, named.project, projectDir), loadWords(rt, named.project, projectDir), readProjectFiles(rt, named.project, projectDir)]);
+  // Lengths that follow speech and footage that plays on, as plain numbers: everything after this sees those.
+  const settled = await settleOnDisk(rt, named.project, projectDir, probed.info);
+  const project = settled.project;
+  const problems = [...parsed.problems, ...named.problems, ...fetched.problems, ...settled.problems, ...checkProject(project, { files, footage: probed.info, words })];
   if (problems.some((p) => p.level === 'error')) return { problems, project };
   const plain = resolve(project, probed.info, words);
   problems.push(...await nativeAudioRecords(rt, dir, project, plain), ...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain, speakingClipsOf(project, probed.info)), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));

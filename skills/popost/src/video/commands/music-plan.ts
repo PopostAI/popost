@@ -20,14 +20,13 @@ import {
 } from '../music/plan';
 import { breaksSays } from '../sound/breaks';
 import { MUSIC_PLAN_FILE, readMusicPlan, writeMusicPlan, type MusicPlan } from '../music/provenance';
-import { parseProject } from '../project/schema';
+import { readSettled } from '../compile/settle';
 import { timelineOf } from '../timeline/spans';
 import { command, PROJECT_OPTION, userPath, VideoCommandError } from './shared';
 
 /** The length the music would have: the project's video.json, else the reference's, else half a minute (only to price it). */
 const lengthOf = async (rt: Runtime, project: string, reading: Reading | undefined): Promise<number> => {
-  const raw = await rt.fs.readText(rt.path.join(project, 'video.json')).then((t) => JSON.parse(t) as unknown, () => undefined);
-  const parsed = raw === undefined ? undefined : parseProject(raw).project;
+  const parsed = await readSettled(rt, project);
   if (parsed) return timelineOf(parsed).total / parsed.canvas.fps;
   return reading?.seconds ?? 30;
 };

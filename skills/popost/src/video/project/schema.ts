@@ -117,6 +117,8 @@ export const BaseObjectSchema = z.object({
   focus: focus.optional(),
   overlay: OverlaySchema.optional(),
   ...footage,
+  // A segment's footage may play on the clip of the segment before ("in": "continue"); the build sets the frame.
+  in: z.union([z.number().int().min(0), z.literal('continue')]).optional(),
   color: fill.optional(),
   scene: z.string().min(1).optional(),
   slots: z.record(z.string(), z.string()).optional(),
@@ -128,7 +130,7 @@ const BaseSchema = BaseObjectSchema.refine(
   { error: 'needs exactly one of "material", "color" and "scene"', params: { allowed: ['material', 'color', 'scene'], fix: 'Write { "color": "#101014" } or { "material": "<image material id>" }.' } },
 ).transform((b): Base => {
   if (b.material !== undefined) {
-    const play = { ...(b.in !== undefined ? { in: b.in } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}), ...(b.resample !== undefined ? { resample: b.resample } : {}) };
+    const play = { ...(typeof b.in === 'number' ? { in: b.in } : b.in === 'continue' ? { continues: true as const } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}), ...(b.resample !== undefined ? { resample: b.resample } : {}) };
     const view = { ...(b.focus ? { focus: b.focus } : {}), ...(b.overlay ? { overlay: b.overlay } : {}) };
     return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...view, ...play };
   }
@@ -136,9 +138,17 @@ const BaseSchema = BaseObjectSchema.refine(
   return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}) };
 });
 
+/** A length that follows the speech of a clip (types.ts Follow); check reports a clip it cannot follow. */
+export const FollowSchema = z.object({
+  clip: id.optional(),
+  until: z.number().int().min(1).optional(),
+  tail: z.number().int().min(0).max(600).optional(),
+});
+
 export const SegmentSchema = z.object({
   id,
   frames: z.number().int().optional(),
+  follow: FollowSchema.optional(),
   base: BaseSchema,
   in: TransitionSchema.optional(),
   note: z.string().optional(),
@@ -292,6 +302,7 @@ const KEY_TABLE: KeyTable = {
   canvas: keys(CanvasSchema),
   material: keys(MaterialSchema),
   segment: keys(SegmentSchema),
+  follow: keys(FollowSchema),
   transition: keys(TransitionSchema),
   camera: keys(CameraObjectSchema),
   move: keys(CameraMoveSchema),
