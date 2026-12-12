@@ -1,6 +1,6 @@
 # Skincare Set Breakdown and Price Comparison
 
-护肤套装逐件介绍与比价 · [Instructions](SKILL.md) · [Metadata](template.json)
+护肤套装逐件介绍与比价 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-skincare-set-price-comparison/cover-871cb36d6503.webp" width="180" alt="Animated cover">
 

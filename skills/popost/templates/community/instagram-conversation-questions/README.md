@@ -1,6 +1,6 @@
 # Conversation Question Cards
 
-值得互相问的问题卡 · [Instructions](SKILL.md) · [Metadata](template.json)
+值得互相问的问题卡 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/a97227560056a86ddd19aa44def18fb40db1b9631e74174805f5c2b701680d6e.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Opportunity Guide
 
-机会与申请条件指南 · [Instructions](SKILL.md) · [Metadata](template.json)
+机会与申请条件指南 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/76b93b7bab6d0caa5fd963ef221ee4205a9000a70092fa67ba698f43d5f1b0c6.webp" width="180" alt="Animated cover">
 

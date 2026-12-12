@@ -1,6 +1,6 @@
 # Illustrated Story Explainer
 
-用故事讲懂一个道理 · [Instructions](SKILL.md) · [Metadata](template.json)
+用故事讲懂一个道理 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/2c2a9d1d6a07aa4e03c26eb527a17986d8c688def5d9de7e9c5da27c4110fd15.webp" width="180" alt="Animated cover">
 

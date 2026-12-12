@@ -1,6 +1,6 @@
 # Searchable Asset Index
 
-可搜索素材索引 · [Instructions](SKILL.md) · [Metadata](template.json)
+可搜索素材索引 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/e93502c67003c04d0197b263ff495bae9d2709d5f102a22cb60a920060af5458.webp" width="180" alt="Animated cover">
 

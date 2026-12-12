@@ -1,6 +1,6 @@
 # Visual Analogy Opinion
 
-用可见类比回应质疑 · [Instructions](SKILL.md) · [Metadata](template.json)
+用可见类比回应质疑 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/8efd31d89bdf2cc09153e262b17e9c019ab6a3721ea6befb75353f0f77ad18c8.webp" width="180" alt="Animated cover">
 

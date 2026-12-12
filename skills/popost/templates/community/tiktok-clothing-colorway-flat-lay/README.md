@@ -1,6 +1,6 @@
 # Clothing Colorways, Flat Lays and Try-ons
 
-服装多色平铺与上身展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+服装多色平铺与上身展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-clothing-colorway-flat-lay/cover-2d2292015b3f.webp" width="180" alt="Animated cover">
 

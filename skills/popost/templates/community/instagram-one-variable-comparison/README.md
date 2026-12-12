@@ -1,6 +1,6 @@
 # One-variable Comparison
 
-只改一个变量的对照 · [Instructions](SKILL.md) · [Metadata](template.json)
+只改一个变量的对照 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/a4f0a1d771e12d026cf08106485549e881b876d3a0ad5eb055887a551d42273c.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Style Choice Quiz
 
-选一种风格或组个搭配 · [Instructions](SKILL.md) · [Metadata](template.json)
+选一种风格或组个搭配 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/2c4f4f67311c93cece507d5427ad3355914846efc193c062c0f504a2398b2ba9.webp" width="180" alt="Animated cover">
 

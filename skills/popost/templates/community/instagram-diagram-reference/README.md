@@ -1,6 +1,6 @@
 # Diagram Reference Cards
 
-一页一图解速查 · [Instructions](SKILL.md) · [Metadata](template.json)
+一页一图解速查 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/52260eafe58a193f785cffb2eabbbf8298115904bb91409c2e865c5688d8711b.webp" width="180" alt="Animated cover">
 

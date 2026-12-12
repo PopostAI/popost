@@ -1,6 +1,6 @@
 # Jewelry Macros and Craft Details
 
-饰品微距与工艺细节展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+饰品微距与工艺细节展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-jewelry-macro-craftsmanship/cover-8fd2b9ad52dc.webp" width="180" alt="Animated cover">
 

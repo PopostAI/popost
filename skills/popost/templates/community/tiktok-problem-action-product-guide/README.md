@@ -1,6 +1,6 @@
 # Problem-to-Action Product Guide
 
-场景问题操作解答 · [Instructions](SKILL.md) · [Metadata](template.json)
+场景问题操作解答 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/1021c512874880882e71c227c94e39a4dbee895e364d84a1e470e56a46eac158.webp" width="180" alt="Animated cover">
 

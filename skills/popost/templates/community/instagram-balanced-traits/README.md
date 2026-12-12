@@ -1,6 +1,6 @@
 # Balanced Traits Opinion
 
-有这个特质也保留边界 · [Instructions](SKILL.md) · [Metadata](template.json)
+有这个特质也保留边界 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/0d82ede5477e71dbe9215d432c250121950173eb21062c69d1a95bbb7312fd8a.webp" width="180" alt="Animated cover">
 

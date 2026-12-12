@@ -1,6 +1,6 @@
 # Interview Quote Storyboard
 
-访谈原话分镜故事 · [Instructions](SKILL.md) · [Metadata](template.json)
+访谈原话分镜故事 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/435eaa53c4ffd453f734eaaea1118f783a35d8df3edaefcf9271e3f3fee97980.webp" width="180" alt="Animated cover">
 

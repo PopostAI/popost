@@ -1,6 +1,6 @@
 # Mirror Try-on and Fit Comparison
 
-镜前试穿与效果对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+镜前试穿与效果对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-mirror-try-on-fit/cover-a5e81e3956fe.webp" width="180" alt="Animated cover">
 

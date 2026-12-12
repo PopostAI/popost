@@ -1,6 +1,6 @@
 # Product Change News
 
-更新了什么与该怎么做 · [Instructions](SKILL.md) · [Metadata](template.json)
+更新了什么与该怎么做 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/d6c08373a5b542be834c7f233ca291aa6283f62b4fba32d797bd811769302112.webp" width="180" alt="Animated cover">
 

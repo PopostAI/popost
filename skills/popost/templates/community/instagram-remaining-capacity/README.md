@@ -1,6 +1,6 @@
 # Remaining Capacity Reframe
 
-损失一段仍有余量 · [Instructions](SKILL.md) · [Metadata](template.json)
+损失一段仍有余量 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/eaffdda2575f3e0152193e79ea251a20e347e3e68eb7630a821ae04136ae4a81.webp" width="180" alt="Animated cover">
 

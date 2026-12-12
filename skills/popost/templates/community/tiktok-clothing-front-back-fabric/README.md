@@ -1,6 +1,6 @@
 # Front and Back Views with Fabric Details
 
-服装正背面与面料细节 · [Instructions](SKILL.md) · [Metadata](template.json)
+服装正背面与面料细节 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-clothing-front-back-fabric/cover-80b2c5e28f06.webp" width="180" alt="Animated cover">
 

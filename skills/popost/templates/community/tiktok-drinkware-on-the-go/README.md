@@ -1,6 +1,6 @@
 # Handheld Drinkware and Travel Scenes
 
-杯具手持与随行场景 · [Instructions](SKILL.md) · [Metadata](template.json)
+杯具手持与随行场景 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-drinkware-on-the-go/cover-914ee3b8b9b3.webp" width="180" alt="Animated cover">
 

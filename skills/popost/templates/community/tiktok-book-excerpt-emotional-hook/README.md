@@ -1,6 +1,6 @@
 # Emotional Copy and Book Excerpts
 
-情绪文案与书籍内页展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+情绪文案与书籍内页展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-book-excerpt-emotional-hook/cover-f04b0a7e6b10.webp" width="180" alt="Animated cover">
 

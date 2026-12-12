@@ -1,6 +1,6 @@
 # Context Comparison Opinion
 
-同一行为换个情境看 · [Instructions](SKILL.md) · [Metadata](template.json)
+同一行为换个情境看 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/1df14277fe111981a35c69c42eb31001f708d5bfa4c9130a98d77869bc2e4803.webp" width="180" alt="Animated cover">
 

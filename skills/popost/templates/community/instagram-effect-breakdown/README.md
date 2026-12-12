@@ -1,6 +1,6 @@
 # Visual Effect Breakdown
 
-视觉效果拆解教程 · [Instructions](SKILL.md) · [Metadata](template.json)
+视觉效果拆解教程 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/7265e7f1d6c4bda75ca7e3a8afd4b8238a89c7a6ecc4a03d42723fe6615bbc16.webp" width="180" alt="Animated cover">
 

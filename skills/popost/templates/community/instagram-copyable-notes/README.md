@@ -1,6 +1,6 @@
 # Copyable Notes Reference
 
-可复制笔记清单 · [Instructions](SKILL.md) · [Metadata](template.json)
+可复制笔记清单 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/5632019d12d21bee5c053250de3e85c49703bceef1267c132d12d7d4e66d72df.webp" width="180" alt="Animated cover">
 

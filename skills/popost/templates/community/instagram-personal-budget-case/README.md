@@ -1,6 +1,6 @@
 # Personal Budget Case Study
 
-真实收支案例档案 · [Instructions](SKILL.md) · [Metadata](template.json)
+真实收支案例档案 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/1c5b71de45d3d9a7712f108744a59d96733438edc6744984733e8a0a567e24f7.webp" width="180" alt="Animated cover">
 

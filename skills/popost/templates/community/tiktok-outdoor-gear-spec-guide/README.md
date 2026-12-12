@@ -1,6 +1,6 @@
 # Outdoor Equipment Specs and Features
 
-户外装备参数与功能图解 · [Instructions](SKILL.md) · [Metadata](template.json)
+户外装备参数与功能图解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-outdoor-gear-spec-guide/cover-68ff63c6f0e6.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Illustrated Opinion Scenes
 
-用场景插画表达观点 · [Instructions](SKILL.md) · [Metadata](template.json)
+用场景插画表达观点 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/083ea64d916b08587a29e94e999955260fb18d8360e3f559ece9fa51d1e99cec.webp" width="180" alt="Animated cover">
 

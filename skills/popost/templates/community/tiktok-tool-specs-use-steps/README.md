@@ -1,6 +1,6 @@
 # Tool Specifications and Use Steps
 
-工具规格与使用步骤图解 · [Instructions](SKILL.md) · [Metadata](template.json)
+工具规格与使用步骤图解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-tool-specs-use-steps/cover-b29d5cfa2401.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Apparel Unboxing and Print Close-ups
 
-服装开箱与图案特写 · [Instructions](SKILL.md) · [Metadata](template.json)
+服装开箱与图案特写 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-apparel-unboxing-print/cover-ebd0916b89cb.webp" width="180" alt="Animated cover">
 

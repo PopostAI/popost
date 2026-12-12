@@ -1,6 +1,6 @@
 # Home Styling Before and After
 
-家居布置前后对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+家居布置前后对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-home-styling-before-after/cover-882a5237f867.webp" width="180" alt="Animated cover">
 

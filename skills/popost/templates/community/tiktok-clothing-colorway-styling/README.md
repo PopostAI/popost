@@ -1,6 +1,6 @@
 # Clothing Colorways and Styling Details
 
-服装多色穿搭与细节展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+服装多色穿搭与细节展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-clothing-colorway-styling/cover-ee6cd9cb05c6.webp" width="180" alt="Animated cover">
 

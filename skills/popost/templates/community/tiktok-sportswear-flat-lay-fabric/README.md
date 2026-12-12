@@ -1,6 +1,6 @@
 # Sportswear Flat Lays and Fabric Close-ups
 
-运动套装平铺与面料特写 · [Instructions](SKILL.md) · [Metadata](template.json)
+运动套装平铺与面料特写 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-sportswear-flat-lay-fabric/cover-74b055409ffd.webp" width="180" alt="Animated cover">
 

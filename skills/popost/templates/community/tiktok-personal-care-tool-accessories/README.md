@@ -1,6 +1,6 @@
 # Personal-care Tools and Included Accessories
 
-个护工具与配件清单展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+个护工具与配件清单展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-personal-care-tool-accessories/cover-da1a0e6251bd.webp" width="180" alt="Animated cover">
 

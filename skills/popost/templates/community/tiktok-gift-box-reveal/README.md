@@ -1,6 +1,6 @@
 # Gift Conversations and Box Reveals
 
-送礼话题与开盒展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+送礼话题与开盒展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-gift-box-reveal/cover-0b364d3060ce.webp" width="180" alt="Animated cover">
 

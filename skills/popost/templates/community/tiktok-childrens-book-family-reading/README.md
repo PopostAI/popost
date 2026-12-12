@@ -1,6 +1,6 @@
 # Children's Books and Family Reading
 
-童书内页翻阅与亲子场景 · [Instructions](SKILL.md) · [Metadata](template.json)
+童书内页翻阅与亲子场景 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-childrens-book-family-reading/cover-4e00b3df2bbe.webp" width="180" alt="Animated cover">
 
