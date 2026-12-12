@@ -11,6 +11,13 @@ popost video replication observe P --media P/assets/take.mp4 --transcript P/draf
 
 Use the current account, live quote and remaining finite budget for transcription. Importing an existing observation is local and free. The import writes `take.mp4.speech-observed.json`, retaining the real media SHA-256, native frame clock, original ASR file hash and its independent clock. A transcript at 25 FPS over video at 24 FPS means `word.start / 25` seconds, not `word.start / 24`. The compiler then maps those seconds through the actual source in-point, playback speed and target FPS. It uses these observed intervals for dialogue detection, overlap checks and music ducking; picture and embedded audio still share one trim/speed.
 
+`popost video speech-check P` also records the observation of every clip it hears (or kept from before), from the
+words it heard, so a project checked that way needs no separate import for its timing; the words and articulation
+review above is still yours. With observed times the check of the cuts names only cuts inside the words heard, each
+an error with the length its segment or window must have, and a length that follows speech (`"follow"`,
+`video-project.md`) lasts exactly as long as the clip speaks. The reference's timestamps are for understanding what
+happens when; the accepted clip decides how long its shot is.
+
 A missing observation may render a first draft. Strict drafts conservatively protect the entire speaking clip until its timing is observed, rather than advertising the requested slots as actual timing. A malformed, stale or changed observation is an error and never silently falls back to requested slots. Legacy projects and clips without speech retain their existing behavior.
 
 ASR estimates audible word times. It does not prove that the words are correct or that the visible mouth says them. Inspect the actual clip's audio and at least two distinct frames during articulation. Save that internal review as JSON, with the actual values from the inspected media:

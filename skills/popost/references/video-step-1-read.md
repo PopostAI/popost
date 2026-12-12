@@ -85,7 +85,8 @@ band; the program matches the confirmed words to OCR times when saving the templ
 before proceeding; no timing is guessed for a line OCR did not read.
 
 Verify the caption track against the reference frames at the start, middle and end of each visible run, including the
-cut into and out of a demo. Speech timestamps tell you when a word was heard. Use the visible reference to decide
+cut into and out of a demo. Speech timestamps tell you when a word was heard; they are for understanding the
+reference and estimating requests, not lengths to copy onto a speaking shot of the new video. Use the visible reference to decide
 when its caption appears, changes or disappears. Where OCR missed a caption, check the frames and record the
 observed boundaries before mapping them to the new edit. Keep a visually continuous caption run continuous across
 brief speech pauses, and keep a caption-free interval clear even when the clip in it has audible words.

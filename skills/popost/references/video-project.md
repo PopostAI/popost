@@ -37,6 +37,15 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   or footage (footage also takes `in`, `speed`, `audio`: a gain in dB or `false`; left out, its own sound is kept only in
   a project with no `audio` track, and `resample`; a picture a `camera`: `{ "zoom": 0.04 }` or keyframed
   `moves`; both take `focus` and an `overlay`), or `{ "scene": "scenes/x.html", "slots": { ... } }`.
+- **A length that follows speech**: a segment that plays a speaking clip writes `"follow": {}` in place of `frames`:
+  it lasts from where the clip starts in it to the end of what the clip says, and a `tail` of air (frames, default
+  0.2 s), never into the next line and never past the clip. `"follow": { "until": 2 }` ends it after the clip's 2nd
+  line (the order of its `<clip>.speech.json`), `"follow": { "clip": "<video track id>" }` follows a window placed in
+  the segment. A footage base that writes `"in": "continue"` plays the clip of the segment before on from where it
+  stopped, so a clip over several segments, each to the end of one of its lines, cuts at the clip's own pauses. The
+  times are the words heard in the clip (`popost video speech-check`), else the slots its lines were asked for; the
+  build turns them into frames, so every command sees a plain length. The length of a speaking shot comes from the
+  accepted clip: never copy the reference's frames onto it. To trim, change `tail`; the Studio's duration does.
 - **Frame rate of footage**: frame `i` of a use shows source frame `in + round(i × fps × speed / canvas.fps)`, the
   nearest one. A clip whose rate does not divide into the canvas's shows some frames twice (24 fps on a 30 fps canvas:
   one in five), unevenly, which stutters on steady motion. `"resample": "interpolate"` on that footage (a base or a
@@ -68,7 +77,11 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   the reference, `video-sound.md`).
 - **During**: when an item is on screen. `{ "segment": "shot-02", "from": 4, "to": 60 }` counts frames from the start
   of that segment (`to` may run past its end). `{ "phrase": "every word on time", "lead": 4, "hold": 10 }` puts it on
-  the words of a voice that has a words file, so it moves with the voice.
+  the words of a voice that has a words file, so it moves with the voice. `{ "beat": 7 }` puts it on the line a clip
+  says with that beat (the number its speech receipt gives the line), and `{ "line": 2, "of": "<segment or video
+  track id>" }` on a line of the clip that plays there, both with `lead` / `hold`: placed where the line is heard, so
+  a caption or a label stays on its words when a length that follows speech moves them. A caption never runs into
+  the next one.
 
 ## The record of the reference (reference.facts.json)
 

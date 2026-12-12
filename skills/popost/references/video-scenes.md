@@ -105,6 +105,9 @@ popost video scene library project --name times    # lib/popost-times.js
 - Always give `otherwise`: a sheet (`scene example --sheet`), a check without a voice and a shot in which nothing is
   said get no times. A video without a voice gives the times of its caption lines.
 - Lines are counted in the shot: a shot that starts with its beat has its line 1 at 0 s.
+- A line a clip of the shot says (footage or a window, timed by speech) is there by its beat, its speech receipt's
+  number: `T.beat(9, 2.4)`, `T.beatEnd(9, 4)`, `T.beats`; heard in the clip, so they follow a clip made again. A
+  call that falls back to `otherwise` while the shot has times is recorded, and `scene check` names it.
 - The screen helper takes them as the `at` of its steps (`{ at: T.line(2, 1.3), zoom: [...] }`): the camera moves
   to what a line names as it is said.
 
@@ -365,6 +368,14 @@ from the reference's frames, and `timeline.md` marks every shot that `MOVES THRO
   reads as a template. Give each role its own entrance and its own ease (`video-motion.md`, "Ease by role").
 - When speech makes the shot longer than the reference's, the main move keeps its length and the ground keeps going;
   do not stretch a bounce or a pop to fill the time.
+
+A shot whose length follows speech (`"follow"`, `video-project.md`) is as long as its clip speaks. Its scene keeps
+**its own clock** by default: what is placed on the line times (`T.line`, `T.beat`, `T.word`) moves with the words,
+what is written in seconds stays, so a longer shot holds its last moment longer (right for entrances and anything
+tied to a line). `"planned": <seconds>` on the scene base or the overlay, the length it was written for, makes its
+clock run `planned / actual` as fast, so every moment keeps its place in the shot, times and cues alike (right for a
+scene timed by hand to the reference's shot). `scene check` names a cue or an animation that starts after its shot
+ends, and a line the scene waits for that its shot does not have.
 
 After the render, `popost video compare` names every shot that stands still for more than 40% of its length while the
 reference shot moves throughout (`stillShots`, and `worst[].problem` with the fix). That is a problem to fix before

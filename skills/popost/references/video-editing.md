@@ -24,7 +24,10 @@ box by saving a smaller font size with the text, so preview, inspector and expor
 
 Shortening a shot keeps its scene-local spans within its new length and fits entrance/exit motion to the available
 span. Incoming transitions and ordered caption cues are adjusted when shots change length or order. Explicit
-cross-shot spans retain their intent. Splitting a scene preserves its animation clock through `base.offset` (seconds).
+cross-shot spans retain their intent. Splitting a scene preserves its animation clock through `base.offset` (seconds). A shot whose length follows the speech of
+its clip (`"follow"`, `video-project.md`) is trimmed by the air after its last word: its duration field and the drag of its
+end change `follow.tail`, and the build works out the length from what the clip says; splitting it gives both halves fixed
+lengths.
 Ordinary audio uses `in` in project frames; video-backed audio beds use source frames.
 
 Cloud saving works as in image projects: with a connected account (API Key or device connection) the project syncs at
