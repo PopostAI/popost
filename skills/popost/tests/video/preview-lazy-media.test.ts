@@ -65,17 +65,23 @@ describe('a clip whose sound is off', () => {
   });
 });
 
+/** The project of sounds(), its files made once (sounds of a few seconds and two small clips with sound). */
+let made: Promise<string> | undefined;
+const soundsDir = (): Promise<string> => made ??= (async () => {
+  const dir = rt.path.join(rt.cwd, 'lazy-sounds'); await rt.fs.mkdir(rt.path.join(dir, 'assets'));
+  await rt.fs.writeFile(rt.path.join(dir, 'assets', 'music.wav'), tone(15, 0.2));
+  await rt.fs.writeFile(rt.path.join(dir, 'assets', 'short.wav'), tone(0.25, 0.8));
+  await rt.fs.writeFile(rt.path.join(dir, 'assets', 'late.wav'), tone(0.3, 0.8));
+  for (let k = 0; k < 10; k++) await rt.fs.writeFile(rt.path.join(dir, 'assets', 'fx-' + k + '.wav'), tone(0.2, 0.1 + k / 20));
+  for (const name of ['clip', 'quiet'])
+    await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=180x320:rate=30:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', rt.path.join(dir, 'assets', name + '.mp4')]);
+  await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify(sounds()));
+  return dir;
+})();
+
 describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', () => {
   it('makes audio elements and waveforms only where they are needed, and plays every sound once on its frame', async () => {
-    const dir = rt.path.join(rt.cwd, 'lazy-sounds'); await rt.fs.mkdir(rt.path.join(dir, 'assets'));
-    await rt.fs.writeFile(rt.path.join(dir, 'assets', 'music.wav'), tone(15, 0.2));
-    await rt.fs.writeFile(rt.path.join(dir, 'assets', 'short.wav'), tone(0.25, 0.8));
-    await rt.fs.writeFile(rt.path.join(dir, 'assets', 'late.wav'), tone(0.3, 0.8));
-    for (let k = 0; k < 10; k++) await rt.fs.writeFile(rt.path.join(dir, 'assets', 'fx-' + k + '.wav'), tone(0.2, 0.1 + k / 20));
-    for (const name of ['clip', 'quiet'])
-      await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=180x320:rate=30:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', rt.path.join(dir, 'assets', name + '.mp4')]);
-    await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify(sounds()));
-    const server = await startPreview(rt, { projectDir: dir, edit: true, cloud: false });
+    const server = await startPreview(rt, { projectDir: await soundsDir(), edit: true, cloud: false });
     const browser = await chromium.launch({ executablePath: chrome!, headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: 'en-US' });
@@ -124,6 +130,36 @@ describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', 
       expect(loads.some(([f]) => f === 'assets/quiet.mp4')).toBe(false);
       expect(peaks()).not.toContain('assets/quiet.mp4');
       expect(requests.filter((r) => r.type === 'fetch' && r.url.includes('/project/'))).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await browser.close(); await server.close(); }
+  });
+
+  it('without /api/peaks (a host that does not forward it) decodes small sound files in the page, in view only, and never a clip', async () => {
+    const server = await startPreview(rt, { projectDir: await soundsDir(), edit: true, cloud: false });
+    const browser = await chromium.launch({ executablePath: chrome!, headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: 'en-US' });
+      const errors: string[] = [], fetched: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('request', (r) => { if (r.resourceType() === 'fetch' && r.url().includes('/project/')) fetched.push(decodeURIComponent(r.url().split('/project/')[1] ?? '')); });
+      await thumbnails(page);
+      await page.route('**/api/peaks?*', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"success":false}' }));
+      await page.goto(server.url);
+      await page.waitForSelector('body[data-ready="1"][data-applied="0"]');
+      await page.waitForSelector('#lanes .blk.audio.wave-ready');
+      await page.waitForTimeout(1000);
+      const early = fetched.length;
+      // Only files of the bars in view: of the 14 bars, a few.
+      expect(early).toBeGreaterThan(0);
+      expect(early).toBeLessThan(10);
+      await page.locator('#timeline').evaluate((t) => { t.scrollTop = t.scrollHeight; });
+      // The last bar is the clip's; the effect bars above it get their waveforms once in view.
+      await page.waitForFunction(() => Array.from(document.querySelectorAll<HTMLElement>('#lanes .blk.audio')).filter((b) => b.dataset.wave?.endsWith('.wav')).at(-1)?.classList.contains('wave-ready'));
+      expect(fetched.length).toBeGreaterThan(early);
+      expect(fetched.every((f) => f.endsWith('.wav'))).toBe(true);
+      // The clip's own sound has a bar but no waveform: its video file is not downloaded for one.
+      const clip = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#lanes .blk.audio')).filter((b) => b.dataset.wave === 'assets/clip.mp4').map((b) => b.classList.contains('wave-ready')));
+      expect(clip).toEqual([false]);
       expect(errors).toEqual([]);
     } finally { await browser.close(); await server.close(); }
   });
