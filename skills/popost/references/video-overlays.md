@@ -45,7 +45,9 @@ moments. `popost video frame <project> --item <segment id> --out window.jpg` sho
 the whole clip with the part it shows outlined. `"opening": [x, y, width, height]` (fractions of the canvas) in the
 overlay says where you mean it once it has settled: `check` warns when the overlay draws it elsewhere, and uses it
 where nothing can measure. A clip played under an opening is composed for it: what the shot is about lies in the part
-of the frame the opening shows ([video-performers.md](video-performers.md), "Where a clip is shown").
+of the frame the opening shows ([video-performers.md](video-performers.md), "Where a clip is shown"). The base's
+`subject` (`video-project.md`, "Subject") is checked against the opening at its moments: `check` names the opening, or
+the `video` item and `focus`, that would hold it.
 
 A ring that follows a thing across the clip, with a label above it:
 

@@ -52,6 +52,16 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   `video` tracks. The window must keep the shot's focus (a person, a product, a hand at work, a screen, the words in
   the picture): `check` says how much a window cuts on which sides, and `popost video frame <project> --item <id>
   --out window.jpg` shows the window at a few moments above the whole picture with the kept part outlined.
+- **Subject**: `"subject": { "what": "the host, head and shoulders", "person": true, "box": [x, y, width, height] }`
+  on a picture or footage base or an `image` or `video` track says what this use of the file is about and where it
+  is, in fractions of the picture; `"keys": [{ "at": 2.5, "box": [...] }, ...]` in place of `box` when it moves (`at`:
+  seconds of the clip, in order; straight lines between keys). Write it after looking at the frames the window shows
+  (`popost video look <clip> --at ...`). `check` holds it against the window, or the opening an overlay leaves, at the
+  window's start, middle and end and at the keys: cut by more than a tenth is an error that names the side, the moment
+  and the `focus` or box that holds it; whole but far off the middle or tiny is a warning. A file that shows a person
+  of the cast (its request's `cast`, or the speaker of its speech) shown in a window or under an opening must carry a
+  subject: `check` says where one is missing. A person is kept head and shoulders whole, reasonably centred or
+  placed by design; for any other subject the judgement is yours. The window sheet draws the subject in cyan.
 - **Overlay**: `"overlay": { "scene": "scenes/marks.html", "slots": { ... } }` on a picture or footage base draws a
   scene with a transparent ground over it, told on every frame which source frame is on screen and where the picture
   lies, so a box, an arrow or a label can follow something in the footage ([video-overlays.md](video-overlays.md)).

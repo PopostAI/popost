@@ -91,8 +91,9 @@ const hiddenSides = (k: Box): string => {
  * The problems of the openings: an opening that shows less than 1 - cut of its clip's width or height (or nothing of
  * it) at some moment, with its sides and moments; an opening that is not where the overlay declares it; an overlay
  * that could not be measured and declares nothing. typed: the project directory as the user typed it, for the fix.
+ * bySubject: the segments whose base is checked by its subject instead of by how much it hides.
  */
-export const openingProblems = (r: Resolved, openings: ReadonlyMap<number, SegmentOpening>, sizes: ReadonlyMap<number, { width: number; height: number }>, typed: string, cut: number): Problem[] => {
+export const openingProblems = (r: Resolved, openings: ReadonlyMap<number, SegmentOpening>, sizes: ReadonlyMap<number, { width: number; height: number }>, typed: string, cut: number, bySubject: ReadonlySet<number> = new Set()): Problem[] => {
   const out: Problem[] = [];
   const fps = r.canvas.fps;
   // Overlays nothing measured and that declare nothing: one warning for all of them.
@@ -109,7 +110,8 @@ export const openingProblems = (r: Resolved, openings: ReadonlyMap<number, Segme
     const the = 'The overlay "' + o.scene + '" of segment "' + seg.id + '"';
     if (o.declared && o.at.some((a) => a.box) && !o.at.some((a) => same(a.box, o.declared, 0.03)))
       out.push(warning(at + '.opening', the + ' declares its opening at ' + boxText(o.declared) + ', but it leaves ' + placesOf(o, fps) + '.', 'Make the overlay leave the opening where you meant it, or correct "opening" to what it draws.'));
-    if (!opens(o)) continue;
+    // A subject named, or one to name, says more than how much is hidden (check-subject.ts).
+    if (!opens(o) || bySubject.has(o.k)) continue;
     // The moment that shows least of the picture's width or height; a moment that shows nothing of it is the least.
     const score = (v: WindowView): number => (v.kept ? Math.min(v.kept[2], v.kept[3]) : -1);
     const worst = openingViews(r, o, size).reduce<WindowView | undefined>((w, v) => (!w || score(v) < score(w) ? v : w), undefined);

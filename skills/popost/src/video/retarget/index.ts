@@ -5,7 +5,7 @@
  * reference's second shot. The program takes every time, length, transition and position from the measurement.
  * Copying an index is something a weak model does reliably; computing a frame number is not.
  */
-import type { Base, Boundary, Box, Focus, Material, Measure, Overlay, Problem, Project, Resample, Segment, Track, TransitionSpec } from '../types';
+import type { Base, Boundary, Box, Focus, Material, Measure, Overlay, Problem, Project, Resample, Segment, Subject, Track, TransitionSpec } from '../types';
 import { referenceBeats } from '../describe/beats';
 import { paceOf } from '../speech/index';
 import type { Transcript } from '../speech/types';
@@ -55,9 +55,10 @@ export type ShotBase =
 
 /**
  * What a footage or picture fill may also say of how it is shown: focus, the part of the picture a crop keeps
- * (types.ts Focus); overlay, a scene drawn over it that follows its picture (types.ts Overlay, video-scenes.md).
+ * (types.ts Focus); overlay, a scene drawn over it that follows its picture (types.ts Overlay, video-scenes.md);
+ * subject, what this use of it is about and where that is in the picture (types.ts Subject).
  */
-export interface ShotView { focus?: Focus; overlay?: Overlay }
+export interface ShotView { focus?: Focus; overlay?: Overlay; subject?: Subject }
 
 export interface RetargetPlan {
   /**
@@ -487,9 +488,9 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     materials.push({ id, kind, file });
     return id;
   };
-  const baseOf = (fill: ShotFill, k: number): Base => {
+  const baseOf = (fill: ShotFill, k: number, subject?: Subject): Base => {
     const view = 'footage' in fill || 'picture' in fill ? { fit: fill.fit ?? ('cover' as const), ...(fill.ground ? { ground: fill.ground } : {}) } : { fit: 'cover' as const };
-    const shown = 'footage' in fill || 'picture' in fill ? { ...(fill.focus ? { focus: fill.focus } : {}), ...(fill.overlay ? { overlay: fill.overlay } : {}) } : {};
+    const shown = 'footage' in fill || 'picture' in fill ? { ...(fill.focus ? { focus: fill.focus } : {}), ...(fill.overlay ? { overlay: fill.overlay } : {}), ...(subject ? { subject } : {}) } : {};
     if ('footage' in fill) return { material: use(fill.footage, 'video'), ...view, ...shown, ...(ins[k] ? { in: ins[k] } : {}), ...(fill.speed && fill.speed !== 1 ? { speed: fill.speed } : {}), ...(fill.audio !== undefined ? { audio: fill.audio } : {}), ...(fill.resample ? { resample: fill.resample } : {}) };
     if ('picture' in fill) return { material: use(fill.picture, 'image'), ...view, ...shown, ...(fill.zoom ? { camera: { zoom: fill.zoom } } : {}) };
     if ('color' in fill) return { color: fill.color };
@@ -512,7 +513,9 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     if (blockOf[k] !== k) return [];
     const fill = plan.shots[k] as ShotFill;
     const frames = lengths.reduce((n, x, j) => (blockOf[j] === k ? n + x : n), 0);
-    const segment: Segment = { id: 'shot-' + two(k + 1), frames: frames || 1, base: baseOf(fill, k) };
+    // A subject is in the clip's own time: the block's base takes the first one its shots give.
+    const subject = plan.shots.flatMap((f, j) => (blockOf[j] === k && ('footage' in f || 'picture' in f) && f.subject ? [f.subject] : []))[0];
+    const segment: Segment = { id: 'shot-' + two(k + 1), frames: frames || 1, base: baseOf(fill, k, subject) };
     const into = k > 0 ? m.boundaries[k - 1] : undefined;
     // Footage that is kept carries its own transition; new content gets the measured one.
     const keptBoth = 'keep' in fill && k > 0 && 'keep' in (plan.shots[k - 1] as ShotFill);

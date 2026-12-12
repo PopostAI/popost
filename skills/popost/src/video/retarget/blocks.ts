@@ -6,7 +6,8 @@
  * clip, one block of the timeline. A continued shot stays a segment of its own when it carries items or words (they
  * lie in their shot), when it shows the clip another way (speed, sound, fit, ground, focus, resampling, overlay), or
  * when the fill keeps the cuts. A continued shot with the same overlay joins too: the overlay then runs on over the
- * whole block, as its clip does.
+ * whole block, as its clip does. A subject does not part them: it is in the clip's own time, and the block's base
+ * takes the first one its shots give.
  */
 import { CONTINUE } from './runs';
 

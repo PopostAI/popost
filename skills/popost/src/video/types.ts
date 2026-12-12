@@ -229,6 +229,19 @@ export type Resample = (typeof RESAMPLES)[number];
  */
 export type Focus = [number, number];
 
+/** Where a subject is at a moment of a clip: seconds of the clip's own time, and its box in fractions of the picture. */
+export interface SubjectKey { at: number; box: Box }
+
+/**
+ * What one use of a picture or clip is about, and where it is in the picture, written by whoever looked at its frames:
+ * check holds it against the window or opening it is shown in (project/check-subject.ts) and frame --item draws it.
+ * what: a few words ("the host, head and shoulders"). box: [x, y, width, height] in fractions of the picture; or keys,
+ * when it moves: its box at a few seconds of the clip, straight lines between them, held before the first and after
+ * the last. person: it is a person, whose windows are looked at after the render (default: the material shows a
+ * person of the cast).
+ */
+export interface Subject { what: string; person?: boolean; box?: Box; keys?: SubjectKey[] }
+
 /**
  * A scene drawn over a picture or footage base: an HTML file of the project with a transparent ground, kept on the
  * clock of a scene (seconds from the segment's start, plus offset) and given the clock of the base on every frame
@@ -259,7 +272,7 @@ export interface FootageClock { frame: number; position: number; fps: number; fr
  * canvas). Default: black.
  */
 export type Base =
-  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec; focus?: Focus; overlay?: Overlay } & FootageSpec)
+  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec; focus?: Focus; overlay?: Overlay; subject?: Subject } & FootageSpec)
   | { color: Fill }
   /**
    * A scene: the path of an HTML file in the project (scenes/hook.html), written for this video. It fills the
@@ -411,11 +424,11 @@ interface ItemCommon extends ItemLook {
 
 export interface TextTrack extends ItemCommon { type: 'text'; text: string; style?: string | TextStyle }
 /** radius: corner radius as a fraction of the box's smaller side; mask 'ellipse' shows the ellipse inside the box. */
-export interface ImageTrack extends ItemCommon { type: 'image'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse' }
+export interface ImageTrack extends ItemCommon { type: 'image'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject }
 /** radius (rect only): corner radius as a fraction of the box's smaller side. */
 export interface ShapeTrack extends ItemCommon { type: 'shape'; shape: 'rect' | 'ellipse'; color: Fill; radius?: number }
 /** A video material in a box. fit default 'contain'; radius and mask as for a picture. */
-export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse' }
+export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject }
 /**
  * bed: the track is the sound of a clip that runs on under several shots cut from that clip: its material is that video
  * material, 'in' is the source frame the sound starts at, and footage that starts inside its span is silent unless it

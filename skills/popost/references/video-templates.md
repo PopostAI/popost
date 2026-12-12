@@ -58,8 +58,8 @@ A shot is exactly one of:
 | Form | Keys | Notes |
 |---|---|---|
 | scene | `scene`, `slots` | an HTML page in the project that draws the shot (`video-scenes.md`); a slot of an `<img>` takes a picture path relative to the scene file (`"../assets/logo.png"`) |
-| footage | `footage`, `in`, `speed` (0.25 to 4), `audio` (false or -60 to 24 dB), `fit` (`cover` or `contain`), `ground`, `focus`, `resample`, `overlay` | `in` is the first frame to show, counted in the clip's own frames (a generated clip is often 24 fps), never the video's; `"in": "continue"`: the shot before shows the same clip, and this one plays it on from where that one stopped; `audio`: the clip's own sound, below; `focus`, `resample`: as in `video.json` (`video-project.md`, "Crop" and "Frame rate of footage"); `overlay`: a scene drawn over the clip that follows it ([video-overlays.md](video-overlays.md)) |
-| picture | `picture`, `zoom`, `fit`, `ground`, `focus`, `overlay` | `zoom`: growth per second (0.04 is a slow push in), not a scale |
+| footage | `footage`, `in`, `speed` (0.25 to 4), `audio` (false or -60 to 24 dB), `fit` (`cover` or `contain`), `ground`, `focus`, `resample`, `overlay`, `subject` | `in` is the first frame to show, counted in the clip's own frames (a generated clip is often 24 fps), never the video's; `"in": "continue"`: the shot before shows the same clip, and this one plays it on from where that one stopped; `audio`: the clip's own sound, below; `focus`, `resample`, `subject`: as in `video.json` (`video-project.md`, "Crop", "Subject" and "Frame rate of footage"; a block of shots playing one clip on takes the first `subject` of its shots); `overlay`: a scene drawn over the clip that follows it ([video-overlays.md](video-overlays.md)) |
+| picture | `picture`, `zoom`, `fit`, `ground`, `focus`, `overlay`, `subject` | `zoom`: growth per second (0.04 is a slow push in), not a scale |
 | color | `color` | neighbouring colour shots need clearly different colours |
 | card | `card`: `title`, `lines`, `background`, `color` | a title and lines that enter one after another; 1 s or more |
 
@@ -118,7 +118,7 @@ video (a slide show), and name the capture director's zooms over it (`video-tool
 
 Any shot may also carry `"items"` (optional `span: [start, end]` uses fractions of the shot; `enter` and `exit` use native motions): clips (`"video"`) and pictures (`"image"`) drawn over it in a `box` of the canvas,
 such as a screen recording in the phone a scene draws (`video-scenes.md`, "Footage inside a scene"), with the keys of
-a track (`fit`, `focus`, `radius`, `mask`, `in`, `speed`, `audio`, and `resample` for a clip). Fill writes them
+a track (`fit`, `focus`, `subject`, `radius`, `mask`, `in`, `speed`, `audio`, and `resample` for a clip). Fill writes them
 into `video.json` as tracks during the shot, so they survive every later fill and move with the shot in a re-flow.
 
 A shot where the source laid words over the picture (a sticker word, a heading over a recording: its titles) has

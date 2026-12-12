@@ -48,6 +48,7 @@ import { readVoices, voiceProfile, type VoiceProfile } from '../voice/profile';
 import { audioSeconds } from '../voice/index';
 import { materialReplicationProblems } from '../replication/production';
 import { materialReceiptFile, materialSignatures, readMaterialReceipt, type MaterialProvider, type MaterialReceipt } from './provenance';
+import { writeCastReceipt } from '../project/subject-cast';
 import { clipMusicExceptions } from '../music/provenance';
 import { modeProblems, readModeReceipt, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
 import { VOICE_NAMED } from '../voice/sample';
@@ -738,6 +739,8 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
       }
     }
     if (!entry.made && o.provider && await readMaterialReceipt(rt, target)) entry = { ...entry, receipt: materialReceiptFile(asked.file) };
+    // Who the file shows, as its request says (role ids, [] for no one): the checks of windows read it (project/subject-cast.ts).
+    if (original.cast !== undefined && await exists(target)) await writeCastReceipt(rt, target, original.cast);
     // A clip that was there before its request named the role of its sound gets the receipt the mix reads; the file stays as it is.
     if (mode && original.sound !== undefined && !(await readModeReceipt(rt, target))) await writeModeReceipt(rt, target, { sound: mode, ...(basis ? { clipMusic: basis } : {}) });
     if (kind === 'video') {
