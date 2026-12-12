@@ -12,7 +12,7 @@ Instructions such as "keep the male presenter", "retain the avatar window", or "
 
 Preserve a reference person's identity only for an explicit same-person request, such as "use this same person from my reference". In that case set `identity: "reference"`, `referenceSelection: "same-person"`, and quote the actual identity instruction in `permission`. Legacy `permission` text alone no longer authorizes this route. Do not add this selection merely to make an old manifest pass: reassess the original instruction and use `identity: "new"` for format-only requests. A supplied character picture instead uses `identity: "user"` and its actual material.
 
-A new role in one generated clip can be defined directly in its video prompt; do not generate an identity image unnecessarily, even if that clip contains several shots or is cut into several timeline segments. A role in multiple generated clips uses one reviewed identity image for every clip; do not generate a different face per clip. Different people have separate role ids and images. Identity, wardrobe, product and scene references have distinct jobs.
+A new role in one generated clip can be defined directly in its video prompt; do not generate an identity image unnecessarily, even if that clip contains several shots or is cut into several timeline segments. A role in multiple generated clips uses one reviewed identity image for every clip; do not generate a different face per clip. Different people have separate role ids and images. Identity, wardrobe, product and scene references have distinct jobs: the identity image keeps the face; the look and the place of clips filmed together are kept by their sitting's picture ([Look and place](#look-and-place-one-sitting)).
 
 Write `project/cast.json`:
 
@@ -28,6 +28,43 @@ Each video material lists `"cast":["host"]`; `[]` explicitly means no visible pe
 
 Before delivery, inspect the opening, later appearances and each new clip boundary. Check both requirements separately: the person is visibly different from the reference and is consistent with the new cast image throughout the result. A person who stayed the same proves nothing about what they hold: the product has its own check against the user's picture (`popost video product sheet`). Record any drift honestly; a valid manifest or image hash does not prove visual identity quality.
 
+## Look and place: one sitting
+
+The program holds one thing about people itself: a role is the same person in every clip, through its identity image. How the person looks (clothes, what they wear or carry, hair) and where they are is your decision, written into the requests. The identity image keeps the face, and the words of a prompt do not hold a look or a place from one clip to the next.
+
+The rule is one question, asked of the clips a person is in: would these clips have been filmed in one sitting? If yes, viewers expect the look and the place to stay as they were, and the clips are one sitting. Then the reference decides: what the reference keeps across those shots is kept, and what it changes (another outfit, another room) is changed, in a sitting of its own.
+
+```json
+[{ "file": "assets/talk-1.mp4", "prompt": "...", "cast": ["host"],
+   "sitting": { "id": "studio", "shares": "<the look of each person and the place, in plain words>", "picture": "assets/looks/studio.png" } },
+ { "file": "assets/talk-2.mp4", "prompt": "...", "cast": ["host"], "sitting": { "id": "studio" } },
+ { "file": "assets/outside.mp4", "prompt": "...", "cast": ["host"],
+   "sitting": { "id": "outside", "shares": "<the other look and place>", "picture": "assets/looks/outside.png" } }]
+```
+
+- `shares` says what the clips of the sitting keep, in one or two plain sentences (at most 400 characters), once per sitting on any of its requests. The pose, the action, the framing and the words stay in each clip's prompt.
+- The picture that carries it is written once per sitting too. `"picture"` is a look picture: make it first, as a picture of its own list (a picture request whose `cast` names the role, so that the identity image goes with it, showing the person in the look and in the place, framed as the clips will be), look at it, and only then write the clips' requests; it is shown to the user with them. That is the first choice. `"frame": { "clip": "<a clip of the sitting>", "at": <seconds> }` is the fallback: that clip is made first and its frame (at `at`, else its middle) goes to the others. Choose a sharp frame with open eyes: a frame of a low-resolution clip carries its softness into every clip that takes it.
+- Every clip of a sitting gets its picture as a reference picture, before the cast's pictures, with a sentence the program builds from `shares`: take what it names from the picture as the picture shows it, even where the identity image shows other clothes or hair (the face stays the identity image's); the pose, the action, the framing and the words follow the clip's own description. A clip never gets another sitting's picture. A clip made from frames (`continues`, `firstFrame`) takes no reference pictures and keeps the look of its frame instead. Clips without people may share a sitting too (one place through several shots); such a clip takes its sitting's picture instead of the anchor clip's frame.
+- A role in two or more clips of a list where no clip declares a sitting is refused before anything is paid. When none of those clips were filmed together, say why on one of them: `"sitting": { "apart": "<why>" }`. Clips already made are kept as they are; declaring a sitting later does not make them again.
+- This is what the mechanism does: the picture and the sentence go with every clip of the sitting. It makes a model more likely to keep the look and the place; it proves nothing. The review below does.
+
+The identity image must not contradict the look. When a role keeps one main look through the video, make its identity image in that look: write the look into the role's `"look"` in `cast.json` before `cast prepare` (its prompt then asks for it), so that identity and look are one picture. When a role has several looks, keep the identity image neutral and make one look picture per sitting.
+
+The first clip of each sitting is made first: the clip its frame comes from, else its first clip in the list. When it comes in, `materials` sends no other clip of that sitting in the same command and lists them under `held`, with the frame they would get (`look`). Look at that clip, and at the frame, before the rest is paid for; then run the same command again, and they are sent. Nobody else is asked: an unattended run looks and runs again too. When it does not show what the sitting shares, change the look picture, `shares`, the frame's `at` or the prompt first.
+
+Once the clips of a sitting are made, look at them side by side:
+
+```bash
+popost video sitting sheet project --sitting studio
+popost video sitting review project --sitting studio --passed --note "<what you compared and found>"
+```
+
+The sheet has one row per file of the sitting: its picture in a blue frame, then the file's opening, middle and end. Hold each row against `shares`, and only against it; the pose and the framing may differ. `preflight` refuses a project whose used sittings have no verdict for their files as they are (`popost video sitting check project` shows how they stand). A row that does not keep it is a clip to make again within the repair allowance the user agreed to; when that is not covered, write the difference into the delivery notes. An agent that cannot look at pictures records `--unseen`, says so and gives the user the sheet.
+
+## Where a clip is shown
+
+A clip is composed for the windows it will be shown in. Before writing its prompt, name its focus: what the shot is there to show, from the reference shot and the new content. Look up every window the template shows the clip in (its box, and so its aspect); the focus lies inside the part of the frame all of those windows keep, and the prompt says so in plain words. The rest of the composition is yours to decide: a full-frame shot may follow the reference's framing, and nothing is centred for its own sake. When the focus is a person on screen, above all one who speaks, their head and shoulders stay whole inside every window. `inputs show` notes the template shots a clip with timed lines plays over. A window that crops its clip can still have its crop moved after the clip is made, but only within what the clip holds: compose for it first.
+
 ## Photographic people should feel alive
 
 For every photographic human, including an unspecified host, broad male/female brief or selected human character, set `visual.realism: "natural-human"`. Record observed broad facial traits in `visual.archetype.facialStyle`; explicit user changes take priority. Leave this treatment off for illustration, animation, dolls and deliberately stylized avatars unless the user asks for a photographic human. Preserve a supplied person's actual age, features and skin; do not invent identity marks or beautify them.
@@ -42,7 +79,7 @@ In each speaking clip, briefly request natural, non-repetitive blinks, breathing
 
 When a visible person says the words in the reference (its speech kind is `on-camera`: a talking head, an interview, a presenter in a window), the person of the re-make says the new words on camera. Never re-make such a person as silent footage with a voice-over on top, and never ask for "closed mouths" to avoid speech. The integrated video models speak lines written into the prompt with matching mouths; no separate lip-sync or avatar model is needed.
 
-- One identity image for the person across all their clips (above), reused for the full-frame and the windowed framings.
+- One identity image for the person across all their clips (above), reused for the full-frame and the windowed framings; their look and place through the clips filmed together come from a sitting ([Look and place](#look-and-place-one-sitting)), and each clip is composed for the windows it is shown in ([Where a clip is shown](#where-a-clip-is-shown)).
 - Cut the script into clips no longer than the model's longest clip (`popost video generate --models`), a section of consecutive beats per clip, each clip starting with a shot of the template.
 - Each clip's request names its lines in `speech.lines`, with `language` and the `beat` each line re-makes (`video-tools.md`, "Lines a person says"). The program gives the lines their times from the beats and writes the dialogue into the prompt: do not write the lines, their times or their language into `prompt` yourself.
 - The same words go into `captions[i]` of those beats; the voice-over never reads them, and the checks refuse an on-camera beat no clip says.

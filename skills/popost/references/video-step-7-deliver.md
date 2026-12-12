@@ -45,6 +45,11 @@ replace the shot with one composed from the real picture, render again and check
 note. An agent that cannot look at pictures cannot pass this check: it records `--unseen`, tells the user so and
 gives them the sheets; only the user's own verdict passes it then.
 
+**Every sitting has a verdict.** The clips of each sitting were looked at side by side once they were made
+([video-performers.md](video-performers.md), "Look and place: one sitting"); `preflight` refuses a used sitting
+without a verdict for its files as they are, and `popost video sitting check project` shows how they stand. A failed
+sitting that was not made again within the agreed repair allowance goes into the delivery notes, with what differs.
+
 `compare` scores the whole video per dimension from 0 to 1 (1 is the same), then prints `shots` (each shot of the
 reference against the matching part of yours), `motionAmount` (how much the picture moves in both videos; `less` and
 `more` list the shots that move less than half or more than twice as much as the reference's, and its `note` says what

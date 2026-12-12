@@ -24,7 +24,7 @@ would cost so that the user can ask for it. Nothing is spoken to build the confi
 a line changed (shortened to fit, corrected), write the plan again, run `inputs show` and show the user the voice
 alone.
 
-`preflight` is `check --layout` and `scene check` in one call and, for a strict replication, what `replication check
+`preflight` is `check --layout`, `scene check` and `sitting check` in one call and, for a strict replication, what `replication check
 --artifact` finds before there is a video (the contract, `replication.plan.json` against the compiled timeline,
 `replication.audio.json`): it prints every problem at once, so correct them all and run it once more. Run it again
 after every change and before every render.

@@ -111,10 +111,20 @@ its clips the agreed clips; any other paid clip later is "unplanned" (the money 
   `"products": ["<id>"]` (or `[]`), and `materials` sends each product request with all the user's pictures of it and
   the same product block, or refuses the list (`video-product.md`). One request per product action; look at each
   product clip beside the user's picture as soon as it is made (`popost video product sheet`, then `product review`).
-- The clips of one video keep the same person and place through one anchor picture, which `materials`
-  takes care of by itself. When the request names a character of the user's popost.ai library, pass it with
-  `--character <id>`; when it gives a photo of the person, with `--anchor-image <file>` (the product's picture goes
-  through the product sheet, not here). A clip that shares nothing with the others says `"anchor": false` (`video-tools.md`).
+- A person keeps their face through the cast's identity image, which `materials` sends with every clip of the role.
+  Their look and their place are yours to declare: before writing the requests, ask of the clips each person is in
+  whether they would have been filmed in one sitting, and give those clips one `"sitting"` with what they share and
+  the picture that carries it, best a look picture you made and looked at (`video-performers.md`, "Look and place:
+  one sitting"). `materials` refuses a person in several clips when no clip declares a sitting or says why there is
+  none, makes the first clip of each sitting first and holds the rest one run so you look at it.
+- Clips with neither a cast nor a sitting keep what they share through one anchor picture, which `materials` takes
+  care of by itself.
+  When the request names a character of the user's popost.ai library, pass it with `--character <id>`; when it gives
+  a photo of the person, with `--anchor-image <file>` (the product's picture goes through the product sheet, not
+  here). A clip that shares nothing with the others says `"anchor": false` (`video-tools.md`).
+- Each clip is composed for the windows it is shown in: name the focus of the shot, look up every window the
+  template shows the clip in, and write into the prompt that the focus stays inside what all of them keep
+  (`video-performers.md`, "Where a clip is shown").
 - A shot longer than the longest clip the model makes: `template save --max-shot <seconds>` cuts it into parts, and
   the clip of each later part says `"continues"` with the file of the part before it, so it starts from that clip's
   last frame. Reference pictures stay the default; frames are for that and for a clip
@@ -132,5 +142,6 @@ Then write `project/materials.json`, one entry per file, saying what it shows:
 `{ "assets/page-01.mp4": "the pricing page: zooms to the Pro plan, boxes its price, the pointer clicks Buy" }`.
 
 Done when: every footage or picture shot you plan has its file in `project/assets/`, listed in `materials.json`,
-you have looked at two frames of every recording, and every generated file that shows the user's product has a
-passed product check (`popost video product check project` lists them under `review`).
+you have looked at two frames of every recording, every generated file that shows the user's product has a
+passed product check (`popost video product check project` lists them under `review`), and every sitting has a
+verdict on its sheet (`popost video sitting check project`).

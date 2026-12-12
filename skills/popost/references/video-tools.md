@@ -378,6 +378,8 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   seconds of a clip. `aspect`: the canvas's ratio. `images`, `videos`, `audios`: reference files of the project, which
   the prompt names in order as `@image1`, `@video1`, `@audio1`. `note`: what it shows, for `materials.json`
   (default: the prompt).
+- `sitting`: the clips that would have been filmed in one sitting, what they share and the picture that carries it
+  (below, "Sittings"), or `{ "apart": "<why>" }`.
 - It prints, per file, `made`, `credits`, a clip's `seconds` and its `motionAmount`: how much its picture changes
   between frames 1/15 s apart, the measure `describe` gives every reference shot (`shots/NN.md`, `Motion amount`).
   A clip far under its shot's amount moves too little for it: ask again with the action and the pace of the shot in
@@ -414,8 +416,9 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   model's voice and `notes` says so.
 - `{"mode", "speaker", "text"}` without times still works for one speaker's words over a whole clip.
 
-**One anchor picture keeps the clips alike.** Words do not: "the same woman" gives another woman in every clip. With
-two or more clips in the list, one of them is made first (the first that is not a close-up), a frame of it is saved
+**One anchor picture keeps the clips alike.** Words do not: "the same woman" gives another woman in every clip. A
+clip with a cast keeps its people through their identity pictures and its look and place through its sitting, and
+takes no anchor. With two or more clips in the list that have neither, one of them is made first (the first that is not a close-up), a frame of it is saved
 as `anchor.jpg` beside it and goes to every other clip as a reference picture, with a sentence asking that whatever
 the clip shares with it (a person and their clothes, a product, a place) looks the same. It never asks for a person,
 so it holds for clips of a product alone. No clip is made that was not asked for, and on popost.ai a reference
@@ -428,6 +431,37 @@ picture does not change the price.
 | `"anchor": false` in a request | this clip neither gives nor takes the picture. For a clip that shares nothing with the others (another place and subject, a cutaway, an abstract ground): a reference picture pulls a clip towards what it shows |
 | `--no-anchor` | no anchor at all: unrelated clips, or a generator that takes no reference pictures |
 | `--anchor` | the anchor also for a list of one clip, so that a later list finds `anchor.jpg` |
+
+**Sittings.** Clips that would have been filmed in one sitting keep the look of their people and their place
+through one picture ([video-performers.md](video-performers.md), "Look and place: one sitting"):
+
+```json
+[{ "file": "assets/talk-1.mp4", "prompt": "...", "seconds": 8, "cast": ["host"],
+   "sitting": { "id": "studio", "shares": "<what the clips share: the look of each person, the place>", "picture": "assets/looks/studio.png" } },
+ { "file": "assets/talk-2.mp4", "prompt": "...", "seconds": 8, "cast": ["host"], "sitting": { "id": "studio" } }]
+```
+
+- `id` names the sitting on each of its requests; `shares` and the picture are written once per sitting (or
+  repeated as they are). The picture is `"picture"`, a look picture of the project, or `"frame": { "clip": "<a clip
+  of the sitting>", "at": <seconds> }`, a frame of that clip (default its middle), saved beside it as
+  `<clip>.sitting-<id>.png`.
+- Every clip of the sitting gets the picture after its own and the product's pictures and before the cast's, with a
+  sentence built from `shares`; the clip a frame comes from takes none. A clip made from frames takes no sitting.
+- The first clip of each sitting (the frame's clip, else the first listed) is made first. The command in which it
+  comes in sends no other clip of the sitting and prints them in `held` (`file`, `sitting`, `after`, `look`: the
+  frame they would get) with a `next` that says what to look at; the next run of the same command sends them.
+- Refused before anything is paid: a role in two or more clips with no `sitting` on any of them and no
+  `"apart": "<why>"`, a sitting without `shares` or a picture, two of either, a frame from another sitting's clip, a
+  look picture that is not in the project. A sitting never changes a request's hash or a made clip's signature:
+  declared later, it neither disowns a clip nor makes an agreed clip unplanned. Its look picture and `shares` are
+  shown and confirmed with each clip (`inputs show`).
+- `materials` records the sittings in `production/sittings.json`. Once a sitting's clips are made,
+  `popost video sitting sheet project --sitting <id>` draws one row per file (the sitting's picture in a blue frame,
+  then the file's opening, middle and end; `review/sitting/<id>.jpg`, more sheets for more than four files), and
+  `popost video sitting review project --sitting <id> --passed|--failed|--unseen --note "<what you compared and
+  found>"` records the verdict for those very files (`production/sitting-review.json`). `sitting check` lists how
+  each stands; `preflight` refuses a used sitting without a verdict, and warns for a failed or unseen one, which goes
+  into the delivery notes unless the clip is made again.
 
 For shared-scene clips, follow [video-continuity.md](video-continuity.md) before selecting calls and references.
 
@@ -468,8 +502,8 @@ one piece under those shots instead of being cut and re-timed with each (`video-
   clip with frames takes no `"images"`, `"videos"` or `"audios"` and no anchor: what it shows is
   in its first frame.
 
-While a clip another one needs is not there (the anchor clip, the clip it continues), the one that needs it is not
-made. When the needed clip's price waits for the user it is only priced, so `confirm.credits` is the total of the whole
+While a clip another one needs is not there (the anchor clip, the clip it continues, its speaker's voice clip, the
+first clip of its sitting), the one that needs it is not made. When the needed clip's price waits for the user it is only priced, so `confirm.credits` is the total of the whole
 list; when the needed clip failed it is listed with `"waiting": true` and costs nothing. Run the command again once
 the needed clip exists.
 

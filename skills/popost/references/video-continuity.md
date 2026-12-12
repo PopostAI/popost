@@ -14,6 +14,8 @@ For each join, keep the handoff in the project’s production notes with the pre
 - Motivated shot change. Cut on an actual movement, glance, reveal or conversational turn. Match the action phase and screen direction, preserve camera axis and space, and select the new framing before generation. Use reference video or consecutive frames only when the selected provider supports them. Retain product and cast references within its limits.
 - Reference scene change. Preserve the reference's motivated transition and the user's subject changes. Shared actors and products still retain their identity.
 
+Clips of one scene made in separate calls that would have been filmed in one sitting share a sitting's picture: the look of each person and the place come from it, the pose and the framing from each clip's own description ([Look and place](video-performers.md#look-and-place-one-sitting)). A clip made from frames keeps what its frame shows instead.
+
 A reference image constrains appearance. It does not enforce the first frame. Verify the selected API's actual frame/video/audio request fields and mode combinations. `POPOST_GEN_FRAMES=true` applies only to a verified exact-frame adapter. Frame mode currently excludes image, video and audio references. When the needed visual and voice constraints cannot coexist in that mode, use a supported multimodal route with an editorial action match, or report the capability gap. Do not silently discard voice references or change the provider/model.
 
 `continues` dependencies run sequentially and use actual predecessor bytes. Preserve receipts, request keys and accepted clips. Reconcile a pending submission before any replacement request.
