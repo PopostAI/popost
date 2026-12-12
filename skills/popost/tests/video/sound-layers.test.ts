@@ -41,6 +41,18 @@ describe('native speech at a splice', () => {
     expect(check(project({ tracks: [] }))).toMatchObject([
       { at: 'segments.shot-01', level: 'error', message: expect.stringContaining('"shot-01" ends inside speech at 4.00 s of the video: "assets/talk.mp4" is at 4.00 s, inside its speech 3.50-4.50 s (speech times measured'), fix: expect.stringContaining('15 frames longer (to 4.50 s of the source') },
     ]);
+    // The length the segment needs, and how to let it follow the clip.
+    expect(check(project({ tracks: [] }))[0]?.message).toContain('Segment "shot-01" must last at least 135 frames (4.50 s) to finish those words; it has 120. To let its length follow the clip, write "follow": {} in place of "frames".');
+    // When the clip says more after the words cut, also the length that holds all of it.
+    const more = { talk: { ...observed, speech: [[3.5, 4.5], [5, 6]] as [number, number][] }, show: clip };
+    expect(check(project({ tracks: [] }), more)[0]?.message).toContain('must last at least 135 frames (4.50 s) to finish those words, and 180 frames (6.00 s) to hold all the clip says after them, to 6.00 s of it; it has 120.');
+  });
+
+  it('names the length a window must play to hold its words', () => {
+    const p = project({ tracks: [{ id: 'win', type: 'video', material: 'talk', box: [0.5, 0.1, 0.4, 0.4], during: { segment: 'shot-02' } }] });
+    p.segments[0] = { id: 'shot-01', frames: 120, base: { color: '#000000' } };
+    p.segments[1] = { id: 'shot-02', frames: 120, base: { color: '#000000' } };
+    expect(check(p)).toMatchObject([{ at: 'tracks.win', level: 'error', message: expect.stringContaining('The window "win" must play at least 135 frames (4.50 s) to finish those words; it plays 120. To let segment "shot-02" last as long as the clip speaks, write "follow": { "clip": "win" } on it in place of "frames".') }]);
   });
 
   it('checks cuts using the source frame rate and the clip playback rate', () => {
@@ -83,8 +95,11 @@ describe('native speech at a splice', () => {
     expect(asked).toMatchObject([{ level: 'error', message: expect.stringContaining('speech times are the slots its lines were asked for, not measured'), fix: expect.stringContaining('popost video speech-check <project> measures where the words really are') }]);
     // Facts without a basis are read as asked slots; touching slots of two lines are one stretch.
     expect(check(p, { talk: { ...clip, fps: 24, frames: 192, speech: [[3, 4], [4, 4.5]] }, show: clip })).toMatchObject([{ level: 'error', message: expect.stringContaining('inside its speech 3.00-4.50 s') }]);
-    // No time known: the whole clip counts as speech, a warning.
-    expect(check(p, { talk: { ...clip, fps: 24, frames: 192, speech: [[0, 8]], speechBasis: 'whole' }, show: clip })).toMatchObject([{ level: 'warning', message: expect.stringContaining('its speech times are not known') }]);
+    // No time known: the whole clip counts as speech; one warning names the clips and the cuts, and what to run.
+    const whole = { talk: { ...clip, fps: 24, frames: 192, speech: [[0, 8]] as [number, number][], speechBasis: 'whole' as const }, show: { ...clip, fps: 24, frames: 192, speech: [[0, 8]] as [number, number][], speechBasis: 'whole' as const } };
+    expect(check(project({ second: { material: 'show', in: 24 }, tracks: [] }), whole)).toEqual([{ level: 'warning', at: 'segments',
+      message: '3 cuts of "assets/talk.mp4", "assets/show.mp4" may cut speech (shot-01, shot-02): when those clips speak is not known, so each counts as speech from its first frame to its last, and nothing tells a trimmed silence from a cut word.',
+      fix: expect.stringContaining('Run popost video speech-check <project>') }]);
     p.segments[0] = { id: 'shot-01', frames: 120, base: { material: 'talk', audio: false } };
     expect(check(p)).toEqual([]);
     p.segments[0] = { id: 'shot-01', frames: 120, base: { material: 'talk', soundMode: 'ambience' } };

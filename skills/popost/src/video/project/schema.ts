@@ -106,6 +106,7 @@ export const OverlaySchema = z.object({
   scene: z.string().min(1),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
+  planned: z.number().positive().max(3600).optional(),
 });
 
 /** One flat object with exactly one of material / color / scene, turned into the Base union. */
@@ -117,10 +118,13 @@ export const BaseObjectSchema = z.object({
   focus: focus.optional(),
   overlay: OverlaySchema.optional(),
   ...footage,
+  // A segment's footage may play on the clip of the segment before ("in": "continue"); the build sets the frame.
+  in: z.union([z.number().int().min(0), z.literal('continue')]).optional(),
   color: fill.optional(),
   scene: z.string().min(1).optional(),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
+  planned: z.number().positive().max(3600).optional(),
 });
 const FOOTAGE_KEYS = ['in', 'speed', 'audio', 'soundMode', 'resample'] as const;
 const BaseSchema = BaseObjectSchema.refine(
@@ -128,17 +132,25 @@ const BaseSchema = BaseObjectSchema.refine(
   { error: 'needs exactly one of "material", "color" and "scene"', params: { allowed: ['material', 'color', 'scene'], fix: 'Write { "color": "#101014" } or { "material": "<image material id>" }.' } },
 ).transform((b): Base => {
   if (b.material !== undefined) {
-    const play = { ...(b.in !== undefined ? { in: b.in } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}), ...(b.resample !== undefined ? { resample: b.resample } : {}) };
+    const play = { ...(typeof b.in === 'number' ? { in: b.in } : b.in === 'continue' ? { continues: true as const } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}), ...(b.resample !== undefined ? { resample: b.resample } : {}) };
     const view = { ...(b.focus ? { focus: b.focus } : {}), ...(b.overlay ? { overlay: b.overlay } : {}) };
     return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...view, ...play };
   }
   if (b.color !== undefined) return { color: b.color };
-  return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}) };
+  return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}), ...(b.planned !== undefined ? { planned: b.planned } : {}) };
+});
+
+/** A length that follows the speech of a clip (types.ts Follow); check reports a clip it cannot follow. */
+export const FollowSchema = z.object({
+  clip: id.optional(),
+  until: z.number().int().min(1).optional(),
+  tail: z.number().int().min(0).max(600).optional(),
 });
 
 export const SegmentSchema = z.object({
   id,
   frames: z.number().int().optional(),
+  follow: FollowSchema.optional(),
   base: BaseSchema,
   in: TransitionSchema.optional(),
   note: z.string().optional(),
@@ -160,15 +172,20 @@ export const SpanObjectSchema = z.object({
   from: z.number().int().optional(),
   to: z.number().int().optional(),
   phrase: z.string().min(1).optional(),
+  beat: z.number().int().min(0).optional(),
+  line: z.number().int().min(1).optional(),
   occurrence: z.number().int().min(1).optional(),
   of: id.optional(),
   lead: z.number().int().min(-SHIFT).max(SHIFT).optional(),
   hold: z.number().int().min(-SHIFT).max(SHIFT).optional(),
 });
-/** A span is placed by a segment or by a phrase; check reports the rest (from / to on a phrase span, a missing words file). */
-export const SpanSchema = SpanObjectSchema.refine((s) => s.segment !== undefined || s.phrase !== undefined, {
-  error: 'needs "segment" (frames counted from a segment\'s start) or "phrase" (the words of a sound)',
-  params: { allowed: ['segment', 'phrase'], fix: 'Add "segment": "<segment id>", or "phrase": "<words of the script>" when an audio track has a words file.' },
+/**
+ * A span is placed by a segment, by a phrase or by a line a clip says; check reports the rest (from / to on a phrase
+ * span, a missing words file), and the build a line it cannot place.
+ */
+export const SpanSchema = SpanObjectSchema.refine((s) => s.segment !== undefined || s.phrase !== undefined || s.beat !== undefined || s.line !== undefined, {
+  error: 'needs "segment" (frames counted from a segment\'s start), "phrase" (the words of a sound), or "beat" (a line a clip says)',
+  params: { allowed: ['segment', 'phrase', 'beat', 'line'], fix: 'Add "segment": "<segment id>", "phrase": "<words of the script>" when an audio track has a words file, or "beat": <the beat of a line a clip says>.' },
 });
 
 export const StrokeSchema = z.object({ color, width: z.number().min(0).max(1) });
@@ -292,12 +309,13 @@ const KEY_TABLE: KeyTable = {
   canvas: keys(CanvasSchema),
   material: keys(MaterialSchema),
   segment: keys(SegmentSchema),
+  follow: keys(FollowSchema),
   transition: keys(TransitionSchema),
   camera: keys(CameraObjectSchema),
   move: keys(CameraMoveSchema),
   gradient: keys(GradientSchema),
   stop: ['at', 'color'],
-  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset'] },
+  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset', 'planned'] },
   overlay: keys(OverlaySchema),
   motion: keys(MotionSchema),
   span: keys(SpanObjectSchema),

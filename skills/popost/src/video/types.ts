@@ -233,7 +233,16 @@ export type Focus = [number, number];
  * (FootageClock: which source frame is on screen and where the picture lies), so what it draws on an object follows
  * the picture, standing still when the picture does. slots and offset as for a scene base.
  */
-export interface Overlay { scene: string; slots?: Record<string, string>; offset?: number }
+export interface Overlay {
+  scene: string;
+  slots?: Record<string, string>;
+  offset?: number;
+  /**
+   * The length in seconds the scene was written for: its clock runs planned / actual as fast, so a moment written in
+   * seconds keeps its place in a shot whose length follows speech. Absent: the scene keeps its own clock.
+   */
+  planned?: number;
+}
 
 /**
  * What an overlay is given on every frame, besides its seconds (window.__popostScene.footage, and the third argument
@@ -251,7 +260,11 @@ export interface FootageClock { frame: number; position: number; fps: number; fr
  * canvas). Default: black.
  */
 export type Base =
-  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec; focus?: Focus; overlay?: Overlay } & FootageSpec)
+  /**
+   * continues: written "in": "continue" (a video material only): the segment plays the clip of the segment before on
+   * from the source frame where that one stopped, whatever its length; the build sets "in" (timeline/follow.ts).
+   */
+  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec; focus?: Focus; overlay?: Overlay; continues?: true } & FootageSpec)
   | { color: Fill }
   /**
    * A scene: the path of an HTML file in the project (scenes/hook.html), written for this video. It fills the
@@ -261,12 +274,34 @@ export type Base =
    * slots: new content for the places the scene marks with data-slot="name": the text of an element, or the
    * picture of an <img> (a path in the project). A scene written once is used again with other words this way.
    */
-  | { scene: string; slots?: Record<string, string>; offset?: number };
+  | { scene: string; slots?: Record<string, string>; offset?: number; planned?: number };
+
+/**
+ * A length that follows the speech of a clip the segment plays, instead of a fixed "frames" (timeline/follow.ts): from
+ * where the clip starts in the segment to the end of its speech, or of one of its lines, and a tail of air. The words
+ * are those heard in the clip (popost video speech-check), else the slots its lines were asked for. The build turns it
+ * into frames, so render, the Studio, the draft export, compare and every check see a plain length, and the video's
+ * length is the sum as ever.
+ */
+export interface Follow {
+  /** The clip: the id of a video track placed in this segment (a window). Default: the segment's own footage. */
+  clip?: string;
+  /**
+   * The last line it plays (from 1, in the order of the clip's speech receipt): the segment ends after that line,
+   * before the next one starts, and a next segment of the same clip ("in": "continue") plays on from there. Default:
+   * the clip's last word.
+   */
+  until?: number;
+  /** Frames of air after the last word: the trim to change. Default FOLLOW_TAIL. Never past the clip's end or into the next line. */
+  tail?: number;
+}
 
 export interface Segment {
   id: string;
-  /** Length in frames. Required for a segment without speech (the only kind in v1 of the engine). */
+  /** Length in frames. Required unless the segment follows speech ("follow"). */
   frames?: number;
+  /** The length follows the speech of a clip of the segment; leave "frames" out. */
+  follow?: Follow;
   base: Base;
   /** The transition from the segment before this one. Absent = a hard cut. Not allowed on the first segment. */
   in?: TransitionSpec;
@@ -286,11 +321,17 @@ export interface MotionSpec {
 }
 
 /**
- * Where on the timeline an item sits: frames counted from the start of a segment (segment, from, to), or the words of
- * a sound (phrase, occurrence, of, lead, hold; header). One of segment and phrase is required; a phrase span takes no
- * from / to.
+ * Where on the timeline an item sits: frames counted from the start of a segment (segment, from, to), the words of a
+ * sound (phrase, occurrence, of, lead, hold; header), or a line a clip says (beat, or line and of; lead, hold). One of
+ * segment, phrase, beat and line is required; a phrase or a line span takes no from / to. A line span is placed when
+ * the project is built (timeline/lines.ts): from the first frame the line is heard minus lead to its last plus hold,
+ * where the clip that says it plays, so it moves with the line when a length follows speech.
  */
 export interface Span {
+  /** The line of a clip's speech receipt with this beat (the number the request gave the line), in whichever clip says it. */
+  beat?: number;
+  /** The line (from 1) of the speech of the clip "of" plays: a segment's footage (its id) or a window (a video track's id). */
+  line?: number;
   segment?: string;
   /** First frame, counted from the segment's start. Default 0; a negative value is clamped to 0. */
   from?: number;
@@ -300,7 +341,10 @@ export interface Span {
   phrase?: string;
   /** Which time the phrase is spoken, from 1. Required when it is spoken more than once. */
   occurrence?: number;
-  /** Id of the audio track whose words hold the phrase. May be left out when exactly one audio track has words. */
+  /**
+   * A phrase span: the id of the audio track whose words hold the phrase; may be left out when exactly one audio track
+   * has words. A line span: the segment or video track whose clip says the line (required with "line").
+   */
   of?: string;
   /** Frames on screen before the phrase's first token (default 0) and after its last (default 0). Negative shortens. */
   lead?: number;
@@ -596,10 +640,17 @@ export interface ResolvedView {
 }
 
 /** A scene base: the HTML file, as a URL relative to the page. */
-export interface ResolvedScene { kind: 'scene'; src: string; slots?: Record<string, string>; offset?: number }
+/** rate: how fast the scene's clock runs against the video's, when it was written for another length ("planned"). */
+export interface ResolvedScene { kind: 'scene'; src: string; slots?: Record<string, string>; offset?: number; rate?: number }
 
 /** The overlay of a picture or video base: its scene file as a URL relative to the page, its slots and offset. */
-export interface ResolvedOverlay { src: string; slots?: Record<string, string>; offset?: number }
+export interface ResolvedOverlay { src: string; slots?: Record<string, string>; offset?: number; rate?: number }
+
+/**
+ * A line a clip says where a play of it shows it (timeline/lines.ts, heardLines): the play (a segment's or a video
+ * track's id), the line's number in the clip's speech receipt (from 1), its beat, and its frames on the timeline.
+ */
+export interface ResolvedSaid { play: string; line: number; beat?: number; start: number; end: number }
 
 /** The ground of a material base: one colour, and the gradient when it is one. */
 export interface ResolvedGround { color: string; gradient?: Gradient }
@@ -724,6 +775,8 @@ export interface Resolved {
    * only when there is any; the check holds them to one source at a time (project/check-sound.ts).
    */
   music?: { tracks: { id: string; span: [number, number]; fixed: boolean }[]; clips: { id: string; file: string; span: [number, number]; exhibit: boolean; basis?: string }[] };
+  /** The lines the clips say where they are heard, in a project timed by speech (types.ts Follow); for the scenes' times. */
+  said?: ResolvedSaid[];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@
  */
 import type { PreviewState } from '../../protocol';
 import type { Store, View } from '../app';
+import { followTail } from '../../../timeline/follow';
 import { h, placeAt, placeSpan } from '../dom';
 import { t, type Key, type Lang } from '../i18n';
 import { timelineFrames, type Selection } from '../model';
@@ -124,11 +125,20 @@ const follow = (lanes: HTMLElement, ui: Ui, drag: Drag, v: View, x: number): voi
   layer.append(placeAt(ui.label, Math.min(at, F * 0.6), F));
 };
 
+/** A segment's new length: its frames, or for a length that follows speech its tail of air, by as much as the drag moved. */
+const borderOp = (s: PreviewState, k: number, length: number, was: number): EditOp => {
+  const seg = Array.isArray((s.source as Obj | undefined)?.segments) ? ((s.source as Obj).segments as unknown[])[k] : undefined;
+  const follow = seg && typeof seg === 'object' ? (seg as Obj).follow : undefined;
+  if (!follow || typeof follow !== 'object') return { op: 'set', path: ['segments', k, 'frames'], value: length };
+  const tail = typeof (follow as Obj).tail === 'number' ? (follow as Obj).tail as number : followTail(s.resolved?.canvas.fps ?? 30);
+  return { op: 'set', path: ['segments', k, 'follow', 'tail'], value: Math.max(0, tail + length - was) };
+};
+
 /** The operation a finished drag makes, or undefined when nothing changed. */
 const dragOp = (d: Drag, s: PreviewState): EditOp | undefined => {
   const r = s.resolved;
   if (!r || !d.result) return undefined;
-  if (d.mode === 'border') return d.border !== undefined && d.result.end !== d.end ? { op: 'set', path: ['segments', d.border, 'frames'], value: d.result.end - d.start } : undefined;
+  if (d.mode === 'border') return d.border !== undefined && d.result.end !== d.end ? borderOp(s, d.border, d.result.end - d.start, d.end - d.start) : undefined;
   const path = d.target ? spanPath(d.target) ?? (d.target.kind==='track' && d.target.track.type==='audio' ? ['tracks',d.target.index,'during'] : undefined) : undefined;
   const span = d.span ?? (d.target ? spanOf(d.target) : undefined);
   if (!path || !span || (d.result.start === d.start && d.result.end === d.end)) return undefined;

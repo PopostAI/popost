@@ -89,7 +89,16 @@ word ends, with a short tail of air: from the words `popost video speech-check` 
 lines were asked for. When they are shorter, fill lengthens them in proportion and moves every later shot, caption
 and line of the voice later; its notes name the shots, the clip and the seconds (say in the delivery notes that the
 video is longer than the reference). `--keep-length` keeps a beat from getting shorter and does not stop this. The
-captions of the lines a clip says are laid where the clip says them. Refused, with the shot, the clip and the
+captions of the lines a clip says are laid where the clip says them.
+
+Without a voice-over, fill writes those lengths as lengths that follow speech (`"follow"`, `video-project.md`): the
+reference's shot length was only the estimate the clip was asked for, and the accepted clip decides. In a run of
+shots over one clip each segment ends after the last line the reference says in it (`"until"`), the next plays on
+(`"in": "continue"`), and the last lasts to the clip's last word; a segment no line ends in keeps the reference's
+length. A shot that a speaking window fills from its first frame to its last (an item with a `video`) lasts as long as
+the window speaks. Its captions are placed by their beats. The build works these lengths out again from what the clips
+are heard to say, so a clip measured or made again needs no new fill; the notes name each segment with its length in
+the reference and now. Shots without speech keep the reference's rhythm. Refused, with the shot, the clip and the
 seconds: a shot that starts the clip inside a word (write `"in": "continue"`, or an earlier `"in"`), a word before the
 first frame a shot shows of it (an earlier `"in"`), and words two shots both play (`"continue"`). A later `"in"` that
 skips silence before the first word is fine. A shot that shows a speaking clip without wanting it heard says

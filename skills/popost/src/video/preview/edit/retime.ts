@@ -26,13 +26,14 @@ const fitTransitions = (segments: Obj[], fps: number, reordered: boolean): Obj[]
     const side = tr.side ?? 'both';
     const cap = side === 'after' ? Number(segment.frames) : side === 'before' ? Number(segments[index-1]!.frames) : Math.min(Number(segment.frames),Number(segments[index-1]!.frames));
     const frames = Number(tr.frames ?? transitionFrames(tr.transition as TransitionName,fps));
-    return frames <= cap ? segment : {...segment,in:{...tr,frames:cap}};
+    // A length that follows speech is known after the build only: its transition is left as it is.
+    return frames <= cap || !Number.isFinite(cap) ? segment : {...segment,in:{...tr,frames:cap}};
   });
   for (let j=0;j<out.length;j++) {
     const current=out[j]!, next=out[j+1];
     const into=framesUsed(current.in as TransitionSpec|undefined,fps,'into');
     const exit=framesUsed(next?.in as TransitionSpec|undefined,fps,'out');
-    if(into+exit<=Number(current.frames))continue;
+    if(into+exit<=Number(current.frames)||!Number.isFinite(Number(current.frames)))continue;
     const scale=Number(current.frames)/(into+exit);
     for(const index of [j,j+1]) {
       const segment=out[index];if(!segment)continue;
@@ -71,7 +72,8 @@ export const retimeSource = (before: unknown, after: unknown): unknown => {
     const span = obj(value), start = starts.get(span.segment);
     const s = segments.find(s => s.id === span.segment);
     if (start === undefined || !s || span.phrase !== undefined) return undefined;
-    return Math.max(1, Math.min(total, start + Number(span.to ?? s.frames)) - Math.max(0, start + Number(span.from ?? 0)));
+    const n = Math.max(1, Math.min(total, start + Number(span.to ?? s.frames)) - Math.max(0, start + Number(span.from ?? 0)));
+    return Number.isFinite(n) ? n : undefined;
   };
   return { ...next, segments, tracks: tracks.map(track => {
     const prior = originals.get(track.id);

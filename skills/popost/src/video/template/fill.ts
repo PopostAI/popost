@@ -19,6 +19,7 @@ import { checkFill, slotPictures } from './check';
 import { clipsOf, dialogueOf, heardShifts } from './speech-rules';
 import { writeFacts } from './facts';
 import { jsonText, loadTemplate } from './save';
+import { writtenProject } from '../retarget/speech-lengths';
 import { fillStarts, retargetInputs, structureMeasure } from './structure';
 import type { TemplatePackage } from './types';
 import { copyReplication } from '../replication/io';
@@ -69,6 +70,8 @@ export interface FillResult {
   /** With speech: frames of each spoken line (0 for an empty one), and the re-flow. */
   spoken?: number[];
   timing?: RetargetTiming;
+  /** Each segment's frames when some follow speech (video.json writes "follow" in place of them). */
+  lengths?: number[];
 }
 
 const filesOf = (fill: RetargetPlan): string[] =>
@@ -149,8 +152,8 @@ const preflight = async (rt: Runtime, pkg: TemplatePackage, o: Omit<FillOptions,
 const itemShort = (p: Problem): boolean => /\.items\[\d+\]\.video$/.test(p.at) && p.message.includes('frames of clip');
 
 /** After a re-flow (to the spoken lines, or to the speech of clips) the shots have new lengths: footage is checked again against them. */
-const reflowedFootage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<FillOptions, 'templateDir'>, project: Project): Promise<Problem[]> => {
-  const lengths = project.segments.map((s) => s.frames ?? 1);
+const reflowedFootage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<FillOptions, 'templateDir'>, project: Project, settled?: readonly number[]): Promise<Problem[]> => {
+  const lengths = project.segments.map((s, k) => s.frames ?? settled?.[k] ?? 1);
   const again = await checkFill(rt, pkg, o.fill, { dir: o.outDir, lengths });
   // Only the footage that runs out: what the shot's size makes of the material does not change with its length.
   const short = (p: Problem): boolean => (p.level === 'error' && p.at.endsWith('.footage')) || itemShort(p);
@@ -187,8 +190,8 @@ export const fillPackage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<Fil
   const spoken = pre.speaker ? await speakRetarget(rt, { input, outDir: o.outDir, speaker: pre.speaker, ...(transcriber ? { transcriber } : {}), ...(o.hold ? { hold: true } : {}), ...(o.keepPauses ? { keepPauses: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) }) : undefined;
   const r = spoken ? spoken.result : retarget(input);
   if (!r.project) return { problems: merge(pre.problems, r.problems), notes: r.notes };
-  const later = r.timing ? await reflowedFootage(rt, pkg, o, r.project) : [];
-  await rt.fs.writeFile(rt.path.join(o.outDir, 'video.json'), jsonText(r.project));
+  const later = r.timing ? await reflowedFootage(rt, pkg, o, r.project, r.lengths) : [];
+  await rt.fs.writeFile(rt.path.join(o.outDir, 'video.json'), jsonText(writtenProject(r.project)));
   await writeRetimedClock(rt, o.outDir, { fps: pkg.template.canvas.fps, frames: pkg.template.frames }, r.project, r.timing);
   await rt.fs.writeFile(rt.path.join(o.outDir, STRUCTURE_FILE), jsonText(structureMeasure(pkg.template, r.timing ? { map: r.timing.map, total: r.timing.total } : undefined)));
   // What the checks of the project compare it with, kept in the project (facts.ts).
@@ -197,7 +200,7 @@ export const fillPackage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<Fil
   return {
     // After a re-flow, a clip item is measured against the shot as it is now, not as the template had it.
     project: r.project, problems: merge(merge(r.timing ? pre.problems.filter((p) => !itemShort(p)) : pre.problems, r.problems), later), notes,
-    ...(spoken ? { spoken: spoken.lines.map((l) => l.frames) } : {}), ...(r.timing ? { timing: r.timing } : {}),
+    ...(spoken ? { spoken: spoken.lines.map((l) => l.frames) } : {}), ...(r.timing ? { timing: r.timing } : {}), ...(r.lengths ? { lengths: r.lengths } : {}),
   };
 };
 

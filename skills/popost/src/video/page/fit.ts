@@ -134,11 +134,24 @@ export const sceneCues = (doc: Document): SceneCue[] => {
   return [...(Array.isArray(live) ? live : []), ...(Array.isArray(written) ? written : [])].flatMap(cueOf).sort((a, b) => a.at - b.at);
 };
 
+/** When the scene's animations start, in seconds of its clock: the delays of its CSS and Web Animations. */
+const animationStarts = (doc: Document): number[] => {
+  const all = typeof doc.getAnimations === 'function' ? doc.getAnimations() : [];
+  const delays = all.flatMap((a) => { const d = a.effect?.getTiming().delay; return typeof d === 'number' && Number.isFinite(d) ? [Math.round(d) / 1000] : []; });
+  return [...new Set(delays)].sort((a, b) => a - b);
+};
+
+/** What the scene asked popost-times.js for that its shot did not have. */
+const missedTimes = (doc: Document): string[] => {
+  const t = (doc.defaultView as (Window & { popostTimes?: { missed?: unknown } }) | null)?.popostTimes?.missed;
+  return Array.isArray(t) ? t.filter((x): x is string => typeof x === 'string') : [];
+};
+
 export const sceneFacts = (nodes: StageNodes, segment?: number): SceneFact[] =>
   nodes.segments.flatMap((s) => {
     const doc = s.scene?.frame.contentDocument;
     if (!s.scene || !doc || (segment !== undefined && s.scene.segment !== segment)) return [];
-    const root = doc.documentElement;
+    const root = doc.documentElement, starts = animationStarts(doc), missed = missedTimes(doc);
     return [{
       segment: s.scene.segment,
       ...(s.scene.overlay ? { overlay: true as const } : {}),
@@ -149,5 +162,7 @@ export const sceneFacts = (nodes: StageNodes, segment?: number): SceneFact[] =>
       elements: doc.body ? doc.body.querySelectorAll('*').length : 0,
       texts: sceneTexts(doc),
       cues: sceneCues(doc),
+      ...(starts.length ? { starts } : {}),
+      ...(missed.length ? { missed } : {}),
     }];
   });

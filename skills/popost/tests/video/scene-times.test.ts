@@ -9,7 +9,9 @@ import vm from 'node:vm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDiskRuntime, hasChrome } from '../../src/testing/disk';
 import { PACKAGE_ROOT } from '../../src/testing/memory';
-import { sceneAddress, sceneFileOf, sceneTimes, TIMES_KEY } from '../../src/video/page/times';
+import { sceneAddress, sceneFileOf, sceneRate, sceneSeconds, sceneTimes, TIMES_KEY } from '../../src/video/page/times';
+import { parseProject } from '../../src/video/project/schema';
+import { resolve } from '../../src/video/timeline/resolve';
 import { openSession } from '../../src/video/render/session';
 import { readExample, setExample } from '../../src/video/scene/examples';
 import { addLibrary } from '../../src/video/scene/library';
@@ -50,6 +52,27 @@ describe('the times of a scene', () => {
     expect(sceneAddress(r, segment(100, 120), 'scenes/a.html')).toBe('scenes/a.html');
   });
 
+  it('runs a scene written for another length at its rate, and gives the lines clips say by their beats', () => {
+    const r = resolved({
+      speech: { voice: [[70, 100]], dialogue: [] },
+      said: [{ play: 'win', line: 1, beat: 7, start: 64, end: 94 }, { play: 'win', line: 2, beat: 8, start: 100, end: 140 }, { play: 'win', line: 3, start: 141, end: 145 }, { play: 'other', line: 1, beat: 9, start: 160, end: 170 }],
+    });
+    const slow = { ...segment(60, 150), base: { kind: 'scene', src: 'scenes/a.html', rate: 0.5 } } as ResolvedSegment;
+    // The scene was written for 1.5 s of a 3 s shot: its clock runs half as fast; a line without a beat is left out.
+    expect(sceneTimes(r, slow)).toEqual({ seconds: 1.5, lines: [{ at: 0.167, end: 0.667 }], words: [], beats: [{ beat: 7, at: 0.067, end: 0.567 }, { beat: 8, at: 0.667, end: 1.333 }] });
+    expect(sceneSeconds(slow, 90, 30)).toBe(0.5);
+    expect(sceneSeconds(segment(60, 150, 2), 90, 30)).toBe(3);
+    // Without lines clips say (a project not timed by speech) the times are as they were, with no "beats".
+    expect(sceneTimes(resolved({ speech: { voice: [[70, 100]], dialogue: [] } }), segment(60, 150))).toEqual({ seconds: 3, lines: [{ at: 0.333, end: 1.333 }], words: [] });
+  });
+
+  it('resolves "planned" into the rate of the scene\'s clock, for a scene base and an overlay', () => {
+    const p = parseProject({ version: 1, canvas: { width: 64, height: 36, fps: 30 }, materials: [{ id: 'pic', kind: 'image', file: 'a.png' }], segments: [{ id: 'a', frames: 120, base: { scene: 'scenes/a.html', planned: 2 } }, { id: 'b', frames: 60, base: { material: 'pic', overlay: { scene: 'scenes/o.html', planned: 3 } } }, { id: 'c', frames: 30, base: { scene: 'scenes/c.html' } }] });
+    expect(p.problems).toEqual([]);
+    const r = resolve(p.project!, {});
+    expect(r.segments.map((x) => sceneRate(x))).toEqual([0.5, 1.5, undefined]);
+  });
+
   it('popost-times.js reads them: lines, ends, and a word said over several tokens, after a time', async () => {
     const code = await readFile(path.join(PACKAGE_ROOT, 'assets/video/times.js'), 'utf8');
     const run = (times: unknown) => {
@@ -62,6 +85,11 @@ describe('the times of a scene', () => {
     expect([T.word('爆款复刻'), T.word('price'), T.word('the price'), T.word('爆款', 0, 1.5), T.word('nothing', -1)]).toEqual([0.4, 1.8, 1.5, 2.4, -1]);
     const none = run(undefined);
     expect([none.voiced, none.seconds, none.line(1, 0.5), none.word('x', 2)]).toEqual([false, null, 0.5, 2]);
+    // The lines clips say, by their beats; what the shot did not have is recorded while it had times.
+    const B = run({ seconds: 4, lines: [{ at: 0, end: 1 }], words: [], beats: [{ beat: 7, at: 0.2, end: 1.4 }] }) as unknown as { beat: (n: number, o?: number) => number | undefined; beatEnd: (n: number, o?: number) => number | undefined; line: (n: number, o?: number) => number | undefined; word: (t: string, o?: number) => number | undefined; missed: string[] };
+    expect([B.beat(7), B.beatEnd(7), B.beat(8, 3), B.line(2, 2), B.line(2, 2), B.word('x', 1)]).toEqual([0.2, 1.4, 3, 2, 2, 1]);
+    expect(B.missed).toEqual(['beat 8', 'line 2']);
+    expect((none as unknown as { missed: string[] }).missed).toEqual([]);
   });
 });
 

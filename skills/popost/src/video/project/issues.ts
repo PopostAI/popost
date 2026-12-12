@@ -129,6 +129,7 @@ export interface KeyTable {
   canvas: string[];
   material: string[];
   segment: string[];
+  follow: string[];
   transition: string[];
   camera: string[];
   move: string[];
@@ -205,7 +206,7 @@ const cueKeys = (cues: unknown, at: string, t: KeyTable): Problem[] =>
   });
 
 const segmentKeys = (s: unknown, at: string, t: KeyTable): Problem[] =>
-  !isObj(s) ? [] : [...extra(s, t.segment, at), ...baseKeys(s.base, join(at, 'base'), t), ...extra(s.in, t.transition, join(at, 'in'))];
+  !isObj(s) ? [] : [...extra(s, t.segment, at), ...baseKeys(s.base, join(at, 'base'), t), ...extra(s.in, t.transition, join(at, 'in')), ...extra(s.follow, t.follow, join(at, 'follow'))];
 
 const trackKeys = (tr: unknown, at: string, t: KeyTable): Problem[] => {
   if (!isObj(tr) || typeof tr.type !== 'string' || !t.tracks[tr.type]) return [];

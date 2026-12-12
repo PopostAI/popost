@@ -15,6 +15,8 @@ import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { retarget, type RetargetPlan } from '../../src/video/retarget/index';
 import { continueProblems, sourceStarts, type ClipSpeech } from '../../src/video/retarget/runs';
 import type { CaptionTrack, Measure, Problem, Project } from '../../src/video/types';
+import { writtenProject } from '../../src/video/retarget/speech-lengths';
+import { settleProject, type SaidClip } from '../../src/video/timeline/follow';
 
 const rt = await createDiskRuntime();
 afterAll(async () => { await rt.cleanup(); });
@@ -124,6 +126,46 @@ describe('a clip made with speech over its shots', () => {
   });
 });
 
+describe('lengths that follow a clip\'s speech in a fill', () => {
+  /** What the build reads of the clip: its two lines on beats 0 and 1, heard at 0.1-1.4 s and 1.8-3.75 s. */
+  const said: SaidClip = { lines: [{ at: 0.1, to: 1.4, beat: 0 }, { at: 1.8, to: 3.75, beat: 1 }], asked: [{ at: 0.07, to: 0.93, beat: 0 }, { at: 1, to: 1.53, beat: 1 }], words: words.map(([start, end], i) => ({ text: 'w' + i, start, end })), basis: 'measured' };
+  const follow = (p: RetargetPlan) => retarget({ measure, text, beats, plan: p, footage, clipSpeech: { [CLIP]: heard }, said: { [CLIP]: said } });
+
+  it('writes "follow" on the shots that sound the clip, each to the end of the line the reference says in it', () => {
+    const r = follow({ ...plan({ footage: CLIP, in: 'continue' }), keepCuts: true });
+    expect(errors(r.problems)).toEqual([]);
+    const segments = r.project?.segments ?? [];
+    // Shot 1 to the end of line 1 (1.4 s) and 0.2 s of air: 48 frames; shot 2 plays on to the end of what is said; shot 3 keeps the reference's 102.
+    expect(segments.map((s) => [s.id, s.frames, s.follow, 'material' in s.base ? s.base.continues : undefined])).toEqual([['shot-01', undefined, { until: 1 }, undefined], ['shot-02', undefined, {}, true], ['shot-03', 102, undefined, undefined]]);
+    expect(r.lengths).toEqual([48, 71, 102]);
+    // The lines the clip says are placed by their beats, the others in the segment they start in.
+    expect(r.project?.tracks.find((t): t is CaptionTrack => t.type === 'caption')?.cues.map((c) => c.during)).toEqual([{ beat: 0 }, { beat: 1 }, { segment: 'shot-03', from: 12, to: 92 }]);
+    // video.json writes "in": "continue".
+    expect((writtenProject(r.project as Project) as { segments: { base: Record<string, unknown> }[] }).segments[1]?.base).toEqual({ material: 'video-1', fit: 'cover', in: 'continue' });
+    expect(r.notes.join(' ')).toContain('2 segment(s) last as long as their clips speak');
+  });
+
+  it('settles to the same lengths the build gives, and leaves fills without speech, or under a voice-over, as they were', () => {
+    const r = follow({ ...plan({ footage: CLIP, in: 'continue' }), keepCuts: true });
+    const info: Record<string, { width: number; height: number; fps: number; frames: number; hasAudio: boolean }> = { [CLIP]: { width: 72, height: 128, fps: 24, frames: 96, hasAudio: true } };
+    const byId = Object.fromEntries((r.project?.materials ?? []).map((m) => [m.id, m.file]));
+    const settled = settleProject(r.project as Project, { footage: Object.fromEntries(Object.entries(byId).map(([id, f]) => [id, info[f as string] as never])), said: { 'video-1': said } });
+    expect([settled.problems, settled.project.segments.map((s) => s.frames)]).toEqual([[], r.lengths]);
+    // Nothing known of what the clip says: the reference's lengths, held to the clip's speech as before.
+    expect(run(plan({ footage: CLIP, in: 'continue' })).project).toEqual(retarget({ measure, text, beats, plan: plan({ footage: CLIP, in: 'continue' }), footage, clipSpeech: { [CLIP]: heard } }).project);
+    expect(run(plan({ footage: CLIP, in: 'continue' })).project?.segments.some((s) => s.follow)).toBe(false);
+    const voiced = retarget({ measure, text, beats, plan: { ...plan({ footage: CLIP, in: 'continue' }), sound: 'assets/voice.m4a' }, footage, clipSpeech: { [CLIP]: heard }, said: { [CLIP]: said }, spoken: { frames: [0, 0, 60] }, wordsFile: 'assets/voice.words.json' });
+    expect(voiced.project?.segments.some((s) => s.follow)).toBe(false);
+  });
+
+  it('lets a shot that a speaking window fills last as long as the window speaks', () => {
+    const r = follow({ shots: [{ color: '#000000' }, { scene: 'scenes/s.html', items: [{ video: CLIP, box: [0.6, 0.1, 0.3, 0.4] }] }, { color: '#101014' }], captions: ['', 'two', 'three'] });
+    expect(r.project?.segments.map((s) => [s.id, s.frames, s.follow])).toEqual([['shot-01', 29, undefined], ['shot-02', undefined, { clip: 'shot-02-video-1' }], ['shot-03', 102, undefined]]);
+    // The window plays the clip from its start: to 3.75 s and 0.2 s of air.
+    expect(r.lengths).toEqual([29, 119, 102]);
+  });
+});
+
 const at = (...parts: string[]): string => path.join(rt.dir, ...parts);
 const put = async (file: string, value: unknown): Promise<void> => { await mkdir(path.dirname(at(file)), { recursive: true }); await writeFile(at(file), typeof value === 'string' ? value : JSON.stringify(value)); };
 const cli = async (...argv: string[]): Promise<number> => (await runCli(rt, ['video', ...argv])).code;
@@ -138,19 +180,25 @@ describe.skipIf(!ffmpeg)('template fill with a speaking clip over two shots (ffm
     await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=72x128:r=24:d=4', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=4', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', clip]);
     const lines = [{ speaker: 'host', text: 'one', at: 0.07, to: 0.93, beat: 0 }, { speaker: 'host', text: 'two', at: 1, to: 1.53, beat: 1 }];
     const measured = { videoSha256: sha256(await rt.fs.readFile(clip)), language: 'en', words: words.map(([start, end], i) => ({ text: 'w' + i, start, end })), spans: [[0.1, 1.4], [1.8, 3.75]], match: { script: 2, heard: 5, matched: 2, share: 1, missing: [], extra: [] }, lines: [{ at: 0.1, to: 1.4 }, { at: 1.8, to: 3.75 }] };
-    await put('project/' + CLIP + '.speech.json', { version: 1, mode: 'native', speaker: 'host', text: 'one two', language: 'en-US', lines, measured });
+    await put('project/' + CLIP + '.speech.json', { version: 1, mode: 'native', speaker: 'host', text: 'one two', language: 'en-US', lines, videoSha256: measured.videoSha256, measured });
     await put('fill-frames.json', plan({ footage: CLIP, in: 29 }));
     expect(await cli('template', 'fill', 'tpl', '--fill', 'fill-frames.json', '--out', 'project')).toBe(2);
     expect(errors((rt.json() as { problems: Problem[] }).problems)[0]).toMatchObject({ at: 'shots[1].in', fix: expect.stringContaining('"in": "continue"') });
     await put('fill.json', plan({ footage: CLIP, in: 'continue' }));
     expect(await cli('template', 'check', 'tpl', '--fill', 'fill.json', '--assets', 'project')).toBe(0);
     expect(await cli('template', 'fill', 'tpl', '--fill', 'fill.json', '--out', 'project')).toBe(0);
-    expect((rt.json() as { notes: string[] }).notes.join(' ')).toContain('lengthened from 1.60 s to 3.90 s');
+    expect((rt.json() as { notes: string[] }).notes.join(' ')).toContain('1 segment(s) last as long as their clips speak ("follow" in video.json; the reference\'s length was only the estimate the clip was asked for): "shot-01" 1.60 s -> 3.97 s.');
+    expect((rt.json() as { frames: number }).frames).toBe(221);
     const project = JSON.parse(await rt.fs.readText(at('project', 'video.json'))) as Project;
-    expect(project.segments.map((s) => [s.frames, 'in' in s.base ? s.base.in : undefined])).toEqual([[117, undefined], [102, undefined]]);
-    expect(cuesOf(project).slice(0, 2)).toEqual([[3, 42], [54, 112]]);
+    // The clip's shots last to its last word (3.75 s) and 0.2 s of air: worked out again by every build.
+    expect(project.segments.map((s) => [s.frames, s.follow, 'in' in s.base ? s.base.in : undefined])).toEqual([[undefined, {}, undefined], [102, undefined, undefined]]);
+    // The lines the clip says are placed by their beats; the build puts them where they are heard.
+    expect(project.tracks.find((t) => t.type === 'caption')).toMatchObject({ cues: [{ during: { beat: 0 } }, { during: { beat: 1 } }, { during: { segment: 'shot-03' } }] });
+    const checked = await cli('check', 'project');
+    expect([checked, (rt.json() as { problems: Problem[] }).problems.filter((p) => p.level === 'error')]).toEqual([0, []]);
+    expect(rt.json()).toMatchObject({ frames: 221 });
     // The template's structure follows the lengthened shots.
     const structure = JSON.parse(await rt.fs.readText(at('project', 'reference.measure.json'))) as Measure;
-    expect(structure.shots.map((s) => s.start)).toEqual([0, 71, 117]);
+    expect(structure.shots.map((s) => s.start)).toEqual([0, 72, 119]);
   }, 60_000);
 });

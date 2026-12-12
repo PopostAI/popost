@@ -29,6 +29,7 @@ import { compareShots, LESS_MOTION, momentsOf, MORE_MOTION, shotTimeMap, type Mo
 import { compareTracks, type TrackDifference } from '../score/tracks';
 import { projectOf, reviewCompare, roundNext } from '../render/record';
 import { changeWindows } from '../score/project-windows';
+import { readSettled } from '../compile/settle';
 import { readFacts } from '../template/facts';
 import { comparisonScope } from './compare-scope';
 import { quoteVideoSpeech, transcriptionPrice } from '../speech/hosted';
@@ -416,7 +417,7 @@ const projectWindows = async (rt: Runtime, other: string, shots: number, m: Meas
   if (other.endsWith('.json')) return undefined;
   const dir = await projectOf(rt, other).catch(() => undefined);
   if (!dir) return undefined;
-  const project = await readJson<Parameters<typeof changeWindows>[0]>(rt, rt.path.join(dir, 'video.json')).catch(() => undefined);
+  const project = await readSettled(rt, dir).catch(() => undefined);
   return project ? changeWindows(project, shots, m.source.frames > 0 ? m.source.frames / (m.source.fps > 0 ? m.source.fps : 30) : m.source.duration) : undefined;
 };
 

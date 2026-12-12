@@ -19,6 +19,8 @@ import { fontCommand, libraryRoles, roleOfStylesheet } from './fonts';
 import { libraryOfFile } from './library';
 import { figuresIn, projectTexts, untraced, valuesIn } from './numbers';
 import { framePlayerProblem, frameRuns } from './frame-player';
+import { sceneEventProblems } from './events';
+import { sceneOffset, sceneRate } from '../page/times';
 
 /** The scene segments of a timeline: index, file, and the frames they are on; overlay: the scene is the overlay of a picture or footage base. */
 export const sceneSegments = (r: Resolved): { k: number; src: string; start: number; end: number; overlay?: true }[] =>
@@ -337,6 +339,8 @@ export const checkScenes = async (rt: Runtime, projectDir: string, only?: number
       if (!fact || fact.elements === 0) { problems.push(error(at(s), 'The scene "' + s.src + '" has nothing in its <body>.', 'Write the elements of the picture into the page.')); continue; }
       if (fact.width > width + 1 || fact.height > height + 1) problems.push(warning(at(s), 'The content of "' + s.src + '" needs ' + fact.width + 'x' + fact.height + ' pixels; the canvas is ' + width + 'x' + height + ', so what lies outside is cut off.', 'Give html and body exactly ' + width + 'px by ' + height + 'px with overflow: hidden, and keep every element inside.'));
       for (const sp of [...fact.overflowing, ...fact.clipped].slice(0, 6)) problems.push(spillProblem(s, s.src, sp));
+      const seg = session.resolved.segments[s.k], rate = seg ? sceneRate(seg) : undefined;
+      if (seg) problems.push(...sceneEventProblems(at(s), s.src, fact, { seconds: length / fps, offset: sceneOffset(seg), ...(rate === undefined ? {} : { rate }) }));
       const mine = shots.filter((x) => x.k === s.k);
       if (mine.length === 3 && mine.every((x) => x.png.equals(mine[0]?.png ?? x.png)) && (mine[0]?.png.length ?? 0) < 4000) problems.push(warning(at(s), 'The scene "' + s.src + '" shows the same flat picture at a quarter, a half and three quarters of its time.', 'Check that its elements are visible (opacity, position, colour against the ground) and that its motion starts inside the shot.'));
       const known = facts?.shots.find((x) => x.segment === shot.id);

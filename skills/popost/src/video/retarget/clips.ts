@@ -5,7 +5,8 @@
  * clip: popost video speech-check's measurement in its receipt (sound/speech-check.ts, keptMeasurement), else an
  * observation of its speech (replication/speech-observed.ts); without either, from the slots its lines were asked for
  * (<clip>.speech.json, lines[].at / to). A receipt with neither lines nor a measurement says nothing about when the
- * clip speaks, and a clip measured silent says nothing: neither is held.
+ * clip speaks, and a clip measured silent says nothing: neither is held. Its lines as the build reads them
+ * (project/said.ts) go with them: the shots that sound a clip take their lengths from them (speech-lengths.ts).
  */
 import type { Runtime } from '../../runtime';
 import { probe } from '../media/ffmpeg';
@@ -14,6 +15,8 @@ import { readObservedSpeech } from '../replication/speech-observed';
 import { keptMeasurement } from '../sound/speech-check';
 import type { RetargetPlan } from './index';
 import type { ClipSpeech, FootageClock } from './runs';
+import { saidByClip } from '../project/said';
+import type { SaidClip } from '../timeline/follow';
 
 interface Line { beat?: unknown; at?: unknown; to?: unknown }
 
@@ -53,8 +56,8 @@ const speechOf = async (rt: Runtime, dir: string, file: string): Promise<ClipSpe
 };
 
 /** The clocks of the plan's footage files, what its speaking clips say, and which files are AI-generated clips (files in dir). */
-export const clipFacts = async (rt: Runtime, dir: string, plan: RetargetPlan): Promise<{ footage: Record<string, FootageClock>; clipSpeech: Record<string, ClipSpeech>; nativeClips?: string[] }> => {
-  const footage: Record<string, FootageClock> = {}, clipSpeech: Record<string, ClipSpeech> = {}, nativeClips: string[] = [];
+export const clipFacts = async (rt: Runtime, dir: string, plan: RetargetPlan): Promise<{ footage: Record<string, FootageClock>; clipSpeech: Record<string, ClipSpeech>; said?: Record<string, SaidClip>; nativeClips?: string[] }> => {
+  const footage: Record<string, FootageClock> = {}, clipSpeech: Record<string, ClipSpeech> = {}, said: Record<string, SaidClip> = {}, nativeClips: string[] = [];
   for (const file of footageFiles(plan)) {
     if (await generatedClip(rt, dir, file)) nativeClips.push(file);
     const full = rt.path.resolve(dir, file);
@@ -62,8 +65,11 @@ export const clipFacts = async (rt: Runtime, dir: string, plan: RetargetPlan): P
     const p = (await rt.fs.stat(full)) ? await probe(rt, full).catch(() => undefined) : undefined;
     if (!p || !(p.fps > 0) || !(p.frames > 0)) continue;
     footage[file] = { fps: p.fps, frames: p.frames };
-    const said = p.hasAudio ? await speechOf(rt, dir, file) : undefined;
-    if (said) clipSpeech[file] = said;
+    const speech = p.hasAudio ? await speechOf(rt, dir, file) : undefined;
+    if (speech) clipSpeech[file] = speech;
+    // Its lines as the build reads them, for the lengths that follow speech (retarget/speech-lengths.ts).
+    const lines = speech ? await saidByClip(rt, dir, file).catch(() => undefined) : undefined;
+    if (lines) said[file] = lines;
   }
-  return { footage, clipSpeech, ...(nativeClips.length ? { nativeClips } : {}) };
+  return { footage, clipSpeech, ...(Object.keys(said).length ? { said } : {}), ...(nativeClips.length ? { nativeClips } : {}) };
 };

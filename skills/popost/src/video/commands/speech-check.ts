@@ -2,7 +2,8 @@
  * `popost video speech-check`: whether the speaking clips of a project said their lines (sound/speech-check.ts). Each
  * clip with a script (its speech receipt) is transcribed once, by the user's own transcriber or popost.ai's; popost.ai's
  * is priced first and paid only with --confirm --max-credits N, as describe pays it. The measured word times go into
- * the receipt: the mix, the checks of the cuts and the captions follow them. Model omissions are reported as
+ * the receipt and the clip's speech observation (replication/speech-observed.ts): the mix, the checks of the cuts, the
+ * lengths that follow speech and the captions follow them, in a strict replication too. Model omissions are reported as
  * limitations; outputs are kept without automatic regeneration.
  *
  * The clips are heard one by one, and each measurement is written into its receipt as soon as it is made. A failure
@@ -20,6 +21,7 @@ import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, TRANSCRIBER_HINT, transcriberKind, type Transcriber } from '../speech/index';
 import { keptMeasurement, MATCH_FLOOR, measureClipSpeech, retryPassing, silentClipProblems, speakingClips, speechMatchProblems, type MeasuredSpeech } from '../sound/speech-check';
 import type { Problem } from '../types';
+import { OBSERVED_SPEECH, recordHeardSpeech } from '../replication/speech-observed';
 import type { PriceItem, Wallet } from '../wallet';
 import { CREDIT_OPTIONS, walletFor } from './credits';
 import { command, userPath, VideoCommandError } from './shared';
@@ -34,6 +36,7 @@ const inProject = (rt: Runtime, dir: string, given: string): string => {
 /** What a clip's line of the report says: its share of the script and what was missing or extra. */
 const entry = (file: string, m: MeasuredSpeech, kept: boolean) => ({
   file, share: m.match.share, matched: m.match.matched, script: m.match.script, heard: m.match.heard,
+  ...(m.match.repeated?.length ? { repeated: m.match.repeated } : {}), ...(m.match.said?.length ? { said: m.match.said } : {}),
   ...(m.match.missing.length ? { missing: m.match.missing } : {}), ...(m.match.extra.length ? { extra: m.match.extra } : {}),
   spans: m.spans, ...(m.lines ? { lines: m.lines } : {}), ...(m.silent ? { silent: true } : {}), ...(kept ? { kept: true } : {}),
 });
@@ -62,6 +65,21 @@ const priceOf = async (rt: Runtime, dir: string, todo: readonly string[]): Promi
   return items;
 };
 
+/**
+ * What was heard, also as the clip's speech observation (replication/speech-observed.ts), so that every build, a
+ * strict replication's included, times the clip's speech by it. A clip heard before gets it when it has none yet,
+ * without being heard again. A clip whose observation cannot be recorded keeps its measurement; the warning says why.
+ */
+const observed = async (rt: Runtime, dir: string, file: string, m: MeasuredSpeech): Promise<Problem[]> => {
+  if (m.silent || !m.words.length) return [];
+  try {
+    await recordHeardSpeech(rt, dir, file, { language: m.language, words: m.words });
+    return [];
+  } catch (e) {
+    return [{ level: 'warning', at: file + OBSERVED_SPEECH, message: 'What was heard in ' + file + ' could not be recorded as its speech observation: ' + errorText(e) + '.', fix: 'Import the transcript by hand (popost video replication observe, video-native-observation.md); until then a strict project counts the whole clip as speech.' }];
+  }
+};
+
 interface Heard { clips: ReturnType<typeof entry>[]; problems: Problem[]; failed?: { file: string; error: unknown } }
 
 /** Every clip in order, measured or read back; stops at the first clip that still fails after its tries. */
@@ -78,7 +96,7 @@ const hearAll = async (rt: Runtime, dir: string, files: readonly string[], kept:
     }
     if (!m) { problems.push({ level: 'warning', at: f, message: f + ' has no script to say (no speech receipt with its text).', fix: 'Leave it out: only a clip made with "speech" is checked.' }); continue; }
     clips.push(entry(f, m, kept.has(f)));
-    problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)));
+    problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)), ...await observed(rt, dir, f, m));
   }
   return { clips, problems };
 };
@@ -95,7 +113,7 @@ const stopped = (rt: Runtime, dir: string, files: readonly string[], heard: Hear
 };
 
 export const speechCheck = command(
-  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is reported as a limitation (never remade here). The measured times go into the receipts, which the mix, the checks of the cuts and the captions follow, and the final render needs them. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again. A dropped connection, a timeout or a failed upload is tried again by itself; a clip that still fails stops the command with the clips measured and the clips left: run it again',
+  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is reported as a limitation (never remade here). The measured times go into the receipts and each clip\'s speech observation, which the mix, the checks of the cuts, the lengths that follow speech and the captions follow, and the final render needs them. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again. A dropped connection, a timeout or a failed upload is tried again by itself; a clip that still fails stops the command with the clips measured and the clips left: run it again',
   {
     positionals: [{ name: 'project', help: 'the project directory' }],
     options: [

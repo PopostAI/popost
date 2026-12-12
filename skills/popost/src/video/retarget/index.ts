@@ -21,6 +21,8 @@ import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
 import { continueProblems, holdNotes, saidBeats, sourceStarts, speechHolds, stretchMap, type ClipSpeech, type FootageClock } from './runs';
 import { shotBlocks, type ShotSpan } from './blocks';
+import { continuing, followNote, knotMap, speechLengths } from './speech-lengths';
+import type { SaidClip } from '../timeline/follow';
 
 /**
  * What fills one shot of the reference; items: clips and pictures drawn over it (retarget/items.ts); words: a line
@@ -214,6 +216,11 @@ export interface RetargetInput {
    * where it says them.
    */
   clipSpeech?: Readonly<Record<string, ClipSpeech>>;
+  /**
+   * The lines each clip with a speech receipt says, by its path (project/said.ts, as the build reads them): the shots
+   * that sound a clip take their length from them ("follow", speech-lengths.ts).
+   */
+  said?: Readonly<Record<string, SaidClip>>;
   /** Paths (as written in the plan) of AI-generated clips whose spans separate narration must never overlap. */
   nativeClips?: readonly string[];
 }
@@ -227,7 +234,8 @@ export const SOUND_FADE_SECONDS = 1;
  * in the reference (project frames); reference: the reference's length.
  */
 export interface RetargetTiming { starts: number[]; total: number; map: (frame: number) => number; slots: number[]; reference: number }
-export interface RetargetOutput extends RetargetResult { timing?: RetargetTiming }
+/** lengths: each segment's frames when some follow speech (video.json then writes "follow" in place of them). */
+export interface RetargetOutput extends RetargetResult { timing?: RetargetTiming; lengths?: number[] }
 export interface RetargetResult { project?: Project; problems: Problem[]; notes: string[] }
 
 const even = (n: number): number => Math.max(2, Math.round(n / 2) * 2);
@@ -463,15 +471,27 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const itemsCleared = flow && input.spoken && nativeFiles.size
     ? clearNativeItems(plan.shots, preStarts, preTotal, preBeatStarts, input.spoken.frames, nativeFiles, fps, input.footage, input.clipSpeech)
     : { map: (f: number) => f, total: preTotal, spans: new Map<number, Map<number, [number, number]>>() };
-  const stretch = (frame: number): number => itemsCleared.map(baseStretch(frame));
-  const at = (frame: number): number => stretch(voiced(frame));
-  const total = itemsCleared.total;
-  const retimed = Boolean(flow || held.holds.length || total !== preTotal);
-  const starts = preStarts.map(itemsCleared.map);
-  const lengths = m.shots.map((_s, k) => Math.max(1, (starts[k + 1] ?? total) - (starts[k] ?? 0)));
+  const total0 = itemsCleared.total;
+  const starts0 = preStarts.map(itemsCleared.map);
+  const lengths0 = m.shots.map((_s, k) => Math.max(1, (starts0[k + 1] ?? total0) - (starts0[k] ?? 0)));
   // The source frame of every footage shot: "continue" from where the shot before stopped, on the final lengths.
-  const placed = sourceStarts(plan.shots, lengths, fps, input.footage);
-  if (placed.problems.length) return { problems: [...problems, ...placed.problems], notes: [] };
+  const placed0 = sourceStarts(plan.shots, lengths0, fps, input.footage);
+  if (placed0.problems.length) return { problems: [...problems, ...placed0.problems], notes: [] };
+  // A clip block: a clip that plays on over shots in a row is one segment (blocks.ts): blockOf[k] is the shot its block starts with.
+  const blockOf = shotBlocks(plan.shots, plan.keepCuts === true);
+  // Shots that sound a clip's speech take their length from it, the reference's being the estimate it was asked for
+  // (speech-lengths.ts); not under a voice-over, whose lines lie on frames of the whole video.
+  const sl = input.spoken ? undefined : speechLengths({ shots: plan.shots, blockOf, lengths: lengths0, ins: placed0.ins, fps, beats, refStarts: refShotStarts, refTotal, ...(input.footage ? { footage: input.footage } : {}), ...(input.said ? { said: input.said } : {}), ...(plan.beds ? { beds: plan.beds } : {}) });
+  problems.push(...(sl?.problems ?? []));
+  const following = sl !== undefined && sl.follow.size > 0;
+  const lengths = following ? sl.lengths : lengths0;
+  const starts = following ? lengths.reduce<number[]>((acc, n, k) => [...acc, (acc[k] ?? 0) + n], [0]).slice(0, lengths.length) : starts0;
+  const total = following ? lengths.reduce((n, x) => n + x, 0) : total0;
+  const moved = following ? knotMap([...starts0, total0], [...starts, total]) : (f: number) => f;
+  const stretch = (frame: number): number => moved(itemsCleared.map(baseStretch(frame)));
+  const at = (frame: number): number => stretch(voiced(frame));
+  const retimed = Boolean(flow || held.holds.length || total !== preTotal || (following && lengths.some((n, k) => n !== lengths0[k])));
+  const placed = following ? sourceStarts(plan.shots, lengths, fps, input.footage) : placed0;
   const ins = placed.ins;
   const said = saidBeats({ shots: plan.shots, starts, lengths, ins, fps, itemSpans: itemsCleared.spans, ...(input.footage ? { footage: input.footage } : {}), ...(input.clipSpeech ? { speech: input.clipSpeech } : {}), ...(plan.beds ? { beds: plan.beds } : {}) });
   const materials: Material[] = [];
@@ -495,8 +515,6 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     }
     return { material: use('assets/reference.mp4', 'video'), fit: 'cover', in: m.shots[k]?.start ?? 0 };
   };
-  // A clip that plays on over shots in a row is one segment (blocks.ts): blockOf[k] is the shot its block starts with.
-  const blockOf = shotBlocks(plan.shots, plan.keepCuts === true);
   const shotAt = (k: number): ShotSpan => {
     const b = blockOf[k] ?? k, from = (starts[k] ?? 0) - (starts[b] ?? 0);
     return { id: 'shot-' + two(b + 1), key: 'shot-' + two(k + 1), ...(blockOf.filter((x) => x === b).length > 1 ? { from, to: from + (lengths[k] ?? 1) } : {}) };
@@ -507,7 +525,8 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     if (blockOf[k] !== k) return [];
     const fill = plan.shots[k] as ShotFill;
     const frames = lengths.reduce((n, x, j) => (blockOf[j] === k ? n + x : n), 0);
-    const segment: Segment = { id: 'shot-' + two(k + 1), frames: frames || 1, base: baseOf(fill, k) };
+    const follow = sl?.follow.get(k);
+    const segment: Segment = { id: 'shot-' + two(k + 1), ...(follow ? { follow } : { frames: frames || 1 }), base: continuing(baseOf(fill, k), sl?.continues.has(k) === true) };
     const into = k > 0 ? m.boundaries[k - 1] : undefined;
     // Footage that is kept carries its own transition; new content gets the measured one.
     const keptBoth = 'keep' in fill && k > 0 && 'keep' in (plan.shots[k - 1] as ShotFill);
@@ -530,6 +549,12 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   if ((captionCues.length || showAll) && lines.some((l, i) => l.trim() && drawn(i))) {
     const layout = captionCues.length ? captionLayout(captionCues) : defaultLayout(m.source.width, m.source.height);
     const first = segments[0]?.id ?? 'shot-01';
+    // A beat one of the clips whose lengths follow speech says; a span in the segment a frame of the video lies in.
+    const saysBeat = (i: number): boolean => [...(sl?.files ?? [])].some((f) => [...(input.said?.[f]?.lines ?? []), ...(input.said?.[f]?.asked ?? [])].some((l) => l?.beat === i));
+    const inSegment = (from: number, to: number): { segment: string; from: number; to: number } => {
+      const k = blockOf.reduce((b, head, j) => (head === j && (starts[j] ?? 0) <= from ? j : b), 0);
+      return { segment: 'shot-' + two(k + 1), from: from - (starts[k] ?? 0), to: to - (starts[k] ?? 0) };
+    };
     // As the reference's lines looked (its plate, outline or plain letters); without that measured, an outline and a
     // soft shadow keep a line legible on light and dark footage alike.
     const look = captionStyle(read.text?.captionLook, plan, layout.size);
@@ -549,7 +574,10 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
       const next = said.get(i + 1)?.from ?? (flow ? stretch(flow.starts[i + 1] ?? flow.total) : (shift || clip) && after ? stretch(after.start) : total);
       const to = Math.min(end, next, total);
       const marks = marked[i]?.marks ?? [];
-      return to > from ? [{ text, during: { segment: first, from, to }, ...(marks.length ? { spans: markSpans(marks, lit) } : {}) }] : [];
+      // With lengths that follow speech, a line a following clip says is placed by its beat when the project is built,
+      // and any other line in the segment it starts in, so that it stays in place when a length before it moves.
+      const during = following && clip && saysBeat(i) ? { beat: i } : following ? inSegment(from, to) : { segment: first, from, to };
+      return to > from ? [{ text, during, ...(marks.length ? { spans: markSpans(marks, lit) } : {}) }] : [];
     });
     // Captions can follow the spoken word only when the sound's words are known.
     const follows = Boolean(input.wordsFile && plan.sound);
@@ -609,9 +637,13 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   };
   if (Math.abs(m.source.fps - fps) > 1) notes.push('The reference runs at ' + Number(m.source.fps.toFixed(2)) + ' frames a second; the project is made at ' + fps + ', keeping every cut, caption and word where it is in time.');
   if (flow) notes.push('Time was re-flowed to the spoken lines: ' + refTotal + ' frames in the reference, ' + total + ' now.');
-  notes.push(...holdNotes(held.holds, fps));
+  const followsRun = (first: number, last: number): boolean => blockOf.slice(first, last + 1).some((b) => sl?.follow.has(b));
+  notes.push(...holdNotes(held.holds.filter((h) => !followsRun(h.run.first, h.run.last)), fps));
+  if (following) notes.push(followNote(sl, blockOf, refShotStarts.map((f, k) => (refShotStarts[k + 1] ?? refTotal) - f), lengths, fps));
   const timing = { starts: flow ? flow.starts.map(stretch) : beats.map((b) => at(b.start)), total, map: at, slots, reference: refTotal };
-  return { project, problems, notes, ...(retimed ? { timing } : {}) };
+  // The lengths of segments that follow speech, as the build settles them: for what reads the project before a build.
+  const segmentLengths = following ? [...new Set(blockOf)].map((b) => lengths.reduce((n, v, j) => (blockOf[j] === b ? n + v : n), 0)) : undefined;
+  return { project, problems, notes, ...(retimed ? { timing } : {}), ...(segmentLengths ? { lengths: segmentLengths } : {}) };
 };
 
 /** The runs of clips made with speech that must be lengthened to hold it (runs.ts), and the map that does it. */

@@ -285,7 +285,7 @@ const fill = command(
     const written = ['video.json', STRUCTURE_FILE, FACTS_FILE, ...(await rt.fs.stat(rt.path.join(outDir, RETIMING_FILE)) ? [RETIMING_FILE] : []), ...(r.spoken ? [VOICE_FILE, WORDS_FILE, 'assets/voice/'] : []), ...(askedFor ? ['voice-asked.json'] : [])];
     printJson(rt, {
       ok: true, dir: outDir, project: rt.path.join(outDir, 'video.json'), written,
-      segments: r.project.segments.length, tracks: r.project.tracks.length, frames: r.project.segments.reduce((n, s) => n + (s.frames ?? 0), 0),
+      segments: r.project.segments.length, tracks: r.project.tracks.length, frames: r.project.segments.reduce((n, s, k) => n + (s.frames ?? r.lengths?.[k] ?? 0), 0),
       ...(r.spoken ? { spoken: r.spoken } : {}), problems: r.problems,
       notes: [...r.notes, ...(r.spoken ? voiced.notes : []), ...(askedFor ? ['The reference has no narration; the voice-over is there because the user asked for it ("' + askedFor + '"). Say so in the delivery notes.'] : [])],
       chargedCredits: wallet?.spent ?? 0,

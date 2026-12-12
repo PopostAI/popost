@@ -65,7 +65,11 @@ export const resolveTransition = (spec: TransitionSpec | undefined, boundary: nu
   };
 };
 
-const resolveBase = (ctx: Ctx, s: Segment, start: number): ResolvedBase => {
+/** A scene's clock against the video's, when it was written for another length: "planned" seconds over frames. */
+const clockRate = (planned: number | undefined, frames: number, fps: number): { rate?: number } =>
+  planned !== undefined && frames > 0 ? { rate: (planned * fps) / frames } : {};
+
+const resolveBase = (ctx: Ctx, s: Segment, start: number, frames: number): ResolvedBase => {
   if ('color' in s.base) return { kind: 'color', color: fillColor(s.base.color), ...(isGradient(s.base.color) ? { gradient: s.base.color } : {}) };
   if ('material' in s.base) {
     const m = material(ctx, s.base.material);
@@ -75,19 +79,19 @@ const resolveBase = (ctx: Ctx, s: Segment, start: number): ResolvedBase => {
     const g = s.base.ground;
     const ground = g === undefined ? {} : { ground: { color: fillColor(g), ...(isGradient(g) ? { gradient: g } : {}) } };
     const o = s.base.overlay;
-    const overlay = o ? { overlay: { src: o.scene.replace(/\\/g, '/'), ...(o.slots ? { slots: o.slots } : {}), ...(o.offset !== undefined ? { offset: o.offset } : {}) } } : {};
+    const overlay = o ? { overlay: { src: o.scene.replace(/\\/g, '/'), ...(o.slots ? { slots: o.slots } : {}), ...(o.offset !== undefined ? { offset: o.offset } : {}), ...clockRate(o.planned, frames, ctx.fps) } } : {};
     const view = { fit: s.base.fit ?? 'cover', ...ground, zoom: rate.zoom ?? 0, pan: rate.pan ?? [0, 0], ...moves, ...focusOf(s.base.focus), ...overlay } as const;
     if (m?.kind === 'video') return { kind: 'video', play: playOf(s.base, m.id, start), ...view };
     return { kind: 'image', src: materialSrc(m), ...view };
   }
   if (!('scene' in s.base)) throw new Error('resolve: segment "' + s.id + '" has no base.');
-  return { kind: 'scene', src: s.base.scene.replace(/\\/g, '/'), ...(s.base.slots ? { slots: s.base.slots } : {}), ...(s.base.offset !== undefined ? { offset: s.base.offset } : {}) };
+  return { kind: 'scene', src: s.base.scene.replace(/\\/g, '/'), ...(s.base.slots ? { slots: s.base.slots } : {}), ...(s.base.offset !== undefined ? { offset: s.base.offset } : {}), ...clockRate(s.base.planned, frames, ctx.fps) };
 };
 
 const resolveSegment = (ctx: Ctx, s: Segment, k: number): ResolvedSegment => {
   const start = ctx.tl.starts[k] ?? 0;
   const transition = k === 0 ? undefined : resolveTransition(s.in, start, ctx.fps);
-  return { id: s.id, index: k, start, end: start + (ctx.tl.lengths[k] ?? 0), base: resolveBase(ctx, s, start), ...(transition ? { transition } : {}) };
+  return { id: s.id, index: k, start, end: start + (ctx.tl.lengths[k] ?? 0), base: resolveBase(ctx, s, start, ctx.tl.lengths[k] ?? 0), ...(transition ? { transition } : {}) };
 };
 
 /** An audio track on the timeline, with what the mix needs to know of it. */

@@ -7,6 +7,7 @@
 import type { Runtime } from '../../../runtime';
 import { loadWords } from '../../compile/words';
 import { probeFootage } from '../../compile/footage';
+import { settleOnDisk } from '../../compile/settle';
 import { checkProject, readProjectFiles } from '../../project/check';
 import { parseProject } from '../../project/schema';
 import { resolve } from '../../timeline/resolve';
@@ -19,10 +20,11 @@ export const checkJson = async (rt: Runtime, json: unknown, dir: string): Promis
   if (!parsed.project) return parsed.problems;
   const { project, problems: named } = await withEffectFiles(rt, parsed.project);
   const [probed, words, files] = await Promise.all([probeFootage(rt, project, dir), loadWords(rt, project, dir), readProjectFiles(rt, project, dir)]);
-  const problems = [...parsed.problems, ...named, ...checkProject(project, { files, footage: probed.info, words })];
+  const settled = await settleOnDisk(rt, project, dir, probed.info);
+  const problems = [...parsed.problems, ...named, ...settled.problems, ...checkProject(settled.project, { files, footage: probed.info, words })];
   if (problems.some((p) => p.level === 'error')) return problems;
   try {
-    resolve(project, probed.info, words);
+    resolve(settled.project, probed.info, words);
     return problems;
   } catch (e) {
     return [...problems, { level: 'error', at: '(root)', message: 'Building the timeline failed: ' + (e instanceof Error ? e.message : String(e)), fix: 'Undo this edit; run "popost video check" and report the failure if check passes.' }];

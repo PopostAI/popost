@@ -13,6 +13,7 @@ import type { SceneCue } from '../page/contract';
 import { openSession } from '../render/session';
 import type { Problem } from '../types';
 import { sceneSegments } from './check';
+import { sceneRate } from '../page/times';
 
 export interface ProjectCue {
   /** Seconds and frame of the project. */
@@ -70,11 +71,13 @@ export const readCues = async (rt: Runtime, projectDir: string): Promise<CueRead
   }
   const cues: ProjectCue[] = [], scenes: CueRead['scenes'] = [];
   for (const s of wanted) {
-    const id = resolved.segments[s.k]?.id ?? String(s.k), length = (s.end - s.start) / fps;
+    const seg = resolved.segments[s.k], id = seg?.id ?? String(s.k);
+    // A scene written for another length ("planned") runs its clock at its rate: a cue is where the clock reaches it.
+    const rate = seg ? sceneRate(seg) ?? 1 : 1, length = ((s.end - s.start) / fps) * rate;
     const mine = perScene.get(s.k) ?? [];
     // A cue after the end of its segment belongs to a longer copy of the scene: it is left out and counted.
     const kept = mine.filter((c) => c.at < length);
-    for (const c of kept) cues.push({ at: r3(s.start / fps + c.at), frame: s.start + Math.round(c.at * fps), cue: c.cue, gain: c.gain, ...(c.effect ? { effect: c.effect } : {}), segment: id, scene: s.src, local: c.at });
+    for (const c of kept) cues.push({ at: r3(s.start / fps + c.at / rate), frame: s.start + Math.round((c.at / rate) * fps), cue: c.cue, gain: c.gain, ...(c.effect ? { effect: c.effect } : {}), segment: id, scene: s.src, local: c.at });
     scenes.push({ segment: id, scene: s.src, seconds: [r3(s.start / fps), r3(s.end / fps)], cues: kept.length, dropped: mine.length - kept.length });
   }
   cues.sort((a, b) => a.at - b.at);
