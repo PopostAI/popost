@@ -36,6 +36,7 @@ const inProject = (rt: Runtime, dir: string, given: string): string => {
 /** What a clip's line of the report says: its share of the script and what was missing or extra. */
 const entry = (file: string, m: MeasuredSpeech, kept: boolean) => ({
   file, share: m.match.share, matched: m.match.matched, script: m.match.script, heard: m.match.heard,
+  ...(m.match.repeated?.length ? { repeated: m.match.repeated } : {}), ...(m.match.said?.length ? { said: m.match.said } : {}),
   ...(m.match.missing.length ? { missing: m.match.missing } : {}), ...(m.match.extra.length ? { extra: m.match.extra } : {}),
   spans: m.spans, ...(m.lines ? { lines: m.lines } : {}), ...(m.silent ? { silent: true } : {}), ...(kept ? { kept: true } : {}),
 });
