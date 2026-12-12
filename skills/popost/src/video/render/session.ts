@@ -5,7 +5,7 @@
  */
 import type { Browser, Route } from 'playwright-core';
 import type { Runtime } from '../../runtime';
-import type { Problem, Project, Resolved } from '../types';
+import type { FootageInfo, Problem, Project, Resolved } from '../types';
 import type { LayoutFact, SceneFact, SceneFailure } from '../page/contract';
 import { buildPage } from '../compile/index';
 import { holdFootage } from '../cache/holds';
@@ -81,6 +81,8 @@ export type ImageFormat = 'png' | 'jpeg';
 export interface Session {
   resolved: Resolved;
   project: Project;
+  /** What the build read of each video material (size, sound, speech), by material id. */
+  facts?: Readonly<Record<string, FootageInfo>>;
   /** What the build said besides errors (warnings), for the command that reports them. */
   problems: Problem[];
   /** The directories of the frame cache this page shows (their names in .cache/video). */
@@ -349,7 +351,7 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
       queue = next.catch(() => undefined);
       return next;
     };
-    return { resolved: r, project: built.project, problems: built.problems, seeThrough, footageDirs: Object.values(r.footage ?? {}).flatMap((f) => [f.dir, ...Object.values(f.sequences ?? {}).map((q) => q.dir)].flatMap((d) => (d === undefined ? [] : [rt.path.basename(d)]))), width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
+    return { resolved: r, project: built.project, ...(built.facts ? { facts: built.facts } : {}), problems: built.problems, seeThrough, footageDirs: Object.values(r.footage ?? {}).flatMap((f) => [f.dir, ...Object.values(f.sequences ?? {}).map((q) => q.dir)].flatMap((d) => (d === undefined ? [] : [rt.path.basename(d)]))), width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
   } catch (e) {
     await close().catch(() => undefined);
     throw e;

@@ -3,11 +3,17 @@
  * file said ("cast": role ids, [] for no one), kept beside the file as <file>.cast.json by popost video materials;
  * for a file made before that receipt, the request list the inputs record names (production/inputs.json) when it is
  * still there, else the visible speaker its speech receipt names (<file>.speech.json: a clip in which someone speaks
- * on camera shows them). A file none of these speak of shows no one the tools know of: the agent says so with a
- * subject (types.ts Subject, "person").
+ * on camera shows them).
+ *
+ * A file none of these speak of (footage the user gave, most often) is not known to show anyone. A clip of it may
+ * still show someone who speaks: heardOf says so when its facts carry speech, or when it has audible sound (no model
+ * hears whether that sound is a voice: sound is enough to ask). Its windows then say whether a person is seen
+ * (types.ts Subject, "person"); see also the reference's on-camera speech that the fill recorded (template/facts.ts).
  */
 import { isRecord } from '../../providers/base';
 import type { Runtime } from '../../runtime';
+import type { FootageInfo } from '../types';
+import { integratedLoudness } from '../sound/pcm';
 
 export const CAST_RECEIPT = '.cast.json';
 
@@ -45,7 +51,7 @@ const listedCast = async (rt: Runtime, root: string): Promise<Map<string, string
   return out;
 };
 
-/** The cast roles each of these files (paths in the project) shows; a file nothing speaks of is left out. root: absolute. */
+/** The cast roles each of these files (paths in the project) shows ([] when a record says no one); a file no record speaks of is left out. root: absolute. */
 export const castOf = async (rt: Runtime, root: string, files: readonly string[]): Promise<Map<string, string[]>> => {
   const listed = await listedCast(rt, root);
   const out = new Map<string, string[]>();
@@ -54,8 +60,28 @@ export const castOf = async (rt: Runtime, root: string, files: readonly string[]
     const receipt = roles((await readObject(rt, full + CAST_RECEIPT))?.cast);
     const speech = await readObject(rt, full + '.speech.json');
     const speakers = typeof speech?.speaker === 'string' ? speech.speaker.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
-    const cast = receipt ?? listed.get(rt.path.normalize(f)) ?? speakers;
-    if (cast?.length) out.set(f, cast);
+    const cast = receipt ?? listed.get(rt.path.normalize(f)) ?? (speakers?.length ? speakers : undefined);
+    if (cast) out.set(f, cast);
+  }
+  return out;
+};
+
+/** Integrated loudness (LUFS) at or above which a clip's sound is audible: quieter is room tone or nothing. */
+export const AUDIBLE_LUFS = -50;
+
+/**
+ * Why each of these clips (paths in the project, with the facts of their material) may show someone who speaks: its
+ * facts carry speech (a speech receipt or an observation), or its sound is audible, with its loudness. A clip without
+ * either is left out. Measured with ffmpeg's loudness meter: a few hundredths of a second a clip.
+ */
+export const heardOf = async (rt: Runtime, root: string, clips: readonly { file: string; facts?: FootageInfo }[]): Promise<Map<string, string>> => {
+  const out = new Map<string, string>();
+  for (const { file, facts } of clips) {
+    if (out.has(file) || (facts && 'error' in facts)) continue;
+    if (facts?.speech?.length) { out.set(file, 'its speech receipt says words are spoken in it'); continue; }
+    if (facts && !facts.hasAudio) continue;
+    const lufs = await integratedLoudness(rt, rt.path.resolve(root, file)).catch(() => undefined);
+    if (lufs !== undefined && lufs >= AUDIBLE_LUFS) out.set(file, 'the clip has sound (' + lufs + ' LUFS), which may be someone speaking');
   }
   return out;
 };

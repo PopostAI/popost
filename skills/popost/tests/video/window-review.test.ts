@@ -55,6 +55,19 @@ describe('the person windows of a render', () => {
     expect((await personWindows(disk, dir, moving, resolve(moving, { host: CLIP, desk: CLIP }), facts)).units[0]?.at).toEqual([0, 45, 60, 89]);
   });
 
+  it('a clip no record speaks of that carries speech: unplaced until its window states "person"; a person then counts', async () => {
+    const dir = await projectDir('popost-window-voice-', project([]));
+    const said = { ...CLIP, hasAudio: true, speech: [[0, 2]] as [number, number][] };
+    const quiet = project([item('c', 0, 90, { material: 'desk' } as Partial<Track>)]);
+    const r = resolve(quiet, { host: CLIP, desk: said });
+    expect(await personWindows(disk, dir, quiet, r, { host: CLIP, desk: said })).toEqual({ units: [], unplaced: ['c'] });
+    const nobody = project([item('c', 0, 90, { material: 'desk', subject: { what: 'a chart', person: false, box: [0.4, 0.1, 0.2, 0.8] } } as Partial<Track>)]);
+    expect(await personWindows(disk, dir, nobody, resolve(nobody, { host: CLIP, desk: said }), { host: CLIP, desk: said })).toEqual({ units: [], unplaced: [] });
+    const someone = project([item('c', 0, 90, { material: 'desk', subject: SUBJECT } as Partial<Track>)]);
+    const seen = await personWindows(disk, dir, someone, resolve(someone, { host: CLIP, desk: said }), { host: CLIP, desk: said });
+    expect([seen.units.map((u) => [u.id, u.kind, u.at]), seen.unplaced]).toEqual([[['c', 'window', [0, 45, 89]]], []]);
+  });
+
   it('only a look that drew every moment close up covers a window', () => {
     const w: PictureUnit = { id: 'a', n: 1, kind: 'window', from: 0, to: 60, at: [0, 30, 59] };
     expect(unitsShowing([w], [0, 30, 59])).toEqual([]);
@@ -91,7 +104,7 @@ describe('delivery waits for the person windows', () => {
     expect(two?.review.unseen).toEqual([]);
     expect(two?.review.unplaced).toEqual(['win']);
     expect(two?.deliverable).toBe(false);
-    expect(two?.left[0]).toContain('1 window shows a person of the cast and names no subject (review.unplaced: "win"): run popost video check');
+    expect(two?.left[0]).toContain('1 window shows a person of the cast, or a clip in which someone may speak, and does not say where the person is or whether one is seen (review.unplaced: "win"): run popost video check');
   });
 });
 

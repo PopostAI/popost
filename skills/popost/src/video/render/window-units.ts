@@ -4,13 +4,15 @@
  * subject or whose file shows one of the cast. A shot sheet shows such a window small, among the rest of the frame,
  * and a person cut by it or pushed to its edge is easy to miss there; so each one is looked at close up, at its start,
  * middle and end and where it moves (the subject's keys, an opening that moves), before the render is delivered.
- * Windows of one file in a row (a window drawn as an item a frame) are one unit. The windows of a cast person that name
- * no subject are listed apart: check asks for their subject, and the render is not delivered without it.
+ * Windows of one file in a row (a window drawn as an item a frame) are one unit. The windows that must say more are
+ * listed apart (check-subject.ts unplacedWindow): a cast person with no subject, or a clip no record speaks of that has
+ * speech or sound and does not say whether it shows a person. check asks for it, and the render is not delivered
+ * without it.
  */
 import type { Runtime } from '../../runtime';
 import type { Box, FootageInfo, Project, Resolved } from '../types';
 import { timelineWindows } from '../project/check-window';
-import type { SubjectWindow } from '../project/check-subject';
+import { unplacedWindow, type SubjectWindow } from '../project/check-subject';
 import { stateOf, type PictureUnit } from './units';
 
 /** Moments looked at per window at most: start, middle, end and a few where it moves. */
@@ -20,7 +22,7 @@ const MOVES = 0.02;
 
 export interface WindowReview {
   units: PictureUnit[];
-  /** Windows (ids) that show a person of the cast and name no subject. */
+  /** Windows (ids) that must say more of what they show: a cast person with no subject, a speaking clip with no person stated. */
   unplaced: string[];
 }
 
@@ -90,6 +92,7 @@ export const personWindows = async (rt: Runtime, root: string, project: Project,
     const state = stateOf(keys, r.frames, from, to, 'window:' + id + ':');
     return { id, n: shotOf(r, from), kind: 'window', from, to, at, boxes: at.map((n) => boxAt(inRun(n), n)), ...(state ? { state } : {}) };
   });
-  const unplaced = person.filter((sw) => !sw.subject).map((sw) => sw.window.id);
+  // Named as the units are: a run of windows of one file (an item a frame) by its first and last id.
+  const unplaced = runsOf(windows.filter(unplacedWindow)).map((run) => (run[0] as SubjectWindow).window.id + (run.length > 1 ? '..' + (run.at(-1) as SubjectWindow).window.id : ''));
   return { units, unplaced };
 };

@@ -60,8 +60,12 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   window's start, middle and end and at the keys: cut by more than a tenth is an error that names the side, the moment
   and the `focus` or box that holds it; whole but far off the middle or tiny is a warning. A file that shows a person
   of the cast (its request's `cast`, or the speaker of its speech) shown in a window or under an opening must carry a
-  subject: `check` says where one is missing. A person is kept head and shoulders whole, reasonably centred or
-  placed by design; for any other subject the judgement is yours. The window sheet draws the subject in cyan.
+  subject: `check` says where one is missing. A clip nothing records the people of (footage the user gave, most
+  often) that has sound or speech, or plays where the reference speaks on camera, needs a subject that states
+  `"person": true` or `"person": false` in such a window (a screen recording under a voice-over is `false`); a person
+  is then held to the window and looked at before delivery like a cast one. A person is kept head and shoulders
+  whole, reasonably centred or placed by design; for any other subject the judgement is yours. The window sheet draws
+  the subject in cyan.
 - **Overlay**: `"overlay": { "scene": "scenes/marks.html", "slots": { ... } }` on a picture or footage base draws a
   scene with a transparent ground over it, told on every frame which source frame is on screen and where the picture
   lies, so a box, an arrow or a label can follow something in the footage ([video-overlays.md](video-overlays.md)).

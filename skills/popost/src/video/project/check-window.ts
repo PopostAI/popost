@@ -11,8 +11,9 @@ import { probe } from '../media/ffmpeg';
 import { coverCut, windowsOf, type Window } from '../timeline/clock';
 import { warning } from './check-common';
 import { openingProblems, opens, overlayOpenings, type SegmentOpening } from './check-opening';
-import { subjectProblems, subjectWindows, type SubjectWindow } from './check-subject';
-import { castOf } from './subject-cast';
+import { subjectProblems, subjectWindows, unplacedWindow, type SubjectWindow } from './check-subject';
+import { castOf, heardOf } from './subject-cast';
+import { readFacts } from '../template/facts';
 
 /**
  * More than this share of the picture's width or height cut off by a window is worth a look. A 16:9 clip in a square
@@ -58,7 +59,26 @@ export const timelineWindows = async (rt: Runtime, root: string, project: Projec
     const size = bySrc.get(w.src);
     if (size) sizes.set(w.id, size);
   }
-  return { windows: subjectWindows(project, r, openings, sizes, await castOf(rt, root, [...bySrc.keys()])), openings };
+  const cast = await castOf(rt, root, [...bySrc.keys()]);
+  return { windows: subjectWindows(project, r, openings, sizes, cast, await voicesOf(rt, root, r, all, cast, facts)), openings };
+};
+
+/**
+ * Why each window of a clip no record speaks of may show someone speaking, by window id: the clip's speech or sound
+ * (subject-cast.ts heardOf), or a line the reference says on camera beginning in a shot the window plays in (the
+ * fill's record, template/facts.ts).
+ */
+const voicesOf = async (rt: Runtime, root: string, r: Resolved, windows: readonly Window[], cast: ReadonlyMap<string, string[]>, facts: Readonly<Record<string, FootageInfo>>): Promise<Map<string, string>> => {
+  const unknown = windows.filter((w) => w.play && !cast.has(w.src));
+  if (!unknown.length) return new Map();
+  const heard = await heardOf(rt, root, unknown.map((w) => ({ file: w.src, ...(w.play && facts[w.play.material] ? { facts: facts[w.play.material] } : {}) })));
+  const spoken = new Set((await readFacts(rt, root))?.shots.filter((s) => s.speech === 'on-camera').map((s) => s.segment) ?? []);
+  const segments = r.segments.filter((s) => spoken.has(s.id));
+  const onCamera = (w: Window): boolean => segments.some((s) => w.start < s.end && w.end > s.start);
+  return new Map(unknown.flatMap((w): [string, string][] => {
+    const why = heard.get(w.src) ?? (onCamera(w) ? 'the reference says a line on camera in this shot' : undefined);
+    return why ? [[w.id, why]] : [];
+  }));
 };
 
 /**
@@ -73,7 +93,7 @@ export const timelineWindows = async (rt: Runtime, root: string, project: Projec
 export const windowProblems = async (rt: Runtime, root: string, typed: string, project: Project, r: Resolved, facts: Readonly<Record<string, FootageInfo>>, o: { browser?: boolean } = {}): Promise<Problem[]> => {
   const { windows, openings } = await timelineWindows(rt, root, project, r, facts, o);
   // A window with a subject, or one that must name one, is checked by it: today's warning is for the others.
-  const bySubject = new Set(windows.filter((sw) => sw.subject || (sw.framed && sw.cast.length)).map((sw) => sw.window.id));
+  const bySubject = new Set(windows.filter((sw) => sw.subject || unplacedWindow(sw)).map((sw) => sw.window.id));
   const sizes = new Map<number, { width: number; height: number }>();
   for (const sw of windows) if (sw.window.segment !== undefined && sw.size) sizes.set(sw.window.segment, sw.size);
   const groups = new Map<string, Window[]>();

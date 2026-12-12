@@ -10,9 +10,11 @@ import { createDiskRuntime, hasChrome } from '../../src/testing/disk';
 import { runCli } from '../../src/testing/memory';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { subjectAt, subjectProblems, subjectWindows, windowFrames } from '../../src/video/project/check-subject';
-import { castOf, writeCastReceipt } from '../../src/video/project/subject-cast';
+import { castOf, heardOf, writeCastReceipt } from '../../src/video/project/subject-cast';
 import { parseProject } from '../../src/video/project/schema';
 import { fillValueProblems } from '../../src/video/retarget/index';
+import { factsOf } from '../../src/video/template/facts';
+import type { TemplatePackage } from '../../src/video/template/types';
 import { resolve } from '../../src/video/timeline/resolve';
 import { windowOf } from '../../src/video/timeline/clock';
 import type { Problem, Project, Subject, Track } from '../../src/video/types';
@@ -23,7 +25,7 @@ afterAll(async () => { await rt.cleanup(); });
 
 const CLIP = { width: 1280, height: 720, fps: 30, frames: 300, hasAudio: false };
 /** A 16:9 clip in a tall window of a 1080x1920 canvas: the box keeps 32% of its width. */
-const tall = (item: Partial<Track & { type: 'video' }> = {}, cast?: string[]): { project: Project; problems: Problem[] } => {
+const tall = (item: Partial<Track & { type: 'video' }> = {}, cast?: string[], voice?: string): { project: Project; problems: Problem[] } => {
   const project: Project = {
     version: 1, canvas: { width: 1080, height: 1920, fps: 30 },
     materials: [{ id: 'host', kind: 'video', file: 'assets/host.mp4' }],
@@ -31,7 +33,7 @@ const tall = (item: Partial<Track & { type: 'video' }> = {}, cast?: string[]): {
     tracks: [{ id: 'win', type: 'video', material: 'host', box: [0.1, 0.1, 0.4, 0.4], fit: 'cover', during: { segment: 'shot-1' }, ...item } as Track],
   };
   const r = resolve(project, { host: CLIP });
-  const windows = subjectWindows(project, r, new Map(), new Map([['win', { width: 1280, height: 720 }]]), new Map(cast ? [['assets/host.mp4', cast]] : []));
+  const windows = subjectWindows(project, r, new Map(), new Map([['win', { width: 1280, height: 720 }]]), new Map(cast ? [['assets/host.mp4', cast]] : []), new Map(voice ? [['win', voice]] : []));
   return { project, problems: subjectProblems(r, windows, 'proj') };
 };
 
@@ -107,6 +109,39 @@ describe('a subject held against its window', () => {
   });
 });
 
+describe('a clip no record speaks of, in which someone may speak', () => {
+  const SOUND = 'the clip has sound (-14 LUFS), which may be someone speaking';
+  it('its window must say whether it shows a person: saying nothing, or a subject without "person", is an error', () => {
+    const none = tall({}, undefined, SOUND).problems;
+    expect(none.map((p) => [p.level, p.at])).toEqual([['error', 'tracks[0]']]);
+    expect(none[0]?.message).toContain('shows "assets/host.mp4" in its window (0 to 3 s of the video): the clip has sound (-14 LUFS), which may be someone speaking, no record says whether it shows a person and the window says nothing of what it shows');
+    expect(none[0]?.fix).toContain('popost video look proj/assets/host.mp4 --at 0,1.5,2.97 --out <dir>');
+    expect(none[0]?.fix).toContain('"person": false');
+    const vague = tall({ subject: { what: 'something', box: [0.4, 0.1, 0.2, 0.8] } }, undefined, SOUND).problems;
+    expect(vague.map((p) => [p.level, p.at])).toEqual([['error', 'tracks[0].subject']]);
+  });
+  it('"person": false is an answer; "person": true holds the window to the person; a record that says no one needs nothing', () => {
+    // What it is about is still held to the window, person or not: the part of the screen that matters, here in the middle.
+    expect(tall({ subject: { what: 'the chart on the screen', person: false, box: [0.4, 0.1, 0.2, 0.8] } }, undefined, SOUND).problems).toEqual([]);
+    const cut = tall({ subject: { what: 'the speaker', person: true, box: [0.7, 0.1, 0.25, 0.8] } }, undefined, SOUND).problems;
+    expect(cut.map((p) => [p.level, p.at])).toEqual([['error', 'tracks[0].subject']]);
+    expect(tall({}, [], SOUND).problems).toEqual([]);
+  });
+});
+
+describe('the fill\'s record of on-camera speech', () => {
+  it('marks the shots a line said on camera begins in', () => {
+    const template = {
+      name: 't', canvas: { width: 1080, height: 1920, fps: 30 }, frames: 90, source: { label: 'ref', measure: 'm' },
+      shots: [{ frames: 30, source: 'footage' }, { frames: 30, source: 'footage' }, { frames: 30, source: 'footage' }],
+      captions: { box: [0.1, 0.8, 0.8, 0.1], style: {}, line: { centre: 0.85, size: 0.04 }, beats: [{ start: 2, end: 20 }, { start: 35, end: 50, speech: 'on-camera' }, { start: 62, end: 70 }] },
+    };
+    const project: Project = { version: 1, canvas: template.canvas, materials: [], segments: ['shot-01', 'shot-02', 'shot-03'].map((id) => ({ id, frames: 30, base: { color: '#000' } })), tracks: [] };
+    const facts = factsOf(rt, { template } as unknown as TemplatePackage, project, rt.dir);
+    expect(facts.shots.map((x) => [x.segment, x.speech])).toEqual([['shot-01', undefined], ['shot-02', 'on-camera'], ['shot-03', undefined]]);
+  });
+});
+
 describe('who a file shows', () => {
   it('its cast receipt, else the request list the inputs name, else the speaker of its speech', async () => {
     const dir = await projectDir('popost-cast-', { version: 1, canvas: { width: 320, height: 180, fps: 30 }, materials: [], segments: [], tracks: [] });
@@ -118,8 +153,60 @@ describe('who a file shows', () => {
     await writeFile(path.join(dir, 'requests.json'), JSON.stringify([{ file: 'assets/three.mp4', cast: ['guest'] }, { file: 'assets/empty.mp4', cast: ['host'] }]));
     await writeFile(path.join(dir, 'production', 'inputs.json'), JSON.stringify({ shown: { requests: 'requests.json' } }));
     const cast = await castOf(rt, dir, ['assets/one.mp4', 'assets/two.mp4', 'assets/three.mp4', 'assets/empty.mp4', 'assets/none.mp4']);
-    expect(Object.fromEntries(cast)).toEqual({ 'assets/one.mp4': ['host'], 'assets/two.mp4': ['host', 'guest'], 'assets/three.mp4': ['guest'] });
+    // A receipt that says no one is a record too: [] (its request list is older than the receipt).
+    expect(Object.fromEntries(cast)).toEqual({ 'assets/one.mp4': ['host'], 'assets/two.mp4': ['host', 'guest'], 'assets/three.mp4': ['guest'], 'assets/empty.mp4': [] });
   });
+});
+
+describe.skipIf(!(await hasFfmpeg(rt)))('what a clip is heard to carry', () => {
+  it('audible sound, or speech its facts carry; silence and no sound are nothing', async () => {
+    const dir = await projectDir('popost-heard-', { version: 1, canvas: { width: 320, height: 180, fps: 30 }, materials: [], segments: [], tracks: [] });
+    const make = async (name: string, audio: string[]): Promise<void> => {
+      await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=160x90:r=30:d=2', ...audio, '-pix_fmt', 'yuv420p', '-c:v', 'libx264', ...(audio.length ? ['-c:a', 'aac', '-shortest'] : []), path.join(dir, 'assets', name)]);
+    };
+    await make('tone.mp4', ['-f', 'lavfi', '-i', 'sine=frequency=300:duration=2']);
+    await make('quiet.mp4', ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono']);
+    await make('mute.mp4', []);
+    const facts = (hasAudio: boolean, speech?: [number, number][]) => ({ width: 160, height: 90, fps: 30, frames: 60, hasAudio, ...(speech ? { speech } : {}) });
+    const heard = await heardOf(rt, dir, [
+      { file: 'assets/tone.mp4', facts: facts(true) }, { file: 'assets/quiet.mp4', facts: facts(true) }, { file: 'assets/mute.mp4', facts: facts(false) },
+      { file: 'assets/mute.mp4', facts: facts(false) }, { file: 'assets/said.mp4', facts: facts(true, [[0, 1]]) },
+    ]);
+    expect([...heard.keys()]).toEqual(['assets/tone.mp4', 'assets/said.mp4']);
+    expect(heard.get('assets/tone.mp4')).toMatch(/^the clip has sound \(-?\d+(\.\d)? LUFS\), which may be someone speaking$/);
+    expect(heard.get('assets/said.mp4')).toBe('its speech receipt says words are spoken in it');
+  });
+
+  it('check asks of a clip the user gave, with sound, in a window; and of a silent one in a shot the reference speaks on camera in', async () => {
+    const p: Project = {
+      version: 1, canvas: { width: 1080, height: 1920, fps: 30 },
+      materials: [{ id: 'talk', kind: 'video', file: 'assets/talk.mp4' }, { id: 'mute', kind: 'video', file: 'assets/mute.mp4' }],
+      segments: [{ id: 'shot-01', frames: 45, base: { color: '#101014' } }, { id: 'shot-02', frames: 45, base: { color: '#101014' } }],
+      tracks: [
+        { id: 'a', type: 'video', material: 'talk', box: [0.1, 0.1, 0.5, 0.4], fit: 'cover', during: { segment: 'shot-01' } } as Track,
+        { id: 'b', type: 'video', material: 'mute', box: [0.1, 0.1, 0.5, 0.4], fit: 'cover', during: { segment: 'shot-02' } } as Track,
+      ],
+    };
+    const dir = await projectDir('popost-voice-', p);
+    await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=640x360:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', path.join(dir, 'assets', 'talk.mp4')]);
+    await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=640x360:r=30:d=2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', path.join(dir, 'assets', 'mute.mp4')]);
+    expect((await runCli(rt, ['video', 'check', dir])).code).toBe(2);
+    const asked = (rt.json() as { problems: Problem[] }).problems.filter((x) => x.message.includes('no record says whether it shows a person'));
+    expect(asked.map((x) => x.at)).toEqual(['tracks[0]']);
+    // The fill's record: the reference says a line on camera in shot 2.
+    const facts = { format: 'popost-video-reference-facts', version: 1, template: { name: 't', label: 't', measure: 'm' }, canvas: p.canvas, shots: [{ index: 0, segment: 'shot-01', frames: 45, source: 'footage' }, { index: 1, segment: 'shot-02', frames: 45, source: 'footage', speech: 'on-camera' }] };
+    await writeFile(path.join(dir, 'reference.facts.json'), JSON.stringify(facts));
+    expect((await runCli(rt, ['video', 'check', dir])).code).toBe(2);
+    const both = (rt.json() as { problems: Problem[] }).problems.filter((x) => x.message.includes('no record says whether it shows a person'));
+    expect(both.map((x) => x.at)).toEqual(['tracks[0]', 'tracks[1]']);
+    expect(both[1]?.message).toContain('the reference says a line on camera in this shot');
+    // Answered: the first shows nobody, the second a person whole in the middle of its window.
+    p.tracks[0] = { ...p.tracks[0], subject: { what: 'the chart on the screen', person: false, box: [0.35, 0.1, 0.3, 0.8] } } as Track;
+    p.tracks[1] = { ...p.tracks[1], subject: { what: 'the speaker', person: true, box: [0.35, 0.1, 0.3, 0.8] } } as Track;
+    await writeFile(path.join(dir, 'video.json'), JSON.stringify(p));
+    await runCli(rt, ['video', 'check', dir]);
+    expect((rt.json() as { problems: Problem[] }).problems.filter((x) => x.at.startsWith('tracks['))).toEqual([]);
+  }, 60_000);
 });
 
 const ready = (await hasFfmpeg(rt)) && hasChrome();

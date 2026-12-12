@@ -50,8 +50,13 @@ export interface SubjectWindow {
   at: string;
   who: string;
   subject?: Subject;
-  /** The cast roles its file shows (subject-cast.ts). */
-  cast: string[];
+  /** The cast roles its file shows (subject-cast.ts): [] when a record says it shows no one, absent when no record says. */
+  cast?: string[];
+  /**
+   * A clip no record speaks of that may show someone who speaks (subject-cast.ts heardOf, or the reference speaking on
+   * camera in its shot): why, in a few words. Its window must say whether it shows a person.
+   */
+  voice?: string;
   /** Whether it shows a person: the subject says so, or its file shows one of the cast. */
   person: boolean;
   /** A base seen through the opening its overlay leaves. */
@@ -61,8 +66,11 @@ export interface SubjectWindow {
   size?: Size;
 }
 
-/** Every window of the timeline with its subject, its cast and its opening. sizes: by window id; cast: by file. */
-export const subjectWindows = (project: Project, r: Resolved, openings: ReadonlyMap<number, SegmentOpening>, sizes: ReadonlyMap<string, Size>, cast: ReadonlyMap<string, string[]>): SubjectWindow[] =>
+/**
+ * Every window of the timeline with its subject, its cast and its opening. sizes: by window id; cast: by file, for the
+ * files a record speaks of; voices: why a clip no record speaks of may show someone speaking, by window id.
+ */
+export const subjectWindows = (project: Project, r: Resolved, openings: ReadonlyMap<number, SegmentOpening>, sizes: ReadonlyMap<string, Size>, cast: ReadonlyMap<string, string[]>, voices: ReadonlyMap<string, string> = new Map()): SubjectWindow[] =>
   windowsOf(r).map((w): SubjectWindow => {
     const i = project.tracks.findIndex((t) => t.id === w.id);
     const track = project.tracks[i];
@@ -70,14 +78,22 @@ export const subjectWindows = (project: Project, r: Resolved, openings: Readonly
     const subject = track && (track.type === 'video' || track.type === 'image') ? track.subject : base && 'material' in base ? base.subject : undefined;
     const opening = w.segment !== undefined && opens(openings.get(w.segment)) ? openings.get(w.segment) : undefined;
     const size = sizes.get(w.id);
-    const roles = cast.get(w.src) ?? [];
+    const roles = cast.get(w.src);
+    const voice = roles === undefined && w.play ? voices.get(w.id) : undefined;
     const crops = size && w.fit === 'cover' ? Math.min(...coverCut(size.width, size.height, w.box[2] * r.canvas.width, w.box[3] * r.canvas.height, w.focus).kept) < FRAMED : false;
     return {
       window: w, ...(i >= 0 ? { at: 'tracks[' + i + ']', who: 'The ' + (w.play ? 'video' : 'image') + ' item "' + w.id + '"' } : { at: 'segments[' + (w.segment ?? -1) + '].base', who: 'The base of segment "' + w.id + '"' }),
-      ...(subject ? { subject } : {}), cast: roles, person: subject?.person ?? roles.length > 0, ...(opening ? { opening } : {}),
+      ...(subject ? { subject } : {}), ...(roles ? { cast: roles } : {}), ...(voice ? { voice } : {}), person: subject?.person ?? (roles?.length ?? 0) > 0, ...(opening ? { opening } : {}),
       framed: w.segment === undefined || !!opening || crops, ...(size ? { size } : {}),
     };
   });
+
+/** A window that shows a cast person and names no subject. */
+const castUnplaced = (sw: SubjectWindow): boolean => sw.framed && !sw.subject && !!sw.cast?.length;
+/** A window of a clip no record speaks of, which may show someone speaking, that does not say whether it shows a person. */
+const voiceUnstated = (sw: SubjectWindow): boolean => sw.framed && !!sw.voice && sw.subject?.person === undefined;
+/** A window that must say more of what it shows before the video is delivered (render/window-units.ts). */
+export const unplacedWindow = (sw: SubjectWindow): boolean => castUnplaced(sw) || voiceUnstated(sw);
 
 /** The frame of the window where its clip shows the second `at` of itself, when it does. */
 const frameOfSecond = (r: Resolved, w: Window, at: number): number | undefined => {
@@ -180,9 +196,18 @@ const holdWords = (r: Resolved, sw: SubjectWindow, size: Size, moments: readonly
 const lookWords = (typed: string, sw: SubjectWindow): string =>
   'Look at it: popost video frame ' + typed + ' --item ' + sw.window.id + ' --out window.jpg (the subject\'s box is drawn on the strip and on the whole picture).';
 
-/** The seconds of its clip a window shows at its start, middle and end: "2.4,7.9,13.4". */
-const clipSeconds = (r: Resolved, w: Window): string =>
-  [...new Set([w.start, Math.round((w.start + w.end - 1) / 2), Math.max(w.start, w.end - 1)].map((n) => r2(clipSecond(r, w, n))))].join(',');
+/**
+ * The seconds of their clip a group of windows of one file shows at the group's start, middle and end (a window drawn
+ * frame by frame as items is many windows): each from the window on screen then, else the nearest.
+ */
+const groupSeconds = (r: Resolved, all: readonly Window[]): string => {
+  const from = Math.min(...all.map((w) => w.start)), last = Math.max(...all.map((w) => w.end - 1));
+  const near = (n: number): Window => all.find((w) => n >= w.start && n < w.end) ?? [...all].sort((a, b) => Math.abs(a.start - n) - Math.abs(b.start - n))[0] as Window;
+  return [...new Set([from, Math.round((from + last) / 2), Math.max(from, last)].map((n) => {
+    const w = near(n);
+    return r2(clipSecond(r, w, Math.min(Math.max(n, w.start), w.end - 1)));
+  }))].join(',');
+};
 
 /** "s" and the first ids of a group: ' (and "b", "c" and 4 more, the same clip with the same subject)'. */
 const othersWords = (others: readonly SubjectWindow[], what: string): string =>
@@ -197,8 +222,8 @@ export const subjectProblems = (r: Resolved, windows: readonly SubjectWindow[], 
   const fps = r.canvas.fps;
   const sec = (n: number): string => String(Math.round((n / fps) * 10) / 10);
   // Each problem is written once its group is known: tail names the other windows of the group.
-  const groups = new Map<string, { sw: SubjectWindow; others: SubjectWindow[]; problem: (tail: string) => Problem }>();
-  const add = (key: string, sw: SubjectWindow, problem: (tail: string) => Problem): void => {
+  const groups = new Map<string, { sw: SubjectWindow; others: SubjectWindow[]; problem: (tail: string, all: readonly Window[]) => Problem }>();
+  const add = (key: string, sw: SubjectWindow, problem: (tail: string, all: readonly Window[]) => Problem): void => {
     const g = groups.get(key);
     if (g) g.others.push(sw);
     else groups.set(key, { sw, others: [], problem });
@@ -206,13 +231,24 @@ export const subjectProblems = (r: Resolved, windows: readonly SubjectWindow[], 
   for (const sw of windows) {
     const w = sw.window, file = '"' + w.src + '"', what = w.play ? 'clip' : 'picture';
     const shown = sw.opening ? 'under the opening its overlay leaves' : 'in its window';
-    if (!sw.subject) {
-      if (!sw.framed || !sw.cast.length) continue;
-      const roles = sw.cast.map((c) => '"' + c + '"').join(', ');
-      add(JSON.stringify(['need', w.src, !!sw.opening]), sw, (tail) => error(sw.at, sw.who + tail + ' shows ' + file + ', which shows ' + roles + ' of the cast, ' + shown + ' (' + sec(w.start) + ' to ' + sec(w.end) + ' s of the video), and says nothing of where ' + (sw.cast.length > 1 ? 'they are' : 'that person is') + ' in the ' + what + ': nothing can tell whether the window keeps ' + (sw.cast.length > 1 ? 'them' : 'the person') + ' whole and in a sensible place.',
-        'Look at the ' + what + ' where this window shows it: popost video look ' + joinPath(typed, w.src) + (w.play ? ' --at ' + clipSeconds(r, w) : '') + ' --out <dir> (' + (w.play ? 'seconds of the clip at the window\'s start, middle and end' : 'the picture') + '). Then write on ' + sw.at + ' (in a filled project, in fill.json: the shot\'s footage or its item, then fill again) "subject": { "what": "' + (sw.cast[0] ?? 'the host') + ', head and shoulders", "person": true, "box": [x, y, width, height] } in fractions of the picture' + (w.play ? ', or "keys": [{ "at": <second of the clip>, "box": [...] }, ...] where the person moves' : '') + '; check then holds it against the window and names the "focus" or the box that keeps the person whole.'));
+    // A group's time on screen and the look at it: from its first window's start to its last one's end.
+    const when = (all: readonly Window[]): string => sec(Math.min(...all.map((x) => x.start))) + ' to ' + sec(Math.max(...all.map((x) => x.end))) + ' s of the video';
+    const look = (all: readonly Window[]): string => 'Look at the ' + what + ' where ' + (all.length > 1 ? 'these windows show' : 'this window shows') + ' it: popost video look ' + joinPath(typed, w.src) + (w.play ? ' --at ' + groupSeconds(r, all) : '') + ' --out <dir> (' + (w.play ? 'seconds of the clip at the start, middle and end of its time on screen' : 'the picture') + '). Then write on ' + sw.at + (all.length > 1 ? ' and the others' : '') + ' (in a filled project, in fill.json: the shot\'s footage or its item, then fill again) ';
+    const moves = w.play ? ', or "keys": [{ "at": <second of the clip>, "box": [...] }, ...] where it moves' : '';
+    if (castUnplaced(sw)) {
+      const cast = sw.cast ?? [];
+      const roles = cast.map((c) => '"' + c + '"').join(', ');
+      add(JSON.stringify(['need', w.src, !!sw.opening]), sw, (tail, all) => error(sw.at, sw.who + tail + ' shows ' + file + ', which shows ' + roles + ' of the cast, ' + shown + ' (' + when(all) + '), and says nothing of where ' + (cast.length > 1 ? 'they are' : 'that person is') + ' in the ' + what + ': nothing can tell whether the window keeps ' + (cast.length > 1 ? 'them' : 'the person') + ' whole and in a sensible place.',
+        look(all) + '"subject": { "what": "' + (cast[0] ?? 'the host') + ', head and shoulders", "person": true, "box": [x, y, width, height] } in fractions of the picture' + moves + '; check then holds it against the window and names the "focus" or the box that keeps the person whole.'));
       continue;
     }
+    if (voiceUnstated(sw)) {
+      const said = sw.subject ? ' and its "subject" does not say whether it shows a person' : ' and the window says nothing of what it shows';
+      add(JSON.stringify(['state', w.src, !!sw.opening, !!sw.subject]), sw, (tail, all) => error(sw.at + (sw.subject ? '.subject' : ''), sw.who + tail + ' shows ' + file + ' ' + shown + ' (' + when(all) + '): ' + (sw.voice ?? '') + ', no record says whether it shows a person' + said + '. A person who speaks in a window must be seen whole; nothing can tell whether this one is.',
+        look(all) + '"subject": { "what": "the speaker, head and shoulders", "person": true, "box": [x, y, width, height] } in fractions of the picture' + moves + ' when a person is seen (check then holds the window to them), or "subject": { "what": "what it shows, such as a screen recording", "person": false, "box": [...] } when nobody is.'));
+      continue;
+    }
+    if (!sw.subject) continue;
     const size = sw.size;
     if (!size) continue;
     const s = sw.subject;
@@ -243,7 +279,7 @@ export const subjectProblems = (r: Resolved, windows: readonly SubjectWindow[], 
     if (tiny) add(JSON.stringify(['tiny', subjectKey]), sw, (tail) => warning(sw.at + '.subject', sw.who + tail + ' shows its subject, ' + s.what + ', tiny ' + shown + ': at ' + secondsList([tiny.view.frame], fps) + ' it is ' + pct(tiny.subject[2] / (tiny.view.kept?.[2] ?? 1)) + ' of the window\'s width and ' + pct(tiny.subject[3] / (tiny.view.kept?.[3] ?? 1)) + ' of its height.',
       'Show less of the ' + what + ' round it: a box of other proportions with "fit": "cover" and "focus" on it, a larger box, or a clip framed closer. ' + lookWords(typed, sw)));
   }
-  return [...groups.values()].map((g) => g.problem(othersWords(g.others, 'the same file the same way')));
+  return [...groups.values()].map((g) => g.problem(othersWords(g.others, 'the same file the same way'), [g.sw, ...g.others].map((x) => x.window)));
 };
 
 /** A file of the project as typed from the working directory. */

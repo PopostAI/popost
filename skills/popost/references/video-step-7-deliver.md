@@ -114,8 +114,9 @@ So a render's windows that show a person (the use's `subject` says `"person": tr
 are units of `review.unseen` too (`window`, with the seconds of its moments): only `look <render> --unseen` covers one,
 drawing the window cut out at its start, middle and end and where it moves (`window-<id>.jpg`). Open each and hold it
 to the rule: head and shoulders whole, reasonably centred or placed by design; a cut is fixed with the use's `focus`
-or box (`check` names it) before delivery. A window of a cast person without a `subject` keeps `deliverable` false
-(`review.unplaced`): write the subject `check` asks for and render again. The record lives in the work directory, so
+or box (`check` names it) before delivery. A window of a cast person without a `subject`, or of a clip with sound
+and no record of its people that does not state `"person"`, keeps `deliverable` false (`review.unplaced`): write the
+subject `check` asks for and render again. The record lives in the work directory, so
 after an interruption the same holds: before delivering a render made in an earlier session, run `readback` or `look
 <render> --unseen` and go by the `deliverable` and `review` they print.
 

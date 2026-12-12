@@ -13,7 +13,7 @@
  * record is best effort: a record that is missing or cannot be read is an empty one, a render whose file was deleted
  * since is only a path in it, and only the latest entries are kept. A render made with --draft while speaking clips
  * had no measured speech keeps that mark (sound/speech-gate.ts): readback and compare say it is not deliverable. So
- * does a render with windows that show a person of the cast and name no subject (render/window-units.ts).
+ * does a render with windows that must say more of what they show (render/window-units.ts).
  */
 import { isFile, isInside, relPosix, sha256, walkFiles, writeAtomic } from '../../core/util';
 import type { Runtime } from '../../runtime';
@@ -45,7 +45,7 @@ export interface RenderEntry {
   /** The render's frame rate, and its shots and transitions with their states (a shot's kind is left out), and its person windows. */
   fps?: number;
   units?: StoredUnit[];
-  /** Windows that show a person of the cast and name no subject (render/window-units.ts): the render is not delivered. */
+  /** Windows that must say more of what they show (render/window-units.ts): the render is not delivered. */
   unplaced?: string[];
 }
 
