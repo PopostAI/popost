@@ -196,6 +196,7 @@ step needs; a catalogue is searched with its command, not read whole.
 | [video-elements.md](video-elements.md) | what a model reads in each shot (`elements.json`): roles, marks, and how each value is known | step 1, when writing or checking `ref/elements.json` |
 | [video-templates.md](video-templates.md) | templates and fills: the slots and their limits, the forms of a fill, speaking a fill | steps 2, 4 and 6, when a fill is refused or a form is unclear |
 | [video-scenes.md](video-scenes.md) | the scene contract: the clock, timelines, the voice's times, example scenes, slots, screens, the checks | step 5, before writing the first scene |
+| [video-overlays.md](video-overlays.md) | drawing over footage: an overlay that follows what a clip shows, by its source frame | step 5, when something drawn must stay on a thing in a clip |
 | [video-motion.md](video-motion.md) | the motion rulebook: eases by role, each effect as a function of time, sound cues | step 5, for a shot that moves throughout and for motion graphics |
 | [video-effects.md](video-effects.md) | the catalogue of every example scene (generated) | never whole: `popost video scene example --search "<words>"` finds an entry; open it only to browse one class |
 | [video-sound.md](video-sound.md) | the voice-over, the music, the clips' own sound and the effects: the rules | when planning the sound (steps 1, 3 and 4) and when a sound check fails |

@@ -34,7 +34,7 @@ time only. Time is counted in seconds from the start of the scene's segment. Thr
    on the real clock and is refused by the check when it can be seen.
 3. **Your own drawing**: `window.__popostScene = { render(seconds, fps) { ... } }`, called for every frame. It must
    set everything it controls from `seconds` alone (a counter, a typed text, a chart). An overlay over footage also
-   gets the footage's clock ("Drawing over footage").
+   gets the footage's clock ([video-overlays.md](video-overlays.md)).
 
 Not allowed, because the result would differ from one render to the next: `setTimeout`, `setInterval`,
 `requestAnimationFrame`, `Date.now()`, `performance.now()`, `Math.random()`, CSS `transition`, `<video>`,
@@ -334,78 +334,12 @@ What `template fill` writes into `video.json` for it as the second shot (the ids
 ## Drawing over footage
 
 A scene never plays a clip's frames itself: no frames of a clip drawn into a canvas or swapped in an `<img>` one after
-another. Its frames would not be shown in step with the video's (a clip of another frame rate repeats some of them
-unevenly), whatever is drawn over them would slip against the picture, and every scene that loads them loads them all.
-`scene check` warns about a scene that loads a long run of pictures numbered one after another.
-
-A clip is footage: the segment's base (`{ "material": "<id>", "in": 48 }`), or a `video` item for a window. What lies
-over it and must stay on something in the clip (a box round a thing that moves, an arrow, a label that rides along, a
-line drawn on the picture) is the base's **overlay**: a scene with a transparent ground, drawn over the footage and
-under the project's tracks, on the segment's clock.
-
-```json
-{ "id": "shot-03", "frames": 96,
-  "base": { "material": "clip-3", "in": 48, "resample": "interpolate",
-            "overlay": { "scene": "scenes/shot-03-marks.html", "slots": { "label": "New" } } } }
-```
-
-- The overlay is a scene page as above (`render`, CSS animations, a paused timeline, slots, fonts, `scene check`), with
-  `background: transparent` on `html, body`: the footage shows through wherever it draws nothing. `offset` (seconds)
-  is added to its clock, as to a scene base's. A picture base takes an overlay too.
-- `render(seconds, fps, footage)` gets the base's clock as a third argument (also `window.__popostScene.footage`):
-  `frame`, the source frame on screen (a whole number, the one `in` and `speed` give); `position`, the exact source
-  position (a fraction between frames with `"resample": "interpolate"`, else `frame`); `fps` and `frames`, the clip's
-  rate and length; `box`, `[x, y, width, height]` in CSS pixels, where the whole picture of the clip lies on the canvas
-  after its `fit`, `focus` and camera (it reaches past the canvas when the fit crops). A picture base gives frame 0.
-- Time what follows the picture by `footage.position`, never by `seconds`: the two drift apart with `speed`, with a
-  clip of another rate, and when the clip ends before the shot (it holds its last frame). Place it by `box`: a point at
-  `[u, v]` of the clip's picture (fractions) is at `box[0] + u × box[2]`, `box[1] + v × box[3]` on the canvas.
-- Where the thing is in the clip: open a few of its frames (`popost video look assets/clip.mp4 --at 2,2.5,3 --out
-  clipframes`; source frame = seconds × the clip's fps), or measure its path (`popost video measure curve
-  assets/clip.mp4 --from 2 --to 3.4 --roi ...`: `from` and `to` are fractions of the frame). Key its box at those
-  source frames, enough keys that a straight line between two of them stays on it.
-- Text and marks that do not follow anything (a title over the clip) need no overlay: a `text` track does it.
-
-A ring that follows a thing across the clip, with a label above it:
-
-```html
-<!doctype html>
-<html><head><meta charset="utf-8"><style>
-  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: transparent; }
-  .ring { position: absolute; left: 0; top: 0; border: 4px solid #ffd60a; border-radius: 12px; box-sizing: border-box; }
-  .label { position: absolute; left: 0; top: 0; padding: 4px 12px; border-radius: 6px; background: #ffd60a; color: #111;
-           font: 700 24px/1.2 sans-serif; animation: show 0.3s 0.4s both; }
-  @keyframes show { from { opacity: 0; } to { opacity: 1; } }
-</style></head>
-<body>
-  <div class="ring"></div>
-  <div class="label" data-slot="label">New</div>
-  <script>
-    // Source frame -> [x, y, width, height] of the thing, fractions of the clip's picture; straight lines between keys.
-    var keys = [[48, [0.20, 0.42, 0.16, 0.28]], [72, [0.41, 0.40, 0.16, 0.28]], [110, [0.63, 0.43, 0.17, 0.29]]];
-    var at = function (f) {
-      var i = 0;
-      while (i < keys.length - 2 && f > keys[i + 1][0]) i++;
-      var a = keys[i], b = keys[i + 1], t = Math.min(1, Math.max(0, (f - a[0]) / (b[0] - a[0])));
-      return a[1].map(function (v, k) { return v + (b[1][k] - v) * t; });
-    };
-    var ring = document.querySelector('.ring'), label = document.querySelector('.label');
-    window.__popostScene = { render: function (seconds, fps, footage) {
-      var r = at(footage.position), box = footage.box;
-      var x = box[0] + r[0] * box[2], y = box[1] + r[1] * box[3];
-      ring.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-      ring.style.width = r[2] * box[2] + 'px';
-      ring.style.height = r[3] * box[3] + 'px';
-      label.style.transform = 'translate(' + x + 'px,' + (y - 44) + 'px)';
-    } };
-  </script>
-</body></html>
-```
-
-In a filled project the overlay goes on the shot in fill.json, beside its footage or picture:
-`{ "footage": "assets/clip-3.mp4", "in": 48, "overlay": { "scene": "scenes/shot-03-marks.html" } }`. `check` and
-`scene check` look at it as at a scene (its problems are at `segments[k].base.overlay`); the draft export bakes it
-into its segment's video with the footage under it.
+another. They would not be shown in step with the video's frames (a clip of another frame rate repeats some of them
+unevenly), whatever is drawn over them would slip against the picture, and `scene check` warns about a scene that loads
+a long run of pictures numbered one after another. A clip is footage: the segment's base, or a `video` item for a
+window. What must stay on something in the clip (a box round a thing that moves, an arrow, a label that rides along)
+is the base's **overlay**, a scene with a transparent ground that is told on every frame which source frame is on
+screen and where the picture lies: [video-overlays.md](video-overlays.md) has the contract and an example.
 
 ## The length of the shot, and what moves in it
 
@@ -461,7 +395,7 @@ Before a long render, run `popost video scene check <project-dir> --shots <dir>`
 - Count repeated scene instances, images and large decoded pictures. Parallel render pages multiply this load; start resource-heavy projects with one render page.
 - A continuous, editable master scene can replace repeated instances when it preserves every measured event, cut, overlay, transition, source-in and audio clock. This is a composition change, not automatic renderer deduplication. It must not become a still frame used to fill time.
 - Keep large geometry and tracking data in separate editable source files and, where needed, a generated local data script instead of repeating the same large JSON in every HTML document. Follow the existing sandbox and local-loading rules.
-- Show clips as footage (a base, or a video item) and draw what follows them in the base's overlay ("Drawing over footage"); a scene that loads a clip's frames itself is warned about.
+- Show clips as footage (a base, or a video item) and draw what follows them in the base's overlay ([video-overlays.md](video-overlays.md)); a scene that loads a clip's frames itself is warned about.
 - Repeat the full-project load preflight after changing resource ownership or assets. A higher timeout, a successful isolated scene, or a generation receipt does not prove a correct full render.
 
 Resource readiness and visual fidelity are separate checks. After consolidation, inspect same-time source/output pairs, transition boundaries and backward seeks; preserving loadability must not change an event's clock or remove a required action.
@@ -491,7 +425,7 @@ shot, about:
 - numbers shown in a scene or a caption (59K, $59K, 3.5%, 12,000, 2万, x3) that no text file of the project holds
   outside `scenes/` (`.md`, `.txt`, `.json`, `.csv`, `.html`), however each is written;
 - a scene that loads 24 or more pictures numbered one after another from one folder: the frames of a clip played by
-  the scene ("Drawing over footage" says what to do instead).
+  the scene ([video-overlays.md](video-overlays.md) says what to do instead).
 
 An overlay is checked with the scenes: its problems are at `segments[k].base.overlay.scene`, and its pictures are the
 footage with the overlay over it.

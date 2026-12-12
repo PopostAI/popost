@@ -4,11 +4,11 @@
  * clock, the page that draws it with nearest and interpolated footage, the checks that look at it, the Studio's URLs
  * and the draft's source hash; and the warning about a scene that plays a clip's frames itself (scene/frame-player.ts).
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDiskRuntime, hasChrome } from '../../src/testing/disk';
-import { runCli } from '../../src/testing/memory';
+import { PACKAGE_ROOT, runCli } from '../../src/testing/memory';
 import { draftSourceHash } from '../../src/video/draft/export';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { PROJECT_URL_PREFIX, withProjectUrls } from '../../src/video/preview/project';
@@ -167,6 +167,29 @@ describe.skipIf(!ready)('an overlay in the page', () => {
     expect(player).toEqual([expect.objectContaining({ level: 'warning', at: 'segments[2].base.scene' })]);
     expect(player[0]?.message).toContain('30 pictures numbered one after another (frames/f000.png … f029.png)');
     expect(player[0]?.fix).toContain('"overlay"');
+  }, 180_000);
+
+  it('the example of video-overlays.md renders as the page says: the ring on the keys of the source frames it names', async () => {
+    const md = await readFile(path.join(PACKAGE_ROOT, 'references', 'video-overlays.md'), 'utf8');
+    // The first block of a language on the page: the segment, then the overlay.
+    const block = (lang: string): string => new RegExp('\x60\x60\x60' + lang + '\\n([\\s\\S]*?)\x60\x60\x60').exec(md)?.[1] ?? '';
+    const segment = JSON.parse(block('json')) as Project['segments'][number];
+    const example: Project = { version: 1, canvas: { width: 1280, height: 720, fps: 30 }, materials: [{ id: 'clip-3', kind: 'video', file: 'assets/clip-3.mp4' }], segments: [segment], tracks: [] };
+    const dir = await projectDir('popost-overlay-doc-', example);
+    await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=0x203040:s=640x360:r=24:d=6', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', path.join(dir, 'assets', 'clip-3.mp4')]);
+    await mkdir(path.join(dir, 'scenes'));
+    await writeFile(path.join(dir, 'scenes', 'shot-03-marks.html'), block('html'));
+    expect((await runCli(rt, ['video', 'check', dir])).code).toBe(0);
+    expect((await checkScenes(rt, dir)).problems.filter((x) => x.level === 'error')).toEqual([]);
+    const renderer = await openRenderer(rt, dir);
+    try {
+      // The ring's left edge, below the label: at frame 0 source frame 48 (x 0.20), at frame 30 source frame 72 (x 0.41).
+      const left = async (n: number): Promise<number> => Math.min(...pixelsWhere(await decodePng(await renderer.frame(n)), [0, 420, 1280, 460], ([r, g, b]) => r > 220 && g > 180 && b < 80).map(([x]) => x));
+      expect(Math.abs((await left(0)) - 0.2 * 1280)).toBeLessThanOrEqual(2);
+      expect(Math.abs((await left(30)) - 0.41 * 1280)).toBeLessThanOrEqual(2);
+    } finally {
+      await renderer.close();
+    }
   }, 180_000);
 
   it('the draft\'s source hash changes with the overlay\'s file', async () => {

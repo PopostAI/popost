@@ -371,7 +371,7 @@ const fileProblems = async (rt: Runtime, pkg: TemplatePackage, fill: RetargetPla
     }
     const overlay = isObject(s.overlay) && typeof s.overlay.scene === 'string' && s.overlay.scene.trim() && !isOutside(s.overlay.scene) ? s.overlay.scene : undefined;
     if (overlay && !(await exists(rt.path.resolve(dir, overlay)))) out.push(missing('shots[' + k + '].overlay.scene', overlay));
-    else if (overlay && !PAGES.includes(rt.path.extname(overlay).toLowerCase())) out.push(error('shots[' + k + '].overlay.scene', quote(overlay) + ' is not an HTML file.', 'An overlay is one HTML page with a transparent ground, such as "scenes/marks.html" (references/video-scenes.md, "Drawing over footage").'));
+    else if (overlay && !PAGES.includes(rt.path.extname(overlay).toLowerCase())) out.push(error('shots[' + k + '].overlay.scene', quote(overlay) + ' is not an HTML file.', 'An overlay is one HTML page with a transparent ground, such as "scenes/marks.html" (references/video-overlays.md).'));
     out.push(...(await itemFileProblems(rt, pkg, s, k, dir, lengths)));
   }
   if (typeof fill.sound === 'string' && !(await exists(rt.path.resolve(dir, fill.sound)))) out.push(missing('sound', fill.sound));
