@@ -24,6 +24,7 @@
   <a href="#supported-platforms"><img src="https://img.shields.io/badge/Platforms-10%2B-6d5bd0?style=flat-square" alt="支持 10+ 社媒平台链接" width="96" height="24"></a>
   <a href="./skills/popost/SKILL.md"><img src="https://img.shields.io/badge/Remake-video%20%2B%20carousel-f25d6d?style=flat-square" alt="Video and carousel remakes" width="190" height="24"></a>
   <a href="https://popost.ai"><img src="https://img.shields.io/badge/Website-popost.ai-1f2328?style=flat-square" alt="Popost website" width="137" height="24"></a>
+  <a href="https://deepwiki.com/PopostAI/popost"><img src="https://devin.ai/assets/askdeepwiki.png" alt="Ask DeepWiki" height="24"></a>
 </p>
 
 <p align="center"><em>⭐ 点个 <a href="https://github.com/PopostAI/popost"><strong>Star</strong></a>，让更多人发现 Popost，一起把社媒创作变得更简单。</em></p>
