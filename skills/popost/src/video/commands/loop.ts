@@ -29,6 +29,7 @@ import { roughTokens } from '../describe/index';
 import { reflowMeasure, retarget, type RetargetPlan } from '../retarget/index';
 import { speakRetarget, spokenLinesOf, spokenPrice, VOICE_FILE, WORDS_FILE } from '../retarget/speak';
 import { clipFacts } from '../retarget/clips';
+import { writtenProject } from '../retarget/speech-lengths';
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, transcriberKind } from '../speech/index';
 import { keptFor } from '../eval/readback-run';
@@ -280,7 +281,7 @@ const retargetCommand = command(
     }
     // The reference on the re-flowed clock, under the name the preview and "compare" look for.
     if (spoken && r.timing) await rt.fs.writeFile(rt.path.join(outDir, 'reference.measure.json'), JSON.stringify(reflowMeasure(measure, r.timing.map, r.timing.total, r.project.canvas.fps), null, 2) + '\n');
-    await rt.fs.writeFile(rt.path.join(outDir, 'video.json'), JSON.stringify(r.project, null, 2) + '\n');
+    await rt.fs.writeFile(rt.path.join(outDir, 'video.json'), JSON.stringify(writtenProject(r.project), null, 2) + '\n');
     const fps = r.project.canvas.fps;
     printJson(rt, {
       ok: true, dir: outDir, project: rt.path.join(outDir, 'video.json'),
