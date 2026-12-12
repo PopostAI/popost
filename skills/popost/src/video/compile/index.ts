@@ -14,6 +14,7 @@ import type { FootageHold } from '../cache/holds';
 import { loadWords } from './words';
 import { checkSpeechLocks } from '../generate/speech-lock';
 import { settleOnDisk } from './settle';
+import { heardLines } from '../timeline/lines';
 import { nativeAudioRecords, clipMusicRecords, musicBreakProblems, musicEndingProblems, musicOverlap, nativeSpeechSplices, soundRecords, speakingClipsOf, speakingCuts, speechOverlap } from '../project/check-sound';
 import { fetchEffects, withEffectFiles } from '../sfx/project';
 import { effectLevels } from '../sfx/levels';
@@ -88,7 +89,9 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   const project = settled.project;
   const problems = [...parsed.problems, ...named.problems, ...fetched.problems, ...settled.problems, ...checkProject(project, { files, footage: probed.info, words })];
   if (problems.some((p) => p.level === 'error')) return { problems, project };
-  const plain = resolve(project, probed.info, words);
+  // In a project timed by speech the scenes also get the lines the clips say, by their beats (page/times.ts).
+  const timeline = resolve(project, probed.info, words);
+  const plain = settled.said ? { ...timeline, said: heardLines(project, probed.info, settled.said) } : timeline;
   problems.push(...await nativeAudioRecords(rt, dir, project, plain), ...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain, speakingClipsOf(project, probed.info)), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));
   if (problems.some(p => p.level === 'error')) return { problems, project };
   const shows = Object.keys(plain.footage ?? {}).length > 0;

@@ -233,7 +233,16 @@ export type Focus = [number, number];
  * (FootageClock: which source frame is on screen and where the picture lies), so what it draws on an object follows
  * the picture, standing still when the picture does. slots and offset as for a scene base.
  */
-export interface Overlay { scene: string; slots?: Record<string, string>; offset?: number }
+export interface Overlay {
+  scene: string;
+  slots?: Record<string, string>;
+  offset?: number;
+  /**
+   * The length in seconds the scene was written for: its clock runs planned / actual as fast, so a moment written in
+   * seconds keeps its place in a shot whose length follows speech. Absent: the scene keeps its own clock.
+   */
+  planned?: number;
+}
 
 /**
  * What an overlay is given on every frame, besides its seconds (window.__popostScene.footage, and the third argument
@@ -265,7 +274,7 @@ export type Base =
    * slots: new content for the places the scene marks with data-slot="name": the text of an element, or the
    * picture of an <img> (a path in the project). A scene written once is used again with other words this way.
    */
-  | { scene: string; slots?: Record<string, string>; offset?: number };
+  | { scene: string; slots?: Record<string, string>; offset?: number; planned?: number };
 
 /**
  * A length that follows the speech of a clip the segment plays, instead of a fixed "frames" (timeline/follow.ts): from
@@ -631,10 +640,17 @@ export interface ResolvedView {
 }
 
 /** A scene base: the HTML file, as a URL relative to the page. */
-export interface ResolvedScene { kind: 'scene'; src: string; slots?: Record<string, string>; offset?: number }
+/** rate: how fast the scene's clock runs against the video's, when it was written for another length ("planned"). */
+export interface ResolvedScene { kind: 'scene'; src: string; slots?: Record<string, string>; offset?: number; rate?: number }
 
 /** The overlay of a picture or video base: its scene file as a URL relative to the page, its slots and offset. */
-export interface ResolvedOverlay { src: string; slots?: Record<string, string>; offset?: number }
+export interface ResolvedOverlay { src: string; slots?: Record<string, string>; offset?: number; rate?: number }
+
+/**
+ * A line a clip says where a play of it shows it (timeline/lines.ts, heardLines): the play (a segment's or a video
+ * track's id), the line's number in the clip's speech receipt (from 1), its beat, and its frames on the timeline.
+ */
+export interface ResolvedSaid { play: string; line: number; beat?: number; start: number; end: number }
 
 /** The ground of a material base: one colour, and the gradient when it is one. */
 export interface ResolvedGround { color: string; gradient?: Gradient }
@@ -759,6 +775,8 @@ export interface Resolved {
    * only when there is any; the check holds them to one source at a time (project/check-sound.ts).
    */
   music?: { tracks: { id: string; span: [number, number]; fixed: boolean }[]; clips: { id: string; file: string; span: [number, number]; exhibit: boolean; basis?: string }[] };
+  /** The lines the clips say where they are heard, in a project timed by speech (types.ts Follow); for the scenes' times. */
+  said?: ResolvedSaid[];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

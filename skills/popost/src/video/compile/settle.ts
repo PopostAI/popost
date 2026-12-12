@@ -9,14 +9,15 @@ import type { Runtime } from '../../runtime';
 import type { FootageInfo, Project } from '../types';
 import { parseProject } from '../project/schema';
 import { readSaid } from '../project/said';
-import { settleProject, timedBySpeech, type Settled } from '../timeline/follow';
+import { settleProject, timedBySpeech, type SaidTable, type Settled } from '../timeline/follow';
 import { probeFootage } from './footage';
 
 /** projectDir: as typed, against rt.cwd. footage: what the build already read of the video materials, when it has. */
-export const settleOnDisk = async (rt: Runtime, project: Project, projectDir: string, footage?: Readonly<Record<string, FootageInfo>>): Promise<Settled> => {
+export const settleOnDisk = async (rt: Runtime, project: Project, projectDir: string, footage?: Readonly<Record<string, FootageInfo>>): Promise<Settled & { said?: SaidTable }> => {
   if (!timedBySpeech(project)) return { project, problems: [] };
   const info = footage ?? (await probeFootage(rt, project, projectDir)).info;
-  return settleProject(project, { footage: info, said: await readSaid(rt, rt.path.resolve(rt.cwd, projectDir), project) });
+  const said = await readSaid(rt, rt.path.resolve(rt.cwd, projectDir), project);
+  return { ...settleProject(project, { footage: info, said }), said };
 };
 
 /** The video.json of a project directory, parsed and settled; undefined when it cannot be read or parsed. */

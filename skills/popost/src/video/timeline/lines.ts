@@ -6,7 +6,7 @@
  * first play that shows it; "line" with "of" is the n-th line of the clip that segment or window plays. A line that was
  * not heard is placed at the slot it was asked for, and one warning says so. A caption never runs into the next one.
  */
-import type { CaptionCue, FootageInfo, Problem, Project, Span, Track } from '../types';
+import type { CaptionCue, FootageInfo, Problem, Project, ResolvedSaid, Span, Track } from '../types';
 import { error, warning } from '../project/check-common';
 import { spanFrames, timelineOf, type Timeline } from './spans';
 import type { SaidLine, SaidTable } from './follow';
@@ -45,7 +45,7 @@ const playsOf = (project: Project, tl: Timeline, footage: Readonly<Record<string
 interface Ctx { project: Project; tl: Timeline; plays: Play[]; said: SaidTable; fps: number; unheard: Set<string>; problems: Problem[] }
 
 /** The frames on which a play shows a line, inside the play; undefined when it shows none of it. */
-const shown = (ctx: Ctx, p: Play, line: SaidLine): [number, number] | undefined => {
+const shown = (ctx: { fps: number }, p: Play, line: SaidLine): [number, number] | undefined => {
   const at = (t: number): number => p.start + Math.round(((t - p.in / p.fps) / p.speed) * ctx.fps);
   const a = Math.max(p.start, at(line.at)), b = Math.min(p.end, at(line.to));
   return b > a ? [a, b] : undefined;
@@ -117,6 +117,15 @@ const placeTrack = (ctx: Ctx, t: Track, k: number): Track => {
   if (!isLineSpan(t.during)) return t;
   const f = place(ctx, t.during as Span, at + '.during', '"' + t.id + '"');
   return f ? { ...t, during: segmentSpan(ctx, f[0], Math.max(f[0] + 1, f[1])) } as Track : t;
+};
+
+/** Every heard line of the clips where a play shows it, in timeline frames, in a project whose lengths are settled. */
+export const heardLines = (project: Project, footage: Readonly<Record<string, FootageInfo>>, said: SaidTable): ResolvedSaid[] => {
+  const tl = timelineOf(project), fps = project.canvas.fps;
+  return playsOf(project, tl, footage).flatMap((p) => (said[p.material]?.lines ?? []).flatMap((line, j): ResolvedSaid[] => {
+    const f = line ? shown({ fps }, p, line) : undefined;
+    return f && line ? [{ play: p.name, line: j + 1, ...(line.beat !== undefined ? { beat: line.beat } : {}), start: f[0], end: f[1] }] : [];
+  }));
 };
 
 /** Every line span of a project whose lengths are settled, as a span of a segment. footage: the clips' rates. */

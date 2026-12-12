@@ -106,6 +106,7 @@ export const OverlaySchema = z.object({
   scene: z.string().min(1),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
+  planned: z.number().positive().max(3600).optional(),
 });
 
 /** One flat object with exactly one of material / color / scene, turned into the Base union. */
@@ -123,6 +124,7 @@ export const BaseObjectSchema = z.object({
   scene: z.string().min(1).optional(),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
+  planned: z.number().positive().max(3600).optional(),
 });
 const FOOTAGE_KEYS = ['in', 'speed', 'audio', 'soundMode', 'resample'] as const;
 const BaseSchema = BaseObjectSchema.refine(
@@ -135,7 +137,7 @@ const BaseSchema = BaseObjectSchema.refine(
     return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...view, ...play };
   }
   if (b.color !== undefined) return { color: b.color };
-  return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}) };
+  return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}), ...(b.planned !== undefined ? { planned: b.planned } : {}) };
 });
 
 /** A length that follows the speech of a clip (types.ts Follow); check reports a clip it cannot follow. */
@@ -313,7 +315,7 @@ const KEY_TABLE: KeyTable = {
   move: keys(CameraMoveSchema),
   gradient: keys(GradientSchema),
   stop: ['at', 'color'],
-  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset'] },
+  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset', 'planned'] },
   overlay: keys(OverlaySchema),
   motion: keys(MotionSchema),
   span: keys(SpanObjectSchema),
