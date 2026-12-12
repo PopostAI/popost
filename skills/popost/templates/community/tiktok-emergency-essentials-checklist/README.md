@@ -1,6 +1,6 @@
 # Emergency Checklists with Practical Products
 
-应急场景清单与好物穿插 · [Instructions](SKILL.md) · [Metadata](template.json)
+应急场景清单与好物穿插 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-emergency-essentials-checklist/cover-61c1cc2da9c5.webp" width="180" alt="Animated cover">
 

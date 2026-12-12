@@ -1,6 +1,6 @@
 # Taste-matched Recommendations
 
-喜欢这个也会喜欢清单 · [Instructions](SKILL.md) · [Metadata](template.json)
+喜欢这个也会喜欢清单 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/6e8d98f7d1bdc024df1336ecb50fd1426304d56300b13061236ed21ac8c4c41c.webp" width="180" alt="Animated cover">
 

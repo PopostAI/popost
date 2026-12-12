@@ -1,6 +1,6 @@
 # Trading Card Series and Edition Guides
 
-卡牌系列与版本图解 · [Instructions](SKILL.md) · [Metadata](template.json)
+卡牌系列与版本图解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-trading-card-edition-guide/cover-be48338273de.webp" width="180" alt="Animated cover">
 

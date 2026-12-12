@@ -1,6 +1,6 @@
 # Cleaning Problems and Vacuum Results
 
-清洁痛点与吸尘效果展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+清洁痛点与吸尘效果展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-vacuum-cleaning-results/cover-976c27b7c4d7.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Baby-product Capacity and Accessories
 
-母婴用品容量与配件展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+母婴用品容量与配件展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-baby-product-capacity-accessories/cover-9782a4481325.webp" width="180" alt="Animated cover">
 

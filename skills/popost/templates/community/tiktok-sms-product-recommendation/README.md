@@ -1,6 +1,6 @@
 # Text Message Product Recommendation
 
-短信互动好物推荐 · [Instructions](SKILL.md) · [Metadata](template.json)
+短信互动好物推荐 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/56134ef96cefaab406613209f20c0d3c5de420d1c44dfc721f4d12417e38471e.webp" width="180" alt="Animated cover">
 

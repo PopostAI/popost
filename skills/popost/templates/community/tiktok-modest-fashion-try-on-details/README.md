@@ -1,6 +1,6 @@
 # Modest Clothing Try-ons and Hanging Details
 
-服装上身与正背挂拍细节 · [Instructions](SKILL.md) · [Metadata](template.json)
+服装上身与正背挂拍细节 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-modest-fashion-try-on-details/cover-4bf3ed4a9e8c.webp" width="180" alt="Animated cover">
 

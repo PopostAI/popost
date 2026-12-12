@@ -1,6 +1,6 @@
 # Lighting Installation and Room Atmosphere
 
-家居灯具安装与氛围展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+家居灯具安装与氛围展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-lighting-installation-mood/cover-5bad806d471e.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Character-led Tour Story
 
-跟着角色逛一天 · [Instructions](SKILL.md) · [Metadata](template.json)
+跟着角色逛一天 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/4481ea5c2e0472dd7093f541229091e036554d0f1c9ced13baae24c2a6375bfb.webp" width="180" alt="Animated cover">
 

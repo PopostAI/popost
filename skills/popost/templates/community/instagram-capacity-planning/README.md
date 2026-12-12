@@ -1,6 +1,6 @@
 # Capacity-based Planning
 
-按精力与容量排计划 · [Instructions](SKILL.md) · [Metadata](template.json)
+按精力与容量排计划 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/d09f24a89353a716bcc35cb151079f0e39fa88fcb08b3ca14fe675eb49b60aee.webp" width="180" alt="Animated cover">
 

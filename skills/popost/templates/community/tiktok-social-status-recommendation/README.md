@@ -1,6 +1,6 @@
 # Social Feed Product Recommendation
 
-社交动态好物推荐 · [Instructions](SKILL.md) · [Metadata](template.json)
+社交动态好物推荐 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/51d1c9a272134fbe2b7d90cd36a2c2b43c8b80ba2ca628d6a9e40ce5d5a0a8b2.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Lock Screen Notification Reveal
 
-锁屏通知商品揭晓 · [Instructions](SKILL.md) · [Metadata](template.json)
+锁屏通知商品揭晓 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/e3489d0a94dfa957736da06fa659d77d386dcf24455da4eaa8848133d0e50996.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Interest Mood Product Match
 
-兴趣氛围同款呼应 · [Instructions](SKILL.md) · [Metadata](template.json)
+兴趣氛围同款呼应 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/ae97c061fe74c1bfd2f1d20cd5362112ba6a4e2abac20a8c12fb8834298c5fb0.webp" width="180" alt="Animated cover">
 

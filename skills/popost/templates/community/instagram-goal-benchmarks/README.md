@@ -1,6 +1,6 @@
 # Goal-to-benchmarks Guide
 
-大目标拆成可核对指标 · [Instructions](SKILL.md) · [Metadata](template.json)
+大目标拆成可核对指标 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/c5b7e6901afc1b04d7c00834ff54e7f85768645774bb745387fa234894cce17c.webp" width="180" alt="Animated cover">
 

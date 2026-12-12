@@ -1,6 +1,6 @@
 # Visual Guess Quiz
 
-看图猜答案 · [Instructions](SKILL.md) · [Metadata](template.json)
+看图猜答案 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/32a64e4706ddcde1e99d54c403b6c43c5086e3b809c8513b9f5386d259104491.webp" width="180" alt="Animated cover">
 

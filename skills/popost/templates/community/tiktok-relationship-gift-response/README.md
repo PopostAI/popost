@@ -1,6 +1,6 @@
 # Relationship Scene Gift Reveal
 
-关系情境礼物回应 · [Instructions](SKILL.md) · [Metadata](template.json)
+关系情境礼物回应 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/bed9041e3bab4ae91a3a4a508c630d8d5ae4eff34cfb126cca55416f2e6b0708.webp" width="180" alt="Animated cover">
 

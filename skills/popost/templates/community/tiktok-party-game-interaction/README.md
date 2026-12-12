@@ -1,6 +1,6 @@
 # Party Games and Real Interaction
 
-聚会游戏实拍与互动展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+聚会游戏实拍与互动展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-party-game-interaction/cover-f575afa72dfd.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # One Person's Routine and Time Comparison
 
-同人使用前后与周期对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+同人使用前后与周期对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-routine-before-after-timeline/cover-5bba9b3ac65d.webp" width="180" alt="Animated cover">
 

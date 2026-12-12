@@ -1,6 +1,6 @@
 # Outdoor Footwear and Waterproof Use
 
-户外上脚与防水场景实拍 · [Instructions](SKILL.md) · [Metadata](template.json)
+户外上脚与防水场景实拍 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-waterproof-footwear-outdoors/cover-736d9b035d55.webp" width="180" alt="Animated cover">
 

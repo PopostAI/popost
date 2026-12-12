@@ -15,7 +15,7 @@ describe('community template catalog', () => {
 
   it('links every template once, with its use-when line in both languages, and stays small', () => {
     for (const entry of loadCatalog()) {
-      expect(readme.split(`](./${entry.id}/SKILL.md)`).length - 1).toBe(1);
+      expect(readme.split(`](./${entry.id}/TEMPLATE.md)`).length - 1).toBe(1);
       expect(readme).toContain(entry.copy.zh.useWhen);
       expect(readme).toContain(entry.copy.en.useWhen);
     }

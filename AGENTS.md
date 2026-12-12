@@ -67,7 +67,7 @@ git 历史会永久保留每个版本，克隆、npm 包和网页版 Agent 的�
 - **格式**：静图用 WebP，宽度不超过 1080；动图用动图 WebP，不用 GIF；不提交原图。
 - **新增模板预览图**：图片放在 `skills/popost/templates/community/<模板>/previews/`（已被 `.gitignore` 忽略，只当输入），
   由有上传权限的维护者在 popost-server 运行 `pnpm templates:previews --src <community 目录> --base https://static.popost.ai --upload`：
-  转码、上传、逐个校验公共地址，并把 `template.json`、`SKILL.md`、`README.md` 里的本地路径换成公共地址。
+  转码、上传、逐个校验公共地址，并把 `template.json`、`TEMPLATE.md`、`README.md` 里的本地路径换成公共地址。
   没有权限就把图片交给维护者，不要提交图片。
 - **展示**：README 和文档里用公共地址的 `<img>` 或 `![]()`，GitHub 能直接显示。
 - **例外**：只有构建、测试或 Mock 必须读取的小文件，目前是 `skills/popost/` 下的 4 个（共 0.17 MB）：

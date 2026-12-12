@@ -1,6 +1,6 @@
 # Tools by Task List
 
-按任务选工具清单 · [Instructions](SKILL.md) · [Metadata](template.json)
+按任务选工具清单 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/1c6f756caaaf122da921ced9c0f8cf6f3535308ea46224aae45859f309832338.webp" width="180" alt="Animated cover">
 

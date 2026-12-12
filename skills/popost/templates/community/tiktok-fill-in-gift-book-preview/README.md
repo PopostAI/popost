@@ -1,6 +1,6 @@
 # Gift Books and Fill-in Pages
 
-礼物书内页与填写展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+礼物书内页与填写展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-fill-in-gift-book-preview/cover-0361db89fb09.webp" width="180" alt="Animated cover">
 

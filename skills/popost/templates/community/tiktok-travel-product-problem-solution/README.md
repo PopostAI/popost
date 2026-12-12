@@ -1,6 +1,6 @@
 # Travel Problems and Feature Comparisons
 
-出行痛点与功能对比图 · [Instructions](SKILL.md) · [Metadata](template.json)
+出行痛点与功能对比图 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-travel-product-problem-solution/cover-c75f0c94e385.webp" width="180" alt="Animated cover">
 

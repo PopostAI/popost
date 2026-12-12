@@ -1,6 +1,6 @@
 # Same-budget Choice Opinion
 
-同样预算的不同选择 · [Instructions](SKILL.md) · [Metadata](template.json)
+同样预算的不同选择 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/86e2120426c31143568ef7a9cff46d09f2642c81ab77b1f9b93078b747eb5630.webp" width="180" alt="Animated cover">
 

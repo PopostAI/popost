@@ -1,6 +1,6 @@
 # Brand Personification Showcase
 
-把品牌想象成一个角色 · [Instructions](SKILL.md) · [Metadata](template.json)
+把品牌想象成一个角色 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/c83cbefec4785bdeec64eb4a13a2f35935d982bb5f7ae948fe281839d50334e5.webp" width="180" alt="Animated cover">
 

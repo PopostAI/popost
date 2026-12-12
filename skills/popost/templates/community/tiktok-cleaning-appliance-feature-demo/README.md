@@ -1,6 +1,6 @@
 # Cleaning Appliances and Feature Breakdown
 
-清洁家电实拍与功能拆解 · [Instructions](SKILL.md) · [Metadata](template.json)
+清洁家电实拍与功能拆解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-cleaning-appliance-feature-demo/cover-25f9a37e8f59.webp" width="180" alt="Animated cover">
 

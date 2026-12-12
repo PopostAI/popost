@@ -1,6 +1,6 @@
 # Two Baby Appliances Compared
 
-母婴电器双款实拍对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+母婴电器双款实拍对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-baby-appliance-side-by-side/cover-c9aea42b8138.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Copy Alternatives Reference
 
-表达替换句库 · [Instructions](SKILL.md) · [Metadata](template.json)
+表达替换句库 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/87a0c2d218610d15c171442fa0146793f71eb2059c094e14b11674ba71eb680b.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Matched Test Case Study
 
-同条件实测对照案例 · [Instructions](SKILL.md) · [Metadata](template.json)
+同条件实测对照案例 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/7e4b9f7caead45c03b267262532074b3631f47ec081524aefefce2352de57816.webp" width="180" alt="Animated cover">
 

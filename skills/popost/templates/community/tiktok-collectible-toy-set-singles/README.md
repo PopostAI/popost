@@ -1,6 +1,6 @@
 # Collectible Toys, Full Sets and Singles
 
-潮玩全套与单款组合展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+潮玩全套与单款组合展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-collectible-toy-set-singles/cover-4ccc4343c47d.webp" width="180" alt="Animated cover">
 

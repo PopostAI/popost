@@ -1,6 +1,6 @@
 # One Garment, Multiple Outfits
 
-一件单品多套穿搭 · [Instructions](SKILL.md) · [Metadata](template.json)
+一件单品多套穿搭 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-one-garment-outfit-ideas/cover-d9f4bd35530f.webp" width="180" alt="Animated cover">
 

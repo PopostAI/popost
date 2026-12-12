@@ -1,6 +1,6 @@
 # Screenshot Walkthrough
 
-真实界面步骤教程 · [Instructions](SKILL.md) · [Metadata](template.json)
+真实界面步骤教程 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/2a3b884545ef7bbf2b66a5f1f229498bc1df27ac211ca96d06ff0fcbd8b96268.webp" width="180" alt="Animated cover">
 

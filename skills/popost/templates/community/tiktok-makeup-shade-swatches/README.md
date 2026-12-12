@@ -1,6 +1,6 @@
 # Makeup Shade Swatch Comparison
 
-彩妆多色试色对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+彩妆多色试色对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-makeup-shade-swatches/cover-7b3753bd4a94.webp" width="180" alt="Animated cover">
 

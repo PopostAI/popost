@@ -1,6 +1,6 @@
 # Object and Name Origins
 
-实物与名称来历图鉴 · [Instructions](SKILL.md) · [Metadata](template.json)
+实物与名称来历图鉴 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/da170c04b48ad7de0837fab99df473bb0e2b16210c71ffcdfd1a592486b2408f.webp" width="180" alt="Animated cover">
 

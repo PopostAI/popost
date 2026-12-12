@@ -1,6 +1,6 @@
 # Milestone and Feeling Log
 
-每个阶段的数字与感受 · [Instructions](SKILL.md) · [Metadata](template.json)
+每个阶段的数字与感受 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/7bfd7b2e380031b705a440a1510b8fe050f3c21d61022c2c529668507e6c92cb.webp" width="180" alt="Animated cover">
 

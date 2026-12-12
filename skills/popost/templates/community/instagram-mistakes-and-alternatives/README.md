@@ -1,6 +1,6 @@
 # Mistakes and Better Alternatives
 
-常见错误与替代做法 · [Instructions](SKILL.md) · [Metadata](template.json)
+常见错误与替代做法 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/11fdba3cd91c9bab758f33d556869cd3d138c987d4b22487180ae4c72a48225a.webp" width="180" alt="Animated cover">
 

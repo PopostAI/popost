@@ -1,6 +1,6 @@
 # Footwear Colorways and On-foot Comparison
 
-鞋履多色平铺与上脚对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+鞋履多色平铺与上脚对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-footwear-colorway-on-foot/cover-6e1f83242221.webp" width="180" alt="Animated cover">
 

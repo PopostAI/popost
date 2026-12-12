@@ -1,6 +1,6 @@
 # Result-to-steps Tutorial
 
-具体成果倒推做法 · [Instructions](SKILL.md) · [Metadata](template.json)
+具体成果倒推做法 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/8c91913b544cdfc9a8b360c866e8eb6e0d75f21a166e2e31b29c91159b27e7d9.webp" width="180" alt="Animated cover">
 

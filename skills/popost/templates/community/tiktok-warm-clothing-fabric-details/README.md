@@ -1,6 +1,6 @@
 # Fabric Construction and Warmth Details
 
-服装面料与保暖细节展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+服装面料与保暖细节展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-warm-clothing-fabric-details/cover-eda019f69802.webp" width="180" alt="Animated cover">
 

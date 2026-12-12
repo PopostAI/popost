@@ -1,6 +1,6 @@
 # One Outfit on Different Body Types
 
-不同身材上身对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+不同身材上身对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-body-type-fit-comparison/cover-2b04c11b0612.webp" width="180" alt="Animated cover">
 

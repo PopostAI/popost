@@ -1,6 +1,6 @@
 # Comic Dialogue Story
 
-两个人的一段漫画对话 · [Instructions](SKILL.md) · [Metadata](template.json)
+两个人的一段漫画对话 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/3ff2255c66df3ba2cc4a9c0b9bfc20e988a8ee5ffe44552a6f286ac5644ded83.webp" width="180" alt="Animated cover">
 

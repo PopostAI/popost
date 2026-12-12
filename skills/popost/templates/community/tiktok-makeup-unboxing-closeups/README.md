@@ -1,6 +1,6 @@
 # Makeup Unboxing and Handheld Details
 
-彩妆开箱与手持特写 · [Instructions](SKILL.md) · [Metadata](template.json)
+彩妆开箱与手持特写 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-makeup-unboxing-closeups/cover-7c60e66496e5.webp" width="180" alt="Animated cover">
 

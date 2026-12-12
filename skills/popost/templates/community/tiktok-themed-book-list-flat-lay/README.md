@@ -1,6 +1,6 @@
 # Themed Book Recommendations and Flat Lays
 
-书单平铺与主题推荐 · [Instructions](SKILL.md) · [Metadata](template.json)
+书单平铺与主题推荐 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-themed-book-list-flat-lay/cover-0de08a670e1c.webp" width="180" alt="Animated cover">
 
