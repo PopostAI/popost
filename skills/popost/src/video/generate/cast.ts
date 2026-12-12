@@ -41,6 +41,13 @@ export interface CastRole {
   shots?: string[];
   /** Omitted in legacy manifests; their photographic reference preparation remains unchanged. */
   visual?: CastVisual;
+  /**
+   * The look the identity picture is made in (clothes, what the person wears or carries, hair), in plain words, when
+   * the role has one main look through the video: identity and look are then one picture. Left out, the picture is
+   * neutral, for a role with several looks, each carried by a look picture of its own sitting (sitting.ts). Used only
+   * for the identity picture's prompt; the clips' cast sentence is unchanged by it.
+   */
+  look?: string;
 }
 export interface CastManifest { version: 1; roles: CastRole[] }
 export const CAST_FILE = 'cast.json';
@@ -87,20 +94,22 @@ export const castVisualInstruction = (role: CastRole): string => {
       ' Unless the user requests a change, retain the observed age impression, body proportions, wardrobe category and presentation energy. A new identity changes facial identity, not these traits. Do not invent a younger, older, thinner or heavier archetype.') +
     (v.evidence?.some((e) => e.kind === 'unknown') ? ' Unresolved visual evidence is not a fact; resolve it before claiming a reference match.' : '');
 };
+/** The look a role's identity picture is made in, as the end of its prompt. */
+const lookOf = (role: CastRole): string => (role.look?.trim() ? pl(' Dressed and styled for the video: ' + role.look.trim().replace(/[.。]+$/, '') + '.', ' 按视频中的造型：' + role.look.trim().replace(/[.。]+$/, '') + '。') : '');
 export const castPrompt = (role: CastRole): string => pl(castPromptEn(role),
   (role.visual?.framing === 'portrait' ? '按指定的视觉媒介和风格，生成一张干净的头肩角色身份肖像，脸部大、清晰可辨、对焦准确，纯色背景。' :
     role.visual ? '按指定的视觉媒介和风格，生成一张干净的角色身份参考图，全身，脸部清晰可辨，纯色背景。' :
     '生成一张干净的摄影风格角色身份参考图，全身，脸部清晰可辨，中性光线，纯色背景。') + role.description + castVisualInstruction(role) +
   (role.identity === 'reference' ? ' 只保留用户明确要求的身份。' : role.identity === 'user' ? ' 保持用户提供的角色。' :
     ' 创造一个独特的虚构个体，有自己的面部结构和五官。描述给出的是形象类型，绝不是参考视频创作者的身份。不要复现真实的参考人物。') +
-  ' 不要文字、水印、拼贴或额外的' + (role.visual ? '角色' : '人物') + '。之后的所有镜头都保持这个身份和服装。');
+  ' 不要文字、水印、拼贴或额外的' + (role.visual ? '角色' : '人物') + '。之后的所有镜头都保持这个身份和服装。' + lookOf(role));
 const castPromptEn = (role: CastRole): string =>
   (role.visual?.framing === 'portrait' ? 'Create a single clean head-and-shoulders character identity portrait in the specified visual medium and style, with the face large, clearly readable and in focus, on a plain background. ' :
     role.visual ? 'Create a single clean character identity reference in the specified visual medium and style, full body and a clearly readable face, on a plain background. ' :
     'Create a single clean photographic character identity reference, full body and a clearly readable face, neutral lighting and plain background. ') + role.description + castVisualInstruction(role) +
   (role.identity === 'reference' ? ' Keep only the identity the user explicitly requested.' : role.identity === 'user' ? ' Preserve the user-supplied character.' :
     ' Invent a distinct fictional individual with their own facial geometry and features. The description specifies an archetype, never the identity of a reference creator. Do not reproduce a real reference person.') +
-  ' No text, watermark, collage, or additional ' + (role.visual ? 'character' : 'person') + '. Keep this identity and wardrobe for all subsequent shots.';
+  ' No text, watermark, collage, or additional ' + (role.visual ? 'character' : 'person') + '. Keep this identity and wardrobe for all subsequent shots.' + lookOf(role);
 
 const readCastVersion = async (rt: Runtime, dir: string, legacyPaths = false): Promise<CastManifest> => {
   const raw: unknown = JSON.parse(await rt.fs.readText(rt.path.join(dir, CAST_FILE)));
@@ -112,6 +121,7 @@ const readCastVersion = async (rt: Runtime, dir: string, legacyPaths = false): P
     if (r.identity && !['new','user','reference'].includes(r.identity)) throw new Error('Cast identity is new (default), user, or reference.');
     if (r.identity === 'reference' && (r.referenceSelection !== 'same-person' || !r.permission?.trim())) throw new Error('Keeping a reference identity requires an explicit instruction to use that same person: set referenceSelection to "same-person" and quote the actual identity instruction in permission. Keeping a presenter, avatar window, placement, wardrobe style or mood is not identity selection; use identity "new" with different facial features. Legacy permission text alone is insufficient.');
     if (r.identity !== 'reference' && r.referenceSelection !== undefined) throw new Error('referenceSelection belongs only to identity "reference". Remove it for a new or user-supplied character.');
+    if (r.look !== undefined && (typeof r.look !== 'string' || !r.look.trim() || r.look.length > 300)) throw new Error('Cast look is the look the identity picture is made in (clothes, what the person wears or carries, hair), in at most 300 characters; leave it out for a neutral identity picture.');
     if (r.visual !== undefined) {
       const v = r.visual;
       if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Cast visual must be an object with optional medium, style, archetype and evidence.');

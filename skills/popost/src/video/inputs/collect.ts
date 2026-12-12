@@ -13,8 +13,9 @@ import { builtInGenerator } from '../commands/product';
 import { readCast } from '../generate/cast';
 import { cloudSettings, priceClip } from '../generate/cloud';
 import { pricePicture } from '../generate/cloud-image';
-import { ConfirmNeeded, inputKey, makeMaterials, type AnchorPicture, type GenerateRequest, type Generator, type MaterialRequest, type PriceToConfirm } from '../generate/index';
-import type { BeatTimes } from '../generate/dialogue';
+import { ConfirmNeeded, inputKey, makeMaterials, type AnchorPicture, type ClipWait, type GenerateRequest, type Generator, type MaterialRequest, type PriceToConfirm } from '../generate/index';
+import { isDialogue, shotsPlayed, type BeatTimes } from '../generate/dialogue';
+import { sittingFrameFile, sittingIdOf, sittingsOf, type Sitting } from '../generate/sitting';
 import { accountBalance } from '../hosted-api';
 import { readProductSheet } from '../product/sheet';
 import { policyOf, type PromptPolicy } from '../prompt-lang';
@@ -27,7 +28,7 @@ import { sampleFile } from '../voice/sample';
 import { INPUTS_DIR, readVoicePlan, voiceKey, type PlannedVoice } from './record';
 
 /** A picture that goes to a model with a request, and what it is there. */
-export interface SentPicture { file: string; role: 'product' | 'cast' | 'reference' | 'first frame' | 'last frame' | 'anchor'; name: string }
+export interface SentPicture { file: string; role: 'product' | 'cast' | 'reference' | 'first frame' | 'last frame' | 'anchor' | 'sitting'; name: string }
 
 export interface ShownClip {
   key: string;
@@ -77,6 +78,8 @@ export interface Gathered {
   products: { key: string; id: string; what: string; pictures: { file: string; original?: string; crop?: string; face: string }[]; confirm?: string }[];
   cast: { key: string; id: string; description: string; picture?: string; note?: string }[];
   anchor?: { file: string; note: string };
+  /** The sittings of the list: what their clips share and the picture that carries it (generate/sitting.ts). */
+  sittings: Sitting[];
   clips: ShownClip[];
   kept: string[];
   voices: ShownVoice[];
@@ -122,6 +125,21 @@ const recorder = (rt: Runtime, seen: Map<string, Recorded>): Generator => ({
     throw new ConfirmNeeded(entry.price ?? { credits: 0 }, 'priced for the input sheet; nothing was made');
   },
 });
+
+/** What a clip that waits for another file will get from it, in words (the program says only what it does). */
+const awaitNote = (w: ClipWait): string | undefined => {
+  if (w.why === 'anchor') return 'a frame of ' + w.file + ' (the anchor clip) is added as its last reference picture once that clip is made, with a sentence that points at it';
+  if (w.why === 'voice') return 'made after ' + w.file + ': the voice its speaker has there goes to this clip as its reference sound';
+  if (w.why === 'sitting-frame') return 'a frame of ' + w.file + ' (' + (w.at === undefined ? 'its middle' : 'at ' + w.at + ' s') + ') is added as the picture of sitting "' + w.sitting + '" once that clip is made, with a sentence built from what the sitting shares';
+  if (w.why === 'sitting-first') return 'made after ' + w.file + ', the first clip of sitting "' + w.sitting + '", once that clip came in and could be looked at';
+  return undefined;
+};
+
+/** Where on the template a clip with timed lines plays, for composing it for its windows. */
+const playedNote = (r: MaterialRequest, times: BeatTimes | undefined): string[] => {
+  const shots = isDialogue(r.speech) ? shotsPlayed(r.speech, times, r.seconds) : undefined;
+  return shots?.length ? ['placed as its lines ask, it can play over template shot' + (shots.length > 1 ? 's ' + shots[0] + '-' + shots.at(-1) : ' ' + shots[0]) + ': the focus of the shot must lie inside what every window it is shown in there keeps of it (video-performers.md, "Where a clip is shown")'] : [];
+};
 
 const sentence = (text: string): string => (/^[^.!?。！？]{1,120}[.!?。！？]?/.exec(text.trim())?.[0] ?? text.trim().slice(0, 120)).trim();
 
@@ -186,6 +204,8 @@ export const gather = async (rt: Runtime, dir: string, o: { requests: MaterialRe
   const cast = await readCast(rt, dir).catch(() => undefined);
   const productPictures = new Map((sheet?.products ?? []).flatMap((p) => p.pictures.map((x) => [x.file, p.id] as const)));
   const castPictures = new Map((cast?.roles ?? []).flatMap((r) => (r.image ? [[r.image, r.id] as const] : [])));
+  const sittings = sittingsOf(o.requests);
+  const sittingPictures = new Map([...sittings.values()].flatMap((x) => [x.picture ?? (x.frame ? sittingFrameFile({ ...x, frame: x.frame }) : undefined)].filter((f): f is string => f !== undefined).map((f) => [f, x.id] as const)));
   const clips: ShownClip[] = [];
   const kept: string[] = [];
   for (const r of o.requests) {
@@ -196,13 +216,15 @@ export const gather = async (rt: Runtime, dir: string, o: { requests: MaterialRe
     const anchor = o.picture?.file;
     const pictures: SentPicture[] = (q.images ?? []).map((f, i) => {
       const file = rel(rt, dir, f);
-      const role = productPictures.has(file) ? 'product' : castPictures.has(file) ? 'cast' : file === anchor ? 'anchor' : 'reference';
-      return { file, role, name: '@image' + (i + 1) + (role === 'product' ? ' ' + productPictures.get(file) : role === 'cast' ? ' ' + castPictures.get(file) : '') };
+      const role = productPictures.has(file) ? 'product' : castPictures.has(file) ? 'cast' : file === anchor ? 'anchor' : sittingPictures.has(file) && sittingIdOf(r) === sittingPictures.get(file) ? 'sitting' : 'reference';
+      return { file, role, name: '@image' + (i + 1) + (role === 'product' ? ' ' + productPictures.get(file) : role === 'cast' ? ' ' + castPictures.get(file) : role === 'sitting' ? ' ' + sittingPictures.get(file) : '') };
     });
     for (const [k, role] of [['firstFrame', 'first frame'], ['lastFrame', 'last frame']] as const) if (r[k]) pictures.push({ file: r[k] as string, role, name: role });
     const notes = [
       ...(r.continues ? ['starts from ' + (r.continueAt === undefined ? 'the last frame' : 'source frame ' + r.continueAt) + ' of ' + r.continues + ', taken once that clip is made'] : []),
-      ...(report?.materials.find((m) => m.file === r.file)?.waiting ? ['a frame of the first clip of the list is added as its last reference picture once that clip is made, with a sentence that points at it'] : []),
+      // What it waits for, as the program does it: the anchor clip, a voice, its sitting's first clip or frame.
+      ...(report?.materials.find((m) => m.file === r.file)?.awaits ?? []).flatMap((w) => awaitNote(w) ?? []),
+      ...playedNote(r, o.times),
     ];
     clips.push({
       key, kind: sent.kind, file: r.file, what: r.prompt, prompt: q.prompt,
@@ -225,6 +247,6 @@ export const gather = async (rt: Runtime, dir: string, o: { requests: MaterialRe
     })),
     cast: (cast?.roles ?? []).filter((r) => !o.requests.length || used.has(r.id)).map((r) => ({ key: 'cast:' + r.id, id: r.id, description: r.description, ...(r.image ? { picture: r.image } : { note: 'no picture: this person is described in the prompt of the one clip they are in' }) })),
     ...(o.picture ? { anchor: { file: o.picture.file, note: o.picture.person ? 'the character every clip keeps' + (o.picture.person.name ? ' (' + o.picture.person.name + ')' : '') : 'the picture every clip keeps to' } } : {}),
-    clips, kept, voices, ...(balance !== undefined ? { balance } : {}), notes: report?.notes ?? [],
+    sittings: [...sittings.values()], clips, kept, voices, ...(balance !== undefined ? { balance } : {}), notes: report?.notes ?? [],
   };
 };

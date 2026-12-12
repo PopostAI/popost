@@ -33,6 +33,7 @@ import { sceneExample } from './example';
 import { REPLICATION_FILE } from '../replication/contract';
 import { preRenderProblems } from '../replication/production';
 import { speechGate, type SpeechGate } from '../sound/speech-gate';
+import { sittingProblemsBeforeDelivery, sittingStatus } from '../generate/sitting-review';
 
 const PROJECT = { name: 'project-dir', help: 'the directory that holds video.json' } as const;
 const SCALE = { flag: '--scale', kind: 'number', help: 'size of the picture against the canvas, for example 0.5' } as const;
@@ -95,7 +96,7 @@ const once = (problems: readonly Problem[]): Problem[] => {
 };
 
 const preflight = command(
-  'every check before a render, in one call, so that one round corrects them all: the project (check --layout), its scenes (scene check) and, for a strict replication, the contract, the plan against the compiled timeline and the audio inventory (what replication check --artifact finds, but the review of the video)',
+  'every check before a render, in one call, so that one round corrects them all: the project (check --layout), its scenes (scene check), the verdict on every sitting whose clips it uses (sitting check) and, for a strict replication, the contract, the plan against the compiled timeline and the audio inventory (what replication check --artifact finds, but the review of the video)',
   { positionals: [PROJECT], options: [{ flag: '--no-browser', kind: 'flag', help: 'leave out the two checks that open Chrome (the text that does not fit its box, the scenes)' }] },
   making(async (args, rt) => {
     const dir = args.req('project-dir');
@@ -105,11 +106,13 @@ const preflight = command(
     const scenes = browser && page.resolved && errorsIn(page.problems) === 0 ? (await checkScenes(rt, dir)).problems : [];
     const replication = await preRenderProblems(rt, userPath(rt, dir), page.resolved);
     const speech = (await speechGate(rt, userPath(rt, dir), dir)).problem;
-    const problems = once([...project, ...scenes, ...replication, ...(speech ? [speech] : [])]);
+    // The clips of each sitting were looked at side by side (generate/sitting-review.ts).
+    const sittings = sittingProblemsBeforeDelivery(await sittingStatus(rt, userPath(rt, dir)), dir);
+    const problems = once([...project, ...scenes, ...replication, ...(speech ? [speech] : []), ...sittings]);
     const errors = errorsIn(problems);
     printJson(rt, {
       ok: errors === 0, errors, checked: ['project', ...(browser ? ['layout', 'scenes'] : []), ...(replication.length || (await rt.fs.stat(rt.path.join(userPath(rt, dir), REPLICATION_FILE))) ? ['replication'] : [])],
-      counts: { project: errorsIn(project), scenes: errorsIn(scenes), replication: errorsIn(replication), speech: speech?.level === 'error' ? 1 : 0 }, problems,
+      counts: { project: errorsIn(project), scenes: errorsIn(scenes), replication: errorsIn(replication), speech: speech?.level === 'error' ? 1 : 0, ...(sittings.length ? { sittings: errorsIn(sittings) } : {}) }, problems,
       next: errors ? 'Correct every error above, then run preflight again.' : 'popost video render ' + dir + ' --out <the MP4>',
     });
     return errors ? 2 : 0;

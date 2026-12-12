@@ -33,7 +33,7 @@ import type { Runtime } from '../../runtime';
 import { programsOf, toolCommand, withTempDir } from '../host';
 import { toolEnv } from '../tool';
 import { extractFrame } from '../media/decode';
-import { probe, runFfmpegOk } from '../media/ffmpeg';
+import { probe } from '../media/ffmpeg';
 import { clipAmount } from '../measure/index';
 import { error, warning } from '../project/check-common';
 import type { Problem } from '../types';
@@ -57,6 +57,8 @@ import { castPictureCount, productRequestProblems, receiptFile, withProducts, ty
 import { readProductSheet } from '../product/sheet';
 import { failedProblem, failureOf, GenerationFailed, withSound, type Failure } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
+import { anchored, anchorIndex, grabAnchor, takesAnchor, takesClipAnchor, ANCHOR_FILE, type AnchorPicture, type AnchorSource } from './anchor';
+import { leadOf, recordSittings, silenceProblems, sittingIdOf, sittingPaths, sittingProblems, sittingSentence, sittingsOf, takeSittingFrame, type Sitting, type SittingDeclaration } from './sitting';
 
 export type GenerateKind = 'video' | 'image';
 
@@ -225,7 +227,16 @@ export interface MaterialRequest extends GenerateRequest {
   continues?: string;
   /** A reviewed source frame to continue from; omitted means the last frame. */
   continueAt?: number;
+  /**
+   * The sitting this clip was filmed in, or why it shares none with the others (sitting.ts): its clips get the
+   * sitting's picture with a sentence built from what they share. Kept out of the clip's signature and request hash,
+   * as the anchor is: declaring it later neither disowns a clip already made nor makes an agreed clip unplanned.
+   */
+  sitting?: SittingDeclaration;
 }
+
+/** What a clip that was not sent waits for, and why: the anchor's frame, the clip it starts from, a voice, its sitting's first clip or frame. */
+export interface ClipWait { file: string; why: 'anchor' | 'continues' | 'voice' | 'sitting-first' | 'sitting-frame'; sitting?: string; at?: number }
 
 /** motionAmount: how much a clip's picture moves (measure/amount.ts), to hold against the reference shot it is for. */
 /**
@@ -234,7 +245,7 @@ export interface MaterialRequest extends GenerateRequest {
  * a request that failed (its code, whether it may pass again, the model's reason, what was refunded). fitted: the
  * pictures the generator fitted to the model before it sent them (paths in the project where they are in it).
  */
-export interface MadeMaterial { receipt?: string; file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; failure?: Failure; fitted?: FittedPicture[]; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true }
+export interface MadeMaterial { receipt?: string; file: string; kind: GenerateKind; made: boolean; credits?: number; chargedCredits?: number; seconds?: number; motionAmount?: number; error?: string; failure?: Failure; fitted?: FittedPicture[]; anchor?: true; waiting?: true; waitsFor?: string; unanchored?: true; confirm?: PriceToConfirm; pending?: true; task?: string; queued?: true; /** Not sent: the first clip of its sitting came in during this command, to be looked at first (sitting.ts); look: the frame the clip would get. */ held?: true; sitting?: string; look?: string; /** What a clip that waited waits for, and why. */ awaits?: ClipWait[] }
 /**
  * toConfirm: the prices the user has to agree to before the files that wait for them are made. anchor: the picture the
  * clips got as a reference, and where it came from. A material with waiting was not made because the anchor clip is
@@ -333,10 +344,13 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     const list = r[k];
     return Array.isArray(list) ? list : [];
   };
-  const named = requests.flatMap((r: Partial<MaterialRequest> | null) => (r && typeof r === 'object' ? [...LISTS.flatMap((k) => listed(r, k)), r.firstFrame, r.lastFrame, r.continues,speechAudio(r.speech)].filter((p): p is string => typeof p === 'string') : []));
+  const named = requests.flatMap((r: Partial<MaterialRequest> | null) => (r && typeof r === 'object' ? [...LISTS.flatMap((k) => listed(r, k)), r.firstFrame, r.lastFrame, r.continues,speechAudio(r.speech), ...sittingPaths(r)].filter((p): p is string => typeof p === 'string') : []));
   const clips = new Map(requests.flatMap((r: Partial<MaterialRequest> | null) => (r && typeof r === 'object' && typeof r.file === 'string' && kindOf(r.file) === 'video' ? [[r.file, r] as const] : [])));
   const found = new Set<string>();
   for (const p of named) if ((await rt.fs.stat(rt.path.resolve(dir, p))) !== null) found.add(p);
+  // The files of the list that are there already: a role whose files are all made is not asked about its sittings again.
+  const made = new Set<string>();
+  for (const r of requests as Partial<MaterialRequest>[]) if (r && typeof r.file === 'string' && (await rt.fs.stat(rt.path.resolve(dir, r.file))) !== null) made.add(r.file);
   const durations=new Map<string,number>();
   for(const r of requests as Partial<MaterialRequest>[]){
     const audio=isVisibleSpeech(r?.speech)&&r.speech.mode==='lip-sync'?speechAudio(r.speech):undefined;
@@ -389,7 +403,8 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
   });
   // With the template: every beat the reference said on camera is said by exactly one clip (dialogue.ts).
   const whole = policy.times ? coverageProblems(requests.filter((r): r is Partial<MaterialRequest> => r !== null && typeof r === 'object'), policy.times, policy.covered) : [];
-  return [...each, ...whole];
+  // Sittings (sitting.ts): each declaration and each sitting as a whole, then a role in several files that none declares.
+  return [...each, ...sittingProblems(requests, found, new Set(clips.keys())), ...silenceProblems(requests, made), ...whole];
 };
 
 /** The beats the clips a project already has say: the lines of their speech receipts (<clip>.speech.json) that name a beat. */
@@ -410,83 +425,25 @@ const saidBefore = async (rt: Runtime, dir: string, requests: readonly MaterialR
   return new Set((await beatsSaid(rt, dir, others)).keys());
 };
 
-/** The picture that carries what the clips share (a person, a product, a place) from one clip to the others, beside the clips. */
-export const ANCHOR_FILE = 'anchor.jpg';
-const CLOSE = /close-?up|macro|detail shot|特写/i;
+export { ANCHOR_FILE, anchorIndex, anchorSentence, type AnchorPicture, type AnchorSource } from './anchor';
 
 /** A clip made from frames: it starts from a picture (its own, or the last frame of the clip it continues). */
 const usesFrames = (r: Partial<MaterialRequest>): boolean => r.firstFrame !== undefined || r.lastFrame !== undefined || r.continues !== undefined;
 
-/**
- * A clip that may give or take the anchor picture: any clip whose request does not say "anchor": false and that is not
- * made from frames (a model starts from a frame or follows references, not both).
- */
-const takesAnchor = (r: MaterialRequest): boolean => kindOf(r.file) === 'video' && !r.cast?.length && r.anchor !== false && !usesFrames(r);
-
-/**
- * Which clip the others should look like: the first one that is not a close-up (a close-up shows a hand or a
- * fabric, not who is in the video), else the first clip. Clips that opted out are passed over.
- */
-export const anchorIndex = (requests: MaterialRequest[]): number => {
-  const clips = requests.map((r, i) => ({ r, i })).filter((x) => takesAnchor(x.r));
-  return (clips.find((x) => !CLOSE.test(x.r.prompt)) ?? clips[0])?.i ?? -1;
-};
-
-/** A frame from the middle of a clip, as a picture a generator can take as a reference. */
-const grabAnchor = async (rt: Runtime, clip: string, out: string): Promise<void> => {
-  const p = await probe(rt, clip);
-  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-ss', ((p.frames / p.fps) / 2).toFixed(3), '-i', clip, '-frames:v', '1', '-q:v', '2', out]);
-};
-
-/**
- * A picture the caller gives as the anchor of every clip (a path in the project): no clip is made first for it.
- * person: the picture is one person (a character of the user's library), with what is known of them.
- */
-export interface AnchorPicture { file: string; person?: { name?: string; description?: string } }
-
-/** Where the anchor picture of a run came from. */
-export type AnchorSource = 'clip' | 'image' | 'character';
-
-const NOTHING_ADDED = 'add nothing from it that the description above does not ask for.';
-
-/**
- * The sentence that points a clip at the anchor picture. It asks only for what the clip shares with the picture to
- * look the same, so it holds for a clip of a product alone as for one of a person: it never asks for a person.
- */
-export const anchorSentence = (n: number, source: AnchorSource, person?: AnchorPicture['person']): string => {
-  if (pl('', 'zh')) {
-    if (source === 'character') {
-      const who = [person?.name, person?.description].map((s) => s?.replace(/\s+/g, ' ').trim()).filter(Boolean).join('：').slice(0, 400);
-      return '@image' + n + ' 是这条视频里的人物' + (who ? '（' + who + '）' : '') + '。本片段中出现人物时就是这个人，脸、发型和身材相同；上面的描述没有要求的人物不要添加。';
-    }
-    return (source === 'clip' ? '@image' + n + ' 是同一条视频另一个片段的一帧。' : '@image' + n + ' 展示的是这条视频各片段中保持不变的人或物。') + '本片段与它共有的内容（人物及其服装、商品、场所）要和图中完全一样；上面的描述没有要求的内容，不要从图中添加。';
-  }
-  if (source === 'character') {
-    const who = [person?.name, person?.description].map((s) => s?.replace(/\s+/g, ' ').trim()).filter(Boolean).join(': ').slice(0, 400);
-    return '@image' + n + ' is the person of this video' + (who ? ' (' + who + ')' : '') + '. When a person appears in this clip it is that person, with the same face, hair and build; add no person the description above does not ask for.';
-  }
-  const what = source === 'clip' ? '@image' + n + ' is a frame of another clip of the same video.' : '@image' + n + ' shows who or what stays the same through the clips of this video.';
-  return what + ' Whatever this clip shares with it (a person and their clothes, a product, a place) looks exactly as it does there; ' + NOTHING_ADDED;
-};
-
-/** A request with the anchor picture as its last reference, and the sentence that points at it. */
-const anchored = (r: MaterialRequest, picture: string, source: AnchorSource, person?: AnchorPicture['person'], product = false): MaterialRequest => {
-  const images = [...(r.images ?? []), picture];
-  // The anchor may be a generated frame: the product is held to the user's own pictures, never to it.
-  return { ...r, images, prompt: r.prompt.trim() + ' ' + anchorSentence(images.length, source, person) + (product ? pl(' The product follows its own pictures named above, not @image' + images.length + '.', '商品以上面指明的商品图片为准，不以 @image' + images.length + ' 为准。') : '') };
-};
-
 const readNotes = (rt: Runtime, dir: string): Promise<Record<string, string>> =>
   rt.fs.readText(rt.path.join(dir, NOTES)).then((t) => JSON.parse(t) as Record<string, string>, () => ({}));
 
-/** The requests in the order they are made: the anchor clip first, and a clip after the one it continues. */
-const inOrder = (requests: MaterialRequest[], first: number): MaterialRequest[] => {
+/**
+ * The requests in the order they are made: the anchor clip first, and a clip after the files it needs (after(r): the
+ * clip it continues, the first clip of its sitting).
+ */
+const inOrder = (requests: MaterialRequest[], first: number, after: (r: MaterialRequest) => readonly string[]): MaterialRequest[] => {
   const out = first >= 0 ? [requests[first] as MaterialRequest] : [];
   const listed = new Set(requests.map((r) => r.file));
   const placed = new Set(out.map((r) => r.file));
   let left = requests.filter((_r, i) => i !== first);
   while (left.length) {
-    const ready = left.filter((r) => !r.continues || placed.has(r.continues) || !listed.has(r.continues));
+    const ready = left.filter((r) => after(r).every((f) => placed.has(f) || !listed.has(f)));
     // checkRequests refuses a circle; should one get here, the rest goes in the order written.
     for (const r of ready.length ? ready : left) {
       out.push(r);
@@ -548,7 +505,7 @@ export const makeMaterials = async (rt: Runtime, o: MaterialsRun): Promise<Mater
 
 type MaterialsRun = Parameters<typeof makeMaterialsIn>[1] & { /** The language of the program's own prompt sentences; default: the project's (production/language.json). */ lang?: string; /** How the model in use takes prompts (prompt-lang.ts); default "user". */ policy?: PromptPolicy };
 
-const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; /** The product rules' view of the run: the model's reference limits, and whether files are paid for now (product/requests.ts). */ product?: { limits?: ReferenceLimits; unread?: string; paying?: boolean }; times?: BeatTimes; music?: boolean; modes?: ModeContext; frames?: boolean; provider?: MaterialProvider; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void }): Promise<MaterialsReport> => {
+const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; dir: string; generator: Generator; anchor?: boolean; picture?: AnchorPicture; plan?: boolean; /** The product rules' view of the run: the model's reference limits, and whether files are paid for now (product/requests.ts). */ product?: { limits?: ReferenceLimits; unread?: string; paying?: boolean }; times?: BeatTimes; music?: boolean; modes?: ModeContext; frames?: boolean; provider?: MaterialProvider; submitOnly?: boolean; onStep?: (file: string, done: number, total: number) => void; /** The first clips of sittings that came in during this command (one set across its runs): the rest of their sittings wait for the next command. */ fresh?: Set<string> }): Promise<MaterialsReport> => {
   const replication = await materialReplicationProblems(rt, o.dir, o.requests);
   if (replication.problems.some(p => p.level === 'error')) return { materials: [], credits: 0, chargedCredits: 0, problems: replication.problems };
   if (replication.forbidNewSpeech) o = { ...o, requests: o.requests.map(r => ({ ...r, prompt: r.prompt + pl(' Do not add dialogue, voice-over, spoken narration or lip-synced speech. Preserve the requested music, effects and ambience; absence of narration does not mean silence.', ' 不要添加对白、画外音、旁白或对口型的语音。保留所要求的音乐、音效和环境声；没有旁白不等于没有声音。') })) };
@@ -607,10 +564,18 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   const notes = await readNotes(rt, o.dir);
   const exists = async (p: string): Promise<boolean> => (await rt.fs.stat(p)) !== null;
   const materials: MadeMaterial[] = [];
-  const takers = o.requests.filter(takesAnchor).length;
+  const takers = o.requests.filter(takesClipAnchor).length;
   const fromClip = !o.picture && o.anchor !== false && takers >= (o.anchor ? 1 : 2);
   const first = fromClip ? anchorIndex(o.requests) : -1;
-  const order = inOrder(o.requests, first);
+  // Sittings (sitting.ts): recorded for their review; the first clip of each is made before the rest of it.
+  await recordSittings(rt, o.dir, o.requests);
+  const sittings = sittingsOf(o.requests);
+  const sittingOf = (r: MaterialRequest): Sitting | undefined => sittings.get(sittingIdOf(r) ?? '');
+  /** The first clip of the request's sitting, when the request is another clip of it. */
+  const leadBefore = (r: MaterialRequest): string | undefined => { const s = sittingOf(r); const lead = s ? leadOf(s) : undefined; return lead !== r.file ? lead : undefined; };
+  const leads = new Set([...sittings.values()].flatMap((s) => leadOf(s) ?? []));
+  const fresh = o.fresh ?? new Set<string>();
+  const order = inOrder(o.requests, first, (r) => [r.continues, leadBefore(r)].filter((f): f is string => f !== undefined));
   const anchorFile = first >= 0 ? (o.requests[first] as MaterialRequest).file : undefined;
   // One voice per speaker who has none: their first clip is made first and gives it to their later clips (voice-clips.ts).
   const voicePlan = planVoiceClips(order, new Set((await readVoices(rt, o.dir).catch(() => ({ speakers: [] }))).speakers.map((v) => v.id)), (r) => kindOf(r.file) === 'video' && !usesFrames(r));
@@ -630,12 +595,27 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     const withCast = cast ? { ...base, ...(!usesFrames(base) ? { images: [...(base.images ?? []), ...cast.images] } : {}), prompt: base.prompt + ' ' + cast.instruction } : base;
     const { ids, samples } = await speakerSamples(rt, o.dir, original.file, refs, said);
     const asked = ids.length ? { ...withCast, audios: [...(withCast.audios ?? []), ...samples], prompt: withCast.prompt + VOICE_NAMED(ids, (withCast.audios?.length ?? 0) + 1) } : withCast;
+    /**
+     * The request with its sitting's picture: after the request's own and the product's pictures, before the cast's
+     * (which stay the final ones), with the sentence built from what the sitting shares. The clip a sitting's frame
+     * comes from takes none, and a frame that cannot be taken yet is left out of a run that only prices.
+     */
+    const inSitting = async (s: Sitting, file: string, priceOnly: boolean): Promise<MaterialRequest> => {
+      if (s.frame?.clip === file) return asked;
+      const frame = s.frame ? { ...s, frame: s.frame } : undefined;
+      const ref = s.picture ?? (frame && priceOnly ? await takeSittingFrame(rt, o.dir, frame).catch(() => undefined) : frame ? await takeSittingFrame(rt, o.dir, frame) : undefined);
+      if (ref === undefined || (asked.images ?? []).includes(ref)) return asked;
+      if (limit !== undefined && (asked.images?.length ?? 0) >= limit) { said.push(file + ': made without the picture of sitting "' + s.id + '": the video model takes ' + limit + ' reference pictures, and the request\'s own, the product\'s and the cast\'s fill them.'); return asked; }
+      const b = { ...base, images: [...(base.images ?? []), ref], prompt: base.prompt + ' ' + sittingSentence((base.images?.length ?? 0) + 1, s.shares, (cast?.images.length ?? 0) > 0, shown !== undefined) };
+      const c = cast ? { ...b, images: [...(b.images ?? []), ...cast.images], prompt: b.prompt + ' ' + cast.instruction } : b;
+      return ids.length ? { ...c, audios: [...(c.audios ?? []), ...samples], prompt: c.prompt + VOICE_NAMED(ids, (c.audios?.length ?? 0) + 1) } : c;
+    };
     // Speech as it is sent: timed lines get their slots from the template here (checkRequests made sure each has one).
     const sent: SentSpeech | undefined = isDialogue(original.speech) ? timedDialogue(original.speech, o.times) : original.speech;
     const hashed = (paths: readonly (string | undefined)[]) => Promise.all(paths.filter((p): p is string => typeof p === 'string').map(async p => [p, await rt.fs.readFile(rt.path.resolve(o.dir,p)).then(sha256,()=>null)] as const));
     const dependenciesOf = (r: MaterialRequest) => hashed([...LISTS.flatMap(k=>r[k]??[]),r.firstFrame,r.lastFrame,r.continues,speechAudio(r.speech)]);
     // The role of the sound is kept in the clip's mode receipt, not in its signature: naming it later does not disown a clip.
-    const signed = ({ sound: _sound, clipMusic: _music, ...r }: MaterialRequest): MaterialRequest => r;
+    const signed = ({ sound: _sound, clipMusic: _music, sitting: _sitting, ...r }: MaterialRequest): MaterialRequest => r;
     const rest = { ...(sent && 'lines' in sent ? { lines: sent.lines } : {}), ...(separateMusic ? { separateMusic: true as const } : {}) };
     const signatures = materialSignatures({ request: signed(asked), voiceHash: voice?.sha256, dependencies: await dependenciesOf(asked), ...rest },
       cast?.legacyInstructions?.map(instruction => ({ ...signed(asked), prompt: original.prompt + ' ' + instruction + (ids.length ? VOICE_NAMED(ids, (withCast.audios?.length ?? 0) + 1) : '') })) ?? []);
@@ -652,8 +632,15 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     }
     const signature = signatures[0]!;
     const isAnchor = first >= 0 && i === 0;
-    const takes = source !== undefined && takesAnchor(asked) && !isAnchor;
-    const needs = [...(takes && anchorFile ? [anchorFile] : []), ...(asked.continues ? [asked.continues] : []), ...voiceClipsAwaited(voicePlan, asked.file, settled)];
+    const takes = source !== undefined && (source === 'clip' ? takesClipAnchor(asked) : takesAnchor(asked)) && !isAnchor;
+    const sat = sittingOf(original);
+    const lead = leadBefore(original);
+    const waits: ClipWait[] = [...(takes && anchorFile ? [{ file: anchorFile, why: 'anchor' as const }] : []), ...(asked.continues ? [{ file: asked.continues, why: 'continues' as const }] : []),
+      ...voiceClipsAwaited(voicePlan, asked.file, settled).map((file) => ({ file, why: 'voice' as const })),
+      ...(sat && lead ? [{ file: lead, why: sat.frame ? 'sitting-frame' as const : 'sitting-first' as const, sitting: sat.id, ...(sat.frame?.at !== undefined ? { at: sat.frame.at } : {}) }] : [])];
+    const needs = waits.map((w) => w.file);
+    /** What of it is still to come, for a clip that waits. */
+    const awaits = (): { awaits?: ClipWait[] } => { const left = waits.filter((w) => absent.has(w.file) || fresh.has(w.file)); return left.length ? { awaits: left } : {}; };
     const kind = kindOf(asked.file) as GenerateKind;
     const mode = sound.modeOf(original);
     const basis = mode ? sound.basisOf(original) : undefined;
@@ -672,14 +659,20 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
       const failed = needs.find((f) => absent.get(f) === 'failed');
       if (failed) {
         absent.set(asked.file, 'failed');
-        materials.push({ ...entry, waiting: true, waitsFor: failed });
+        materials.push({ ...entry, waiting: true, waitsFor: failed, ...awaits() });
         continue;
       }
       // What it starts from is still being made: it is sent by a later run, once that file is there.
       const making = needs.find((f) => absent.get(f) === 'pending');
       if (making) {
         absent.set(asked.file, 'pending');
-        materials.push({ ...entry, queued: true, waitsFor: making });
+        materials.push({ ...entry, queued: true, waitsFor: making, ...awaits() });
+        continue;
+      }
+      // Its sitting's first clip came in during this command: it is looked at before the rest of the sitting is paid for.
+      if (sat && lead && fresh.has(lead)) {
+        const look = sat.frame ? await takeSittingFrame(rt, o.dir, { ...sat, frame: sat.frame }).catch(() => undefined) : undefined;
+        materials.push({ ...entry, held: true, waitsFor: lead, sitting: sat.id, ...(look ? { look } : {}), ...awaits() });
         continue;
       }
       const priced = needs.find((f) => absent.get(f) === 'priced');
@@ -687,11 +680,12 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
       await rt.fs.mkdir(rt.path.dirname(target));
       const partial = target + '.partial' + rt.path.extname(target);
       try {
+        const r0 = sat ? await inSitting(sat, original.file, priceOnly) : asked;
         // The anchor is the last in the order of reference pictures (product, cast, the request's own, anchor): it is left out when the model has no room for it.
-        const full = limit !== undefined && (asked.images?.length ?? 0) >= limit;
-        const gets = takes && picture !== undefined && !priceOnly && !(asked.images ?? []).includes(picture) && !anchorIsProduct(asked) && !full;
+        const full = limit !== undefined && (r0.images?.length ?? 0) >= limit;
+        const gets = takes && picture !== undefined && !priceOnly && !(r0.images ?? []).includes(picture) && !anchorIsProduct(r0) && !full;
         if (takes && picture !== undefined && !priceOnly && full) said.push(asked.file + ': made without the anchor picture: the video model takes ' + limit + ' reference pictures and the request\'s own (the product\'s first) fill them.');
-        const r = gets && picture && source ? anchored(asked, picture, source, o.picture?.person, shown !== undefined) : asked;
+        const r = gets && picture && source ? anchored(r0, picture, source, o.picture?.person, shown !== undefined) : r0;
         const at = (p: string): string => rt.path.resolve(o.dir, p);
         const references = Object.fromEntries(LISTS.flatMap((k) => (r[k]?.length ? [[k, (r[k] ?? []).map(at)]] : [])));
         const start = priceOnly ? undefined : asked.continues ? await lastFrameOf(rt, o.dir, asked.continues, asked.continueAt) : asked.firstFrame ? at(asked.firstFrame) : undefined;
@@ -728,6 +722,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         if (shown) await rt.fs.writeFile(receiptFile(target), JSON.stringify(shown.receipt, null, 2));
         // A generator that does not know "priceOnly" and had the budget made the clip: it is there, without what it waited for.
         entry = { ...entry, made: true, ...(priceOnly ? { unanchored: true as const, waitsFor: priced } : {}) };
+        if (leads.has(asked.file)) fresh.add(asked.file);
       } catch (e) {
         await rt.fs.rm(partial);
         for(const ext of ['.speech.wav','.speech.json'])await rt.fs.rm(partial+ext);
@@ -738,7 +733,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
           continue;
         }
         absent.set(asked.file, e instanceof ConfirmNeeded ? 'priced' : 'failed');
-        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: withSound(e.failure, (asked.audios?.length ?? 0) > 0) } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced } : {}) });
+        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: withSound(e.failure, (asked.audios?.length ?? 0) > 0) } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced, ...awaits() } : {}) });
         continue;
       }
     }
@@ -768,10 +763,15 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   const failedError = (m: MadeMaterial) => {
     const request = o.requests.find((r) => r.file === m.file);
     const { message, fix } = failedProblem(m, (request?.audios?.length ?? 0) > 0);
-    return error(m.file, message, fix + (source && m.file !== anchorFile && request && takesAnchor(request) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : ''));
+    return error(m.file, message, fix + (source && m.file !== anchorFile && request && (source === 'clip' ? takesClipAnchor(request) : takesAnchor(request)) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : ''));
   };
-  const why = (m: MadeMaterial): string => (m.waitsFor === anchorFile && !o.requests.some((r) => r.file === m.file && r.continues === m.waitsFor) ? 'a frame of it goes to this clip as a reference picture, so that the clips show the same person, product and place'
+  const sittingWhy = (w: ClipWait | undefined): string | undefined => (w?.why === 'sitting-frame' ? 'a frame of it is the picture of sitting "' + w.sitting + '", which goes to this clip' : w?.why === 'sitting-first' ? 'it is the first clip of sitting "' + w.sitting + '", made and looked at before the rest of it' : undefined);
+  const why = (m: MadeMaterial): string => sittingWhy(m.awaits?.find((w) => w.file === m.waitsFor && w.why.startsWith('sitting'))) ?? (m.waitsFor === anchorFile && !o.requests.some((r) => r.file === m.file && r.continues === m.waitsFor) ? 'a frame of it goes to this clip as a reference picture, so that the clips show the same person, product and place'
     : voiceClipFiles.has(m.waitsFor ?? '') ? 'the voice its speaker has there goes to this clip as the reference sound, so that the speaker keeps one voice' : 'this clip starts from its last frame');
+  // A sitting whose clips are all there now, one of them made in this call: they are looked at side by side before use.
+  const there = (f: string): boolean => materials.some((m) => m.file === f && (m.made || (!m.error && !m.waiting && !m.pending && !m.queued && !m.held)));
+  for (const s of sittings.values()) if (s.files.some((f) => materials.some((m) => m.file === f && m.made)) && s.files.every(there))
+    said.push('Sitting "' + s.id + '": its clips are all made. Before they are used, look at them side by side: popost video sitting sheet ' + o.dir + ' --sitting ' + s.id + ', open the sheet, hold every row against what the sitting shares, then popost video sitting review ' + o.dir + ' --sitting ' + s.id + ' --passed|--failed --note "<what you compared and found>".');
   const failed = materials.filter((m) => m.error).map((m) =>
     m.confirm
       ? m.confirm.reason === 'unplanned'

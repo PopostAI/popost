@@ -154,7 +154,8 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
   it('clones the model\'s own voice from the speaker\'s clips without asking anyone, after the clips', async () => {
     const { rt, p, platform } = await project();
     const asked = new Map<string, GenerateRequest>();
-    const requests = [says('assets/a.mp4', 'Hello there.', 6), offscreen('assets/b.mp4', 6), says('assets/c.mp4', 'See you soon.', 6)];
+    // The look of the host is not what these clips test: the list says why they share no sitting (sitting.ts).
+    const requests = [{ ...says('assets/a.mp4', 'Hello there.', 6), sitting: { apart: 'voice test: look and place are not under test' } }, offscreen('assets/b.mp4', 6), says('assets/c.mp4', 'See you soon.', 6)];
     // Before the clips: nothing to clone yet, and nothing is made or sent.
     await recordNativeClips(rt, p, requests.map((r) => r.file));
     expect((await narrator(rt, p)).code).toBe(4);
@@ -211,7 +212,7 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     expect((brief.rt.json().notes as string[]).join(' ')).toMatch(/made from 3\.\d s of speech.*10 to 20 s gives a closer voice/);
     // Enough speech, but the account has no room for another voice.
     const full = await project({ voiceRefusal: 'VOICE_PLAN_LIMIT' });
-    await makeMaterials(full.rt, { dir: full.p, generator: generator(full.rt, 6, new Map()), requests: [says('assets/a.mp4', 'Hi.', 6), says('assets/c.mp4', 'Bye.', 6)], anchor: false });
+    await makeMaterials(full.rt, { dir: full.p, generator: generator(full.rt, 6, new Map()), requests: [{ ...says('assets/a.mp4', 'Hi.', 6), sitting: { apart: 'voice test: look and place are not under test' } }, says('assets/c.mp4', 'Bye.', 6)], anchor: false });
     expect((await narrator(full.rt, full.p, '--fallback', 'default-male')).code).toBe(0);
     expect(full.rt.json()).toMatchObject({ from: 'fallback', reason: expect.stringContaining('VOICE_PLAN_LIMIT') });
   }, 120_000);

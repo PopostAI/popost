@@ -48,10 +48,11 @@ export const sheetHtml = (s: Summary, rows: readonly SummaryItem[], first: boole
     for (const p of s.products) for (const x of p.pictures) out.push(tile('product', x.file, p.id, x.original ? msg('crop of ', '裁剪自 ') + x.original : msg('the user\'s picture, whole', '用户原图，未裁剪')));
     out.push('</div>');
   }
-  if (first && (s.cast.length || s.anchor)) {
+  if (first && (s.cast.length || s.anchor || s.sittings?.some((x) => x.picture))) {
     out.push('<h2>' + escapeHtml(msg('People', '出镜人物')) + '</h2><div class="row">');
     for (const c of s.cast) out.push(c.picture ? tile('cast', c.picture, c.id, short(c.description, 90)) : '<div class="tile cast"><div class="box"><span class="none">' + escapeHtml(msg('described in the prompt, no picture', '仅在提示词中描述，无图片')) + '</span></div><div class="cap"><span class="role">' + escapeHtml(c.id) + '</span> ' + escapeHtml(short(c.description, 90)) + '</div></div>');
     if (s.anchor) out.push(tile('cast', s.anchor.file, msg('anchor', '锚定图'), s.anchor.note));
+    for (const x of s.sittings ?? []) if (x.picture) out.push(tile('cast', x.picture, msg('sitting ', '同场 ') + x.id, short(x.shares, 90)));
     out.push('</div>');
   }
   if (first && s.voices.length) {
@@ -71,7 +72,7 @@ export const sheetHtml = (s: Summary, rows: readonly SummaryItem[], first: boole
 
 /** Writes the sheets of a summary into `outDir` (in the project) and returns their paths in the project. Needs the local browser. */
 export const writeSheets = async (rt: Runtime, dir: string, outDir: string, s: Summary): Promise<string[]> => {
-  const files = new Set([...s.products.flatMap((p) => p.pictures.map((x) => x.file)), ...s.cast.flatMap((c) => (c.picture ? [c.picture] : [])), ...(s.anchor ? [s.anchor.file] : []), ...s.items.flatMap((i) => i.pictures.map((p) => p.file))]);
+  const files = new Set([...s.products.flatMap((p) => p.pictures.map((x) => x.file)), ...s.cast.flatMap((c) => (c.picture ? [c.picture] : [])), ...(s.anchor ? [s.anchor.file] : []), ...(s.sittings ?? []).flatMap((x) => (x.picture ? [x.picture] : [])), ...s.items.flatMap((i) => i.pictures.map((p) => p.file))]);
   const data = new Map<string, Uint8Array>();
   for (const f of files) { const bytes = await rt.fs.readFile(rt.path.resolve(dir, f)).catch(() => undefined); if (bytes) data.set(f, bytes); }
   const pages = Math.max(1, Math.ceil(s.items.length / ROWS_A_SHEET));
