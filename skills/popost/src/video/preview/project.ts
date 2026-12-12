@@ -8,7 +8,7 @@ import { buildPage, compilePage, type BuiltPage } from '../compile/index';
 import type { FootageHold } from '../cache/holds';
 import type { DraftNote } from '../draft/build';
 import { scoreMeasures } from '../score/index';
-import type { Measure, Problem, Resolved } from '../types';
+import type { Measure, Problem, Resolved, ResolvedSegment } from '../types';
 import { errorPageHtml } from './html';
 import { referenceDescriptor } from './reference';
 import type { MeasureFile, PreviewState } from './protocol';
@@ -139,11 +139,19 @@ const withUrl = (src: string): string => PROJECT_URL_PREFIX + src.split('/').map
 /** The same timeline with every picture URL under /project/, so the page finds the files the server serves. */
 export const withProjectUrls = (r: Resolved): Resolved => ({
   ...r,
-  segments: r.segments.map((s) => (s.base.kind === 'image' || s.base.kind === 'scene' ? { ...s, base: { ...s.base, src: withUrl(s.base.src) } } : s)),
+  segments: r.segments.map((s): ResolvedSegment => {
+    const b = s.base;
+    if (b.kind === 'scene') return { ...s, base: { ...b, src: withUrl(b.src) } };
+    const overlay = b.kind !== 'color' && b.overlay ? { overlay: { ...b.overlay, src: withUrl(b.overlay.src) } } : {};
+    return b.kind === 'image' ? { ...s, base: { ...b, src: withUrl(b.src), ...overlay } } : b.kind === 'video' ? { ...s, base: { ...b, ...overlay } } : s;
+  }),
   items: r.items.map((it) => (it.src === undefined ? it : { ...it, src: withUrl(it.src) })),
   audio: r.audio.map((a) => ({ ...a, src: withUrl(a.src) })),
   // Video frames are pictures in the project's .cache directory, served like any project file.
-  footage: Object.fromEntries(Object.entries(r.footage ?? {}).map(([id, f]) => [id, { ...f, src: withUrl(f.src), ...(f.dir === undefined ? {} : { dir: withUrl(f.dir) }) }] as const)),
+  footage: Object.fromEntries(Object.entries(r.footage ?? {}).map(([id, f]) => [id, {
+    ...f, src: withUrl(f.src), ...(f.dir === undefined ? {} : { dir: withUrl(f.dir) }),
+    ...(f.sequences ? { sequences: Object.fromEntries(Object.entries(f.sequences).map(([k, q]) => [k, q.dir === undefined ? q : { ...q, dir: withUrl(q.dir) }])) } : {}),
+  }] as const)),
   fonts: (r.fonts ?? []).map((f) => ({ ...f, src: withUrl(f.src) })),
 });
 

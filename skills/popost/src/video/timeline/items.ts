@@ -3,7 +3,7 @@
  * every default filled in, in drawing order. Shared by resolve.
  */
 import type {
-  CaptionTrack, ItemLook, Material, MotionSpec, ResolvedItem, ResolvedMotion, Span, VisualTrack,
+  CaptionTrack, Focus, ItemLook, Material, MotionSpec, ResolvedItem, ResolvedMotion, Span, VisualTrack,
 } from '../types';
 import { MOTION_DEFAULTS, motionFrames } from '../presets/motion';
 import { fullShadow, quoteFamilies, textStyle, type FullTextStyle } from '../presets/text-styles';
@@ -67,18 +67,21 @@ const lookOf = (t: ItemLook): Partial<ResolvedItem> => ({
   ...(t.loop ? { loop: { preset: t.loop.preset, period: t.loop.period, amount: t.loop.amount ?? LOOP_DEFAULTS[t.loop.preset] } } : {}),
 });
 
-const playOf = (t: { in?: number; speed?: number }, id: string, start: number) => ({ material: id, start, in: t.in ?? 0, speed: t.speed ?? 1 });
+const playOf = (t: { in?: number; speed?: number; resample?: string }, id: string, start: number) => ({ material: id, start, in: t.in ?? 0, speed: t.speed ?? 1, ...(t.resample === 'interpolate' ? { resample: 'interpolate' as const } : {}) });
+
+/** A focus other than the middle (types.ts Focus); the middle is the default and is not written. */
+export const focusOf = (f: Focus | undefined): { focus?: Focus } => (f && (f[0] !== 0.5 || f[1] !== 0.5) ? { focus: f } : {});
 
 const itemContent = (ctx: ItemCtx, t: VisualTrack, start: number): Partial<ResolvedItem> => {
   switch (t.type) {
     case 'text':
       return { text: t.text, style: withoutSpoken(styleOf(ctx, t.style)) };
     case 'image':
-      return { src: ctx.src(ctx.materials.get(t.material)), fit: t.fit ?? 'contain', radius: t.radius ?? 0, ...(t.mask ? { mask: t.mask } : {}) };
+      return { src: ctx.src(ctx.materials.get(t.material)), fit: t.fit ?? 'contain', ...focusOf(t.focus), radius: t.radius ?? 0, ...(t.mask ? { mask: t.mask } : {}) };
     case 'shape':
       return { shape: t.shape, color: fillColor(t.color), ...(isGradient(t.color) ? { gradient: t.color } : {}), radius: t.radius ?? 0 };
     case 'video':
-      return { play: playOf(t, t.material, start), fit: t.fit ?? 'contain', radius: t.radius ?? 0, ...(t.mask ? { mask: t.mask } : {}) };
+      return { play: playOf(t, t.material, start), fit: t.fit ?? 'contain', ...focusOf(t.focus), radius: t.radius ?? 0, ...(t.mask ? { mask: t.mask } : {}) };
   }
 };
 

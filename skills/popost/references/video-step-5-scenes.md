@@ -48,6 +48,10 @@ The rules (the whole contract: `<skill>/references/video-scenes.md`):
 7. Fonts of the machine (`fc-list : family` lists them): `font-family: "Noto Sans CJK SC", "Noto Sans", sans-serif`.
    The check measures the glyphs: a `line-height` of 1.2 holds Chinese text, Latin letters that reach below the line
    (g, p, y) need 1.4 or room below.
+8. A scene never plays a clip's frames itself. A clip is the shot's footage (`"footage"` in fill.json, or a
+   `"video"` item); a box, an arrow or a label that must stay on something in it is drawn by the shot's `"overlay"`,
+   a scene with a transparent ground that is told which frame of the clip is on screen (`video-scenes.md`, "Drawing
+   over footage").
 
 Start from this example (1280x720: a card slides in, a label fades up, a number counts up); change its sizes,
 layout, colours, words and motion to the reference shot's:

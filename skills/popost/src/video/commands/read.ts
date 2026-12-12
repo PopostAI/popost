@@ -40,6 +40,7 @@ import { writeCase } from '../synth/write';
 import { commandTextReader, cuesOf, readSamples, withCaptionLook, type TextReading, type TextTrack } from '../text/index';
 import { rolesWithSpeech } from '../text/speech';
 import type { Boundary, Measure, ShotMeasure, Unrecovered } from '../types';
+import { STUTTER_PER_SECOND } from '../project/check-cadence';
 import { unrecoveredIn } from './elements';
 import { measureCommands } from './measure';
 import { command, PROJECT_OPTION, userPath, VideoCommandError, videoTitle, type Commands } from './shared';
@@ -401,6 +402,13 @@ const notRecovered = async (rt: Runtime, reference: string, facts: { unrecovered
   return reference.endsWith('.json') ? unrecoveredIn(rt, rt.path.dirname(reference)) : [];
 };
 
+/** The shots of a measurement that repeat frames at a steady interval often enough to stutter (ShotMeasure.repeats). */
+export const repeatedShots = (m: Measure): { seconds: [number, number]; every: number; perSecond: number; frames: number }[] =>
+  m.shots.flatMap((s) => (s.repeats && s.repeats.perSecond >= STUTTER_PER_SECOND
+    ? [{ seconds: [Math.round((s.start / m.source.fps) * 100) / 100, Math.round((s.end / m.source.fps) * 100) / 100] as [number, number], ...s.repeats }] : []));
+
+export const REPEATS_NOTE = 'Shots of the other video that move and show the same picture twice at a steady interval (every: one frame in that many; perSecond: how often): footage of a lower frame rate than the video\'s shown frame by frame, which stutters on steady motion. Where the shot\'s motion is steady (an object moving, a camera move), add "resample": "interpolate" to that footage\'s use in video.json (popost video check names the uses), and show a clip as footage (a base or a video item), never as frames drawn by a scene. A clip in which a person talks stays as it is. reference: the reference\'s own shots that do the same, when it has any.';
+
 export const NOT_RECOVERED_NOTE = 'What the reading of the reference did not recover, and what its reader added. The delivery notes list every entry: what was not recovered, and what the re-make does instead ("assumed", or what you drew there). An entry you settled since says so.';
 
 /** The change into each reference shot as the project of the render says, when the other video is a render of one. */
@@ -413,7 +421,7 @@ const projectWindows = async (rt: Runtime, other: string, shots: number, m: Meas
 };
 
 const compare = command(
-  'two videos, or two measure.json files, scored dimension by dimension (1 is the same); then shots (each shot of the reference against the matching part of the other, with its motion amount in both), motionAmount (how much the picture moves in both videos, and the shots that move much less or more than the reference\'s), paths (each measured path of the reference against the other\'s: path angle, size, duration, edge shape, and what differs), notRecovered (what the reading of the reference did not recover, for the delivery notes) stillShots (the shots that stand still for more than 40% of their length while the reference shot moves throughout: each a named problem with its fix, to be fixed, not noted) and worst (the shots that differ most, each with the dimension that makes it so, its seconds in both and a look command that shows it, and the still shots with their problem); for a render, round (the review rounds so far), stillWorst, review (the shots and transitions never looked at, and the worst shots not looked at since this compare), deliverable and next',
+  'two videos, or two measure.json files, scored dimension by dimension (1 is the same); then shots (each shot of the reference against the matching part of the other, with its motion amount in both), motionAmount (how much the picture moves in both videos, and the shots that move much less or more than the reference\'s), paths (each measured path of the reference against the other\'s: path angle, size, duration, edge shape, and what differs), notRecovered (what the reading of the reference did not recover, for the delivery notes), repeatedFrames (the shots of the other video that move and show a frame twice at a steady interval: footage of a lower rate shown frame by frame, with the fix), stillShots (the shots that stand still for more than 40% of their length while the reference shot moves throughout: each a named problem with its fix, to be fixed, not noted) and worst (the shots that differ most, each with the dimension that makes it so, its seconds in both and a look command that shows it, and the still shots with their problem); for a render, round (the review rounds so far), stillWorst, review (the shots and transitions never looked at, and the worst shots not looked at since this compare), deliverable and next',
   {
     positionals: [{ name: 'reference', help: 'a video, or the measure.json of one' }, { name: 'other', help: 'a video, or the measure.json of one' }],
     options: [
@@ -461,6 +469,7 @@ const compare = command(
       ...(still.length ? { stillShots: { shots: still, note: still.length + ' shot' + (still.length === 1 ? ' stands' : 's stand') + ' still where the reference moves throughout. Each is a problem to fix before delivery (worst[].problem has the fix), not a difference to note.' } } : {}),
       ...(paths.length ? { paths: { tracks: paths, note: pathsNote(paths) } } : {}),
       ...(lost.length ? { notRecovered: { entries: lost, note: NOT_RECOVERED_NOTE } } : {}),
+      ...(repeatedShots(b).length ? { repeatedFrames: { shots: repeatedShots(b), ...(repeatedShots(a).length ? { reference: repeatedShots(a) } : {}), note: REPEATS_NOTE } } : {}),
       ...(scope.omitted ? { scope: { seconds: [0, a.source.frames / a.source.fps], omittedShots: scope.omitted, note: 'Only retained reference content is compared. Declared trailing platform shots are excluded after verifying the full reference visual fingerprint.' } } : {}),
       ...((textA === undefined) !== (textB === undefined) ? { note: 'Text is compared shot by shot only with both --reference-text and --other-text.' } : {}),
       ...(review ? { round: review.round, ...(review.stillWorst.length ? { stillWorst: review.stillWorst } : {}) } : {}),

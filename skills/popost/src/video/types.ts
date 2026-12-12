@@ -43,6 +43,14 @@
  * A segment's base follows this rule on every frame it is visible, the transitions around it included; before its start
  * (i < 0) it shows frame "in". round is JavaScript's Math.round, computed in exactly this order (timeline/footage.ts), so
  * Node and the page agree on every frame.
+ * That is the 'nearest' resampling, the default. A use with resample 'interpolate' shows instead the picture at the
+ * exact source position
+ *     position = in + max(0, i) * sourceFps * speed / canvas.fps
+ * made by motion-compensated interpolation between the source frames around it: picture j of the use's own sequence,
+ * j = clamp(i, 0, L - 1), where L is the number of i >= 0 whose position is at most the source's last frame (after
+ * that the last picture holds). Picture 0 is source frame "in" itself, and so is every picture whose position is a
+ * whole frame. Time, "in", "speed" and the sound are the same in both modes; only the pictures between source frames
+ * differ.
  */
 
 /** [x, y, width, height] as fractions of the canvas, origin top left. */
@@ -200,7 +208,42 @@ export interface FootageSpec {
    * came with sound keeps it unless the video brings a sound of its own. It plays at the footage's speed, pitch kept.
    */
   audio?: false | number;
+  /**
+   * How the pictures are made when the clip's rate (times speed) is not the canvas's (header). 'nearest' (default):
+   * every project frame shows the source frame nearest its time, so a 24 fps clip on a 30 fps canvas shows one frame
+   * in five twice. 'interpolate': the build step makes a picture for every project frame by motion-compensated
+   * interpolation, so steady motion stays steady; fast hands and things passing in front of each other can smear.
+   */
+  resample?: Resample;
 }
+
+export const RESAMPLES = ['nearest', 'interpolate'] as const;
+export type Resample = (typeof RESAMPLES)[number];
+
+/**
+ * Which part of a picture lies where in its box: the point [x, y] of the picture (fractions of its width and height)
+ * is drawn at the same place [x, y] of the box, so a "cover" crop never cuts it off. [0.5, 0.5], the default, keeps the
+ * middle; [1, 0.5] keeps the right edge and cuts the left. With "contain" it moves the whole picture to that side.
+ */
+export type Focus = [number, number];
+
+/**
+ * A scene drawn over a picture or footage base: an HTML file of the project with a transparent ground, kept on the
+ * clock of a scene (seconds from the segment's start, plus offset) and given the clock of the base on every frame
+ * (FootageClock: which source frame is on screen and where the picture lies), so what it draws on an object follows
+ * the picture, standing still when the picture does. slots and offset as for a scene base.
+ */
+export interface Overlay { scene: string; slots?: Record<string, string>; offset?: number }
+
+/**
+ * What an overlay is given on every frame, besides its seconds (window.__popostScene.footage, and the third argument
+ * of its render). frame: the source frame of the base's footage on screen (with resample 'interpolate', the source
+ * frame nearest the picture); position: the exact source position the picture shows, fractional with resample
+ * 'interpolate', else equal to frame; fps and frames: the source's rate and frame count. A picture base has frame and
+ * position 0. box: where the whole source picture lies on the canvas at this frame, after its fit, focus and camera,
+ * [x, y, width, height] in CSS pixels; a point [u, v] of the source (fractions) is at [x + u * width, y + v * height].
+ */
+export interface FootageClock { frame: number; position: number; fps: number; frames: number; box: [number, number, number, number] }
 
 /**
  * A picture or video material, a flat colour, or a scene. in / speed / audio apply to a video material only.
@@ -208,7 +251,7 @@ export interface FootageSpec {
  * canvas). Default: black.
  */
 export type Base =
-  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec } & FootageSpec)
+  | ({ material: string; fit?: 'cover' | 'contain'; ground?: Fill; camera?: CameraSpec; focus?: Focus; overlay?: Overlay } & FootageSpec)
   | { color: Fill }
   /**
    * A scene: the path of an HTML file in the project (scenes/hook.html), written for this video. It fills the
@@ -360,11 +403,11 @@ interface ItemCommon extends ItemLook {
 
 export interface TextTrack extends ItemCommon { type: 'text'; text: string; style?: string | TextStyle }
 /** radius: corner radius as a fraction of the box's smaller side; mask 'ellipse' shows the ellipse inside the box. */
-export interface ImageTrack extends ItemCommon { type: 'image'; material: string; fit?: 'cover' | 'contain'; radius?: number; mask?: 'ellipse' }
+export interface ImageTrack extends ItemCommon { type: 'image'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse' }
 /** radius (rect only): corner radius as a fraction of the box's smaller side. */
 export interface ShapeTrack extends ItemCommon { type: 'shape'; shape: 'rect' | 'ellipse'; color: Fill; radius?: number }
 /** A video material in a box. fit default 'contain'; radius and mask as for a picture. */
-export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; material: string; fit?: 'cover' | 'contain'; radius?: number; mask?: 'ellipse' }
+export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse' }
 /**
  * bed: the track is the sound of a clip that runs on under several shots cut from that clip: its material is that video
  * material, 'in' is the source frame the sound starts at, and footage that starts inside its span is silent unless it
@@ -500,11 +543,23 @@ export interface ResolvedFootage {
   frames: number;
   /**
    * Directory of the frame pictures, relative to the project directory: source frame f is dir + '/' + f written with
-   * at least 6 digits + '.jpg'. Set by the build step (compile/footage.ts), which extracts the frames the timeline
+   * at least 6 digits + '.png'. Set by the build step (compile/footage.ts), which extracts the frames the timeline
    * shows; absent after resolve() alone, and a page without it refuses to start (prepare() rejects).
    */
   dir?: string;
+  /** The source's size in pixels (resolve writes it; the clock of an overlay places the picture with it). */
+  width?: number;
+  height?: number;
+  /**
+   * The interpolated pictures of the uses with resample 'interpolate', by sequenceKey(play) (timeline/footage.ts):
+   * picture j of a use is dir + '/' + j written as above. frames: the length L of the header. dir is set by the build
+   * step, like the footage's own.
+   */
+  sequences?: Record<string, ResolvedSequence>;
 }
+
+/** The pictures of one interpolated use (header): one per project frame from the use's start, L of them. */
+export interface ResolvedSequence { frames: number; dir?: string }
 
 /** One use of a video material (a base or an item): the frame mapping of the header with i = n - start. */
 export interface ResolvedPlay {
@@ -514,6 +569,8 @@ export interface ResolvedPlay {
   start: number;
   in: number;
   speed: number;
+  /** Written only for 'interpolate' (the header); absent: 'nearest'. */
+  resample?: 'interpolate';
 }
 
 /**
@@ -523,12 +580,26 @@ export interface ResolvedPlay {
  */
 export type ResolvedBase =
   | { kind: 'color'; color: string; gradient?: Gradient }
-  | { kind: 'image'; src: string; fit: 'cover' | 'contain'; ground?: ResolvedGround; zoom: number; pan: [number, number]; moves?: ResolvedCameraMove[] }
-  | { kind: 'video'; play: ResolvedPlay; fit: 'cover' | 'contain'; ground?: ResolvedGround; zoom: number; pan: [number, number]; moves?: ResolvedCameraMove[] }
+  | ({ kind: 'image'; src: string } & ResolvedView)
+  | ({ kind: 'video'; play: ResolvedPlay } & ResolvedView)
   | ResolvedScene;
+
+/** How a picture or video base is shown: fit, ground, camera; focus and overlay only when given. */
+export interface ResolvedView {
+  fit: 'cover' | 'contain';
+  ground?: ResolvedGround;
+  zoom: number;
+  pan: [number, number];
+  moves?: ResolvedCameraMove[];
+  focus?: Focus;
+  overlay?: ResolvedOverlay;
+}
 
 /** A scene base: the HTML file, as a URL relative to the page. */
 export interface ResolvedScene { kind: 'scene'; src: string; slots?: Record<string, string>; offset?: number }
+
+/** The overlay of a picture or video base: its scene file as a URL relative to the page, its slots and offset. */
+export interface ResolvedOverlay { src: string; slots?: Record<string, string>; offset?: number }
 
 /** The ground of a material base: one colour, and the gradient when it is one. */
 export interface ResolvedGround { color: string; gradient?: Gradient }
@@ -577,6 +648,8 @@ export interface ResolvedItem {
   radius?: number;
   /** image and video. */
   mask?: 'ellipse';
+  /** image and video: written only when not [0.5, 0.5] (Focus). */
+  focus?: Focus;
   /** video only. */
   play?: ResolvedPlay;
   /** Written only when not the default (0, 1, none). */
@@ -729,6 +802,12 @@ export interface ShotMeasure {
    * written by describe, so that a scene can be held to its reference shot; absent in a measurement of a render.
    */
   fill?: number;
+  /**
+   * The shot moves and shows the same picture twice at a steady interval (measure/repeats.ts; written only when it
+   * does): every, the frames from one repeat to the next (5: one frame in five, as 24 fps footage shows on a 30 fps
+   * canvas); frames, the repeated frames found; perSecond, how many a second at the video's rate.
+   */
+  repeats?: { every: number; frames: number; perSecond: number };
 }
 
 /**

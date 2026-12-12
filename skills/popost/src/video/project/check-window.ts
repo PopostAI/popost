@@ -1,0 +1,73 @@
+/**
+ * Windows that crop much of their picture: a clip or picture item (or a footage or picture base) with "fit": "cover"
+ * in a box of other proportions than its own keeps only part of it (a 16:9 clip in a portrait box keeps less than
+ * half its width). Nothing fails, and what the shot is meant to show can be cut off at the box's edge. Check says how much is cut on which sides, and
+ * names the sheet that shows the window as it is drawn and the field that moves the crop (focus). It knows no subject:
+ * whoever looks at the sheet judges whether the shot's focus is inside.
+ */
+import type { Runtime } from '../../runtime';
+import type { FootageInfo, Problem, Project, Resolved } from '../types';
+import { probe } from '../media/ffmpeg';
+import { coverCut, windowsOf, type Window } from '../timeline/clock';
+import { warning } from './check-common';
+
+/**
+ * More than this share of the picture's width or height cut off by a window is worth a look. A 16:9 clip in a square
+ * box keeps 56% of its width, which a centred subject survives; in a 3:4 box it keeps 42%, in a 9:16 box 32%.
+ */
+export const WINDOW_CUT = 0.5;
+
+const pct = (v: number): string => Math.round(Math.max(0, v) * 100) + '%';
+
+/** The size of a window's picture: a clip's from what the build read, a picture's read from its file; undefined when unknown. */
+const sizeOf = async (rt: Runtime, root: string, w: Window, facts: Readonly<Record<string, FootageInfo>>): Promise<{ width: number; height: number } | undefined> => {
+  if (w.play) {
+    const f = facts[w.play.material];
+    return f && !('error' in f) ? { width: f.width, height: f.height } : undefined;
+  }
+  const p = await probe(rt, rt.path.resolve(root, w.src)).catch(() => undefined);
+  return p && p.width > 0 && p.height > 0 ? { width: p.width, height: p.height } : undefined;
+};
+
+/** The sides a crop cuts, in words: "28% on the left and 28% on the right". */
+const sidesOf = (cut: ReturnType<typeof coverCut>, wide: boolean): string =>
+  wide ? pct(cut.left) + ' on the left and ' + pct(cut.right) + ' on the right' : pct(cut.top) + ' at the top and ' + pct(cut.bottom) + ' at the bottom';
+
+/** Where a window is in video.json, and its name in a sentence. */
+const placeOf = (project: Project, w: Window): { at: string; what: string } => {
+  const i = project.tracks.findIndex((t) => t.id === w.id);
+  if (i >= 0) return { at: 'tracks[' + i + ']', what: 'The ' + (w.play ? 'video' : 'image') + ' item "' + w.id + '"' };
+  return { at: 'segments[' + project.segments.findIndex((s) => s.id === w.id) + '].base', what: 'The base of segment "' + w.id + '"' };
+};
+
+/**
+ * One warning per cover window (a clip or picture item, or a footage or picture base) that keeps less than
+ * 1 - WINDOW_CUT of its picture's width or height; windows that show the same file in the same box the same way (one
+ * clip cut into pieces) share it. root: the project directory, absolute; typed: as the user typed it, for the command
+ * in the fix. A base's camera crops further; this counts its fit only.
+ */
+export const windowProblems = async (rt: Runtime, root: string, typed: string, project: Project, r: Resolved, facts: Readonly<Record<string, FootageInfo>>): Promise<Problem[]> => {
+  const groups = new Map<string, Window[]>();
+  for (const w of windowsOf(r)) {
+    if (w.fit !== 'cover') continue;
+    const same = JSON.stringify([w.src, w.box, w.focus ?? null]);
+    groups.set(same, [...(groups.get(same) ?? []), w]);
+  }
+  const out: Problem[] = [];
+  for (const [w, ...others] of groups.values()) {
+    if (!w) continue;
+    const size = await sizeOf(rt, root, w, facts);
+    if (!size) continue;
+    const W = w.box[2] * r.canvas.width, H = w.box[3] * r.canvas.height;
+    const cut = coverCut(size.width, size.height, W, H, w.focus);
+    const wide = cut.kept[0] < cut.kept[1];
+    const kept = Math.min(cut.kept[0], cut.kept[1]);
+    if (1 - kept <= WINDOW_CUT) continue;
+    const { at, what: who } = placeOf(project, w);
+    const what = w.play ? 'clip' : 'picture';
+    const also = others.length ? ' (and ' + others.map((o) => '"' + o.id + '"').join(', ') + ', the same window)' : '';
+    out.push(warning(at, who + also + ' shows its ' + what + ' ("' + w.src + '", ' + size.width + 'x' + size.height + ') with "fit": "cover" in a box of ' + Math.round(W) + 'x' + Math.round(H) + ' px: the box keeps ' + pct(kept) + ' of its ' + (wide ? 'width' : 'height') + ', and cuts ' + sidesOf(cut, wide) + (w.focus ? ' (focus [' + w.focus.join(', ') + '])' : '') + '. Whatever the shot is meant to show must lie inside what is kept.',
+      'Look at the window as it is drawn: popost video frame ' + typed + ' --item ' + w.id + ' --out window.jpg (the window at a few moments of its play, above the whole ' + what + ' with the kept part outlined). If the shot\'s focus is cut, move the crop with "focus": [x, y] (the point of the ' + what + ', fractions of its width and height, that stays at the same place of the box: [0.7, 0.5] keeps more of its right side), or show it whole with "fit": "contain", or give the box the ' + what + '\'s proportions.'));
+  }
+  return out;
+};

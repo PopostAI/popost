@@ -128,7 +128,8 @@ pinned to one processor it is unchanged (51 s).
 Everything that can be made again must be bounded: the frame cache of projects once grew to 46 GB on one machine. The
 rules are in `src/cache/`:
 
-- `.cache/video/<key>/` (the frames `compile/footage.ts` extracts): each directory carries a mark, `.used` (the clip
+- `.cache/video/<key>/` (the frames `compile/footage.ts` extracts, and the interpolated sequences of uses with
+  `"resample": "interpolate"`, one directory per material, in, speed and canvas rate): each directory carries a mark, `.used` (the clip
   it came from and when a build last used it; the time is the mark's content, not the file's date). At the end of
   every build (`sweepFrames`) the directories of clips the project no longer has and the ones unused for a day are
   removed, and above the cap (2 GB, `POPOST_VIDEO_CACHE_MAX_MB`) the least recently used ones this build does not

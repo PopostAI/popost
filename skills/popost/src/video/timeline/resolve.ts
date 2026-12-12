@@ -11,7 +11,8 @@ import { TRANSITION_DEFAULTS, transitionFrames } from '../presets/transition';
 import { fillColor, isGradient } from '../presets/fill';
 import { fullMove } from '../presets/camera';
 import { spanFrames, timelineOf, wholeVideo, type Timeline } from './spans';
-import { resolveItems } from './items';
+import { focusOf, resolveItems } from './items';
+import { sequenceKey, sequenceLength } from './footage';
 import { duckOf, givingWay, heardSpan, joinSpans, SFX_DUCK_DB, withGaps } from './mix';
 import { trackWords, type TrackWords, type WordsTable } from './words';
 
@@ -39,7 +40,7 @@ const factsOf = (ctx: Ctx, id: string): FootageFacts => {
   return f;
 };
 
-const playOf = (spec: FootageSpec, id: string, start: number): ResolvedPlay => ({ material: id, start, in: spec.in ?? 0, speed: spec.speed ?? 1 });
+const playOf = (spec: FootageSpec, id: string, start: number): ResolvedPlay => ({ material: id, start, in: spec.in ?? 0, speed: spec.speed ?? 1, ...(spec.resample === 'interpolate' ? { resample: 'interpolate' as const } : {}) });
 
 export const resolveTransition = (spec: TransitionSpec | undefined, boundary: number, fps: number): ResolvedTransition | undefined => {
   if (!spec || spec.transition === 'cut') return undefined;
@@ -73,7 +74,9 @@ const resolveBase = (ctx: Ctx, s: Segment, start: number): ResolvedBase => {
     const moves = cam && 'moves' in cam ? { moves: cam.moves.map((mv) => fullMove(mv, start)) } : {};
     const g = s.base.ground;
     const ground = g === undefined ? {} : { ground: { color: fillColor(g), ...(isGradient(g) ? { gradient: g } : {}) } };
-    const view = { fit: s.base.fit ?? 'cover', ...ground, zoom: rate.zoom ?? 0, pan: rate.pan ?? [0, 0], ...moves } as const;
+    const o = s.base.overlay;
+    const overlay = o ? { overlay: { src: o.scene.replace(/\\/g, '/'), ...(o.slots ? { slots: o.slots } : {}), ...(o.offset !== undefined ? { offset: o.offset } : {}) } } : {};
+    const view = { fit: s.base.fit ?? 'cover', ...ground, zoom: rate.zoom ?? 0, pan: rate.pan ?? [0, 0], ...moves, ...focusOf(s.base.focus), ...overlay } as const;
     if (m?.kind === 'video') return { kind: 'video', play: playOf(s.base, m.id, start), ...view };
     return { kind: 'image', src: materialSrc(m), ...view };
   }
@@ -222,12 +225,18 @@ const mixedAudio = (ctx: Ctx, segments: readonly ResolvedSegment[], items: reado
   return { audio: [...fromTracks, ...itemSounds(ctx, items), ...fromClips], ...heard, ...music };
 };
 
-/** The video materials the timeline shows, with their source rate and length. */
+/**
+ * The video materials the timeline shows, with their source rate, length and size, and the interpolated sequences of
+ * their uses with resample 'interpolate' (their pictures are made by the build step).
+ */
 const footageTable = (ctx: Ctx, segments: readonly ResolvedSegment[], items: readonly ResolvedItem[]): Record<string, ResolvedFootage> => {
-  const ids = new Set([...segments.flatMap((s) => (s.base.kind === 'video' ? [s.base.play.material] : [])), ...items.flatMap((it) => (it.play ? [it.play.material] : []))]);
+  const plays = [...segments.flatMap((s) => (s.base.kind === 'video' ? [s.base.play] : [])), ...items.flatMap((it) => (it.play ? [it.play] : []))];
+  const ids = new Set(plays.map((p) => p.material));
   return Object.fromEntries([...ids].map((id) => {
     const f = factsOf(ctx, id);
-    return [id, { src: materialSrc(material(ctx, id)), fps: f.fps, frames: f.frames }] as const;
+    const mapped = plays.filter((p) => p.material === id && p.resample === 'interpolate');
+    const sequences = Object.fromEntries(mapped.map((p) => [sequenceKey(p), { frames: sequenceLength(p, f, ctx.fps) }] as const));
+    return [id, { src: materialSrc(material(ctx, id)), fps: f.fps, frames: f.frames, width: f.width, height: f.height, ...(mapped.length ? { sequences } : {}) }] as const;
   }));
 };
 

@@ -12,7 +12,8 @@ import { buildPage } from '../compile/index';
 import { envModel, type Model } from '../plan/model';
 import { noteFilm, syncVideoProject } from '../preview/cloud';
 import { openPreview, PreviewInputError } from '../preview/index';
-import { checkLayout, renderFrame, renderFrames, renderVideo, RenderRangeError } from '../render/index';
+import { checkLayout, frameFormatOf, renderFrame, renderFrames, renderVideo, RenderRangeError } from '../render/index';
+import { windowSheet } from '../render/window-sheet';
 import { reviewRender } from '../render/record';
 import { ProjectError } from '../render/session';
 import { BrowserStepTimeoutError } from '../render/browser-step';
@@ -20,6 +21,8 @@ import type { SceneText } from '../scene/author';
 import { checkScenes, shotFileName } from '../scene/check';
 import { readCues } from '../scene/cues';
 import { sourcePictureProblems } from '../source/used';
+import { cadenceProblems } from '../project/check-cadence';
+import { windowProblems } from '../project/check-window';
 import { FontError } from '../../fonts/palette';
 import { addFonts } from '../scene/fonts';
 import { addLibrary, LIBRARIES, LibraryError } from '../scene/library';
@@ -46,7 +49,8 @@ const speechFields = (gate: SpeechGate) => (gate.playing.length ? { speechTiming
  * What check finds in a project besides its build: with layout, text that does not fit its box (Chrome); the captions
  * against the reference's size (the record template fill keeps, template/facts.ts); the reading of the reference's
  * frames (an effect a preset replaced, the layout changed, the platform's words shown); the pictures the sources gave
- * that the project does not show.
+ * that the project does not show; footage whose frame rate stutters where it moves; windows that crop much of their
+ * picture.
  */
 const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnType<typeof buildPage>>, layout: boolean): Promise<Problem[]> => {
   const measured = layout && page.resolved ? await checkLayout(rt, dir) : [];
@@ -55,7 +59,10 @@ const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnTyp
   const sizes = facts && page.project ? captionSizeProblems({ template: facts }, page.project) : [];
   const reading = facts && page.project ? projectReadingProblems(readingOfFacts(facts, (p) => rt.path.relative(rt.cwd, rt.path.resolve(root, p))), page.project, await projectSceneSources(rt, root, page.project)) : [];
   const unused = page.project ? await sourcePictureProblems(rt, root, page.project) : [];
-  return [...page.problems, ...measured, ...sizes, ...reading, ...unused];
+  // Clips whose rate makes them stutter where they move, and windows that crop much of their picture: both read the files.
+  const paced = page.project && page.resolved && page.facts ? await cadenceProblems(rt, root, page.project, page.resolved, page.facts) : [];
+  const windows = page.project && page.resolved && page.facts ? await windowProblems(rt, root, dir, page.project, page.resolved, page.facts) : [];
+  return [...page.problems, ...measured, ...sizes, ...reading, ...unused, ...paced, ...windows];
 };
 
 /**
@@ -125,7 +132,7 @@ const framesOf = (typed: string): number[] => {
 };
 
 const frame = command(
-  'draw frames of the project: one with --frame N --out f.jpg, or many in one browser session with --frames 0,45,90 --out dir --format jpg (dir/f000045.jpg ...), which is much faster than one command a frame. A .jpg is for looking at (every picture an agent opens is sent to its model, and a JPEG is a fifth to a tenth of the PNG): without --scale it is drawn at most at about 1.15 megapixels, the size a model looks at; a .png keeps exact pixels at the canvas size',
+  'draw frames of the project: one with --frame N --out f.jpg, or many in one browser session with --frames 0,45,90 --out dir --format jpg (dir/f000045.jpg ...), which is much faster than one command a frame; or with --item ID --out window.jpg the window of one clip or picture (a video or image track, or a segment whose base is footage or a picture): the part of the video its box covers at a few moments side by side, above the whole picture of its file with the part the box keeps outlined, to see whether a crop keeps the shot\'s focus. A .jpg is for looking at (every picture an agent opens is sent to its model, and a JPEG is a fifth to a tenth of the PNG): without --scale it is drawn at most at about 1.15 megapixels, the size a model looks at; a .png keeps exact pixels at the canvas size',
   {
     positionals: [PROJECT],
     options: [
@@ -133,6 +140,7 @@ const frame = command(
       { flag: '--frames', help: 'frame numbers separated by commas; --out is then a directory' },
       { flag: '--out', required: true, help: 'the picture to write: name it .jpg to look at it (a fifth to a tenth of the bytes of a PNG; every picture an agent opens is sent to its model), .png for exact pixels (a directory with --frames)' },
       { flag: '--format', help: 'with --frames: jpg (to look at) or png (exact pixels, the default)' },
+      { flag: '--item', help: 'the id of a video or image track, or of a segment with a footage or picture base: writes its window sheet to --out (a .jpg)' },
       SCALE,
     ],
   },
@@ -141,7 +149,14 @@ const frame = command(
     const scale = args.number('scale');
     const many = args.string('frames');
     const n = args.number('frame');
-    if ((many === undefined) === (n === undefined)) throw new VideoCommandError('Give either --frame N (one picture) or --frames N,N,... (a directory of pictures).');
+    const item = args.string('item');
+    if (item !== undefined) {
+      if (many !== undefined || n !== undefined) throw new VideoCommandError('--item draws its own moments: leave out --frame and --frames.');
+      if (frameFormatOf(out) !== 'jpeg') throw new VideoCommandError('Name the window sheet .jpg: it is a picture to look at.');
+      printJson(rt, { ok: true, ...(await windowSheet(rt, { projectDir: args.req('project-dir'), id: item, out })) });
+      return;
+    }
+    if ((many === undefined) === (n === undefined)) throw new VideoCommandError('Give either --frame N (one picture) or --frames N,N,... (a directory of pictures), or --item ID (the window of a clip or picture).');
     const format = args.string('format');
     if (format !== undefined && format !== 'jpg' && format !== 'png') throw new VideoCommandError('Choose --format jpg or --format png.');
     if (format !== undefined && many === undefined) throw new VideoCommandError('--format goes with --frames; for one frame, name --out .jpg or .png.');

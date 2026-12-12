@@ -135,6 +135,7 @@ export interface KeyTable {
   gradient: string[];
   stop: string[];
   base: { material: string[]; color: string[]; scene: string[] };
+  overlay: string[];
   motion: string[];
   span: string[];
   style: string[];
@@ -178,7 +179,7 @@ const baseKeys = (b: unknown, at: string, t: KeyTable): Problem[] => {
   // With more than one of material / color / scene the schema already reports an error.
   if (!isObj(b) || ['material', 'color', 'scene'].filter((k) => k in b).length > 1) return [];
   const variant = 'material' in b ? t.base.material : 'color' in b ? t.base.color : 'scene' in b ? t.base.scene : t.base.material;
-  return [...extra(b, variant, at), ...cameraKeys(b.camera, join(at, 'camera'), t), ...fillKeys(b.color, join(at, 'color'), t)];
+  return [...extra(b, variant, at), ...cameraKeys(b.camera, join(at, 'camera'), t), ...fillKeys(b.color, join(at, 'color'), t), ...extra(b.overlay, t.overlay, join(at, 'overlay'))];
 };
 
 const spanKeys = (spans: unknown, at: string, t: KeyTable): Problem[] =>

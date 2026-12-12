@@ -4,6 +4,10 @@ import type { ResolvedTextStyle, TextSpanStyle } from '../types';
 export const n4 = (v: number): string => String(Math.round(v * 1e4) / 1e4);
 export const px = (v: number): string => n4(v) + 'px';
 
+/** object-position of a picture with a focus (types.ts Focus); nothing for the middle, the browser's default. */
+export const focusCss = (focus: readonly [number, number] | undefined): string =>
+  focus ? 'object-position:' + n4(focus[0] * 100) + '% ' + n4(focus[1] * 100) + '%;' : '';
+
 export const element = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, css: string, parent: Element): HTMLElementTagNameMap[K] => {
   const el = doc.createElement(tag);
   el.style.cssText = css;

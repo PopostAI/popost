@@ -66,10 +66,12 @@ export const writeScenes = async (rt: Runtime, o: WriteScenesOptions): Promise<W
   const library = (await exists(rt, rt.path.join(dir, 'lib', 'gsap.min.js'))) ? 'gsap' as const : undefined;
   const file = (src: string): string => rt.path.resolve(dir, src);
   // Every scene file must exist for the project to open: the ones still to come get a placeholder.
-  for (const s of sceneSegments(r)) if (!(await exists(rt, file(s.src)))) await rt.fs.writeFile(file(s.src), PLACEHOLDER);
+  // An overlay is drawn over its base's picture and is written by hand (video-scenes.md); this writes scene bases.
+  const bases = sceneSegments(r).filter((s) => !s.overlay);
+  for (const s of bases) if (!(await exists(rt, file(s.src)))) await rt.fs.writeFile(file(s.src), PLACEHOLDER);
   let earlier: { file: string; html: string } | undefined;
   const scenes: WrittenScene[] = [];
-  for (const s of sceneSegments(r)) {
+  for (const s of bases) {
     if (o.only && !o.only.includes(s.k)) {
       const html = await rt.fs.readText(file(s.src));
       if (!earlier && html !== PLACEHOLDER) earlier = { file: s.src, html };

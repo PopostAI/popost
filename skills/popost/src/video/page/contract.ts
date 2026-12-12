@@ -40,6 +40,8 @@ export interface SceneText {
 export interface SceneFact {
   /** The index of the segment whose base it is. */
   segment: number;
+  /** It is the overlay of the segment's picture or video base (base.overlay). */
+  overlay?: true;
   /** The scene's file as the segment names it. */
   src: string;
   /** The size its content needs, in CSS pixels; larger than the canvas means something sticks out. */
@@ -80,6 +82,8 @@ export interface SceneFailure {
   segment: number;
   /** The scene's file as the segment names it. */
   scene: string;
+  /** The scene is the overlay of the segment's picture or video base (base.overlay), not its base. */
+  overlay?: true;
   /**
    * The picture that did not load: its src as the scene (or the segment's slot) wrote it, the address the browser
    * resolved it to (against the scene file), and the slot when the segment's "slots" gave the path. Absent when the
