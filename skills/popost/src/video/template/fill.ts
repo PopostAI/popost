@@ -88,7 +88,7 @@ const copyAssets = async (rt: Runtime, fill: RetargetPlan, from: string, to: str
   const media = [...new Set([...filesOf(fill), ...clipsOf(fill)])];
   for (const f of new Set([...media, ...pictures])) await rt.fs.writeFile(rt.path.join(to, f), await rt.fs.readFile(rt.path.join(from, f)));
   for (const f of media) {
-    for (const ext of ['.sound.json', '.music.json', '.speech.json', '.voice.json', '.words.json', '.material.json', '.generation.json', '.mode.json']) {
+    for (const ext of ['.sound.json', '.music.json', '.speech.json', '.voice.json', '.words.json', '.material.json', '.generation.json', '.mode.json', '.cast.json']) {
       const receipt = await rt.fs.readFile(rt.path.join(from, f) + ext).catch(() => undefined);
       if (receipt) await rt.fs.writeFile(rt.path.join(to, f) + ext, receipt);
     }

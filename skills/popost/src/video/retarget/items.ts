@@ -6,9 +6,9 @@
  * moves and stretches with the shot when time is re-flowed to speech.
  */
 import { RESAMPLES } from '../types';
-import type { Box, Focus, MotionSpec, Problem, Resample, Track } from '../types';
+import type { Box, Focus, MotionSpec, Problem, Resample, Subject, Track } from '../types';
 import { slowProblems } from '../project/check-footage';
-import { MotionSchema } from '../project/schema';
+import { MotionSchema, SubjectSchema } from '../project/schema';
 
 interface ItemTiming {
   /** Visible interval as fractions of this shot, so a spoken fill can change its length. */
@@ -23,24 +23,34 @@ interface ItemTiming {
  * clip of another frame rate than the canvas's gets its frames (types.ts FootageSpec).
  */
 export type ShotItem = ItemTiming & (
-  | { video: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; in?: number; speed?: number; audio?: false | number; resample?: Resample }
-  | { image: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse' });
+  | { video: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; in?: number; speed?: number; audio?: false | number; resample?: Resample; subject?: Subject }
+  | { image: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject });
 
 const EXAMPLE = '{ "video": "assets/app.mp4", "box": [0.6, 0.1, 0.2531, 0.8], "fit": "cover", "radius": 0.07, "in": 0 }';
-const KEYS = ['video', 'image', 'box', 'fit', 'focus', 'radius', 'mask', 'in', 'speed', 'audio', 'resample', 'span', 'enter', 'exit'];
+const KEYS = ['video', 'image', 'box', 'fit', 'focus', 'radius', 'mask', 'in', 'speed', 'audio', 'resample', 'span', 'enter', 'exit', 'subject'];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const err = (at: string, message: string, fix: string): Problem => ({ level: 'error', at, message, fix });
 
 export const footageAudioProblems = (value: unknown, at: string): Problem[] =>
   value === undefined || value === false || (typeof value === 'number' && Number.isFinite(value) && value >= -60 && value <= 24) ? [] : [err(at, 'Source audio is false (muted) or a gain from -60 to 24 dB.', 'Write "audio": 0 for the original level, a lower gain, false to mute, or remove it (the clip then sounds only in a video with no voice and no "sound").')];
 
+const SUBJECT_EXAMPLE = 'Write "subject": { "what": "the host, head and shoulders", "box": [0.52, 0.1, 0.3, 0.7] } (fractions of the picture), or "keys": [{ "at": 0, "box": [...] }, { "at": 4.5, "box": [...] }] (seconds of the clip) when it moves.';
+
+/** A subject of a fill's clip or picture as video.json takes it (types.ts Subject). */
+export const subjectProblems = (v: unknown, at: string): Problem[] => {
+  const got = SubjectSchema.safeParse(v);
+  if (got.success) return Object.keys(v as object).filter((k) => !['what', 'person', 'box', 'keys'].includes(k)).map((k) => ({ level: 'warning' as const, at: at + '.' + k, message: 'A subject has no key "' + k + '"; it is ignored.', allowed: ['what', 'person', 'box', 'keys'], fix: 'Remove it.' }));
+  return [err(at, '"subject" says what this use of the clip or picture is about and where it is: { "what": a few words, "box": [x, y, width, height] in fractions of the picture, or "keys": [{ "at": seconds of the clip, "box": [...] }] in time order, "person"?: true }; ' + (got.error.issues[0]?.message ?? 'it is not one') + '.', SUBJECT_EXAMPLE)];
+};
+
 /**
  * focus and resample of a fill's clip or picture, the values video.json takes: focus [x, y] from 0 to 1 (the point of
- * the picture a crop keeps at the same place of its box), resample "nearest" or "interpolate", for a clip only.
+ * the picture the crop is centred on), resample "nearest" or "interpolate", for a clip only.
  */
 export const viewValueProblems = (v: Record<string, unknown>, at: string, clip: boolean): Problem[] => [
   ...(v.focus !== undefined && !(Array.isArray(v.focus) && v.focus.length === 2 && v.focus.every((x) => typeof x === 'number' && x >= 0 && x <= 1))
-    ? [err(at + '.focus', '"focus" is [x, y], the point of the picture (fractions of its width and height, 0 to 1) that the box keeps at the same place; it is ' + JSON.stringify(v.focus) + '.', 'Write "focus": [0.7, 0.4] to keep a subject right of the middle and a little high, or remove it to keep the middle.')] : []),
+    ? [err(at + '.focus', '"focus" is [x, y], the point of the picture (fractions of its width and height, 0 to 1) the crop is centred on; it is ' + JSON.stringify(v.focus) + '.', 'Write "focus": [0.65, 0.4] to centre the box on a subject at 65% of the width and 40% of the height, or remove it to keep the middle.')] : []),
+  ...(v.subject !== undefined ? subjectProblems(v.subject, at + '.subject') : []),
   ...(v.resample !== undefined && !clip ? [err(at + '.resample', '"resample" is for a clip, not a picture.', 'Remove it.')] : []),
   ...(v.resample !== undefined && clip && !(RESAMPLES as readonly unknown[]).includes(v.resample)
     ? [err(at + '.resample', '"resample" is "nearest" (each frame shows the source frame nearest its time) or "interpolate" (in-between frames made by motion interpolation); it is ' + JSON.stringify(v.resample) + '.', 'Write "resample": "interpolate", or remove it.')] : []),
@@ -96,7 +106,7 @@ export const itemSpan = (frames: number, span?: [number, number]): [number, numb
 export const itemTracks = (segment: string, items: readonly ShotItem[], use: (file: string, kind: 'video' | 'image') => string, frames = 1, spans?: ReadonlyMap<number, [number, number]>): Track[] =>
   items.map((item, j): Track => {
     const { file, kind } = itemFile(item);
-    const look = { box: item.box, fit: item.fit ?? 'cover', ...(item.focus ? { focus: item.focus } : {}), ...(item.radius ? { radius: item.radius } : {}), ...(item.mask ? { mask: item.mask } : {}) };
+    const look = { box: item.box, fit: item.fit ?? 'cover', ...(item.focus ? { focus: item.focus } : {}), ...(item.radius ? { radius: item.radius } : {}), ...(item.mask ? { mask: item.mask } : {}), ...(item.subject ? { subject: item.subject } : {}) };
     const id = segment + '-' + kind + '-' + (j + 1);
     const override = spans?.get(j);
     const [from, to] = override ?? itemSpan(frames, item.span);

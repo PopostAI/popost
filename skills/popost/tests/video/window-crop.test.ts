@@ -14,7 +14,7 @@ import { openRenderer } from '../../src/video/render/index';
 import { parseProject } from '../../src/video/project/schema';
 import { retarget, type RetargetPlan } from '../../src/video/retarget/index';
 import { shotItemProblems } from '../../src/video/retarget/items';
-import { coverCut, fitRect, windowsOf } from '../../src/video/timeline/clock';
+import { coverCut, fitRect, objectPosition, windowsOf } from '../../src/video/timeline/clock';
 import { resolve } from '../../src/video/timeline/resolve';
 import type { Measure, Problem, Project, Track } from '../../src/video/types';
 import { decodePng, pixelAt, projectDir } from './make-fixtures';
@@ -33,11 +33,39 @@ describe('what a cover crop keeps', () => {
     expect([left.left, left.right]).toEqual([0, expect.closeTo(0.6836, 4)]);
     const right = coverCut(1920, 1080, 324, 576, [1, 0.5]);
     expect(right.right).toBeCloseTo(0, 6);
-    // The point focus names stays at the same point of the box: 30% of the picture at 30% of the box.
+    // The crop is centred on the point focus names: 30% of the picture in the middle of the box.
     const [x, , w] = fitRect(1920, 1080, 324, 576, 'cover', [0.3, 0.5]);
-    expect(x + 0.3 * w).toBeCloseTo(0.3 * 324, 6);
-    // Contain shows it whole, placed by focus inside the box.
-    expect(fitRect(1920, 1080, 324, 576, 'contain', [0.5, 1])).toEqual([0, 576 - 182.25, 324, 182.25]);
+    expect(x + 0.3 * w).toBeCloseTo(324 / 2, 6);
+    // Up to the picture's edge: a point near it cannot be centred, the crop stops at the edge.
+    expect(fitRect(1920, 1080, 324, 576, 'cover', [0.95, 0.5])[0]).toBeCloseTo(324 - 1024, 6);
+    // Contain shows it whole, moved towards centring the point inside the box: its bottom edge just below the middle.
+    expect(fitRect(1920, 1080, 324, 576, 'contain', [0.5, 1])).toEqual([0, 288 - 182.25, 324, 182.25]);
+  });
+
+  it('the middle, the default, places the picture exactly as before; object-position draws what fitRect says', () => {
+    for (const [w, h, W, H] of [[1920, 1080, 324, 576], [1280, 720, 435, 547], [720, 1280, 640, 360], [333, 777, 101, 99]] as const) {
+      for (const fit of ['cover', 'contain'] as const) {
+        const s = fit === 'cover' ? Math.max(W / w, H / h) : Math.min(W / w, H / h);
+        expect(fitRect(w, h, W, H, fit)).toEqual([(W - w * s) * 0.5, (H - h * s) * 0.5, w * s, h * s]);
+        for (const focus of [[0.5, 0.5], [0.65, 0.4], [0, 1], [0.9, 0.1]] as [number, number][]) {
+          const [x, y, pw, ph] = fitRect(w, h, W, H, fit, focus);
+          const [px, py] = objectPosition(w, h, W, H, fit, focus);
+          if (Math.abs(W - pw) > 1e-6) expect((W - pw) * px).toBeCloseTo(x, 6);
+          if (Math.abs(H - ph) > 1e-6) expect((H - ph) * py).toBeCloseTo(y, 6);
+          expect(px >= 0 && px <= 1 && py >= 0 && py <= 1).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('a face at 65% of a 16:9 clip lands in the middle of a portrait window with focus [0.65, 0.4]', () => {
+    // A window of 435 x 547 px (box [0.0453, 0.1, 0.3398, 0.7597] of 1280 x 720) showing a 1280 x 720 clip.
+    const W = 0.3398 * 1280, H = 0.7597 * 720;
+    const at = (focus: [number, number]): number => { const [x, , pw] = fitRect(1280, 720, W, H, 'cover', focus); return (x + 0.65 * pw) / W; };
+    expect(at([0.65, 0.4])).toBeCloseTo(0.5, 6);
+    // What [0.6, 0.38] meant before (the point kept at the same place of the box) put the face at 72% of the window.
+    const old = (0.65 * 1280 * (H / 720) + (W - 1280 * (H / 720)) * 0.6) / W;
+    expect(old).toBeCloseTo(0.712, 2);
   });
 
   it('video.json takes focus on picture and footage bases and on image and video items, from 0 to 1', () => {
@@ -121,6 +149,32 @@ describe.skipIf(!ready)('a window as it is drawn', () => {
     expect(right.colour[2]).toBeGreaterThan(200);
     // Shown whole there is no crop to name.
     expect((await shows({ fit: 'contain' })).problems).toEqual([]);
+  }, 120_000);
+
+  it('centres the crop on the focus point, for a clip, a picture item and a picture base (a picture placed once decoded)', async () => {
+    // focus [0.7, 0.5]: the middle of a 64 px window shows 70% of the picture's width, in the blue band (0.67 to 1);
+    // the point kept at the same place of the box, as focus was before, showed 65%, still green.
+    const centre = async (project: Project, png: boolean, x: number, y: number): Promise<number[]> => {
+      const dir = await projectDir('popost-window-focus-', project);
+      await bands(path.join(dir, 'assets', 'bands.mp4'));
+      if (png) await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', path.join(dir, 'assets', 'bands.mp4'), '-frames:v', '1', path.join(dir, 'assets', 'bands.png')]);
+      const renderer = await openRenderer(rt, dir);
+      try {
+        return pixelAt(await decodePng(await renderer.frame(10)), x, y);
+      } finally {
+        await renderer.close();
+      }
+    };
+    const blue = (c: number[]): boolean => (c[2] ?? 0) > 200 && (c[1] ?? 0) < 80;
+    expect(blue(await centre(windowProject({ focus: [0.7, 0.5] }), false, 160, 90))).toBe(true);
+    const picture = (track: Record<string, unknown>, base?: Project['segments'][number]['base']): Project => ({
+      ...windowProject({}), materials: [{ id: 'clip', kind: 'video', file: 'assets/bands.mp4' }, { id: 'pic', kind: 'image', file: 'assets/bands.png' }],
+      ...(base ? { canvas: { width: 90, height: 160, fps: 30 }, segments: [{ id: 'shot', frames: 45, base }], tracks: [] } : { tracks: [{ id: 'window', type: 'image', material: 'pic', box: [0.4, 0.05, 0.2, 0.9], fit: 'cover', during: { segment: 'shot' }, ...track } as Track] }),
+    });
+    expect(blue(await centre(picture({ focus: [0.7, 0.5] }), true, 160, 90))).toBe(true);
+    // A portrait canvas of 90 x 160 with the 16:9 picture as its base, cropped to its middle 28%: blue only with the focus centred.
+    expect(blue(await centre(picture({}, { material: 'pic', fit: 'cover', focus: [0.7, 0.5] }), true, 45, 80))).toBe(true);
+    expect(blue(await centre(picture({}, { material: 'pic', fit: 'cover' }), true, 45, 80))).toBe(false);
   }, 120_000);
 
   it('frame --item writes the window at a few moments above the whole picture with the kept part outlined', async () => {

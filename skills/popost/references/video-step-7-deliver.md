@@ -91,8 +91,8 @@ before the video does: fix it as their `fix` says (video-tools.md, "Generated mu
 
 **Every shot is looked at.** Each `look` at a render that `render` wrote is recorded: the shots and transitions its
 pictures show count as looked at, in the state the render shows them, until a render draws them differently.
-`render`, `compare`, `look` and `readback` print `review`: `unseen` lists the shots and transitions of the render that
-no look showed yet, `worstUnseen` the worst shots of the last compare not looked at since that compare (with their
+`render`, `compare`, `look` and `readback` print `review`: `unseen` lists the shots, transitions and person windows
+of the render that no look showed yet, `worstUnseen` the worst shots of the last compare not looked at since that compare (with their
 `look` commands), and `compared: false` a state of the project that was never compared. `deliverable` stays `false`
 while any of them is left (and always for a `--draft`), and `next` names the exact command. To see the effects as the
 reference shows them, `popost video look final.mp4 --shots-like ref --out review/frames` draws the pictures of `ref/`
@@ -107,6 +107,18 @@ sent to the model again. An overview (`popost video look final.mp4 --against ref
 per shot) covers every shot too, not the transitions between them; none of these replaces the `look` command of each
 shot of `worst`, which shows where it differs most. Without a reference, `popost video look final.mp4 --unseen --out
 review/<name>` shows your render alone. The program records what the looks drew; you open every picture they write.
+
+**Every window that shows a person is looked at close up.** A person in a window (an item, a base its fit crops, a
+base under an overlay's opening) is small on a shot sheet, and a head cut by the window's edge is easy to miss there.
+So a render's windows that show a person (the use's `subject` says `"person": true`, or its file shows a cast role)
+are units of `review.unseen` too (`window`, with the seconds of its moments): only `look <render> --unseen` covers one,
+drawing the window cut out at its start, middle and end and where it moves (`window-<id>.jpg`). Open each and hold it
+to the rule: head and shoulders whole, reasonably centred or placed by design; a cut is fixed with the use's `focus`
+or box (`check` names it) before delivery. A window of a cast person without a `subject`, or of a clip with sound
+and no record of its people that does not state `"person"`, keeps `deliverable` false (`review.unplaced`): write the
+subject `check` asks for and render again. The record lives in the work directory, so
+after an interruption the same holds: before delivering a render made in an earlier session, run `readback` or `look
+<render> --unseen` and go by the `deliverable` and `review` they print.
 
 **A failing check stops delivery.** When after the rounds a check still fails (a worst shot neither fixed nor with a
 reason that holds; anything in `review`; a `readback`, product check or speech-gate error), stop and ask the user:

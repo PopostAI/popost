@@ -5,7 +5,7 @@
  * reference's second shot. The program takes every time, length, transition and position from the measurement.
  * Copying an index is something a weak model does reliably; computing a frame number is not.
  */
-import type { Base, Boundary, Box, Focus, Material, Measure, Overlay, Problem, Project, Resample, Segment, Track, TransitionSpec } from '../types';
+import type { Base, Boundary, Box, Focus, Material, Measure, Overlay, Problem, Project, Resample, Segment, Subject, Track, TransitionSpec } from '../types';
 import { referenceBeats } from '../describe/beats';
 import { paceOf } from '../speech/index';
 import type { Transcript } from '../speech/types';
@@ -57,9 +57,10 @@ export type ShotBase =
 
 /**
  * What a footage or picture fill may also say of how it is shown: focus, the part of the picture a crop keeps
- * (types.ts Focus); overlay, a scene drawn over it that follows its picture (types.ts Overlay, video-scenes.md).
+ * (types.ts Focus); overlay, a scene drawn over it that follows its picture (types.ts Overlay, video-scenes.md);
+ * subject, what this use of it is about and where that is in the picture (types.ts Subject).
  */
-export interface ShotView { focus?: Focus; overlay?: Overlay }
+export interface ShotView { focus?: Focus; overlay?: Overlay; subject?: Subject }
 
 export interface RetargetPlan {
   /**
@@ -292,7 +293,11 @@ export const fillValueProblems = (s: Record<string, unknown>, at: string): Probl
   return out;
 };
 
-/** An overlay of a fill: { "scene": "scenes/x.html", "slots"?: { ... }, "offset"?: seconds }, on a footage or picture shot. */
+/** [x, y, width, height] in fractions of the canvas or a picture, inside it. */
+export const isFractionBox = (v: unknown): v is Box =>
+  Array.isArray(v) && v.length === 4 && v.every((x) => typeof x === 'number' && Number.isFinite(x)) && v[0] >= 0 && v[1] >= 0 && v[2] > 0 && v[3] > 0 && v[0] + v[2] <= 1 + 1e-6 && v[1] + v[3] <= 1 + 1e-6;
+
+/** An overlay of a fill: { "scene": "scenes/x.html", "slots"?: { ... }, "offset"?: seconds, "opening"?: box }, on a footage or picture shot. */
 const overlayProblems = (o: unknown, at: string, allowed: boolean): Problem[] => {
   const example = 'Write "overlay": { "scene": "scenes/marks.html" } on a "footage" or "picture" shot.';
   if (!allowed) return [{ level: 'error', at, message: 'An overlay is drawn over footage or a picture; this shot has neither.', fix: 'Remove "overlay", or draw everything in the shot\'s scene.' }];
@@ -302,6 +307,7 @@ const overlayProblems = (o: unknown, at: string, allowed: boolean): Problem[] =>
   if (rec.slots !== undefined && !(typeof rec.slots === 'object' && rec.slots !== null && !Array.isArray(rec.slots) && Object.values(rec.slots).every((v) => typeof v === 'string')))
     out.push({ level: 'error', at: at + '.slots', message: '"slots" gives the overlay\'s data-slot places new content: an object from a slot name to a text (or a picture path).', fix: 'Write "slots": { "title": "new words" }, or remove it.' });
   if (rec.offset !== undefined && !(typeof rec.offset === 'number' && rec.offset >= 0)) out.push({ level: 'error', at: at + '.offset', message: '"offset" is seconds (0 or more) added to the overlay\'s clock.', fix: 'Write "offset": 1.2, or remove it.' });
+  if (rec.opening !== undefined && !isFractionBox(rec.opening)) out.push({ level: 'error', at: at + '.opening', message: '"opening" is where the overlay leaves the footage visible, [x, y, width, height] in fractions of the canvas, inside it; it is ' + JSON.stringify(rec.opening) + '.', fix: 'Write "opening": [0.02, 0.08, 0.36, 0.75] for an opening on the left, or remove it (check measures the opening anyway).' });
   return out;
 };
 
@@ -502,9 +508,9 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     materials.push({ id, kind, file });
     return id;
   };
-  const baseOf = (fill: ShotFill, k: number): Base => {
+  const baseOf = (fill: ShotFill, k: number, subject?: Subject): Base => {
     const view = 'footage' in fill || 'picture' in fill ? { fit: fill.fit ?? ('cover' as const), ...(fill.ground ? { ground: fill.ground } : {}) } : { fit: 'cover' as const };
-    const shown = 'footage' in fill || 'picture' in fill ? { ...(fill.focus ? { focus: fill.focus } : {}), ...(fill.overlay ? { overlay: fill.overlay } : {}) } : {};
+    const shown = 'footage' in fill || 'picture' in fill ? { ...(fill.focus ? { focus: fill.focus } : {}), ...(fill.overlay ? { overlay: fill.overlay } : {}), ...(subject ? { subject } : {}) } : {};
     if ('footage' in fill) return { material: use(fill.footage, 'video'), ...view, ...shown, ...(ins[k] ? { in: ins[k] } : {}), ...(fill.speed && fill.speed !== 1 ? { speed: fill.speed } : {}), ...(fill.audio !== undefined ? { audio: fill.audio } : {}), ...(fill.resample ? { resample: fill.resample } : {}) };
     if ('picture' in fill) return { material: use(fill.picture, 'image'), ...view, ...shown, ...(fill.zoom ? { camera: { zoom: fill.zoom } } : {}) };
     if ('color' in fill) return { color: fill.color };
@@ -525,8 +531,10 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     if (blockOf[k] !== k) return [];
     const fill = plan.shots[k] as ShotFill;
     const frames = lengths.reduce((n, x, j) => (blockOf[j] === k ? n + x : n), 0);
+    // A subject is in the clip's own time: the block's base takes the first one its shots give.
+    const subject = plan.shots.flatMap((f, j) => (blockOf[j] === k && ('footage' in f || 'picture' in f) && f.subject ? [f.subject] : []))[0];
     const follow = sl?.follow.get(k);
-    const segment: Segment = { id: 'shot-' + two(k + 1), ...(follow ? { follow } : { frames: frames || 1 }), base: continuing(baseOf(fill, k), sl?.continues.has(k) === true) };
+    const segment: Segment = { id: 'shot-' + two(k + 1), ...(follow ? { follow } : { frames: frames || 1 }), base: continuing(baseOf(fill, k, subject), sl?.continues.has(k) === true) };
     const into = k > 0 ? m.boundaries[k - 1] : undefined;
     // Footage that is kept carries its own transition; new content gets the measured one.
     const keptBoth = 'keep' in fill && k > 0 && 'keep' in (plan.shots[k - 1] as ShotFill);

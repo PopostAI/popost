@@ -41,7 +41,7 @@ export const draftSourceHash = async (rt: Runtime, dir: string, source: Project)
       if ((await rt.fs.stat(dependency))?.isFile) pending.push(rt.path.relative(dir, dependency));
     }
   }
-  return sha256(JSON.stringify({ source, assets: [...found].sort(([a], [b]) => a.localeCompare(b)), renderer: 'draft-visual-3' }));
+  return sha256(JSON.stringify({ source, assets: [...found].sort(([a], [b]) => a.localeCompare(b)), renderer: 'draft-visual-4' }));
 };
 const tempo = (speed: number): string => {
   const factors: number[] = []; let left = speed;

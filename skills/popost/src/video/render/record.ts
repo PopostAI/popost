@@ -12,12 +12,13 @@
  * state, so rendering again without a change (at another scale, say) and comparing does not make a new round. The
  * record is best effort: a record that is missing or cannot be read is an empty one, a render whose file was deleted
  * since is only a path in it, and only the latest entries are kept. A render made with --draft while speaking clips
- * had no measured speech keeps that mark (sound/speech-gate.ts): readback and compare say it is not deliverable.
+ * had no measured speech keeps that mark (sound/speech-gate.ts): readback and compare say it is not deliverable. So
+ * does a render with windows that must say more of what they show (render/window-units.ts).
  */
 import { isFile, isInside, relPosix, sha256, walkFiles, writeAtomic } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { reviewsDir } from '../work';
-import { lastCompareOf, leftSentences, seenState, unitsOfEntry, withSeen, worstShown, type RecordedUnit, type SeenState } from './seen';
+import { lastCompareOf, leftSentences, seenState, unitsOfEntry, unplacedOf, withSeen, worstShown, type RecordedUnit, type SeenState } from './seen';
 import { unitEntry, unitsShowing, type PictureUnit } from './units';
 import { roundsOf, type RoundReview } from './rounds';
 
@@ -41,13 +42,15 @@ export interface RenderEntry {
   at: string;
   /** A render made with --draft while these speaking clips had no measured speech (sound/speech-gate.ts): never delivered. */
   draft?: string[];
-  /** The render's frame rate, and its shots and transitions with their states (a shot's kind is left out). */
+  /** The render's frame rate, and its shots and transitions with their states (a shot's kind is left out), and its person windows. */
   fps?: number;
   units?: StoredUnit[];
+  /** Windows that must say more of what they show (render/window-units.ts): the render is not delivered. */
+  unplaced?: string[];
 }
 
-/** A unit as the record keeps it: kind only for a transition. */
-export type StoredUnit = Omit<RecordedUnit, 'kind'> & { kind?: 'transition' };
+/** A unit as the record keeps it: kind only for a transition or a window. */
+export type StoredUnit = Omit<RecordedUnit, 'kind'> & { kind?: 'transition' | 'window' };
 
 export interface WorstShot {
   shot: number;
@@ -180,8 +183,8 @@ const compareCommand = async (rt: Runtime, out: string, last: CompareEntry | und
 
 /** What a render lacks before it can be delivered, as render, compare, look and readback print it. */
 export interface Delivery {
-  review: { unseen: Record<string, unknown>[]; worstUnseen: { shot: number; look?: string }[]; compared?: boolean };
-  /** Every shot and transition seen, every worst shot of the last compare seen since it, compared when the project was, no draft. */
+  review: { unseen: Record<string, unknown>[]; worstUnseen: { shot: number; look?: string }[]; compared?: boolean; unplaced?: string[] };
+  /** Every shot, transition and person window seen, every worst shot of the last compare seen since it, compared when the project was, no draft, every person window with its subject. */
   deliverable: boolean;
   /** The sentences of next that say what is left (none when nothing is). */
   left: string[];
@@ -214,10 +217,12 @@ const deliveryOf = async (rt: Runtime, record: ProjectRecord, render: RenderEntr
   const last = s.last ?? record.compares.at(-1);
   const compare = o.compare && s.compared === false ? await compareCommand(rt, shown(rt, render.out), last) : undefined;
   const fps = render.fps ?? 30;
+  const unplaced = unplacedOf(render);
+  const look = await unseenLook(rt, render, s, last);
   return {
-    review: { unseen: s.unseen.map((u) => unitEntry(u, fps)), worstUnseen: s.worstUnseen.map((w) => ({ shot: w.shot, ...(w.look ? { look: w.look } : {}) })), ...(s.compared === undefined ? {} : { compared: s.compared }) },
-    deliverable: !render.draft?.length && !s.unseen.length && !s.worstUnseen.length && s.compared !== false,
-    left: leftSentences(s, { unseenLook: await unseenLook(rt, render, s, last), ...(compare ? { compare } : {}) }),
+    review: { unseen: s.unseen.map((u) => unitEntry(u, fps)), worstUnseen: s.worstUnseen.map((w) => ({ shot: w.shot, ...(w.look ? { look: w.look } : {}) })), ...(s.compared === undefined ? {} : { compared: s.compared }), ...(unplaced.length ? { unplaced } : {}) },
+    deliverable: !render.draft?.length && !s.unseen.length && !s.worstUnseen.length && s.compared !== false && !unplaced.length,
+    left: leftSentences(s, { unseenLook: look, ...(look.includes(' --unseen') ? {} : { windowLook: 'popost video look ' + shown(rt, render.out) + ' --unseen --out review/unseen-' + render.video.slice(0, 6) }), ...(compare ? { compare } : {}), ...(unplaced.length ? { unplaced } : {}) }),
   };
 };
 
@@ -232,7 +237,7 @@ export interface RenderReview {
 /** A unit as the record keeps it; a unit without a state gets one of this render's own, so that only a look at this render covers it. */
 const storedUnit = (u: PictureUnit, video: string): StoredUnit => {
   const { kind, state, ...rest } = u;
-  return { ...rest, ...(kind === 'transition' ? { kind } : {}), state: state ?? 'v' + video.slice(0, 8) + '-' + kind.charAt(0) + u.n };
+  return { ...rest, ...(kind !== 'shot' ? { kind } : {}), state: state ?? 'v' + video.slice(0, 8) + '-' + kind.charAt(0) + (kind === 'window' ? u.id : u.n) };
 };
 
 /**
@@ -240,7 +245,7 @@ const storedUnit = (u: PictureUnit, video: string): StoredUnit => {
  * clips without measured speech of a render made with --draft, kept with it so that no later step delivers it. units
  * and fps: its shots and transitions (render/units.ts), what a look at it covers.
  */
-export const reviewRender = async (rt: Runtime, projectDir: string, out: string, o: { draft?: readonly string[]; units?: readonly PictureUnit[]; fps?: number } = {}): Promise<RenderReview> => {
+export const reviewRender = async (rt: Runtime, projectDir: string, out: string, o: { draft?: readonly string[]; units?: readonly PictureUnit[]; fps?: number; unplaced?: readonly string[] } = {}): Promise<RenderReview> => {
   const project = await real(rt, projectDir);
   const file = recordFile(rt, project);
   const found = await readRecord(rt, file);
@@ -250,7 +255,7 @@ export const reviewRender = async (rt: Runtime, projectDir: string, out: string,
   const units = (o.units ?? []).map((u) => storedUnit(u, video));
   const entry: RenderEntry = {
     out: outAbs, video, picture: await pictureHash(rt, projectDir), at: rt.now().toISOString(), ...(o.draft?.length ? { draft: [...o.draft] } : {}),
-    ...(o.fps ? { fps: o.fps } : {}), ...(units.length ? { units } : {}),
+    ...(o.fps ? { fps: o.fps } : {}), ...(units.length ? { units } : {}), ...(o.unplaced?.length ? { unplaced: [...o.unplaced] } : {}),
   };
   const before = record.renders.at(-1);
   const uncompared = before && before.picture !== entry.picture && !record.compares.some((c) => c.video === before.video) ? before : undefined;
@@ -377,12 +382,13 @@ const markSeen = async (rt: Runtime, file: string, project: string, look: Look):
 
 /**
  * Records a look at a file: when it is a recorded render, the states of the shots and transitions its pictures showed
- * (frames of the render) are seen from now on. Says what the render still lacks; undefined for a file no render wrote.
+ * (frames of the render) are seen from now on, and of the person windows it showed close up at all their moments
+ * (close: frames drawn cut to a window's box). Says what the render still lacks; undefined for a file no render wrote.
  */
-export const recordLook = async (rt: Runtime, file: string, frames: readonly number[]): Promise<Delivery | undefined> => {
+export const recordLook = async (rt: Runtime, file: string, frames: readonly number[], close: readonly number[] = []): Promise<Delivery | undefined> => {
   const found = await renderOfBytes(rt, file);
   if (!found) return undefined;
-  const states = [...new Set(unitsShowing(unitsOfEntry(found.render), frames).map((u) => u.state))];
+  const states = [...new Set(unitsShowing(unitsOfEntry(found.render), frames, close).map((u) => u.state))];
   const record = (states.length ? await markSeen(rt, found.file, found.record.project, { render: found.render, states, frames }) : undefined) ?? found.record;
   return deliveryOf(rt, record, found.render, { compare: true });
 };

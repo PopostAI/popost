@@ -51,9 +51,9 @@ const speechFields = (gate: SpeechGate) => (gate.playing.length ? { speechTiming
  * against the reference's size (the record template fill keeps, template/facts.ts); the reading of the reference's
  * frames (an effect a preset replaced, the layout changed, the platform's words shown); the pictures the sources gave
  * that the project does not show; footage whose frame rate stutters where it moves; windows that crop much of their
- * picture.
+ * picture, and the openings overlays leave over footage (measured in Chrome unless browser is false).
  */
-const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnType<typeof buildPage>>, layout: boolean): Promise<Problem[]> => {
+const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnType<typeof buildPage>>, layout: boolean, browser = true): Promise<Problem[]> => {
   const measured = layout && page.resolved ? await checkLayout(rt, dir) : [];
   const root = userPath(rt, dir);
   const facts = page.project ? await readFacts(rt, root) : undefined;
@@ -62,7 +62,7 @@ const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnTyp
   const unused = page.project ? await sourcePictureProblems(rt, root, page.project) : [];
   // Clips whose rate makes them stutter where they move, and windows that crop much of their picture: both read the files.
   const paced = page.project && page.resolved && page.facts ? await cadenceProblems(rt, root, page.project, page.resolved, page.facts) : [];
-  const windows = page.project && page.resolved && page.facts ? await windowProblems(rt, root, dir, page.project, page.resolved, page.facts) : [];
+  const windows = page.project && page.resolved && page.facts ? await windowProblems(rt, root, dir, page.project, page.resolved, page.facts, { browser }) : [];
   return [...page.problems, ...measured, ...sizes, ...reading, ...unused, ...paced, ...windows];
 };
 
@@ -84,7 +84,7 @@ const making = (body: Body): Body => async (args, rt) => {
 };
 
 const check = command(
-  'check video.json: the schema, the rules, the files, and, in a project template fill made, the captions\' size against the reference\'s; --layout also opens the page and reports text that does not fit its box',
+  'check video.json: the schema, the rules, the files, windows that crop their picture and the openings overlays leave over footage (measured in Chrome at a few moments, kept in .cache/openings), and, in a project template fill made, the captions\' size against the reference\'s; --layout also opens the page and reports text that does not fit its box',
   { positionals: [PROJECT], options: [{ flag: '--layout', kind: 'flag', help: 'measure the text in the page too (needs Chrome)' }] },
   making(async (args, rt) => {
     const dir = args.req('project-dir');
@@ -109,7 +109,7 @@ const preflight = command(
     const dir = args.req('project-dir');
     const browser = !args.flag('no-browser');
     const page = await buildPage(rt, dir);
-    const project = await projectProblems(rt, dir, page, browser);
+    const project = await projectProblems(rt, dir, page, browser, browser);
     const scenes = browser && page.resolved && errorsIn(page.problems) === 0 ? (await checkScenes(rt, dir)).problems : [];
     const replication = await preRenderProblems(rt, userPath(rt, dir), page.resolved);
     const speech = (await speechGate(rt, userPath(rt, dir), dir)).problem;
@@ -135,7 +135,7 @@ const framesOf = (typed: string): number[] => {
 };
 
 const frame = command(
-  'draw frames of the project: one with --frame N --out f.jpg, or many in one browser session with --frames 0,45,90 --out dir --format jpg (dir/f000045.jpg ...), which is much faster than one command a frame; or with --item ID --out window.jpg the window of one clip or picture (a video or image track, or a segment whose base is footage or a picture): the part of the video its box covers at a few moments side by side, above the whole picture of its file with the part the box keeps outlined, to see whether a crop keeps the shot\'s focus. A .jpg is for looking at (every picture an agent opens is sent to its model, and a JPEG is a fifth to a tenth of the PNG): without --scale it is drawn at most at about 1.15 megapixels, the size a model looks at; a .png keeps exact pixels at the canvas size',
+  'draw frames of the project: one with --frame N --out f.jpg, or many in one browser session with --frames 0,45,90 --out dir --format jpg (dir/f000045.jpg ...), which is much faster than one command a frame; or with --item ID --out window.jpg the window of one clip or picture (a video or image track, or a segment whose base is footage or a picture, seen through the opening its overlay leaves when it frames it): the part of the video its box covers at a few moments side by side, above the whole picture of its file with the part the box keeps outlined, to see whether a crop keeps the shot\'s focus. A .jpg is for looking at (every picture an agent opens is sent to its model, and a JPEG is a fifth to a tenth of the PNG): without --scale it is drawn at most at about 1.15 megapixels, the size a model looks at; a .png keeps exact pixels at the canvas size',
   {
     positionals: [PROJECT],
     options: [
@@ -202,7 +202,7 @@ const render = command(
     }
     const r = await renderVideo(rt, { projectDir, out, ...(scale === undefined ? {} : { scale }), ...(pages === undefined ? {} : { pages }), ...(args.flag('no-reuse') ? { reuse: false } : {}) });
     // The record of renders counts the review rounds for compare and keeps the shots looks cover; the render is done whatever becomes of it.
-    const { delivery, ...review } = await reviewRender(rt, projectDir, out, { ...(draft ? { draft } : {}), ...(r.units ? { units: r.units, fps: r.fps } : {}) })
+    const { delivery, ...review } = await reviewRender(rt, projectDir, out, { ...(draft ? { draft } : {}), ...(r.units ? { units: r.units, fps: r.fps } : {}), ...(r.unplaced ? { unplaced: r.unplaced } : {}) })
       .catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.', delivery: undefined }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
     // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.

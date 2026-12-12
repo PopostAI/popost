@@ -55,14 +55,31 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   speaks as it is. Never change `canvas.fps` or `speed` to hide it.
 - **Crop**: `"fit": "cover"` fills the box and cuts what does not fit; a box of other proportions than its picture
   keeps only part of it (a 16:9 clip in a portrait box keeps a third of its width). `"focus": [x, y]` (fractions of
-  the picture, default `[0.5, 0.5]`) moves the crop: that point of the picture stays at the same point of the box, so
-  `[0, 0.5]` keeps its left edge and `[1, 0.5]` its right. It is taken by a picture or footage base and by `image` and
+  the picture, default `[0.5, 0.5]`) centres the crop on that point of the picture, as far as its edges allow: a face
+  at 65% of the width and 40% of the height is in the middle of the box with `[0.65, 0.4]`; `[0, 0.5]` keeps the left
+  edge and `[1, 0.5]` the right. It is taken by a picture or footage base and by `image` and
   `video` tracks. The window must keep the shot's focus (a person, a product, a hand at work, a screen, the words in
   the picture): `check` says how much a window cuts on which sides, and `popost video frame <project> --item <id>
   --out window.jpg` shows the window at a few moments above the whole picture with the kept part outlined.
+- **Subject**: `"subject": { "what": "the host, head and shoulders", "person": true, "box": [x, y, width, height] }`
+  on a picture or footage base or an `image` or `video` track says what this use of the file is about and where it
+  is, in fractions of the picture; `"keys": [{ "at": 2.5, "box": [...] }, ...]` in place of `box` when it moves (`at`:
+  seconds of the clip, in order; straight lines between keys). Write it after looking at the frames the window shows
+  (`popost video look <clip> --at ...`). `check` holds it against the window, or the opening an overlay leaves, at the
+  window's start, middle and end and at the keys: cut by more than a tenth is an error that names the side, the moment
+  and the `focus` or box that holds it; whole but far off the middle or tiny is a warning. A file that shows a person
+  of the cast (its request's `cast`, or the speaker of its speech) shown in a window or under an opening must carry a
+  subject: `check` says where one is missing. A clip nothing records the people of (footage the user gave, most
+  often) that has sound or speech, or plays where the reference speaks on camera, needs a subject that states
+  `"person": true` or `"person": false` in such a window (a screen recording under a voice-over is `false`); a person
+  is then held to the window and looked at before delivery like a cast one. A person is kept head and shoulders
+  whole, reasonably centred or placed by design; for any other subject the judgement is yours. The window sheet draws
+  the subject in cyan.
 - **Overlay**: `"overlay": { "scene": "scenes/marks.html", "slots": { ... } }` on a picture or footage base draws a
   scene with a transparent ground over it, told on every frame which source frame is on screen and where the picture
   lies, so a box, an arrow or a label can follow something in the footage ([video-overlays.md](video-overlays.md)).
+  An overlay that paints all but a part of the canvas frames its footage: `check` measures that opening and checks it
+  as a window (`"opening"` declares where you mean it).
 - **Transition**: the segment's `in`, the change from the shot before: `transition` is one of `cut`, `fade`,
   `flash`, `dissolve`, `wipe`, `slide`, `zoom`, `spin`, `blur`, `glitch`, `shake`, `whip`, with `frames` and,
   by kind, `direction`, `mode` (`push`, `cover`, `reveal`), `via` (`black`, `white`), `side`, `strength`. A

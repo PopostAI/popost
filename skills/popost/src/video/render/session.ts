@@ -5,7 +5,7 @@
  */
 import type { Browser, Route } from 'playwright-core';
 import type { Runtime } from '../../runtime';
-import type { Problem, Project, Resolved } from '../types';
+import type { FootageInfo, Problem, Project, Resolved } from '../types';
 import type { LayoutFact, SceneFact, SceneFailure } from '../page/contract';
 import { buildPage } from '../compile/index';
 import { holdFootage } from '../cache/holds';
@@ -81,6 +81,8 @@ export type ImageFormat = 'png' | 'jpeg';
 export interface Session {
   resolved: Resolved;
   project: Project;
+  /** What the build read of each video material (size, sound, speech), by material id. */
+  facts?: Readonly<Record<string, FootageInfo>>;
   /** What the build said besides errors (warnings), for the command that reports them. */
   problems: Problem[];
   /** The directories of the frame cache this page shows (their names in .cache/video). */
@@ -110,6 +112,12 @@ export interface Session {
    * pictures it drew by (chunks.ts). The next frame() takes a screenshot of its own.
    */
   state(n: number): Promise<{ markup: string; scenes: { segment: number; seconds: number }[] }>;
+  /**
+   * Frame n drawn once per colour of grounds (PNGs), with the picture or footage of segment `segment` (its id) taken
+   * away and its layer painted that colour, and every item hidden: where the pictures differ, the base shows through
+   * what lies over it (its overlay; render/openings.ts). The next frame() takes a screenshot of its own.
+   */
+  seeThrough(n: number, segment: string, grounds: readonly string[]): Promise<Buffer[]>;
   /** The browser that draws, name and version: another one may draw the same page otherwise. */
   browser: string;
   /** The files of the project the page and its scenes have asked for so far, relative to the project directory. */
@@ -177,6 +185,11 @@ export interface SessionOptions {
   reuse?: boolean;
   /** Interactive thumbnails prepare only their requested scene; exports still validate and prepare every scene. */
   lazyScenes?: boolean;
+  /**
+   * false: the footage's frames are not extracted when the browser can play its files (a page whose pictures are
+   * taken away, seeThrough); a frame then shows no footage.
+   */
+  pictures?: boolean;
 }
 
 /** projectDir: as the user typed it, against rt.cwd. The caller closes the session. */
@@ -184,7 +197,7 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
   const scale = opts.scale ?? 1;
   // The page shows the extracted frames until it is closed: no other run removes them meanwhile (cache/holds.ts).
   const hold = holdFootage(rt, rt.path.resolve(rt.cwd, projectDir), 'render');
-  const built = await buildPage(rt, projectDir, { scale, source: opts.source, fetchEffects: true, hold }).catch(async (e: unknown) => {
+  const built = await buildPage(rt, projectDir, { scale, source: opts.source, fetchEffects: true, hold, ...(opts.pictures === false ? { nativeFootage: true } : {}) }).catch(async (e: unknown) => {
     await hold.release();
     throw e;
   });
@@ -310,7 +323,35 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
       queue = next.catch(() => undefined);
       return next;
     };
-    return { resolved: r, project: built.project, problems: built.problems, footageDirs: Object.values(r.footage ?? {}).flatMap((f) => [f.dir, ...Object.values(f.sequences ?? {}).map((q) => q.dir)].flatMap((d) => (d === undefined ? [] : [rt.path.basename(d)]))), width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
+    const seeThrough = (n: number, segment: string, grounds: readonly string[]): Promise<Buffer[]> => {
+      const next = queue.then(async () => {
+        // The page is changed by hand below: the next frame() must not return the last screenshot again.
+        kept = undefined;
+        await browserStep('setting frame ' + n, () => page.evaluate(async ({ f, lazy }) => {
+          const v = window.__popostVideo;
+          if (lazy) await v?.preparePreview?.(f);
+          v?.applyFrame(f);
+          await v?.settle();
+        }, { f: n, lazy: opts.lazyScenes === true }));
+        const shots: Buffer[] = [];
+        for (const ground of grounds) {
+          // applyFrame writes every style again, so the next frame undoes this.
+          await page.evaluate(({ id, ground }) => {
+            const layer = document.querySelector<HTMLElement>('[data-segment="' + CSS.escape(id) + '"]');
+            if (layer) layer.style.background = ground;
+            layer?.querySelectorAll<HTMLElement>(':scope > img, :scope > video').forEach((el) => { el.style.visibility = 'hidden'; });
+            document.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => { el.style.visibility = 'hidden'; });
+          }, { id: segment, ground });
+          await browserStep('painting frame ' + n, () => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))));
+          const shot = await browserStep('capturing frame ' + n, () => captureScreenshot(cdp, { format: 'png', clip: { x: 0, y: 0, width, height, scale: 1 }, optimizeForSpeed: true }));
+          shots.push(Buffer.from(shot.data, 'base64'));
+        }
+        return shots;
+      });
+      queue = next.catch(() => undefined);
+      return next;
+    };
+    return { resolved: r, project: built.project, ...(built.facts ? { facts: built.facts } : {}), problems: built.problems, seeThrough, footageDirs: Object.values(r.footage ?? {}).flatMap((f) => [f.dir, ...Object.values(f.sequences ?? {}).map((q) => q.dir)].flatMap((d) => (d === undefined ? [] : [rt.path.basename(d)]))), width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
   } catch (e) {
     await close().catch(() => undefined);
     throw e;

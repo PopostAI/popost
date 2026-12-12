@@ -10,19 +10,41 @@ import { sourceFrame, sourcePosition } from './footage';
 type Rect = [number, number, number, number];
 
 /**
- * Where a picture of w x h pixels lies in a box of W x H under fit and focus, as CSS object-fit and object-position
- * place it: scaled to cover or to fit inside, then the point focus of the picture put on the same point of the box.
+ * Where a picture of size p lies along one side of a box of size B, from the box's start: the point f of the picture
+ * (a fraction of p) at the middle of the box, as near as the picture's edges allow. A picture larger than the box
+ * ("cover") never leaves an edge of the box uncovered; a smaller one ("contain") stays whole inside it. The middle of
+ * the picture, the default, is placed exactly as before: half of what is left over on each side.
+ */
+const placeAlong = (p: number, B: number, f: number): number => {
+  if (f === 0.5 || p === B) return (B - p) / 2;
+  return Math.min(Math.max(0, B - p), Math.max(Math.min(0, B - p), B / 2 - f * p));
+};
+
+/**
+ * Where a picture of w x h pixels lies in a box of W x H under fit and focus: scaled to cover the box or to fit inside
+ * it (CSS object-fit), then moved so that the point focus of the picture (types.ts Focus) is at the middle of the box,
+ * clamped at the picture's edges.
  */
 export const fitRect = (w: number, h: number, W: number, H: number, fit: 'cover' | 'contain', focus: Focus = [0.5, 0.5]): Rect => {
   const s = fit === 'cover' ? Math.max(W / w, H / h) : Math.min(W / w, H / h);
   const pw = w * s, ph = h * s;
-  return [(W - pw) * focus[0], (H - ph) * focus[1], pw, ph];
+  return [placeAlong(pw, W, focus[0]), placeAlong(ph, H, focus[1]), pw, ph];
+};
+
+/**
+ * The CSS object-position, as fractions of the room left over on each side, that draws a picture of w x h in a box of
+ * W x H where fitRect puts it (the page writes it as percentages). A side with no room left over takes 0.5.
+ */
+export const objectPosition = (w: number, h: number, W: number, H: number, fit: 'cover' | 'contain', focus: Focus): [number, number] => {
+  const [x, y, pw, ph] = fitRect(w, h, W, H, fit, focus);
+  const along = (offset: number, B: number, p: number): number => (Math.abs(B - p) < 1e-9 ? 0.5 : offset / (B - p));
+  return [along(x, W, pw), along(y, H, ph)];
 };
 
 /** The share of a picture's width and height a cover crop keeps in a box, and how much it cuts on each side (fractions of the picture). */
 export const coverCut = (w: number, h: number, W: number, H: number, focus: Focus = [0.5, 0.5]): { kept: [number, number]; left: number; right: number; top: number; bottom: number } => {
   const [x, y, pw, ph] = fitRect(w, h, W, H, 'cover', focus);
-  const left = -x / pw, top = -y / ph, keptX = W / pw, keptY = H / ph;
+  const left = Math.max(0, -x / pw), top = Math.max(0, -y / ph), keptX = W / pw, keptY = H / ph;
   return { kept: [keptX, keptY], left, right: 1 - keptX - left, top, bottom: 1 - keptY - top };
 };
 
@@ -50,6 +72,8 @@ export const footageClock = (r: Resolved, k: number, n: number, size?: { width: 
 /** What is shown in a window: the box on the canvas, how the picture fills it, its file and its play (a clip). */
 export interface Window {
   id: string;
+  /** The index of the segment when the window is a segment's base (its box is then the whole canvas). */
+  segment?: number;
   box: Box;
   fit: 'cover' | 'contain';
   focus?: Focus;
@@ -70,7 +94,7 @@ export const windowOf = (r: Resolved, id: string): Window | undefined => {
   const b = seg?.base;
   if (!seg || !b || (b.kind !== 'video' && b.kind !== 'image')) return undefined;
   const src = b.kind === 'video' ? r.footage?.[b.play.material]?.src : b.src;
-  return src ? { id, box: [0, 0, 1, 1], fit: b.fit, ...(b.focus ? { focus: b.focus } : {}), src, ...(b.kind === 'video' ? { play: b.play } : {}), start: seg.start, end: seg.end } : undefined;
+  return src ? { id, segment: seg.index, box: [0, 0, 1, 1], fit: b.fit, ...(b.focus ? { focus: b.focus } : {}), src, ...(b.kind === 'video' ? { play: b.play } : {}), start: seg.start, end: seg.end } : undefined;
 };
 
 /** Every window of a timeline: its video and image tracks, then its segments with a picture or footage base. */

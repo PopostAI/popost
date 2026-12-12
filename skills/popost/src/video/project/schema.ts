@@ -101,12 +101,32 @@ const footage = {
 /** Where a picture lies in its box (types.ts Focus): a point of the picture, fractions of its width and height. */
 const focus = z.tuple([fraction, fraction]);
 
+/** A box in fractions of the canvas (or of a picture): [x, y, width, height], inside it. */
+const fractionBox = z.tuple([fraction, fraction, z.number().gt(0).max(1), z.number().gt(0).max(1)])
+  .refine((b) => b[0] + b[2] <= 1.001 && b[1] + b[3] <= 1.001, { error: 'a box [x, y, width, height] lies inside: x + width and y + height are at most 1' });
+
+/** What a use of a picture or clip is about (types.ts Subject): a label, and its box or its keys. */
+export const SubjectKeySchema = z.object({ at: z.number().min(0), box: fractionBox });
+export const SubjectSchema = z.object({
+  what: z.string().trim().min(1).max(120),
+  person: z.boolean().optional(),
+  box: fractionBox.optional(),
+  keys: z.array(SubjectKeySchema).min(1).max(60).optional(),
+}).refine((s) => (s.box === undefined) !== (s.keys === undefined), {
+  error: 'needs exactly one of "box" (where it stays) and "keys" (where it is at a few seconds of the clip, when it moves)',
+  params: { allowed: ['box', 'keys'], fix: 'Write "subject": { "what": "the host, head and shoulders", "box": [0.52, 0.1, 0.3, 0.7] }, the box in fractions of the picture.' },
+}).refine((s) => !s.keys || s.keys.every((k, i, all) => i === 0 || k.at > (all[i - 1]?.at ?? 0)), {
+  error: 'its keys go in time order, each at a later second of the clip than the one before',
+  params: { fix: 'Sort "keys" by "at" (seconds of the clip) and keep one key a moment.' },
+});
+
 /** A scene over a picture or footage base (types.ts Overlay). */
 export const OverlaySchema = z.object({
   scene: z.string().min(1),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
   planned: z.number().positive().max(3600).optional(),
+  opening: fractionBox.optional(),
 });
 
 /** One flat object with exactly one of material / color / scene, turned into the Base union. */
@@ -117,6 +137,7 @@ export const BaseObjectSchema = z.object({
   camera: CameraSchema.optional(),
   focus: focus.optional(),
   overlay: OverlaySchema.optional(),
+  subject: SubjectSchema.optional(),
   ...footage,
   // A segment's footage may play on the clip of the segment before ("in": "continue"); the build sets the frame.
   in: z.union([z.number().int().min(0), z.literal('continue')]).optional(),
@@ -133,7 +154,7 @@ const BaseSchema = BaseObjectSchema.refine(
 ).transform((b): Base => {
   if (b.material !== undefined) {
     const play = { ...(typeof b.in === 'number' ? { in: b.in } : b.in === 'continue' ? { continues: true as const } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}), ...(b.resample !== undefined ? { resample: b.resample } : {}) };
-    const view = { ...(b.focus ? { focus: b.focus } : {}), ...(b.overlay ? { overlay: b.overlay } : {}) };
+    const view = { ...(b.focus ? { focus: b.focus } : {}), ...(b.overlay ? { overlay: b.overlay } : {}), ...(b.subject ? { subject: b.subject } : {}) };
     return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...view, ...play };
   }
   if (b.color !== undefined) return { color: b.color };
@@ -256,9 +277,9 @@ export const TextTrackSchema = z.object({
   text: z.string().min(1),
   style: textStyle.optional(),
 });
-export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), radius: fraction.optional(), mask: mask.optional() });
+export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional() });
 export const ShapeTrackSchema = z.object({ ...itemCommon, type: z.literal('shape'), shape: z.enum(['rect', 'ellipse']), color: fill, radius: fraction.optional() });
-export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional() });
+export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional() });
 export const AudioTrackSchema = z.object({
   id,
   type: z.literal('audio'),
@@ -315,8 +336,10 @@ const KEY_TABLE: KeyTable = {
   move: keys(CameraMoveSchema),
   gradient: keys(GradientSchema),
   stop: ['at', 'color'],
-  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset', 'planned'] },
+  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', 'subject', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset', 'planned'] },
   overlay: keys(OverlaySchema),
+  subject: ['what', 'person', 'box', 'keys'],
+  subjectKey: keys(SubjectKeySchema),
   motion: keys(MotionSchema),
   span: keys(SpanObjectSchema),
   style: keys(TextStyleSchema),

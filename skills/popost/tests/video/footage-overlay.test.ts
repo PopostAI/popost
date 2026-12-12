@@ -44,13 +44,16 @@ describe('the clock an overlay gets', () => {
     expect(r.segments[0]?.base.kind === 'video' && r.segments[0].base.overlay).toEqual({ src: 'scenes/dot.html' });
   });
 
-  it('places the picture as its fit and focus do: a portrait clip shown whole, or cropped with its top kept', () => {
+  it('places the picture as its fit and focus do: a portrait clip shown whole, or cropped with its top kept, the focus centred', () => {
     const portrait = facts({ width: 180, height: 320 });
     const contain = resolve(project([{ material: 'clip', fit: 'contain', overlay }]), portrait);
     // 180x320 into 320x180 whole: 101.25 x 180, in the middle.
     expect(footageClock(contain, 0, 0)?.box).toEqual([109.375, 0, 101.25, 180]);
+    // Contain keeps the picture whole and moves it towards centring the point focus names: its left edge in the middle.
     const left = resolve(project([{ material: 'clip', fit: 'contain', focus: [0, 0.5], overlay }]), portrait);
-    expect(footageClock(left, 0, 0)?.box[0]).toBe(0);
+    expect(footageClock(left, 0, 0)?.box[0]).toBe(160);
+    const right = resolve(project([{ material: 'clip', fit: 'contain', focus: [1, 0.5], overlay }]), portrait);
+    expect(footageClock(right, 0, 0)?.box[0]).toBeCloseTo(160 - 101.25, 6);
     const top = resolve(project([{ material: 'clip', fit: 'cover', focus: [0.5, 0], overlay }]), portrait);
     const [x, y, w, h] = footageClock(top, 0, 0)?.box ?? [];
     expect([x, y, w]).toEqual([0, 0, 320]);
