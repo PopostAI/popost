@@ -18,6 +18,7 @@ import { fitTrack } from '../../src/video/music/hosted';
 import { retarget } from '../../src/video/retarget/index';
 import { lineTimes, matchSpeech, MATCH_FLOOR, speechMatchProblems, spokenSpans } from '../../src/video/sound/speech-check';
 import { heardShifts } from '../../src/video/template/speech-rules';
+import { OBSERVED_SPEECH, readObservedSpeech } from '../../src/video/replication/speech-observed';
 import type { Measure } from '../../src/video/types';
 import { readVoices, registerVoice } from '../../src/video/voice/profile';
 import { sampleSecondsFor, sampleStart } from '../../src/video/voice/sample';
@@ -183,6 +184,11 @@ describe('the speech check', () => {
       expect((await check()).code).toBe(0);
       expect(rt.json()).toMatchObject({ chargedCredits: 0, clips: [{ kept: true }] });
       expect(platform.sent.filter((s) => s.path === '/transcriptions').length).toBe(posts);
+      // What was heard is also the clip's speech observation, which a strict replication times its speech by.
+      expect((await readObservedSpeech(rt, dir, 'assets/talk.mp4')).spans).toEqual([[0.7, 1.7], [2.4, 2.8]]);
+      const observation = await rt.fs.readText(clip + OBSERVED_SPEECH);
+      expect((await check()).code).toBe(0);
+      expect(await rt.fs.readText(clip + OBSERVED_SPEECH)).toBe(observation);
       // The mix reads the measured stretches; the captions of the clip's beats move by what was measured.
       expect(await speechSpans(rt, clip, 3)).toEqual([[0.7, 1.7], [2.4, 2.8]]);
       expect(await heardShifts(rt, { shots: [{ footage: 'assets/talk.mp4' }] }, dir)).toEqual({ 2: { start: 0.2, end: 0.1 }, 3: { start: 0.2, end: 0.1 } });
