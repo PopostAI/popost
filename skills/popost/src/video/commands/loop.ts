@@ -384,7 +384,7 @@ const reviewFields = (d: Delivery | undefined, own?: string): Record<string, unk
 
 /** Records a look at whichever video is a recorded render: the first, else the one beside it, by the frames its pictures show of it. */
 const recordPictures = async (rt: Runtime, video: string, against: string | undefined, pictures: readonly LookPicture[]): Promise<Delivery | undefined> =>
-  (await recordLook(rt, video, pictures.map((p) => p.frame)).catch(() => undefined))
+  (await recordLook(rt, video, pictures.flatMap((p) => (p.window ? [] : [p.frame])), pictures.flatMap((p) => (p.window ? [p.frame] : []))).catch(() => undefined))
   ?? (against === undefined ? undefined : await recordLook(rt, against, pictures.flatMap((p) => (p.against ? [p.against.frame] : []))).catch(() => undefined));
 
 /** look --shots-like: describe's pictures of a reference made again of this video, to open beside the reference's. */
@@ -410,7 +410,7 @@ const unseenMomentsOf = async (rt: Runtime, video: string, typed: string): Promi
 };
 
 const look = command(
-  'pictures of a video to open: three frames of every shot (shot-NN-a/-b/-c.jpg) and a sheet of them side by side (shot-NN.jpg), the shots read from --reference-dir or measured; or the frames at --at seconds (at-NN.jpg). --against puts each beside the other video\'s frame at the same share of its length, labelled A and B. --shots-like <describe dir> makes the pictures describe wrote of the reference (opening.jpg, shots/NN-frames.jpg, transitions/NN.jpg) of this video at the matching moments. --unseen draws only the shots and transitions of a render that no look showed yet. A look at a render popost video render wrote is recorded: the shots and transitions its pictures show count as looked at until a render draws them differently, and review, deliverable and next say what is left',
+  'pictures of a video to open: three frames of every shot (shot-NN-a/-b/-c.jpg) and a sheet of them side by side (shot-NN.jpg), the shots read from --reference-dir or measured; or the frames at --at seconds (at-NN.jpg). --against puts each beside the other video\'s frame at the same share of its length, labelled A and B. --shots-like <describe dir> makes the pictures describe wrote of the reference (opening.jpg, shots/NN-frames.jpg, transitions/NN.jpg) of this video at the matching moments. --unseen draws only the shots and transitions of a render that no look showed yet, and its windows that show a person (an item, a cropped base, an opening) close up at each of their moments (window-<id>.jpg). A look at a render popost video render wrote is recorded: the shots and transitions its pictures show count as looked at until a render draws them differently, and review, deliverable and next say what is left',
   {
     positionals: [{ name: 'video', help: 'a video file ffmpeg can read' }],
     options: [
@@ -421,7 +421,7 @@ const look = command(
       { flag: '--against-at', help: 'with --against and --at: the other video\'s seconds to show beside them, one for each of --at (default: the same share of its length); compare prints them' },
       { flag: '--width', kind: 'int', default: 480, help: 'width of one frame in pixels' },
       { flag: '--shots-like', metavar: 'DIR', help: 'what popost video describe wrote for the reference: writes its pictures (opening.jpg, shots/NN-frames.jpg, transitions/NN.jpg) of this video, a render of it, at the same share of its length, to open beside the reference\'s; frames as wide as the reference\'s' },
-      { flag: '--unseen', kind: 'flag', help: 'for a render popost video render wrote: only its shots and transitions that no look showed yet in the state it shows them (review.unseen of render, compare and readback), a sheet of each (shot-NN.jpg, transition-NN.jpg); with --against, beside the reference' },
+      { flag: '--unseen', kind: 'flag', help: 'for a render popost video render wrote: only its shots, transitions and person windows that no look showed yet in the state it shows them (review.unseen of render, compare and readback), a sheet of each (shot-NN.jpg, transition-NN.jpg; window-<id>.jpg: the window close up at its start, middle, end and where it moves, the only look that covers a window); with --against, shots and transitions beside the reference' },
     ],
   },
   async (args, rt) => {
@@ -441,7 +441,7 @@ const look = command(
     const { moments, shotsFrom, notes } = await lookMoments(rt, args, video, against);
     const dir = userPath(rt, args.req('out'));
     if (!moments.length) {
-      printJson(rt, { ok: true, video, dir, width, shotsFrom, pictures: [], sheets: [], ...reviewFields(await deliveryFor(rt, video).catch(() => undefined), 'Every shot and transition of this render was looked at in the state it shows them: nothing to draw.') });
+      printJson(rt, { ok: true, video, dir, width, shotsFrom, pictures: [], sheets: [], ...reviewFields(await deliveryFor(rt, video).catch(() => undefined), 'Every shot, transition and person window of this render was looked at in the state it shows them: nothing to draw.') });
       return;
     }
     const r = await lookAt(rt, { video, outDir: dir, moments, width, ...(against ? { against } : {}) });

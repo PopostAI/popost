@@ -202,7 +202,7 @@ const render = command(
     }
     const r = await renderVideo(rt, { projectDir, out, ...(scale === undefined ? {} : { scale }), ...(pages === undefined ? {} : { pages }), ...(args.flag('no-reuse') ? { reuse: false } : {}) });
     // The record of renders counts the review rounds for compare and keeps the shots looks cover; the render is done whatever becomes of it.
-    const { delivery, ...review } = await reviewRender(rt, projectDir, out, { ...(draft ? { draft } : {}), ...(r.units ? { units: r.units, fps: r.fps } : {}) })
+    const { delivery, ...review } = await reviewRender(rt, projectDir, out, { ...(draft ? { draft } : {}), ...(r.units ? { units: r.units, fps: r.fps } : {}), ...(r.unplaced ? { unplaced: r.unplaced } : {}) })
       .catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.', delivery: undefined }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
     // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.

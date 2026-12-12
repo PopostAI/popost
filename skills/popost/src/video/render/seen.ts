@@ -34,6 +34,9 @@ const SEEN_KEEP = 600;
 /** The units a render entry has (with their states), or none for a render recorded before units were. */
 export const unitsOfEntry = (r: RenderEntry): RecordedUnit[] => (r.units ?? []).map((u) => ({ ...u, kind: u.kind ?? 'shot' }));
 
+/** The windows of a render entry that show a cast person and name no subject (render/window-units.ts). */
+export const unplacedOf = (r: RenderEntry): string[] => (Array.isArray(r.unplaced) ? r.unplaced.filter((x): x is string => typeof x === 'string') : []);
+
 /** The seen map with these states marked at seq, the oldest let go above SEEN_KEEP. */
 export const withSeen = (seen: Readonly<Record<string, number>> | undefined, states: readonly string[], seq: number): Record<string, number> => {
   const all = Object.entries({ ...seen, ...Object.fromEntries(states.map((s) => [s, seq])) });
@@ -63,16 +66,31 @@ export const seenState = (record: SeenRecord, render: RenderEntry): SeenState | 
   return { unseen, worstUnseen, ...(record.compares.length ? { compared: last !== undefined } : {}), ...(last ? { last } : {}) };
 };
 
-/** "2 shots and 1 transition". */
+/** "2 shots and 1 transition", "1 shot, 1 transition and 2 windows that show a person". */
 export const unitsWord = (units: readonly Pick<PictureUnit, 'kind'>[]): string => {
-  const shots = units.filter((u) => u.kind === 'shot').length, transitions = units.length - shots;
-  const word = (n: number, one: string): string => n + ' ' + one + (n === 1 ? '' : 's');
-  return [...(shots ? [word(shots, 'shot')] : []), ...(transitions ? [word(transitions, 'transition')] : [])].join(' and ');
+  const count = (k: PictureUnit['kind']): number => units.filter((u) => u.kind === k).length;
+  const word = (n: number, one: string, many = one + 's'): string => n + ' ' + (n === 1 ? one : many);
+  const parts = [
+    ...(count('shot') ? [word(count('shot'), 'shot')] : []), ...(count('transition') ? [word(count('transition'), 'transition')] : []),
+    ...(count('window') ? [word(count('window'), 'window that shows a person', 'windows that show a person')] : []),
+  ];
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts.join('');
+};
+
+/**
+ * What is unseen and the look that covers it. A window is looked at close up, and only look --unseen draws it so:
+ * windowLook, when the look named first is another (the reference's pictures drawn again of the render).
+ */
+const unseenSentence = (unseen: readonly RecordedUnit[], look: string, windowLook?: string): string[] => {
+  const windows = unseen.some((u) => u.kind === 'window');
+  return ['Every shot and transition of a render' + (windows ? ', and every window that shows a person,' : '') + ' is looked at once in the state it shows before it is delivered; ' + unitsWord(unseen) + ' of this one ' + (unseen.length === 1 ? 'was' : 'were') + ' never looked at (review.unseen). Run ' + look + ' and open every picture it writes' +
+    (windows ? (windowLook ? '; then ' + windowLook + ' for the windows' : '') + ' (window-<id>.jpg: the window close up at its start, middle, end and where it moves; is the person whole, head and shoulders, and placed as meant?)' : '') + '.'];
 };
 
 /** The sentences of next that say what is left: the unseen units with the look that covers them, the worst shots with theirs, the compare. */
-export const leftSentences = (s: SeenState, o: { unseenLook: string; compare?: string }): string[] => [
-  ...(s.unseen.length ? ['Every shot and transition of a render is looked at once in the state it shows before it is delivered; ' + unitsWord(s.unseen) + ' of this one ' + (s.unseen.length === 1 ? 'was' : 'were') + ' never looked at (review.unseen). Run ' + o.unseenLook + ' and open every picture it writes.'] : []),
+export const leftSentences = (s: SeenState, o: { unseenLook: string; windowLook?: string; compare?: string; unplaced?: readonly string[] }): string[] => [
+  ...(o.unplaced?.length ? [o.unplaced.length + ' window' + (o.unplaced.length === 1 ? ' shows' : 's show') + ' a person of the cast and name' + (o.unplaced.length === 1 ? 's' : '') + ' no subject (review.unplaced: ' + o.unplaced.slice(0, 5).map((x) => '"' + x + '"').join(', ') + (o.unplaced.length > 5 ? ' and ' + (o.unplaced.length - 5) + ' more' : '') + '): run popost video check, write the subject it asks for, and render again (the frames are kept).'] : []),
+  ...(s.unseen.length ? unseenSentence(s.unseen, o.unseenLook, o.windowLook) : []),
   ...(s.worstUnseen.length ? ['Look at each worst shot of the last compare, at full size, after that compare (review.worstUnseen): ' + s.worstUnseen.map((w) => w.look ?? 'shot ' + w.shot + ' of the compare\'s worst').join('; ') + '.'] : []),
   ...(s.compared === false && o.compare ? [o.compare + ' (this state of the project was never compared).'] : []),
 ];

@@ -6,7 +6,7 @@ import type { Runtime } from '../../runtime';
 import { cpuBudgetOf } from '../host';
 import { FfmpegError, runFfmpeg } from '../media/ffmpeg';
 import { musicEndingProblems } from '../project/check-sound';
-import type { Problem, ResolvedAudio } from '../types';
+import type { Problem, Project, Resolved, ResolvedAudio } from '../types';
 import { audioSeconds } from '../voice/index';
 import { encodeArgs, heardSeconds, type EncodeJob } from './encode';
 import { verifyVideo } from './verify';
@@ -14,6 +14,7 @@ import { openSession, type ImageFormat, type Session } from './session';
 import { JPEG_QUALITY, screenshots } from './shots';
 import { renderInChunks, type ChunkedResult } from './chunked';
 import { unitsOf, type PictureUnit } from './units';
+import { personWindows } from './window-units';
 import { sweepFrames } from '../cache/frames';
 import { LOOK_MAX_PIXELS } from '../look/sheets';
 
@@ -61,8 +62,10 @@ export interface RenderVideoResult {
    * shots (segment ids) the drawn ones show: the ones a review after a fix opens again.
    */
   chunks?: { total: number; reused: number; drawnShots?: string[] };
-  /** A whole render: its shots and transitions with the state of each one's picture (render/units.ts), for the record of reviews. */
+  /** A whole render: its shots and transitions with the state of each one's picture (render/units.ts), for the record of reviews, and its windows that show a person. */
   units?: PictureUnit[];
+  /** Windows that show a person of the cast and name no subject (render/window-units.ts): such a render is not delivered. */
+  unplaced?: string[];
   /** A whole render: what was removed of the frame cache once the video was written (cache/frames.ts). */
   framesFreedBytes?: number;
 }
@@ -177,8 +180,9 @@ const drawVideo = async (rt: Runtime, opts: RenderVideoOptions): Promise<{ resul
     const whole = from === 0 && to === r.frames && opts.audioEnabled !== false;
     // The build's warnings that are about the render itself (the frame cache above its cap), then the sound's.
     const problems = [...session.problems.filter((p) => p.at === '.cache/video'), ...(whole ? await musicEndingProblems(rt, root, session.project, r) : [])];
-    // The shots and transitions of a whole render at the project's frame rate, each with its picture's state when the chunks were keyed.
-    const units = from === 0 && to === r.frames && outputFps === r.canvas.fps ? { units: unitsOf(r, chunked?.keys) } : {};
+    // The shots and transitions of a whole render at the project's frame rate, each with its picture's state when the
+    // chunks were keyed, and the windows that show a person (render/window-units.ts), each looked at close up.
+    const units = from === 0 && to === r.frames && outputFps === r.canvas.fps ? await wholeUnits(rt, root, session.project, r, chunked?.keys) : {};
     const result = { ...want, ms: Math.round(performance.now() - t0), pages, reused: sessions.reduce((n, s) => n + s.counts().reused, 0), problems, ...(chunked ? { chunks: chunked.chunks } : {}), ...units };
     return { result, whole: from === 0 && to === r.frames, footageDirs: session.footageDirs };
   } catch (e) {
@@ -187,6 +191,13 @@ const drawVideo = async (rt: Runtime, opts: RenderVideoOptions): Promise<{ resul
   } finally {
     await Promise.allSettled(sessions.map((s) => s.close()));
   }
+};
+
+/** The units of a whole render (render/units.ts) and the person windows that name no subject; the windows are best effort. */
+const wholeUnits = async (rt: Runtime, root: string, project: Project, r: Resolved, keys?: readonly string[]): Promise<{ units: PictureUnit[]; unplaced?: string[] }> => {
+  const facts = Object.fromEntries(Object.entries(r.footage ?? {}).flatMap(([id, f]) => (f.width && f.height ? [[id, { width: f.width, height: f.height, fps: f.fps, frames: f.frames, hasAudio: false }]] : [])));
+  const windows = await personWindows(rt, root, project, r, facts, keys).catch(() => undefined);
+  return { units: [...unitsOf(r, keys), ...(windows?.units ?? [])], ...(windows?.unplaced.length ? { unplaced: windows.unplaced } : {}) };
 };
 
 export interface Renderer {
