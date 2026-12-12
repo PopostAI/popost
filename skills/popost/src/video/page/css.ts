@@ -1,12 +1,23 @@
 /** CSS helpers the page's builders share: numbers, elements, and how a part of a text looks. */
 import type { ResolvedTextStyle, TextSpanStyle } from '../types';
+import { objectPosition } from '../timeline/clock';
 
 export const n4 = (v: number): string => String(Math.round(v * 1e4) / 1e4);
 export const px = (v: number): string => n4(v) + 'px';
 
-/** object-position of a picture with a focus (types.ts Focus); nothing for the middle, the browser's default. */
-export const focusCss = (focus: readonly [number, number] | undefined): string =>
-  focus ? 'object-position:' + n4(focus[0] * 100) + '% ' + n4(focus[1] * 100) + '%;' : '';
+/** A picture's own size and the size of the box it is drawn in, in the same units (pixels). */
+export interface Placement { width: number; height: number; boxWidth: number; boxHeight: number; fit: 'cover' | 'contain' }
+
+/**
+ * object-position of a picture with a focus (types.ts Focus): the crop centred on that point of the picture, clamped at
+ * its edges (timeline/clock.ts fitRect). Nothing for the middle, the browser's default, nor while the picture's size is
+ * not known yet (a picture is placed once it is decoded, dom.ts placeFocus).
+ */
+export const focusCss = (focus: readonly [number, number] | undefined, at: Placement | undefined): string => {
+  if (!focus || !at || !(at.width > 0 && at.height > 0 && at.boxWidth > 0 && at.boxHeight > 0)) return '';
+  const [x, y] = objectPosition(at.width, at.height, at.boxWidth, at.boxHeight, at.fit, [focus[0], focus[1]]);
+  return 'object-position:' + n4(x * 100) + '% ' + n4(y * 100) + '%;';
+};
 
 export const element = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, css: string, parent: Element): HTMLElementTagNameMap[K] => {
   const el = doc.createElement(tag);

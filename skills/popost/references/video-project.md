@@ -46,8 +46,9 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   speaks as it is. Never change `canvas.fps` or `speed` to hide it.
 - **Crop**: `"fit": "cover"` fills the box and cuts what does not fit; a box of other proportions than its picture
   keeps only part of it (a 16:9 clip in a portrait box keeps a third of its width). `"focus": [x, y]` (fractions of
-  the picture, default `[0.5, 0.5]`) moves the crop: that point of the picture stays at the same point of the box, so
-  `[0, 0.5]` keeps its left edge and `[1, 0.5]` its right. It is taken by a picture or footage base and by `image` and
+  the picture, default `[0.5, 0.5]`) centres the crop on that point of the picture, as far as its edges allow: a face
+  at 65% of the width and 40% of the height is in the middle of the box with `[0.65, 0.4]`; `[0, 0.5]` keeps the left
+  edge and `[1, 0.5]` the right. It is taken by a picture or footage base and by `image` and
   `video` tracks. The window must keep the shot's focus (a person, a product, a hand at work, a screen, the words in
   the picture): `check` says how much a window cuts on which sides, and `popost video frame <project> --item <id>
   --out window.jpg` shows the window at a few moments above the whole picture with the kept part outlined.

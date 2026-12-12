@@ -4,7 +4,7 @@
  */
 import { applyFrame } from './apply';
 import type { PageData, PopostVideoPage } from './contract';
-import { buildStage, type StageNodes } from './dom';
+import { buildStage, placeFocus, type StageNodes } from './dom';
 import { sceneFacts } from './fit';
 import { layoutOf } from './layout';
 import { prepareScene, SceneLoadError, type SceneNode } from './scene';
@@ -52,6 +52,8 @@ const prepareStatic = async (nodes: StageNodes, data: PageData): Promise<void> =
   await Promise.all(nodes.images.map((img) => img.decode().catch(() => {
     throw new Error('Image "' + (img.getAttribute('src') ?? '') + '" could not be loaded. Check that the file exists in the project directory and is a PNG, JPEG or WebP picture.');
   })));
+  // A picture's focus needs its size, known now (a clip's was known when the page was built).
+  placeFocus(nodes);
   await loadDeclaredFonts(data);
   const texts = data.resolved.items.map((i) => i.text ?? '').join('');
   // Fonts are matched while text is laid out; asking for each text font with the text makes the browser load them now.

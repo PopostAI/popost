@@ -36,11 +36,11 @@ export const footageAudioProblems = (value: unknown, at: string): Problem[] =>
 
 /**
  * focus and resample of a fill's clip or picture, the values video.json takes: focus [x, y] from 0 to 1 (the point of
- * the picture a crop keeps at the same place of its box), resample "nearest" or "interpolate", for a clip only.
+ * the picture the crop is centred on), resample "nearest" or "interpolate", for a clip only.
  */
 export const viewValueProblems = (v: Record<string, unknown>, at: string, clip: boolean): Problem[] => [
   ...(v.focus !== undefined && !(Array.isArray(v.focus) && v.focus.length === 2 && v.focus.every((x) => typeof x === 'number' && x >= 0 && x <= 1))
-    ? [err(at + '.focus', '"focus" is [x, y], the point of the picture (fractions of its width and height, 0 to 1) that the box keeps at the same place; it is ' + JSON.stringify(v.focus) + '.', 'Write "focus": [0.7, 0.4] to keep a subject right of the middle and a little high, or remove it to keep the middle.')] : []),
+    ? [err(at + '.focus', '"focus" is [x, y], the point of the picture (fractions of its width and height, 0 to 1) the crop is centred on; it is ' + JSON.stringify(v.focus) + '.', 'Write "focus": [0.65, 0.4] to centre the box on a subject at 65% of the width and 40% of the height, or remove it to keep the middle.')] : []),
   ...(v.resample !== undefined && !clip ? [err(at + '.resample', '"resample" is for a clip, not a picture.', 'Remove it.')] : []),
   ...(v.resample !== undefined && clip && !(RESAMPLES as readonly unknown[]).includes(v.resample)
     ? [err(at + '.resample', '"resample" is "nearest" (each frame shows the source frame nearest its time) or "interpolate" (in-between frames made by motion interpolation); it is ' + JSON.stringify(v.resample) + '.', 'Write "resample": "interpolate", or remove it.')] : []),

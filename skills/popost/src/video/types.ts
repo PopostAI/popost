@@ -221,9 +221,11 @@ export const RESAMPLES = ['nearest', 'interpolate'] as const;
 export type Resample = (typeof RESAMPLES)[number];
 
 /**
- * Which part of a picture lies where in its box: the point [x, y] of the picture (fractions of its width and height)
- * is drawn at the same place [x, y] of the box, so a "cover" crop never cuts it off. [0.5, 0.5], the default, keeps the
- * middle; [1, 0.5] keeps the right edge and cuts the left. With "contain" it moves the whole picture to that side.
+ * Which part of a picture its box shows: the crop is centred on the point [x, y] of the picture (fractions of its width
+ * and height), clamped at the picture's edges, so that point is in the middle of the box unless an edge of the picture
+ * is reached first. [0.5, 0.5], the default, keeps the middle; [0.65, 0.4] centres a face at 65% of the width and 40%
+ * of the height; [1, 0.5] keeps the right edge. With "contain" the whole picture stays inside the box, moved towards
+ * centring that point.
  */
 export type Focus = [number, number];
 

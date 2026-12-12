@@ -283,8 +283,8 @@ shot whose ground moves on across the cuts: start its animation at minus the sho
 (`animation-delay: -12.4s` in the shot that starts at 12.4 s), so that the ground is where the shot before left it. In fill.json it goes in the shot's `items`: `"video"`
 (a picture: `"image"`) and its `box`, the opening in canvas pixels divided by the canvas size, at the clip's
 proportions (a 9:16 clip 576 px tall is 324 px wide; for the frame of `describe`, the box it gives); `"fit": "cover"`
-fills it (and crops what does not fit: `"focus": [x, y]` keeps that point of the clip at the same point of the box,
-so `[0.5, 0.2]` keeps its top part; the shot's focus must be inside, `popost video frame <project> --item <id> --out
+fills it (and crops what does not fit: `"focus": [x, y]` centres the crop on that point of the clip, as far as its
+edges allow, so `[0.5, 0.2]` keeps its upper part; the shot's focus must be inside, `popost video frame <project> --item <id> --out
 window.jpg` shows it), `radius` rounds its corners (a fraction of the box's smaller side), `"in"` is the clip's first frame.
   A video item's own sound follows the rule of footage (`video-templates.md`): with no `"audio"` it is kept in a video
   that has no voice and no `"sound"`, and silent in one that has; `"audio": 0` keeps it, a lower dB gain keeps it
