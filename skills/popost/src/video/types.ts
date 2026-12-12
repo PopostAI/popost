@@ -235,7 +235,13 @@ export type Focus = [number, number];
  * (FootageClock: which source frame is on screen and where the picture lies), so what it draws on an object follows
  * the picture, standing still when the picture does. slots and offset as for a scene base.
  */
-export interface Overlay { scene: string; slots?: Record<string, string>; offset?: number }
+/**
+ * A scene drawn over a picture or footage base (video-overlays.md). opening: where the overlay means to leave the
+ * footage visible once it has settled, [x, y, width, height] in fractions of the canvas, when it frames the footage
+ * as a window: the author's statement, held against what check measures (render/openings.ts) and used when nothing
+ * can measure it.
+ */
+export interface Overlay { scene: string; slots?: Record<string, string>; offset?: number; opening?: Box }
 
 /**
  * What an overlay is given on every frame, besides its seconds (window.__popostScene.footage, and the third argument

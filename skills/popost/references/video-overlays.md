@@ -37,6 +37,16 @@ under the project's tracks, on the segment's clock.
   source frames, enough keys that a straight line between two of them stays on it.
 - Text and marks that do not follow anything (a title over the clip) need no overlay: a `text` track does it.
 
+**An overlay that frames its footage.** One that paints the canvas but a part of it (a panel round a window, a frame
+that closes in on the presenter) shows the clip only through that opening, a window like a `video` item's box.
+`check` measures the opening from the overlay itself at five moments of the shot (kept in `.cache/openings` until the
+overlay or its base changes) and checks it as a window: how much of the clip it hides, on which sides, at which
+moments. `popost video frame <project> --item <segment id> --out window.jpg` shows the opening at a few moments above
+the whole clip with the part it shows outlined. `"opening": [x, y, width, height]` (fractions of the canvas) in the
+overlay says where you mean it once it has settled: `check` warns when the overlay draws it elsewhere, and uses it
+where nothing can measure. A clip played under an opening is composed for it: what the shot is about lies in the part
+of the frame the opening shows ([video-performers.md](video-performers.md), "Where a clip is shown").
+
 A ring that follows a thing across the clip, with a label above it:
 
 ```html

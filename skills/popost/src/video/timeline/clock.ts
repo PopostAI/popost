@@ -72,6 +72,8 @@ export const footageClock = (r: Resolved, k: number, n: number, size?: { width: 
 /** What is shown in a window: the box on the canvas, how the picture fills it, its file and its play (a clip). */
 export interface Window {
   id: string;
+  /** The index of the segment when the window is a segment's base (its box is then the whole canvas). */
+  segment?: number;
   box: Box;
   fit: 'cover' | 'contain';
   focus?: Focus;
@@ -92,7 +94,7 @@ export const windowOf = (r: Resolved, id: string): Window | undefined => {
   const b = seg?.base;
   if (!seg || !b || (b.kind !== 'video' && b.kind !== 'image')) return undefined;
   const src = b.kind === 'video' ? r.footage?.[b.play.material]?.src : b.src;
-  return src ? { id, box: [0, 0, 1, 1], fit: b.fit, ...(b.focus ? { focus: b.focus } : {}), src, ...(b.kind === 'video' ? { play: b.play } : {}), start: seg.start, end: seg.end } : undefined;
+  return src ? { id, segment: seg.index, box: [0, 0, 1, 1], fit: b.fit, ...(b.focus ? { focus: b.focus } : {}), src, ...(b.kind === 'video' ? { play: b.play } : {}), start: seg.start, end: seg.end } : undefined;
 };
 
 /** Every window of a timeline: its video and image tracks, then its segments with a picture or footage base. */

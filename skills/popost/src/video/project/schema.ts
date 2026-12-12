@@ -101,11 +101,15 @@ const footage = {
 /** Where a picture lies in its box (types.ts Focus): a point of the picture, fractions of its width and height. */
 const focus = z.tuple([fraction, fraction]);
 
+/** A box in fractions of the canvas (or of a picture): [x, y, width, height], inside it. */
+const fractionBox = z.tuple([fraction, fraction, z.number().gt(0).max(1), z.number().gt(0).max(1)]);
+
 /** A scene over a picture or footage base (types.ts Overlay). */
 export const OverlaySchema = z.object({
   scene: z.string().min(1),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
+  opening: fractionBox.optional(),
 });
 
 /** One flat object with exactly one of material / color / scene, turned into the Base union. */

@@ -55,6 +55,8 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
 - **Overlay**: `"overlay": { "scene": "scenes/marks.html", "slots": { ... } }` on a picture or footage base draws a
   scene with a transparent ground over it, told on every frame which source frame is on screen and where the picture
   lies, so a box, an arrow or a label can follow something in the footage ([video-overlays.md](video-overlays.md)).
+  An overlay that paints all but a part of the canvas frames its footage: `check` measures that opening and checks it
+  as a window (`"opening"` declares where you mean it).
 - **Transition**: the segment's `in`, the change from the shot before: `transition` is one of `cut`, `fade`,
   `flash`, `dissolve`, `wipe`, `slide`, `zoom`, `spin`, `blur`, `glitch`, `shake`, `whip`, with `frames` and,
   by kind, `direction`, `mode` (`push`, `cover`, `reveal`), `via` (`black`, `white`), `side`, `strength`. A

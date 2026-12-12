@@ -2,14 +2,15 @@
  * Windows that crop much of their picture: a clip or picture item (or a footage or picture base) with "fit": "cover"
  * in a box of other proportions than its own keeps only part of it (a 16:9 clip in a portrait box keeps less than
  * half its width). Nothing fails, and what the shot is meant to show can be cut off at the box's edge. Check says how much is cut on which sides, and
- * names the sheet that shows the window as it is drawn and the field that moves the crop (focus). It knows no subject:
- * whoever looks at the sheet judges whether the shot's focus is inside.
+ * names the sheet that shows the window as it is drawn and the field that moves the crop (focus). An overlay that
+ * leaves an opening over its footage makes a window too (check-opening.ts).
  */
 import type { Runtime } from '../../runtime';
 import type { FootageInfo, Problem, Project, Resolved } from '../types';
 import { probe } from '../media/ffmpeg';
 import { coverCut, windowsOf, type Window } from '../timeline/clock';
 import { warning } from './check-common';
+import { openingProblems, opens, overlayOpenings } from './check-opening';
 
 /**
  * More than this share of the picture's width or height cut off by a window is worth a look. A 16:9 clip in a square
@@ -20,7 +21,7 @@ export const WINDOW_CUT = 0.5;
 const pct = (v: number): string => Math.round(Math.max(0, v) * 100) + '%';
 
 /** The size of a window's picture: a clip's from what the build read, a picture's read from its file; undefined when unknown. */
-const sizeOf = async (rt: Runtime, root: string, w: Window, facts: Readonly<Record<string, FootageInfo>>): Promise<{ width: number; height: number } | undefined> => {
+export const sizeOf = async (rt: Runtime, root: string, w: Window, facts: Readonly<Record<string, FootageInfo>>): Promise<{ width: number; height: number } | undefined> => {
   if (w.play) {
     const f = facts[w.play.material];
     return f && !('error' in f) ? { width: f.width, height: f.height } : undefined;
@@ -43,17 +44,25 @@ const placeOf = (project: Project, w: Window): { at: string; what: string } => {
 /**
  * One warning per cover window (a clip or picture item, or a footage or picture base) that keeps less than
  * 1 - WINDOW_CUT of its picture's width or height; windows that show the same file in the same box the same way (one
- * clip cut into pieces) share it. root: the project directory, absolute; typed: as the user typed it, for the command
- * in the fix. A base's camera crops further; this counts its fit only.
+ * clip cut into pieces) share it. A base whose overlay leaves an opening over it is checked as that opening instead
+ * (check-opening.ts; measured in Chrome unless browser is false, then from what was measured before). root: the
+ * project directory, absolute; typed: as the user typed it, for the command in the fix. A base's camera crops
+ * further; this counts its fit only.
  */
-export const windowProblems = async (rt: Runtime, root: string, typed: string, project: Project, r: Resolved, facts: Readonly<Record<string, FootageInfo>>): Promise<Problem[]> => {
+export const windowProblems = async (rt: Runtime, root: string, typed: string, project: Project, r: Resolved, facts: Readonly<Record<string, FootageInfo>>, o: { browser?: boolean } = {}): Promise<Problem[]> => {
+  const openings = await overlayOpenings(rt, root, project, r, o);
+  const sizes = new Map<number, { width: number; height: number }>();
+  for (const op of openings.values()) {
+    const size = await sizeOf(rt, root, op.window, facts);
+    if (size) sizes.set(op.k, size);
+  }
   const groups = new Map<string, Window[]>();
   for (const w of windowsOf(r)) {
-    if (w.fit !== 'cover') continue;
+    if (w.fit !== 'cover' || (w.segment !== undefined && opens(openings.get(w.segment)))) continue;
     const same = JSON.stringify([w.src, w.box, w.focus ?? null]);
     groups.set(same, [...(groups.get(same) ?? []), w]);
   }
-  const out: Problem[] = [];
+  const out: Problem[] = openingProblems(r, openings, sizes, typed, WINDOW_CUT);
   for (const [w, ...others] of groups.values()) {
     if (!w) continue;
     const size = await sizeOf(rt, root, w, facts);

@@ -284,7 +284,11 @@ export const fillValueProblems = (s: Record<string, unknown>, at: string): Probl
   return out;
 };
 
-/** An overlay of a fill: { "scene": "scenes/x.html", "slots"?: { ... }, "offset"?: seconds }, on a footage or picture shot. */
+/** [x, y, width, height] in fractions of the canvas or a picture, inside it. */
+export const isFractionBox = (v: unknown): v is Box =>
+  Array.isArray(v) && v.length === 4 && v.every((x) => typeof x === 'number' && Number.isFinite(x)) && v[0] >= 0 && v[1] >= 0 && v[2] > 0 && v[3] > 0 && v[0] + v[2] <= 1 + 1e-6 && v[1] + v[3] <= 1 + 1e-6;
+
+/** An overlay of a fill: { "scene": "scenes/x.html", "slots"?: { ... }, "offset"?: seconds, "opening"?: box }, on a footage or picture shot. */
 const overlayProblems = (o: unknown, at: string, allowed: boolean): Problem[] => {
   const example = 'Write "overlay": { "scene": "scenes/marks.html" } on a "footage" or "picture" shot.';
   if (!allowed) return [{ level: 'error', at, message: 'An overlay is drawn over footage or a picture; this shot has neither.', fix: 'Remove "overlay", or draw everything in the shot\'s scene.' }];
@@ -294,6 +298,7 @@ const overlayProblems = (o: unknown, at: string, allowed: boolean): Problem[] =>
   if (rec.slots !== undefined && !(typeof rec.slots === 'object' && rec.slots !== null && !Array.isArray(rec.slots) && Object.values(rec.slots).every((v) => typeof v === 'string')))
     out.push({ level: 'error', at: at + '.slots', message: '"slots" gives the overlay\'s data-slot places new content: an object from a slot name to a text (or a picture path).', fix: 'Write "slots": { "title": "new words" }, or remove it.' });
   if (rec.offset !== undefined && !(typeof rec.offset === 'number' && rec.offset >= 0)) out.push({ level: 'error', at: at + '.offset', message: '"offset" is seconds (0 or more) added to the overlay\'s clock.', fix: 'Write "offset": 1.2, or remove it.' });
+  if (rec.opening !== undefined && !isFractionBox(rec.opening)) out.push({ level: 'error', at: at + '.opening', message: '"opening" is where the overlay leaves the footage visible, [x, y, width, height] in fractions of the canvas, inside it; it is ' + JSON.stringify(rec.opening) + '.', fix: 'Write "opening": [0.02, 0.08, 0.36, 0.75] for an opening on the left, or remove it (check measures the opening anyway).' });
   return out;
 };
 
