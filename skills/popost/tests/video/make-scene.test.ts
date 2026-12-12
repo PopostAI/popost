@@ -222,7 +222,8 @@ describe.skipIf(!ready)('scene bases: render (Chrome + ffmpeg)', () => {
   it('opens a scene and says what it actually does: a script that fails, content outside the canvas, a place too small, nothing drawn', async () => {
     const one = (file: string): Project => ({ ...project(file), segments: [{ id: 'b', frames: 30, base: { scene: file } }] });
     const cases: [string, string, RegExp][] = [
-      ['good.html', MOVING, /^$/],
+      // Its "#late" box starts at 1.5 s of a 1 s shot: never seen, and said so (scene/events.ts).
+      ['good.html', MOVING, /^warning: The scene "scenes\/good.html" starts 1 animation at 1\.50 s, and its shot ends at 1\.00 s of its clock: it is never seen\.$/],
       ['throws.html', page('<div>x</div><script>notDefinedAnywhere.go();</script>', ''), /error: The scene "scenes\/throws.html" reported an error: .*notDefinedAnywhere/],
       ['missing.html', page('<img src="nothing.png"><div>x</div>', ''), /error: .*(could not be opened|could not load|could not be loaded)/],
       ['wide.html', page('<div style="width:400px;height:20px;background:#fff"></div>', ''), /warning: The content of "scenes\/wide.html" needs 400x320 pixels; the canvas is 180x320/],

@@ -57,6 +57,10 @@ export interface SceneFact {
   texts: SceneText[];
   /** The sound cues the scene declares (SceneCue), in seconds of the scene, sorted; [] when it declares none. */
   cues: SceneCue[];
+  /** When its CSS and Web Animations start, in seconds of the scene's clock (their delays), sorted; absent when it has none. */
+  starts?: number[];
+  /** What it asked popost-times.js for that its shot did not have ("line 4", "beat 9", 'word "price"'); absent when nothing. */
+  missed?: string[];
 }
 
 /**
