@@ -8,6 +8,7 @@
  *   GET /reference    the reference video, with Range support
  *   GET /api/state    PreviewState as JSON (protocol.ts)
  *   GET /api/events   server-sent events: "reload" when a source changed ("render" too in edit mode)
+ *   GET /api/peaks    the waveform of a project file's sound (peaks.ts)
  */
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -27,6 +28,7 @@ import { studioAction } from './studio-actions';
 import { createVideoCloud } from './cloud';
 import { prepareReference, savedReference } from './reference';
 import { createThumbnails } from './thumbnails';
+import { createPeaks, type Peaks } from './peaks';
 import { holdFootage } from '../cache/holds';
 
 export interface PreviewOptions extends SourceOptions {
@@ -67,7 +69,7 @@ const createEventHub = (): EventHub => {
   };
 };
 
-interface Context { rt: Runtime; projectDir: string; reference?: string; loader: Loader; hub: EventHub; hosts: Set<string> | undefined; edit?: EditContext; cloud?: ReturnType<typeof createVideoCloud>; entitlement?: ExportEntitlement; thumbnails?: ReturnType<typeof createThumbnails> }
+interface Context { rt: Runtime; projectDir: string; reference?: string; loader: Loader; hub: EventHub; hosts: Set<string> | undefined; edit?: EditContext; cloud?: ReturnType<typeof createVideoCloud>; entitlement?: ExportEntitlement; thumbnails?: ReturnType<typeof createThumbnails>; peaks?: Peaks }
 
 const text = (res: ServerResponse, status: number, body: string, extra: Record<string, string> = {}): void => {
   res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...extra }).end(body);
@@ -87,6 +89,16 @@ const serveProjectFile = async (ctx: Context, req: IncomingMessage, res: ServerR
   const file = await resolveInside(ctx.rt, ctx.projectDir, rel);
   if (!file) return text(res, 403, 'Refused: "' + rel + '" lies outside the project directory. Only files inside it are served.');
   return sendFile(ctx.rt, req, res, file);
+};
+
+/** The waveform of ?file= (a path in the project, as video.json names it): measured once, by the server, never in the page. */
+const servePeaks = async (ctx: Context, req: IncomingMessage, res: ServerResponse, peaks: Peaks): Promise<void> => {
+  const rel = new URL(req.url ?? '', 'http://localhost').searchParams.get('file');
+  if (!rel) return text(res, 400, 'Name the file: /api/peaks?file=<path in the project>.');
+  const file = await resolveInside(ctx.rt, ctx.projectDir, rel);
+  if (!file) return text(res, 403, 'Refused: "' + rel + '" lies outside the project directory.');
+  if (!(await ctx.rt.fs.stat(file))?.isFile) return text(res, 404, 'Not found: ' + rel);
+  res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify({ peaks: await peaks.get(file) }));
 };
 
 const route = async (ctx: Context, req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -126,6 +138,7 @@ const route = async (ctx: Context, req: IncomingMessage, res: ServerResponse): P
     const png = await ctx.thumbnails.get(frame, state.generation);
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private, max-age=60' }).end(png); return;
   }
+  if (pathname === '/api/peaks' && ctx.peaks) return servePeaks(ctx, req, res, ctx.peaks);
   if (pathname === '/api/schema' && ctx.edit) {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(editSchemas()));
     return;
@@ -271,6 +284,7 @@ export const startPreview = async (rt: Runtime, opts: PreviewOptions): Promise<P
   if (opts.edit && ctx.hosts) ctx.edit = await editContext(ctx, ctx.hosts);
   if(opts.edit) { ctx.cloud=createVideoCloud(rt,projectDir,async()=>withEdit(ctx,(await loader.load()).state),opts.cloud!==false);ctx.cloud.autoStart(); }
   ctx.thumbnails = createThumbnails(rt, projectDir);
+  ctx.peaks = createPeaks(rt, projectDir);
   const watcher = watchSources(rt, {
     paths: () => loader.sources(),
     onChange: (changed) => void onSourceChange(ctx, changed).catch(() => undefined),

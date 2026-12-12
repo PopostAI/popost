@@ -10,7 +10,7 @@ import type { Resolved, ResolvedAudio, ResolvedItem } from '../../types';
 import type { Actions, Store, View } from './app';
 import { h, placeAt, placeSpan } from './dom';
 import { selectionFrame } from './edit/reveal';
-import { waveform } from './studio/audio';
+import { mountWaves } from './studio/waves';
 import { t, type Lang } from './i18n';
 import {
   allEvents, boundaryLabel, eventLabel, motionLabel, packRows, rulerTicks, sameSelection, timelineFps, timelineFrames, toTimeline,
@@ -74,12 +74,8 @@ const audioLane = (a: ResolvedAudio, F: number, lang: Lang, edit = false): HTMLE
   const label = lang === 'zh' ? '音频' : 'Audio';
   const bar = block('blk audio', a.start, a.end ?? F, F, label, label, s);
   bar.setAttribute('role','button');bar.tabIndex=0;bar.setAttribute('aria-label',label);
-  void waveform(a.src).then(values => {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 500 28'); svg.setAttribute('preserveAspectRatio', 'none');
-    const path = document.createElementNS(svg.namespaceURI, 'path');
-    path.setAttribute('d', values.map((value, i) => 'M' + i + ' ' + (14 - Math.max(1, value * 13)) + 'v' + Math.max(2, value * 26)).join(''));
-    path.setAttribute('stroke', '#69967c'); path.setAttribute('stroke-width', '0.8'); svg.append(path); bar.append(svg); bar.classList.add('wave-ready');
-  }).catch(() => undefined);
+  // Its waveform is drawn once the bar is in view (studio/waves.ts).
+  bar.dataset.wave = a.src;
   const handles = (['start','end'] as const).map(grip=>placeAt(h('div',{class:'grip '+grip,data:{grip,...sel(s)}}),grip==='start'?a.start:(a.end??F),F));
   return lane('audio-' + a.id, t(lang, 'audio'), [bar,...(edit ? handles : [])], { labelSel: s });
 };
@@ -177,6 +173,7 @@ export const mountLanes = (root: HTMLElement, store: Store, actions: Actions): v
   const playhead = h('div', { class: 'playhead', id: 'playhead' });
   const layer = h('div', { class: 'playhead-layer' }, [playhead]);
   root.append(lanes);
+  const waves = mountWaves(lanes);
   const framesOf = (v: View): number => (v.state ? timelineFrames(v.state) : 0);
   const placeHead = (v: View): void => { placeSpan(playhead, v.frame, v.frame + 1, framesOf(v)); };
   const markSelected = (v: View): void => {
@@ -187,6 +184,7 @@ export const mountLanes = (root: HTMLElement, store: Store, actions: Actions): v
   };
   const build = (v: View): void => {
     lanes.replaceChildren(...(v.state ? buildLanes(v.state, v.lang, v) : []), layer);
+    waves.watch(new Set(Object.values(v.state?.resolved?.footage ?? {}).map((f) => f.src)));
     placeHead(v);
     markSelected(v);
   };

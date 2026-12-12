@@ -34,11 +34,3 @@ export const mountProjectAudio = (store: Store): void => {
  store.subscribe((v, prev) => { if (v.state !== prev.state || v.frame !== prev.frame || v.playing !== prev.playing || v.muted !== prev.muted || v.speed !== prev.speed) sync(); });
  window.addEventListener('pagehide', () => { clear(); void context?.close(); });
 };
-const waves = new Map<string, Promise<number[]>>();
-export const waveform = (file: string): Promise<number[]> => {
- const known = waves.get(file); if (known) return known;
- const value = (async () => { const context = new AudioContext(); try {
-  const response = await fetch(fileUrl(file)); const data = await context.decodeAudioData(await response.arrayBuffer()); const channel = data.getChannelData(0); const result: number[] = [];
-  for (let i = 0; i < 500; i++) { const a = Math.floor(i * channel.length / 500); const b = Math.floor((i + 1) * channel.length / 500); let peak = 0; for (let j = a; j < b; j += 8) peak = Math.max(peak, Math.abs(channel[j] ?? 0)); result.push(peak); } return result;
- } finally { await context.close(); } })(); waves.set(file, value); return value;
-};

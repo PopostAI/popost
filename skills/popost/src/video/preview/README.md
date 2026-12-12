@@ -48,7 +48,8 @@ The command prints one JSON line with the URL and runs until it is stopped (Ctrl
 
 `/` shell, `/page` compiled page (422 with the problems), `/project/<file>` project files (nothing outside the
 directory), `/reference` the reference video with Range support, `/api/state` JSON (`protocol.ts`), `/api/events`
-server-sent "reload" events. Without `--edit` only GET and HEAD are answered (405 otherwise). Tests:
+server-sent "reload" events, `/api/peaks?file=<file>` the waveform of a project file's sound as `{ peaks }` (500
+numbers measured by ffmpeg, kept in `.cache/peaks/` by the hash of the file; `peaks.ts`). Without `--edit` only GET and HEAD are answered (405 otherwise). Tests:
 `tests/video/preview-server.test.ts`, `tests/video/preview-shell.test.ts`.
 
 ## Edit mode
