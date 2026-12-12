@@ -22,8 +22,12 @@ export const mountProjectAudio = (store: Store): void => {
    const inside = v.frame >= a.start && (a.end === undefined || v.frame < a.end);
    const time = Math.max(0, (t - a.start / r.canvas.fps) * (a.speed ?? 1) + (a.from ? a.from.frame / a.from.fps : 0));
    node.audio.playbackRate = v.speed * (a.speed ?? 1);
-   if (inside && !node.audio.seeking && Math.abs(node.audio.currentTime - time) > 0.2) node.audio.currentTime = time;
-   if (v.playing && inside && !v.muted) { if (node.audio.paused) void node.audio.play().catch(() => undefined); }
+   // A file shorter than its place has been heard to its end: seeking there ends it, and play() on an ended sound starts it
+   // again from its first sample, so a short effect was struck again and again for as long as its place lasted.
+   const over = Number.isFinite(node.audio.duration) && time >= node.audio.duration - 0.02;
+   if (inside && !over && !node.audio.seeking && Math.abs(node.audio.currentTime - time) > 0.2) node.audio.currentTime = time;
+   // Past its end it is left to finish by itself (a late start still plays its tail), never started again.
+   if (v.playing && inside && !v.muted) { if (!over && node.audio.paused) void node.audio.play().catch(() => undefined); }
    else node.audio.pause();
   });
  };
