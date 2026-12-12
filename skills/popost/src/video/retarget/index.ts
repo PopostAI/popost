@@ -5,7 +5,7 @@
  * reference's second shot. The program takes every time, length, transition and position from the measurement.
  * Copying an index is something a weak model does reliably; computing a frame number is not.
  */
-import type { Base, Boundary, Box, Material, Measure, Problem, Project, Segment, Track, TransitionSpec } from '../types';
+import type { Base, Boundary, Box, Focus, Material, Measure, Overlay, Problem, Project, Resample, Segment, Track, TransitionSpec } from '../types';
 import { referenceBeats } from '../describe/beats';
 import { paceOf } from '../speech/index';
 import type { Transcript } from '../speech/types';
@@ -16,7 +16,7 @@ import { gapsOf } from '../sound/breaks';
 import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
 import { targetFps } from './fps';
-import { footageAudioProblems, itemSpan, itemTracks, shotItemProblems, type ShotItem } from './items';
+import { footageAudioProblems, itemSpan, itemTracks, shotItemProblems, viewValueProblems, type ShotItem } from './items';
 import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
 import { continueProblems, holdNotes, saidBeats, sourceStarts, speechHolds, stretchMap, type ClipSpeech, type FootageClock } from './runs';
@@ -36,9 +36,9 @@ export type ShotBase =
    * frames (a generated clip is often 24 fps), never the canvas's; "continue": the shot before shows the same clip, and
    * this one plays it on from where that one stopped (runs.ts).
    */
-  | { footage: string; in?: number | 'continue'; speed?: number; audio?: false | number; fit?: 'cover' | 'contain'; ground?: string }
+  | ({ footage: string; in?: number | 'continue'; speed?: number; audio?: false | number; fit?: 'cover' | 'contain'; ground?: string; resample?: Resample } & ShotView)
   /** zoom: how much the picture grows per second (0.04 = 4% a second, a slow push in; negative pulls out). Not a scale. */
-  | { picture: string; zoom?: number; fit?: 'cover' | 'contain'; ground?: string }
+  | ({ picture: string; zoom?: number; fit?: 'cover' | 'contain'; ground?: string } & ShotView)
   | { color: string }
   /**
    * A card of text on a plain or gradient ground: a title card, an end card. The title is set large, the lines
@@ -52,6 +52,12 @@ export type ShotBase =
    * a scene keeps are in references/video-scenes.md). slots: new words or pictures for its data-slot places.
    */
   | { scene: string; slots?: Record<string, string> };
+
+/**
+ * What a footage or picture fill may also say of how it is shown: focus, the part of the picture a crop keeps
+ * (types.ts Focus); overlay, a scene drawn over it that follows its picture (types.ts Overlay, video-scenes.md).
+ */
+export interface ShotView { focus?: Focus; overlay?: Overlay }
 
 export interface RetargetPlan {
   /**
@@ -273,6 +279,21 @@ export const fillValueProblems = (s: Record<string, unknown>, at: string): Probl
     out.push({ level: 'error', at: at + '.fit', message: '"fit" is "cover" (fill the canvas, crop what does not fit) or "contain" (show the whole picture on a ground); it is ' + JSON.stringify(s.fit) + '.', allowed: ['cover', 'contain'], fix: 'Write "fit": "contain", or remove it.' });
   if (s.ground !== undefined && (typeof s.ground !== 'string' || !s.ground.trim()))
     out.push({ level: 'error', at: at + '.ground', message: '"ground" is the colour around a picture that is shown whole, such as "#101014".', fix: 'Write "ground": "#101014".' });
+  out.push(...viewValueProblems(s, at, 'footage' in s));
+  if (s.overlay !== undefined) out.push(...overlayProblems(s.overlay, at + '.overlay', 'footage' in s || 'picture' in s));
+  return out;
+};
+
+/** An overlay of a fill: { "scene": "scenes/x.html", "slots"?: { ... }, "offset"?: seconds }, on a footage or picture shot. */
+const overlayProblems = (o: unknown, at: string, allowed: boolean): Problem[] => {
+  const example = 'Write "overlay": { "scene": "scenes/marks.html" } on a "footage" or "picture" shot.';
+  if (!allowed) return [{ level: 'error', at, message: 'An overlay is drawn over footage or a picture; this shot has neither.', fix: 'Remove "overlay", or draw everything in the shot\'s scene.' }];
+  const rec = typeof o === 'object' && o !== null && !Array.isArray(o) ? (o as Record<string, unknown>) : undefined;
+  if (!rec || typeof rec.scene !== 'string' || !rec.scene.trim()) return [{ level: 'error', at, message: 'An overlay is { "scene": "<an HTML file of the project>" } with optional "slots" and "offset".', fix: example }];
+  const out: Problem[] = [];
+  if (rec.slots !== undefined && !(typeof rec.slots === 'object' && rec.slots !== null && !Array.isArray(rec.slots) && Object.values(rec.slots).every((v) => typeof v === 'string')))
+    out.push({ level: 'error', at: at + '.slots', message: '"slots" gives the overlay\'s data-slot places new content: an object from a slot name to a text (or a picture path).', fix: 'Write "slots": { "title": "new words" }, or remove it.' });
+  if (rec.offset !== undefined && !(typeof rec.offset === 'number' && rec.offset >= 0)) out.push({ level: 'error', at: at + '.offset', message: '"offset" is seconds (0 or more) added to the overlay\'s clock.', fix: 'Write "offset": 1.2, or remove it.' });
   return out;
 };
 
@@ -463,8 +484,9 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   };
   const baseOf = (fill: ShotFill, k: number): Base => {
     const view = 'footage' in fill || 'picture' in fill ? { fit: fill.fit ?? ('cover' as const), ...(fill.ground ? { ground: fill.ground } : {}) } : { fit: 'cover' as const };
-    if ('footage' in fill) return { material: use(fill.footage, 'video'), ...view, ...(ins[k] ? { in: ins[k] } : {}), ...(fill.speed && fill.speed !== 1 ? { speed: fill.speed } : {}), ...(fill.audio !== undefined ? { audio: fill.audio } : {}) };
-    if ('picture' in fill) return { material: use(fill.picture, 'image'), ...view, ...(fill.zoom ? { camera: { zoom: fill.zoom } } : {}) };
+    const shown = 'footage' in fill || 'picture' in fill ? { ...(fill.focus ? { focus: fill.focus } : {}), ...(fill.overlay ? { overlay: fill.overlay } : {}) } : {};
+    if ('footage' in fill) return { material: use(fill.footage, 'video'), ...view, ...shown, ...(ins[k] ? { in: ins[k] } : {}), ...(fill.speed && fill.speed !== 1 ? { speed: fill.speed } : {}), ...(fill.audio !== undefined ? { audio: fill.audio } : {}), ...(fill.resample ? { resample: fill.resample } : {}) };
+    if ('picture' in fill) return { material: use(fill.picture, 'image'), ...view, ...shown, ...(fill.zoom ? { camera: { zoom: fill.zoom } } : {}) };
     if ('color' in fill) return { color: fill.color };
     if ('scene' in fill) return { scene: fill.scene, ...(fill.slots ? { slots: fill.slots } : {}) };
     if ('card' in fill) {

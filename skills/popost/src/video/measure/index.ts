@@ -22,6 +22,7 @@ import { measureAmount } from './amount';
 import { measureTracks } from './tracks';
 import { measureRhythm } from './rhythm';
 import { measureSignature } from './signature';
+import { repeatsIn } from './repeats';
 
 /** Pixels of the every-frame thumbnail (72 x 128 for a portrait 9:16 video) and of the detail pass (144 x 256). */
 export const THUMB_AREA = 9216;
@@ -71,9 +72,12 @@ const shotOf = (t: Thumbs, d2: Decoded, every: number, bs: readonly Boundary[], 
   const colour = measureColour(spreadFrames(lo, hi, 5).map((f) => t.rgb[f] as Uint8Array), t.width, t.height);
   const moving = camera.kind === 'move' || camera.kind === 'unsteady';
   const events = measureEvents({ w: d2.width, h: d2.height, rgb: rgb2, frames: idx.map((j) => j * every), tw: t.width, th: t.height, thumbs: t.rgb, fps: t.fps, moving });
+  // Footage of a lower rate shown frame by frame repeats a frame at a steady interval while the shot moves.
+  const repeats = repeatsIn(t.gray, t.fps, lo, hi);
   return {
     index: i, start, end,
     camera, background: colour.background, palette: colour.palette, events: clearOfTransitions(events, bs),
+    ...(repeats ? { repeats } : {}),
   };
 };
 

@@ -8,7 +8,10 @@
  * as the timelines of animation libraries can. They are given as window.__popostScene.timeline, or under
  * window.__timelines (an object of timelines, a convention other tools use). The engine knows no library by name;
  * a scene brings its own as a script file of the project.
+ * An overlay (a scene over a picture or footage base) is held the same way and is also given its base's clock
+ * (FootageClock) on every frame: as window.__popostScene.footage, and as the third argument of its render.
  */
+import type { FootageClock } from '../types';
 import type { SceneFailure } from './contract';
 import { sceneFileOf } from './times';
 
@@ -25,6 +28,8 @@ export interface SceneNode {
   clock?: string;
   /** New content for the places the scene marks with data-slot. */
   slots?: Record<string, string>;
+  /** The overlay of a picture or video base, not a scene base: drawn above the picture, given its clock. */
+  overlay?: true;
 }
 
 /** Puts the project's content into the scene's marked places: the text of an element, the picture of an <img>. */
@@ -47,7 +52,7 @@ interface Seekable {
 }
 
 interface SceneWindow extends Window {
-  __popostScene?: { render?: (seconds: number, fps: number) => void; timeline?: Seekable };
+  __popostScene?: { render?: (seconds: number, fps: number, footage?: FootageClock) => void; timeline?: Seekable; footage?: FootageClock };
   __timelines?: Record<string, Seekable>;
 }
 
@@ -84,7 +89,7 @@ const failedPictures = async (scene: SceneNode, doc: Document, src: string): Pro
     if (results[i]?.status !== 'rejected') return [];
     const slot = img.getAttribute('data-slot');
     const given = slot !== null && scene.slots?.[slot] !== undefined;
-    return [{ segment: scene.segment, scene: src, picture: { src: img.getAttribute('src') ?? '', url: img.currentSrc || img.src, ...(given ? { slot } : {}) } }];
+    return [{ segment: scene.segment, scene: src, ...(scene.overlay ? { overlay: true as const } : {}), picture: { src: img.getAttribute('src') ?? '', url: img.currentSrc || img.src, ...(given ? { slot } : {}) } }];
   });
 };
 
@@ -129,7 +134,7 @@ const loadLaidOut = async (scene: SceneNode, src: string): Promise<void> => {
     loaded();
   });
   const doc = frame.contentDocument;
-  if (!doc?.body) throw new SceneLoadError([{ segment: scene.segment, scene: src }]);
+  if (!doc?.body) throw new SceneLoadError([{ segment: scene.segment, scene: src, ...(scene.overlay ? { overlay: true as const } : {}) }]);
   if (scene.slots) fillSlots(doc, scene.slots);
   await doc.fonts.ready;
   const failures = await failedPictures(scene, doc, src);
@@ -156,9 +161,10 @@ const holdScene = (scene: SceneNode): void => {
 
 /**
  * Puts the scene at its segment time. A changed clock must be captured even when it just reached its resting
- * value; later identical resting frames can be reused. A scene that draws itself always needs a capture.
+ * value; later identical resting frames can be reused. A scene that draws itself always needs a capture. footage: an
+ * overlay's clock of its base, set on the scene's window before anything else and given to its render.
  */
-export const seekScene = (scene: SceneNode, seconds: number, fps: number): boolean => {
+export const seekScene = (scene: SceneNode, seconds: number, fps: number, footage?: FootageClock): boolean => {
   collect(scene);
   const ms = Math.max(0, seconds) * 1000;
   let live = false;
@@ -171,6 +177,7 @@ export const seekScene = (scene: SceneNode, seconds: number, fps: number): boole
     if (!(ms >= end)) live = true;
   }
   const win = scene.frame.contentWindow as SceneWindow | null;
+  if (footage && win) (win.__popostScene ??= {}).footage = footage;
   const at = Math.max(0, seconds);
   for (const t of timelinesOf(win)) {
     t.pause?.();
@@ -180,7 +187,7 @@ export const seekScene = (scene: SceneNode, seconds: number, fps: number): boole
     if (!(at >= length)) live = true;
   }
   const render = win?.__popostScene?.render;
-  if (typeof render === 'function') { render(Math.max(0, seconds), fps); live = true; }
+  if (typeof render === 'function') { render(Math.max(0, seconds), fps, footage); live = true; }
   const now = clock.join('|'), moved = scene.clock !== now;
   scene.clock = now;
   return live || moved;

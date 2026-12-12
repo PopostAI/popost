@@ -59,7 +59,10 @@ the edge; set the scene from the reference's numbers), `notRecovered` (what the 
 recover and what you added: it goes into the delivery notes) and `worst`: the shots that differ most, each with `by` (the dimension
 that makes it so: `picture`, `colour`, `motion`, `text` or `transition`), its seconds in both videos and a `look` command; `stillShots` names every shot
 of yours that stands still for more than 40% of its length while the reference shot moves throughout: each is in `worst` with a `problem`
-(its `message` and its `fix`), and each is fixed (the scene re-written so that it moves to its last frame, `video-motion.md`), never only noted. With a
+(its `message` and its `fix`), and each is fixed (the scene re-written so that it moves to its last frame, `video-motion.md`), never only noted.
+`repeatedFrames` names the shots of yours that move and show a frame twice at a steady interval (one in five: a 24 fps
+clip on a 30 fps canvas): add `"resample": "interpolate"` to that footage's use, unless a person speaks in it
+(`video-project.md`, "Frame rate of footage"), and never play a clip's frames in a scene. With a
 text reader, run `popost video text final.mp4 --out final.text.json` first and add
 `--reference-text ref/text.json --other-text final.text.json`: the shots are then compared on their text too. A round:
 

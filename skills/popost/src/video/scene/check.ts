@@ -18,10 +18,15 @@ import { emptierProblem, emptyProblem, lateProblem, lateTexts, readBy, sceneNumb
 import { fontCommand, libraryRoles, roleOfStylesheet } from './fonts';
 import { libraryOfFile } from './library';
 import { figuresIn, projectTexts, untraced, valuesIn } from './numbers';
+import { framePlayerProblem, frameRuns } from './frame-player';
 
-/** The scene segments of a timeline: index, file, and the frames they are on. */
-export const sceneSegments = (r: Resolved): { k: number; src: string; start: number; end: number }[] =>
-  r.segments.flatMap((s, k) => (s.base.kind === 'scene' ? [{ k, src: s.base.src, start: s.start, end: s.end }] : []));
+/** The scene segments of a timeline: index, file, and the frames they are on; overlay: the scene is the overlay of a picture or footage base. */
+export const sceneSegments = (r: Resolved): { k: number; src: string; start: number; end: number; overlay?: true }[] =>
+  r.segments.flatMap((s, k) => {
+    if (s.base.kind === 'scene') return [{ k, src: s.base.src, start: s.start, end: s.end }];
+    const o = s.base.kind === 'color' ? undefined : s.base.overlay;
+    return o ? [{ k, src: o.src, start: s.start, end: s.end, overlay: true as const }] : [];
+  });
 
 /** What the check measured of one scene segment. */
 export interface SceneSummary {
@@ -64,28 +69,29 @@ export interface SceneCheckOptions {
 /** The file name of a kept picture: the segment, numbered from 1 as the shots are, and the frame. */
 export const shotFileName = (k: number, frame: number): string => 'segment-' + String(k + 1).padStart(2, '0') + '-f' + frame + '.png';
 
-const at = (k: number): string => 'segments[' + k + '].base.scene';
+/** Where a scene's problems are said: its segment's base.scene, or base.overlay.scene for an overlay. */
+const at = (s: { k: number; overlay?: true }): string => 'segments[' + s.k + '].base.' + (s.overlay ? 'overlay.' : '') + 'scene';
 
 /** A line the screen helper (assets/video/screen.js) wrote: "popost-screen: <level>: <message> | Fix: <fix>". */
 const SCREEN_LINE = /^popost-screen: (error|warning): ([\s\S]*?) \| Fix: ([\s\S]*)$/;
 
 /** A message a scene reported: the screen helper's own problem with its level and fix, else an error of the scene. */
-const reported = (k: number, src: string, message: string): Problem => {
+const reported = (s: { k: number; overlay?: true }, src: string, message: string): Problem => {
   const m = message.match(SCREEN_LINE);
-  if (m) return (m[1] === 'warning' ? warning : error)(at(k), 'The screen in "' + src + '": ' + (m[2] ?? ''), m[3] ?? '');
-  return error(at(k), 'The scene "' + src + '" reported an error: ' + message.slice(0, 240), 'Correct the script or the path it names; paths are relative to the scene file.');
+  if (m) return (m[1] === 'warning' ? warning : error)(at(s), 'The screen in "' + src + '": ' + (m[2] ?? ''), m[3] ?? '');
+  return error(at(s), 'The scene "' + src + '" reported an error: ' + message.slice(0, 240), 'Correct the script or the path it names; paths are relative to the scene file.');
 };
 
 const SIDE: Readonly<Record<SceneSpill['side'], string>> = { left: 'left side', right: 'right side', top: 'top', bottom: 'bottom' };
 
 /** A marked text that is not drawn whole: out of its own element's box, or cut off by an element around it. */
-const spillProblem = (k: number, src: string, o: SceneSpill): Problem => {
+const spillProblem = (s: { k: number; overlay?: true }, src: string, o: SceneSpill): Problem => {
   const place = 'The text of the place "' + o.slot + '" ("' + o.text + '")';
   if (o.ancestor === undefined) {
-    return warning(at(k), place + ' does not fit its box in "' + src + '": its glyphs run ' + o.px + ' px past the ' + SIDE[o.side] + ' of the element.',
+    return warning(at(s), place + ' does not fit its box in "' + src + '": its glyphs run ' + o.px + ' px past the ' + SIDE[o.side] + ' of the element.',
       'Make the element larger (or give it no fixed ' + (o.side === 'left' || o.side === 'right' ? 'width' : 'height') + '), the text smaller or shorter, or let it wrap.');
   }
-  return warning(at(k), place + ' is cut off in "' + src + '": it fits its own element, but ' + o.ancestor + ' around it hides what lies outside it (overflow), and the glyphs run ' + o.px + ' px past its ' + SIDE[o.side] + '.',
+  return warning(at(s), place + ' is cut off in "' + src + '": it fits its own element, but ' + o.ancestor + ' around it hides what lies outside it (overflow), and the glyphs run ' + o.px + ' px past its ' + SIDE[o.side] + '.',
     'Make ' + o.ancestor + ' larger or give it no fixed ' + (o.side === 'left' || o.side === 'right' ? 'width' : 'height') + ', or make the text smaller or shorter.');
 };
 
@@ -101,7 +107,7 @@ const styleFiles = (html: string): string[] =>
  * Stylesheets that scenes link and the project does not have, each at its segment; for a font role of the library, the
  * command that installs it.
  */
-const missingStylesheets = async (rt: Runtime, projectDir: string, scenes: readonly { k: number; src: string }[]): Promise<Problem[]> => {
+const missingStylesheets = async (rt: Runtime, projectDir: string, scenes: readonly { k: number; src: string; overlay?: true }[]): Promise<Problem[]> => {
   const root = rt.path.resolve(rt.cwd, projectDir);
   const roles = await libraryRoles(rt);
   const out: Problem[] = [];
@@ -111,7 +117,7 @@ const missingStylesheets = async (rt: Runtime, projectDir: string, scenes: reado
     for (const href of styleFiles(html)) {
       if ((await rt.fs.stat(rt.path.resolve(rt.path.dirname(sceneFile), href.split(/[?#]/)[0] ?? href))) !== null) continue;
       const named = roleOfStylesheet(href), role = named && roles.has(named) ? named : undefined;
-      out.push(error(at(s.k), 'The scene "' + s.src + '" links the stylesheet "' + href + '", and there is no such file in the project (the address is relative to the scene file).',
+      out.push(error(at(s), 'The scene "' + s.src + '" links the stylesheet "' + href + '", and there is no such file in the project (the address is relative to the scene file).',
         role ? 'Run: ' + fontCommand(projectDir, [role]) + '   (it installs the font role into the project)' : 'Put the file into the project, correct the address, or write the CSS inline.'));
     }
   }
@@ -123,7 +129,7 @@ const missingStylesheets = async (rt: Runtime, projectDir: string, scenes: reado
  * failed to load; here the file is named, and when it is a library the Skill can supply, so is the command that puts
  * it there.
  */
-const missingScripts = async (rt: Runtime, projectDir: string, scenes: readonly { k: number; src: string }[]): Promise<Problem[]> => {
+const missingScripts = async (rt: Runtime, projectDir: string, scenes: readonly { k: number; src: string; overlay?: true }[]): Promise<Problem[]> => {
   const root = rt.path.resolve(rt.cwd, projectDir);
   const out: Problem[] = [];
   for (const s of scenes) {
@@ -133,7 +139,7 @@ const missingScripts = async (rt: Runtime, projectDir: string, scenes: readonly 
       const file = rt.path.resolve(rt.path.dirname(sceneFile), src.split(/[?#]/)[0] ?? src);
       if ((await rt.fs.stat(file)) !== null) continue;
       const library = libraryOfFile(src);
-      out.push(error(at(s.k), 'The scene "' + s.src + '" loads the script "' + src + '", and there is no such file in the project (the address is relative to the scene file).',
+      out.push(error(at(s), 'The scene "' + s.src + '" loads the script "' + src + '", and there is no such file in the project (the address is relative to the scene file).',
         library ? 'Run: popost video scene library ' + projectDir + ' --name ' + library + '   (it puts the file into the project)' : 'Put the file into the project, correct the address, or write the script inline.'));
     }
   }
@@ -260,6 +266,27 @@ const numberProblems = async (rt: Runtime, root: string, looked: readonly Looked
   return [...scenes, ...invented, ...repeated].filter((p): p is Problem => p !== undefined);
 };
 
+/** The text of a scene and of the script files it loads, to find which scene names a folder. */
+const sceneText = async (rt: Runtime, root: string, src: string): Promise<string> => {
+  const file = rt.path.resolve(root, src);
+  const html = await rt.fs.readText(file).catch(() => '');
+  const scripts = await Promise.all(scriptFiles(html).map((x) => rt.fs.readText(rt.path.resolve(rt.path.dirname(file), x.split(/[?#]/)[0] ?? x)).catch(() => '')));
+  return [html, ...scripts].join('\n');
+};
+
+/** Scenes that play a clip's frames themselves (scene/frame-player.ts), each at the first checked scene whose files name the folder. */
+const framePlayers = async (rt: Runtime, projectDir: string, wanted: readonly Segment[], served: readonly string[]): Promise<Problem[]> => {
+  const runs = frameRuns(served);
+  if (!runs.length) return [];
+  const root = rt.path.resolve(rt.cwd, projectDir);
+  const texts = await Promise.all(wanted.map(async (s) => ({ s, text: await sceneText(rt, root, s.src) })));
+  return runs.map((run) => {
+    const folder = run.dir.split('/').pop() ?? run.dir;
+    const named = texts.find((t) => folder !== '' && t.text.includes(folder));
+    return framePlayerProblem(run, named ? { at: at(named.s), src: named.s.src } : undefined);
+  });
+};
+
 /**
  * Checks every scene of a project (or only those of the segments named). Problems of the project itself come first:
  * with one of those nothing is opened. projectDir: as the user typed it.
@@ -289,6 +316,7 @@ export const checkScenes = async (rt: Runtime, projectDir: string, only?: number
   const looked: Looked[] = [];
   const empties = new Map<number, Problem>();
   const late = new Set<number>();
+  let served: string[] = [];
   try {
     const { width, height, fps } = session.resolved.canvas;
     for (const s of wanted) {
@@ -300,17 +328,17 @@ export const checkScenes = async (rt: Runtime, projectDir: string, only?: number
       const fact = (await session.scenes({ segment: s.k }))[0];
       const thrown = [...new Set(session.errors().slice(before))];
       if (s === wanted[0]) thrown.unshift(...new Set(session.errors().slice(0, before)));
-      for (const message of thrown.slice(0, 8)) problems.push(reported(s.k, s.src, message));
-      const shot: Shot = { k: s.k, id: resolved.segments[s.k]?.id ?? String(s.k), src: s.src, seconds: length / fps };
+      for (const message of thrown.slice(0, 8)) problems.push(reported(s, s.src, message));
+      const shot: Shot = { k: s.k, id: resolved.segments[s.k]?.id ?? String(s.k), src: s.src, seconds: length / fps, ...(s.overlay ? { overlay: true as const } : {}) };
       const shotsDir = o.shotsDir;
       const summary: SceneSummary = { at: 'segments[' + s.k + ']', id: shot.id, scene: s.src, seconds: Math.round(shot.seconds * 100) / 100, frames, ...(shotsDir ? { pictures: frames.map((f) => rt.path.join(shotsDir, shotFileName(s.k, f))) } : {}) };
       scenes.push(summary);
       if (fact?.cues.length) summary.cues = fact.cues.length;
-      if (!fact || fact.elements === 0) { problems.push(error(at(s.k), 'The scene "' + s.src + '" has nothing in its <body>.', 'Write the elements of the picture into the page.')); continue; }
-      if (fact.width > width + 1 || fact.height > height + 1) problems.push(warning(at(s.k), 'The content of "' + s.src + '" needs ' + fact.width + 'x' + fact.height + ' pixels; the canvas is ' + width + 'x' + height + ', so what lies outside is cut off.', 'Give html and body exactly ' + width + 'px by ' + height + 'px with overflow: hidden, and keep every element inside.'));
-      for (const sp of [...fact.overflowing, ...fact.clipped].slice(0, 6)) problems.push(spillProblem(s.k, s.src, sp));
+      if (!fact || fact.elements === 0) { problems.push(error(at(s), 'The scene "' + s.src + '" has nothing in its <body>.', 'Write the elements of the picture into the page.')); continue; }
+      if (fact.width > width + 1 || fact.height > height + 1) problems.push(warning(at(s), 'The content of "' + s.src + '" needs ' + fact.width + 'x' + fact.height + ' pixels; the canvas is ' + width + 'x' + height + ', so what lies outside is cut off.', 'Give html and body exactly ' + width + 'px by ' + height + 'px with overflow: hidden, and keep every element inside.'));
+      for (const sp of [...fact.overflowing, ...fact.clipped].slice(0, 6)) problems.push(spillProblem(s, s.src, sp));
       const mine = shots.filter((x) => x.k === s.k);
-      if (mine.length === 3 && mine.every((x) => x.png.equals(mine[0]?.png ?? x.png)) && (mine[0]?.png.length ?? 0) < 4000) problems.push(warning(at(s.k), 'The scene "' + s.src + '" shows the same flat picture at a quarter, a half and three quarters of its time.', 'Check that its elements are visible (opacity, position, colour against the ground) and that its motion starts inside the shot.'));
+      if (mine.length === 3 && mine.every((x) => x.png.equals(mine[0]?.png ?? x.png)) && (mine[0]?.png.length ?? 0) < 4000) problems.push(warning(at(s), 'The scene "' + s.src + '" shows the same flat picture at a quarter, a half and three quarters of its time.', 'Check that its elements are visible (opacity, position, colour against the ground) and that its motion starts inside the shot.'));
       const known = facts?.shots.find((x) => x.segment === shot.id);
       const reference = known && typeof known.fill === 'number' ? { shot: known.index, fill: known.fill } : undefined;
       const over = itemsOver(session.resolved, frames[1] ?? s.start);
@@ -322,9 +350,11 @@ export const checkScenes = async (rt: Runtime, projectDir: string, only?: number
       if (viewed.late) { problems.push(viewed.late); late.add(s.k); }
       if (viewed.empty) empties.set(s.k, viewed.empty);
     }
+    served = session.served();
   } finally {
     await session.close();
   }
+  problems.push(...(await framePlayers(rt, projectDir, wanted, served)));
   const unseen = unseenProblems(looked, picture);
   // A text that comes late, or never, is why the middle of its shot is empty: that warning says so, with its fix.
   problems.push(...[...empties].filter(([k]) => !late.has(k) && !unseen.has(k)).map(([, p]) => p), ...unseen.values());

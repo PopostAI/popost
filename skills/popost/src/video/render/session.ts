@@ -142,10 +142,12 @@ const PICTURE_FIX = 'Pictures a scene shows must be PNG, JPEG, WebP, GIF, AVIF o
 /** A failure of the page as a Problem: what the path was, how it was resolved (against the scene file), what is there. */
 const failureProblem = async (rt: Runtime, root: string, projectDir: string, r: Resolved, f: SceneFailure): Promise<Problem> => {
   const id = r.segments[f.segment]?.id ?? String(f.segment);
-  const segment = 'segments[' + f.segment + ']';
-  if (!f.picture) return error(segment + '.base.scene', 'The scene "' + f.scene + '" of segment "' + id + '" could not be loaded as an HTML page.', 'Write a whole HTML page (<!doctype html><html><head>…</head><body>…</body></html>) into ' + rt.path.join(projectDir, f.scene) + '.');
+  // An overlay's place is base.overlay.scene (and base.overlay.slots), a scene base's base.scene.
+  const segment = 'segments[' + f.segment + '].base' + (f.overlay ? '.overlay' : '');
+  const what = f.overlay ? 'overlay' : 'scene';
+  if (!f.picture) return error(segment + '.scene', 'The ' + what + ' "' + f.scene + '" of segment "' + id + '" could not be loaded as an HTML page.', 'Write a whole HTML page (<!doctype html><html><head>…</head><body>…</body></html>) into ' + rt.path.join(projectDir, f.scene) + '.');
   const { src, slot } = f.picture;
-  const at = segment + '.base.' + (slot ? 'slots.' + slot : 'scene');
+  const at = segment + '.' + (slot ? 'slots.' + slot : 'scene');
   const head = slot
     ? 'The picture "' + src + '" that segment "' + id + '" gives the place "' + slot + '" of the scene "' + f.scene + '" (in its "slots") could not be loaded'
     : 'The picture "' + src + '" of the scene "' + f.scene + '" (segment "' + id + '") could not be loaded';
@@ -308,7 +310,7 @@ export const openSession = async (rt: Runtime, projectDir: string, opts: Session
       queue = next.catch(() => undefined);
       return next;
     };
-    return { resolved: r, project: built.project, problems: built.problems, footageDirs: Object.values(r.footage ?? {}).flatMap((f) => (f.dir === undefined ? [] : [rt.path.basename(f.dir)])), width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
+    return { resolved: r, project: built.project, problems: built.problems, footageDirs: Object.values(r.footage ?? {}).flatMap((f) => [f.dir, ...Object.values(f.sequences ?? {}).map((q) => q.dir)].flatMap((d) => (d === undefined ? [] : [rt.path.basename(d)]))), width, height, frame, layout, scenes, state, served: () => [...served].sort(), browser: 'chromium ' + (typeof browser.version === 'function' ? browser.version() : 'unknown'), errors: () => [...errors], counts: () => ({ ...counts }), close };
   } catch (e) {
     await close().catch(() => undefined);
     throw e;

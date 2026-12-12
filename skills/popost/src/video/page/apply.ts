@@ -9,6 +9,8 @@ import { charsShown } from '../presets/spoken';
 import type { LayerClip } from '../presets/transition';
 import { clampFrame, itemStateAt, segmentsAt, type LayerView } from '../timeline/frame';
 import { frameUrl } from '../timeline/footage';
+import { footageClock } from '../timeline/clock';
+import { sceneOffset } from './times';
 import type { ItemNode, SegmentNode, StageNodes } from './dom';
 import { seekScene } from './scene';
 import { applyWords } from './words';
@@ -95,11 +97,14 @@ export const applyFrame = (nodes: StageNodes, r: Resolved, frame: number, pictur
   nodes.segments.forEach((node, k) => {
     const layer = view.layers.find((l) => l.index === k);
     applyLayer(node, layer, g);
-    const base = r.segments[k]?.base;
+    const seg = r.segments[k], base = seg?.base;
     // A scene runs on its segment's own time; while the transition into it shows it early, it holds its first moment.
-    const seconds = (n - (r.segments[k]?.start ?? 0)) / r.canvas.fps + (base?.kind === 'scene' ? (base as { offset?: number }).offset ?? 0 : 0);
+    const seconds = (n - (seg?.start ?? 0)) / r.canvas.fps + (seg ? sceneOffset(seg) : 0);
     if (node.scene && layer) nodes.shown.push({ segment: k, seconds: Math.max(0, seconds) });
-    if (scenes && node.scene && layer && seekScene(node.scene, seconds, r.canvas.fps)) nodes.live = true;
+    // An overlay also gets its base's clock: a picture base's own size comes from its decoded picture (constant).
+    const size = base?.kind === 'image' && node.img?.naturalWidth ? { width: node.img.naturalWidth, height: node.img.naturalHeight } : undefined;
+    const clock = node.scene?.overlay && layer ? footageClock(r, k, n, size) : undefined;
+    if (scenes && node.scene && layer && seekScene(node.scene, seconds, r.canvas.fps, clock)) nodes.live = true;
     if (pictures && base?.kind === 'video') setPicture(node.img, layer ? frameUrl(r, base.play, n) : undefined, shown);
   });
   nodes.overlay.style.cssText = view.overlay

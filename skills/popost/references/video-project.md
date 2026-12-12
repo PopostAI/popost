@@ -35,14 +35,31 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   what fills it: `{ "color": "#101014" }` (or a gradient: `{ "type": "linear", "angle": 160, "stops": [ { "at": 0,
   "color": "#1b1f3b" }, { "at": 1, "color": "#e94e77" } ] }`), `{ "material": "<id>", "fit": "cover" }` for a picture
   or footage (footage also takes `in`, `speed`, `audio`: a gain in dB or `false`; left out, its own sound is kept only in
-  a project with no `audio` track; a picture a `camera`: `{ "zoom": 0.04 }` or keyframed
-  `moves`), or `{ "scene": "scenes/x.html", "slots": { ... } }`.
+  a project with no `audio` track, and `resample`; a picture a `camera`: `{ "zoom": 0.04 }` or keyframed
+  `moves`; both take `focus` and an `overlay`), or `{ "scene": "scenes/x.html", "slots": { ... } }`.
+- **Frame rate of footage**: frame `i` of a use shows source frame `in + round(i × fps × speed / canvas.fps)`, the
+  nearest one. A clip whose rate does not divide into the canvas's shows some frames twice (24 fps on a 30 fps canvas:
+  one in five), unevenly, which stutters on steady motion. `"resample": "interpolate"` on that footage (a base or a
+  video track) makes the frames in between by motion interpolation when the project is built; `"nearest"`, the
+  default, keeps the clip's own frames. `check` names every use that stutters where its clip moves. Interpolation can
+  smear fast hands and things passing in front of one another: look at the frames, and leave a clip in which a person
+  speaks as it is. Never change `canvas.fps` or `speed` to hide it.
+- **Crop**: `"fit": "cover"` fills the box and cuts what does not fit; a box of other proportions than its picture
+  keeps only part of it (a 16:9 clip in a portrait box keeps a third of its width). `"focus": [x, y]` (fractions of
+  the picture, default `[0.5, 0.5]`) moves the crop: that point of the picture stays at the same point of the box, so
+  `[0, 0.5]` keeps its left edge and `[1, 0.5]` its right. It is taken by a picture or footage base and by `image` and
+  `video` tracks. The window must keep the shot's focus (a person, a product, a hand at work, a screen, the words in
+  the picture): `check` says how much a window cuts on which sides, and `popost video frame <project> --item <id>
+  --out window.jpg` shows the window at a few moments above the whole picture with the kept part outlined.
+- **Overlay**: `"overlay": { "scene": "scenes/marks.html", "slots": { ... } }` on a picture or footage base draws a
+  scene with a transparent ground over it, told on every frame which source frame is on screen and where the picture
+  lies, so a box, an arrow or a label can follow something in the footage ([video-overlays.md](video-overlays.md)).
 - **Transition**: the segment's `in`, the change from the shot before: `transition` is one of `cut`, `fade`,
   `flash`, `dissolve`, `wipe`, `slide`, `zoom`, `spin`, `blur`, `glitch`, `shake`, `whip`, with `frames` and,
   by kind, `direction`, `mode` (`push`, `cover`, `reveal`), `via` (`black`, `white`), `side`, `strength`. A
   transition overlaps the cut; it never changes the length of the video.
 - **Track**: something laid over the segments. `text`, `image`, `shape` and `video` tracks are items with a
-  `box`, a `during`, and optionally `enter` / `exit` (`preset`: `none`, `fade`, `pop`, `scale-in`, `slide`,
+  `box` that stays where it is (only `enter`, `exit` and `loop` move it), a `during`, and optionally `enter` / `exit` (`preset`: `none`, `fade`, `pop`, `scale-in`, `slide`,
   `wipe`, `type`, `blur`), a `loop` (`pulse`, `float`, `sway`, `blink`, `spin`), `rotate`, `opacity`,
   `border`, `shadow`, `z`. A text's `style` is a name (`headline`, `subtitle`, `label`, `caption`) or an object
   (`size` as a fraction of the canvas height, `weight`, `color`, `align`, `stroke`, `background`, `spans`, ...).

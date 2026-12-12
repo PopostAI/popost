@@ -45,6 +45,17 @@ with the source's own matrix and range, so colours stay true (an untagged HD sou
 `sourceFrame(play, footage, fps, n)` (`timeline/footage.ts`, the mapping in the header of `types.ts`) and removes the
 picture of a hidden one; nothing else about the layer differs from a picture base, camera and transitions included.
 
+A use with `"resample": "interpolate"` shows its own sequence instead: the build makes one picture per project frame
+by motion interpolation from source frame `in` (`media/footage.ts` interpolateFrames, a directory of its own in
+`.cache/video`, keyed also by in, speed and the canvas rate), named in `Resolved.footage[id].sequences`, and the
+page shows picture `sequenceIndex(play, footage, fps, n)`.
+
+A picture or video base with an `overlay` gets a scene frame after its `<img>`, inside the segment's layer (so the
+camera does not move it and a transition moves both). `applyFrame` drives it as a scene base and passes it the base's
+clock, `footageClock` (`timeline/clock.ts`): the source frame on screen, the exact position, the clip's rate and
+length, and the box of the whole picture on the canvas after fit, focus and camera. The overlay's scene file is part
+of a render chunk's key and of the draft's source hash.
+
 Loading the next frames ahead was measured and is not done: the renderer serves files by request interception, which
 turns off the browser's cache, so a picture loaded ahead was fetched a second time when shown (two requests a frame,
 no faster).

@@ -54,7 +54,7 @@ export interface KeyContext {
   root: string;
   /** Each segment's base as the timeline has it (a scene's file, its time offset, its slots). */
   bases: string[];
-  /** Each segment's scene file, for a scene base. */
+  /** Each segment's scene file: a scene base's, or the overlay's of a picture or video base. */
   scenes: (string | undefined)[];
   hashes: Map<string, Promise<string>>;
   /** The files a scene can load besides its own HTML, read once when the render starts. */
@@ -95,7 +95,7 @@ const sharedKey = async (rt: Runtime, c: Omit<KeyContext, 'shared' | 'settings'>
 /** What every key of a render shares; call it once the pages are open, before any frame is drawn. */
 export const keyContext = async (rt: Runtime, root: string, session: Session, o: { image: ImageFormat; quality: number; crf: number }): Promise<KeyContext> => {
   const r = session.resolved;
-  const base = { root, bases: r.segments.map((s) => JSON.stringify(s.base)), scenes: r.segments.map((s) => (s.base.kind === 'scene' ? s.base.src : undefined)), hashes: new Map<string, Promise<string>>() };
+  const base = { root, bases: r.segments.map((s) => JSON.stringify(s.base)), scenes: r.segments.map((s) => (s.base.kind === 'scene' ? s.base.src : s.base.kind === 'color' ? undefined : s.base.overlay?.src)), hashes: new Map<string, Promise<string>>() };
   const fonts = await Promise.all((r.fonts ?? []).map(async (f) => f.family + '=' + (await fileHash(rt, base, f.src))));
   const settings = sha256(JSON.stringify({ version: VERSION, page: sha256(PAGE_BUNDLE), browser: session.browser, width: session.width, height: session.height, fps: r.canvas.fps, ...o, fonts }));
   return { ...base, settings, shared: await sharedKey(rt, base, session) };

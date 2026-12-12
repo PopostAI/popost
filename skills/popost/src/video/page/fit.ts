@@ -141,6 +141,7 @@ export const sceneFacts = (nodes: StageNodes, segment?: number): SceneFact[] =>
     const root = doc.documentElement;
     return [{
       segment: s.scene.segment,
+      ...(s.scene.overlay ? { overlay: true as const } : {}),
       src: sceneFileOf(s.scene.frame.getAttribute('src') ?? ''),
       width: Math.max(root.scrollWidth, doc.body?.scrollWidth ?? 0),
       height: Math.max(root.scrollHeight, doc.body?.scrollHeight ?? 0),

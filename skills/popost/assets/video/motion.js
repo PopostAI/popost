@@ -156,13 +156,14 @@
    * the first frame that shows it. Use it in a scene for anything that reads sizes: M.whenShown(function () { ... }).
    */
   var whenShown = function (setup) { if (shown() && !pending.length) setup(); else pending.push(setup); };
-  scene.render = function (seconds, fps) {
+  // footage: the clock of the base an overlay lies over (which source frame is on screen); absent in a scene base.
+  scene.render = function (seconds, fps, footage) {
     state.seconds = seconds; state.fps = fps || 30;
-    if (before) before(seconds, fps);
+    if (before) before(seconds, fps, footage);
     var i;
     if (pending.length && shown()) { var run = pending; pending = []; for (i = 0; i < run.length; i++) run[i](); }
     for (i = 0; i < layers.length; i++) fitLayer(layers[i]);
-    for (i = 0; i < drawers.length; i++) drawers[i](seconds, state.fps);
+    for (i = 0; i < drawers.length; i++) drawers[i](seconds, state.fps, footage);
   };
   /** Adds a function drawn on every frame: draw(seconds, fps). Everything it sets must follow from `seconds`. */
   var on = function (draw) { drawers.push(draw); if (shown()) draw(state.seconds, state.fps); return draw; };

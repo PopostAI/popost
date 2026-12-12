@@ -3,7 +3,7 @@
  * become warnings (they are ignored), so a project written for a later version still parses.
  */
 import { z } from 'zod';
-import { LOOP_PRESETS, MOTION_PRESETS, SOUND_MODES, TRANSITION_KINDS } from '../types';
+import { LOOP_PRESETS, MOTION_PRESETS, RESAMPLES, SOUND_MODES, TRANSITION_KINDS } from '../types';
 import type { Base, CameraSpec, Problem, Project } from '../types';
 import { TEXT_STYLE_NAMES } from '../presets/text-styles';
 import { issueProblems, unknownKeyProblems, type KeyTable } from './issues';
@@ -86,9 +86,10 @@ const CameraSchema = CameraObjectSchema.refine((c) => c.moves === undefined || (
   params: { allowed: ['zoom', 'pan', 'moves'], fix: 'Keep "moves" and remove "zoom" and "pan", or the other way round.' },
 }).transform((c): CameraSpec => (c.moves ? { moves: c.moves } : { ...(c.zoom !== undefined ? { zoom: c.zoom } : {}), ...(c.pan ? { pan: c.pan } : {}) }));
 
-/** in / speed / audio / soundMode of a video material (types.ts FootageSpec). */
+/** in / speed / audio / soundMode / resample of a video material (types.ts FootageSpec). */
 const footage = {
   soundMode: z.enum(SOUND_MODES).optional(),
+  resample: z.enum(RESAMPLES).optional(),
   in: z.number().int().min(0).optional(),
   speed: z.number().min(0.25).max(4).optional(),
   audio: z.custom<false | number>((v) => v === false || (typeof v === 'number' && v >= -60 && v <= 24), {
@@ -97,26 +98,39 @@ const footage = {
   }).optional(),
 };
 
+/** Where a picture lies in its box (types.ts Focus): a point of the picture, fractions of its width and height. */
+const focus = z.tuple([fraction, fraction]);
+
+/** A scene over a picture or footage base (types.ts Overlay). */
+export const OverlaySchema = z.object({
+  scene: z.string().min(1),
+  slots: z.record(z.string(), z.string()).optional(),
+  offset: z.number().min(0).optional(),
+});
+
 /** One flat object with exactly one of material / color / scene, turned into the Base union. */
 export const BaseObjectSchema = z.object({
   material: id.optional(),
   fit: z.enum(['cover', 'contain']).optional(),
   ground: fill.optional(),
   camera: CameraSchema.optional(),
+  focus: focus.optional(),
+  overlay: OverlaySchema.optional(),
   ...footage,
   color: fill.optional(),
   scene: z.string().min(1).optional(),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
 });
-const FOOTAGE_KEYS = ['in', 'speed', 'audio', 'soundMode'] as const;
+const FOOTAGE_KEYS = ['in', 'speed', 'audio', 'soundMode', 'resample'] as const;
 const BaseSchema = BaseObjectSchema.refine(
   (b) => [b.material, b.color, b.scene].filter((v) => v !== undefined).length === 1,
   { error: 'needs exactly one of "material", "color" and "scene"', params: { allowed: ['material', 'color', 'scene'], fix: 'Write { "color": "#101014" } or { "material": "<image material id>" }.' } },
 ).transform((b): Base => {
   if (b.material !== undefined) {
-    const play = { ...(b.in !== undefined ? { in: b.in } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}) };
-    return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...play };
+    const play = { ...(b.in !== undefined ? { in: b.in } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}), ...(b.resample !== undefined ? { resample: b.resample } : {}) };
+    const view = { ...(b.focus ? { focus: b.focus } : {}), ...(b.overlay ? { overlay: b.overlay } : {}) };
+    return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...view, ...play };
   }
   if (b.color !== undefined) return { color: b.color };
   return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}) };
@@ -225,9 +239,9 @@ export const TextTrackSchema = z.object({
   text: z.string().min(1),
   style: textStyle.optional(),
 });
-export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), radius: fraction.optional(), mask: mask.optional() });
+export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), radius: fraction.optional(), mask: mask.optional() });
 export const ShapeTrackSchema = z.object({ ...itemCommon, type: z.literal('shape'), shape: z.enum(['rect', 'ellipse']), color: fill, radius: fraction.optional() });
-export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), ...footage, radius: fraction.optional(), mask: mask.optional() });
+export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional() });
 export const AudioTrackSchema = z.object({
   id,
   type: z.literal('audio'),
@@ -283,7 +297,8 @@ const KEY_TABLE: KeyTable = {
   move: keys(CameraMoveSchema),
   gradient: keys(GradientSchema),
   stop: ['at', 'color'],
-  base: { material: ['material', 'fit', 'ground', 'camera', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset'] },
+  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset'] },
+  overlay: keys(OverlaySchema),
   motion: keys(MotionSchema),
   span: keys(SpanObjectSchema),
   style: keys(TextStyleSchema),

@@ -34,8 +34,12 @@ const captionSpans = (r: Resolved): [number, number][] => {
   return [...spans.values()];
 };
 
+/** Seconds a scene base or an overlay adds to its segment's time (its "offset"). */
+export const sceneOffset = (seg: ResolvedSegment): number =>
+  seg.base.kind === 'scene' ? seg.base.offset ?? 0 : seg.base.kind === 'color' ? 0 : seg.base.overlay?.offset ?? 0;
+
 export const sceneTimes = (r: Resolved, seg: ResolvedSegment): SceneTimes | undefined => {
-  const fps = r.canvas.fps, offset = seg.base.kind === 'scene' ? seg.base.offset ?? 0 : 0;
+  const fps = r.canvas.fps, offset = sceneOffset(seg);
   const seconds = (frame: number): number => Math.round(Math.max(offset, (frame - seg.start) / fps + offset) * 1000) / 1000;
   const early = Math.round(EARLY_SECONDS * fps);
   const inside = (frame: number): boolean => frame >= seg.start - early && frame < seg.end;

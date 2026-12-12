@@ -4,7 +4,7 @@
  * no page.
  */
 import type { Runtime } from '../../runtime';
-import type { Problem, Project, Resolved } from '../types';
+import type { FootageInfo, Problem, Project, Resolved } from '../types';
 import { parseProject } from '../project/schema';
 import { checkProject, readProjectFiles } from '../project/check';
 import { resolve } from '../timeline/resolve';
@@ -29,6 +29,8 @@ export interface BuiltPage {
   problems: Problem[];
   /** What the build did with video frames (absent when the project shows no video). */
   footage?: FootageStats;
+  /** What the build read from each video material's file (probe), by material id. */
+  facts?: Record<string, FootageInfo>;
 }
 
 export interface BuildOptions {
@@ -92,5 +94,5 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   const { resolved, stats } = extract ? await extractFootage(rt, plain, projectDir, probed, { scale: opts.scale, ...(opts.hold ? { hold: opts.hold } : {}) }) : { resolved: plain, stats: undefined };
   if (!extract) await releaseFootage(rt, plain, projectDir, opts.hold ? { hold: opts.hold } : {}).catch(() => undefined);
   if (stats?.overCap) problems.push(overCapProblem(stats.overCap));
-  return { html: await compilePage(resolved, opts), resolved, project, problems, ...(stats ? { footage: stats } : {}) };
+  return { html: await compilePage(resolved, opts), resolved, project, problems, ...(stats ? { footage: stats } : {}), facts: probed.info };
 };
