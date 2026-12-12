@@ -312,11 +312,17 @@ export interface MotionSpec {
 }
 
 /**
- * Where on the timeline an item sits: frames counted from the start of a segment (segment, from, to), or the words of
- * a sound (phrase, occurrence, of, lead, hold; header). One of segment and phrase is required; a phrase span takes no
- * from / to.
+ * Where on the timeline an item sits: frames counted from the start of a segment (segment, from, to), the words of a
+ * sound (phrase, occurrence, of, lead, hold; header), or a line a clip says (beat, or line and of; lead, hold). One of
+ * segment, phrase, beat and line is required; a phrase or a line span takes no from / to. A line span is placed when
+ * the project is built (timeline/lines.ts): from the first frame the line is heard minus lead to its last plus hold,
+ * where the clip that says it plays, so it moves with the line when a length follows speech.
  */
 export interface Span {
+  /** The line of a clip's speech receipt with this beat (the number the request gave the line), in whichever clip says it. */
+  beat?: number;
+  /** The line (from 1) of the speech of the clip "of" plays: a segment's footage (its id) or a window (a video track's id). */
+  line?: number;
   segment?: string;
   /** First frame, counted from the segment's start. Default 0; a negative value is clamped to 0. */
   from?: number;
@@ -326,7 +332,10 @@ export interface Span {
   phrase?: string;
   /** Which time the phrase is spoken, from 1. Required when it is spoken more than once. */
   occurrence?: number;
-  /** Id of the audio track whose words hold the phrase. May be left out when exactly one audio track has words. */
+  /**
+   * A phrase span: the id of the audio track whose words hold the phrase; may be left out when exactly one audio track
+   * has words. A line span: the segment or video track whose clip says the line (required with "line").
+   */
   of?: string;
   /** Frames on screen before the phrase's first token (default 0) and after its last (default 0). Negative shortens. */
   lead?: number;

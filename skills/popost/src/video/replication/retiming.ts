@@ -6,6 +6,7 @@ import type { Problem, Project, Resolved } from '../types';
 import type { RetargetTiming } from '../retarget/index';
 import { error } from '../project/check-common';
 import { probeFootage } from '../compile/footage';
+import { settleOnDisk } from '../compile/settle';
 import { resolve } from '../timeline/resolve';
 import type { ReplicationContract } from './contract';
 import { readReplication } from './io';
@@ -32,8 +33,10 @@ export const writeRetimedClock = async (rt: Runtime, dir: string, input: { fps: 
   if (!timing) { await rt.fs.rm(rt.path.join(dir, RETIMING_FILE)); return; }
   const { contract } = await readReplication(rt, dir);
   if (!contract) return;
-  // A video material needs its file's rate and length to resolve (a reference kept as a material, say).
-  const r = resolve(project, (await probeFootage(rt, project, dir)).info);
+  // A video material needs its file's rate and length to resolve (a reference kept as a material, say); a length that
+  // follows speech is settled first, as the build settles it.
+  const info = (await probeFootage(rt, project, dir)).info;
+  const r = resolve((await settleOnDisk(rt, project, dir, info)).project, info);
   await rt.fs.writeFile(rt.path.join(dir, RETIMING_FILE), JSON.stringify({
     format: 'popost-video-retiming', version: 1,
     sourceFingerprint: contract.source.fingerprint, sourceRevision: sourceRevision(contract), input,

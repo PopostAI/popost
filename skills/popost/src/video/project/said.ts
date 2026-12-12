@@ -25,9 +25,10 @@ export const saidByClip = async (rt: Runtime, root: string, file: string): Promi
   if (!lines.length) return undefined;
   const measured = await keptMeasurement(rt, root, file).catch(() => undefined);
   const words = measured ? (measured.silent ? [] : measured.words) : await observedWords(rt, root, file).catch(() => undefined);
-  if (!words) return { lines: lines.map(asked), words: [], basis: 'asked' };
+  const slots = lines.map(asked);
+  if (!words) return { lines: slots, asked: slots, words: [], basis: 'asked' };
   const times = lineTimes(lines.map(textOf), words);
-  return { lines: lines.map((l, i) => { const t = times[i]; return t ? { ...t, ...beatOf(l), text: textOf(l) } : null; }), words, basis: 'measured' };
+  return { lines: lines.map((l, i) => { const t = times[i]; return t ? { ...t, ...beatOf(l), text: textOf(l) } : null; }), asked: slots, words, basis: 'measured' };
 };
 
 /** What every video material of the project with a speech receipt says, by material id. root: the project directory. */

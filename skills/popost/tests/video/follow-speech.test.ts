@@ -20,7 +20,8 @@ const ffmpeg = await hasFfmpeg(rt);
 
 /** A 6 s clip at 24 fps whose three lines were heard at 0.1-1.4, 1.8-2.6 and 3.0-4.5 s. */
 const footage: Record<string, FootageInfo> = { talk: { width: 64, height: 36, fps: 24, frames: 144, hasAudio: true } };
-const said: SaidTable = { talk: { lines: [{ at: 0.1, to: 1.4, beat: 4 }, { at: 1.8, to: 2.6, beat: 5 }, { at: 3, to: 4.5, beat: 6 }], words: [{ text: 'a', start: 0.1, end: 1.4 }, { text: 'b', start: 1.8, end: 2.6 }, { text: 'c', start: 3, end: 4.5 }], basis: 'measured' } };
+const asked = [{ at: 0, to: 1.5, beat: 4 }, { at: 1.6, to: 2.8, beat: 5 }, { at: 2.9, to: 4.6, beat: 6 }];
+const said: SaidTable = { talk: { lines: [{ at: 0.1, to: 1.4, beat: 4 }, { at: 1.8, to: 2.6, beat: 5 }, { at: 3, to: 4.5, beat: 6 }], asked, words: [{ text: 'a', start: 0.1, end: 1.4 }, { text: 'b', start: 1.8, end: 2.6 }, { text: 'c', start: 3, end: 4.5 }], basis: 'measured' } };
 const project = (segments: unknown[], tracks: unknown[] = []): Project => {
   const parsed = parseProject({ version: 1, canvas: { width: 64, height: 36, fps: 30 }, materials: [{ id: 'talk', kind: 'video', file: 'assets/talk.mp4' }, { id: 'pic', kind: 'image', file: 'a.png' }], segments, tracks });
   if (!parsed.project) throw new Error(JSON.stringify(parsed.problems));
@@ -61,7 +62,7 @@ describe('a length that follows speech', () => {
     expect(frames(r.project)).toEqual([48, 34, 60, 45]);
     expect(ins(r.project)).toEqual([undefined, 38, 65, undefined]);
     // A pause shorter than the tail: the cut is where the next line starts, not inside it.
-    const close: SaidTable = { talk: { ...said.talk!, lines: [{ at: 0.1, to: 1.4 }, { at: 1.5, to: 2 }] } };
+    const close: SaidTable = { talk: { ...said.talk!, lines: [{ at: 0.1, to: 1.4 }, { at: 1.5, to: 2 }], asked: [null, null] } };
     expect(frames(settleProject(project([{ id: 's1', follow: { until: 1 }, base: { material: 'talk' } }]), { footage, said: close }).project)).toEqual([45]);
     // The project as written keeps "follow" and "continue"; only the settled copy has numbers.
     expect(p.segments[1]?.frames).toBeUndefined();
@@ -85,8 +86,43 @@ describe('a length that follows speech', () => {
     expect(r.problems.map((p) => p.at)).toEqual(['segments[0].frames', 'segments[1].follow', 'segments[2].base.in', 'segments[3].follow.clip', 'segments[4].follow']);
     expect(r.problems[4]?.message).toContain('"until": 9, and the clip has 3 lines');
     expect(settleProject(project([{ id: 'a', follow: {}, base: { material: 'talk' } }]), { footage, said: {} }).problems[0]?.message).toContain('has no speech receipt');
-    const asked = settleProject(project([{ id: 'a', follow: {}, base: { material: 'talk' } }, { id: 'b', follow: {}, base: { material: 'talk' } }]), { footage, said: { talk: { ...said.talk!, words: [], basis: 'asked' } } });
-    expect(asked.problems).toMatchObject([{ level: 'warning', at: 'segments', message: expect.stringContaining('asked for') }]);
+    const slots = settleProject(project([{ id: 'a', follow: {}, base: { material: 'talk' } }, { id: 'b', follow: {}, base: { material: 'talk' } }]), { footage, said: { talk: { ...said.talk!, lines: asked, words: [], basis: 'asked' } } });
+    expect(slots.problems).toMatchObject([{ level: 'warning', at: 'segments', message: expect.stringContaining('asked for') }]);
+  });
+});
+
+describe('a span placed by a line a clip says', () => {
+  const run = (tracks: unknown[], speech = said) => settleProject(project([
+    { id: 's1', follow: { until: 1 }, base: { material: 'talk' } },
+    { id: 's2', follow: {}, base: { material: 'talk', in: 'continue' } },
+    { id: 'w', follow: { clip: 'win' }, base: { scene: 'scenes/w.html' } },
+  ], [{ id: 'win', type: 'video', material: 'talk', box: [0.6, 0.1, 0.3, 0.5], in: 24, during: { segment: 'w' } }, ...tracks]), { footage, said: speech });
+  const caption = (cues: unknown[]) => ({ id: 'cap', type: 'caption', box: [0.1, 0.8, 0.8, 0.1], cues });
+
+  it('lies where the clip that says it is heard, and moves with the lengths that follow speech', () => {
+    // s1: 48 frames; s2 plays on at the clip's frame 38 (1.583 s) to 4.5 s and air: 94; the window from 1 s: 111.
+    const r = run([caption([{ text: 'one', during: { beat: 4 } }, { text: 'two', during: { beat: 5, hold: 30 } }, { text: 'three', during: { beat: 6 } }]), { id: 'tag', type: 'text', text: 'c', box: [0, 0, 0.2, 0.1], during: { line: 3, of: 'win', lead: 3 } }]);
+    expect(r.problems).toEqual([]);
+    expect(r.project.segments.map((s) => s.frames)).toEqual([48, 94, 111]);
+    const cues = r.project.tracks.find((t) => t.type === 'caption');
+    // Beat 5 (1.8-2.6 s of the clip) in s2, which shows the clip from 1.583 s: frames 7-31 of s2, held 30 frames more but
+    // not into the next caption (beat 6 at 3.0 s: frame 43).
+    expect(cues?.type === 'caption' && cues.cues.map((c) => c.during)).toEqual([{ segment: 's1', from: 3, to: 42 }, { segment: 's2', from: 7, to: 43 }, { segment: 's2', from: 43, to: 88 }]);
+    // Line 3 of the window's clip (3.0-4.5 s, the window from 1 s at frame 141): 60-105 of segment w, 3 frames earlier.
+    const tag = r.project.tracks.find((t) => t.id === 'tag');
+    expect(tag?.type === 'text' && tag.during).toEqual({ segment: 'w', from: 57, to: 105 });
+  });
+
+  it('is placed at the slot its line was asked for when the clip was not heard saying it, and says so once', () => {
+    const quiet: SaidTable = { talk: { ...said.talk!, lines: [said.talk!.lines[0]!, null, said.talk!.lines[2]!] } };
+    const r = run([caption([{ text: 'two', during: { beat: 5 } }])], quiet);
+    expect(r.problems).toMatchObject([{ level: 'warning', at: 'tracks', message: expect.stringContaining('beat 5') }]);
+  });
+
+  it('names a beat no clip says, a line the clip does not have, and a play that does not exist', () => {
+    const r = run([caption([{ text: 'x', during: { beat: 40 } }, { text: 'y', during: { line: 9, of: 'win' } }, { text: 'z', during: { line: 1, of: 'nope' } }])]);
+    expect(r.problems.map((p) => p.at)).toEqual(['tracks[1].cues[0].during.beat', 'tracks[1].cues[1].during.line', 'tracks[1].cues[2].during.of']);
+    expect(r.problems[0]?.message).toContain('no clip of the project says it');
   });
 });
 

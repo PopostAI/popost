@@ -4,11 +4,13 @@
  * line "until" names, and a tail of air: never into the next line, never past the clip. A segment base with
  * "in": "continue" starts at the source frame where the segment before stopped showing the same clip, whatever that
  * segment's length. Both are worked out in segment order, so a run of segments over one clip, each to the end of one of
- * its lines, cuts at the clip's own pauses. Pure: what each clip says is read by project/said.ts. A project with
- * neither is returned as it is, the same object, so a project with fixed lengths builds exactly as before.
+ * its lines, cuts at the clip's own pauses. Then what is placed on a line of speech gets its frames (timeline/lines.ts).
+ * Pure: what each clip says is read by project/said.ts. A project with none of these is returned as it is, the same
+ * object, so a project with fixed lengths builds exactly as before.
  */
 import type { Base, FootageInfo, Problem, Project, Segment, Track } from '../types';
 import { error, warning } from '../project/check-common';
+import { hasLineSpans, placeLines } from './lines';
 
 /** The tail of air after the last word when "follow" gives none, in seconds of the video. */
 export const FOLLOW_TAIL_SECONDS = 0.2;
@@ -18,10 +20,11 @@ export const followTail = (fps: number): number => Math.round(FOLLOW_TAIL_SECOND
 export interface SaidLine { at: number; to: number; beat?: number; text?: string }
 
 /**
- * What a clip says: its lines in the receipt's order (null for a line that was not heard), the words heard in it
- * (seconds of the clip; none when it was not measured), and on what basis the times are known.
+ * What a clip says: its lines in the receipt's order (null for a line that was not heard), the slots they were asked
+ * for (null for a line without one), the words heard in it (seconds of the clip; none when it was not measured), and on
+ * what basis the times of "lines" are known.
  */
-export interface SaidClip { lines: (SaidLine | null)[]; words: readonly { text: string; start: number; end: number }[]; basis: 'measured' | 'asked' }
+export interface SaidClip { lines: (SaidLine | null)[]; asked: (SaidLine | null)[]; words: readonly { text: string; start: number; end: number }[]; basis: 'measured' | 'asked' }
 
 /** What the clips of a project say, by material id (project/said.ts). A video material not in it has no speech receipt. */
 export type SaidTable = Readonly<Record<string, SaidClip>>;
@@ -31,7 +34,7 @@ export interface Settled { project: Project; problems: Problem[] }
 const continues = (b: Base): boolean => 'material' in b && b.continues === true;
 
 /** Whether anything of the project is timed by speech, so that the build has to read what the clips say. */
-export const timedBySpeech = (project: Project): boolean => project.segments.some((s) => s.follow !== undefined || continues(s.base));
+export const timedBySpeech = (project: Project): boolean => project.segments.some((s) => s.follow !== undefined || continues(s.base)) || hasLineSpans(project);
 
 /** How a clip plays where a segment follows it: its material, first source frame, speed, and frames into the segment. */
 interface Use { material: string; in: number; speed: number; offset: number; name: string }
@@ -137,5 +140,7 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
     before = 'material' in base && frames !== undefined ? { material: base.material, in: base.in ?? 0, frames, speed: base.speed ?? 1 } : undefined;
   });
   if (ctx.unmeasured.size) problems.push(warning('segments', 'Lengths follow the speech of ' + [...ctx.unmeasured].join(', ') + ' by the slots its lines were asked for: what the clip really says was not measured, so a length may cut a word or leave air.', 'Run popost video speech-check <project>: the lengths then follow the words heard.'));
-  return { project: { ...project, segments }, problems };
+  // With the lengths known, what is placed on a line of speech is placed on frames (timeline/lines.ts).
+  const lines = placeLines({ ...project, segments }, o);
+  return { project: lines.project, problems: [...problems, ...lines.problems] };
 };

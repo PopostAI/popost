@@ -170,15 +170,20 @@ export const SpanObjectSchema = z.object({
   from: z.number().int().optional(),
   to: z.number().int().optional(),
   phrase: z.string().min(1).optional(),
+  beat: z.number().int().min(0).optional(),
+  line: z.number().int().min(1).optional(),
   occurrence: z.number().int().min(1).optional(),
   of: id.optional(),
   lead: z.number().int().min(-SHIFT).max(SHIFT).optional(),
   hold: z.number().int().min(-SHIFT).max(SHIFT).optional(),
 });
-/** A span is placed by a segment or by a phrase; check reports the rest (from / to on a phrase span, a missing words file). */
-export const SpanSchema = SpanObjectSchema.refine((s) => s.segment !== undefined || s.phrase !== undefined, {
-  error: 'needs "segment" (frames counted from a segment\'s start) or "phrase" (the words of a sound)',
-  params: { allowed: ['segment', 'phrase'], fix: 'Add "segment": "<segment id>", or "phrase": "<words of the script>" when an audio track has a words file.' },
+/**
+ * A span is placed by a segment, by a phrase or by a line a clip says; check reports the rest (from / to on a phrase
+ * span, a missing words file), and the build a line it cannot place.
+ */
+export const SpanSchema = SpanObjectSchema.refine((s) => s.segment !== undefined || s.phrase !== undefined || s.beat !== undefined || s.line !== undefined, {
+  error: 'needs "segment" (frames counted from a segment\'s start), "phrase" (the words of a sound), or "beat" (a line a clip says)',
+  params: { allowed: ['segment', 'phrase', 'beat', 'line'], fix: 'Add "segment": "<segment id>", "phrase": "<words of the script>" when an audio track has a words file, or "beat": <the beat of a line a clip says>.' },
 });
 
 export const StrokeSchema = z.object({ color, width: z.number().min(0).max(1) });
