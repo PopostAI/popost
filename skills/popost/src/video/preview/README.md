@@ -144,7 +144,8 @@ fix. The file keeps its indentation and final newline.
   over 1 MB (413).
 - In the project directory it writes video.json and video.json.bak (each through a temporary file renamed over it) and,
   only when you press Render, out.mp4 (through out.mp4.partial.mp4). The frame cache of video materials under
-  `.cache/` is written by the build, as in the read-only preview.
+  `.cache/` is written by the build, and the waveforms of sounds under `.cache/peaks/` by `/api/peaks`, as in the
+  read-only preview.
 
 ## How the Studio opens, and what a host can tell it
 
