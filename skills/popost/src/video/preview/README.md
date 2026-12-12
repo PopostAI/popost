@@ -36,6 +36,12 @@ The command prints one JSON line with the URL and runs until it is stopped (Ctrl
 - A project with errors shows the list of problems on the stage (location, message, allowed values, fix).
 - Interface in English or Chinese (button in the header; the default follows the browser's language).
 - Light and dark themes from the system setting; works from 1280x720 up.
+- Media load where the playhead is, not all at once: a sound's audio element is made when the playhead is inside its
+  place or within 2 s of it and let go 4 s away from it (`shell/studio/audio.ts`); a waveform is made for a sound bar
+  once it is scrolled into view, two at a time, from `/api/peaks`, and a host without that route gets one only for
+  sound files under 3 MB, which the page decodes itself (`shell/studio/waves.ts`); the page decodes the images of the
+  shown segments and their neighbours before the first frame and the rest when the browser is idle (`page/main.ts`);
+  clips play from their video files for the visible layers and the next two (`shell/footage.ts`).
 
 ## Files it looks for
 
@@ -48,7 +54,8 @@ The command prints one JSON line with the URL and runs until it is stopped (Ctrl
 
 `/` shell, `/page` compiled page (422 with the problems), `/project/<file>` project files (nothing outside the
 directory), `/reference` the reference video with Range support, `/api/state` JSON (`protocol.ts`), `/api/events`
-server-sent "reload" events. Without `--edit` only GET and HEAD are answered (405 otherwise). Tests:
+server-sent "reload" events, `/api/peaks?file=<file>` the waveform of a project file's sound as `{ peaks }` (500
+numbers measured by ffmpeg, kept in `.cache/peaks/` by the hash of the file; `peaks.ts`). Without `--edit` only GET and HEAD are answered (405 otherwise). Tests:
 `tests/video/preview-server.test.ts`, `tests/video/preview-shell.test.ts`.
 
 ## Edit mode
@@ -137,7 +144,8 @@ fix. The file keeps its indentation and final newline.
   over 1 MB (413).
 - In the project directory it writes video.json and video.json.bak (each through a temporary file renamed over it) and,
   only when you press Render, out.mp4 (through out.mp4.partial.mp4). The frame cache of video materials under
-  `.cache/` is written by the build, as in the read-only preview.
+  `.cache/` is written by the build, and the waveforms of sounds under `.cache/peaks/` by `/api/peaks`, as in the
+  read-only preview.
 
 ## How the Studio opens, and what a host can tell it
 

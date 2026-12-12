@@ -251,12 +251,13 @@ export const buildStage = (doc: Document, root: Element, r: Resolved, scale: num
 };
 
 /**
- * Places every decoded picture with a focus (prepare calls it once the pictures are decoded): a segment's picture
+ * Places every decoded picture with a focus (prepare calls it each time a picture is decoded): a segment's picture
  * through its static CSS, which applyFrame writes on every frame; an item's picture, whose style no frame rewrites,
  * directly.
  */
 export const placeFocus = (nodes: StageNodes): void => {
   for (const f of nodes.focused) {
+    if (!f.img.naturalWidth || !f.img.naturalHeight) continue; // not decoded yet: placed when it is
     const css = focusCss(f.focus, { width: f.img.naturalWidth, height: f.img.naturalHeight, boxWidth: f.box[0], boxHeight: f.box[1], fit: f.fit });
     if (!css) continue;
     if (f.segment) f.segment.imgCss = f.segment.imgCss.replace(/object-position:[^;]*;/, '') + css;
