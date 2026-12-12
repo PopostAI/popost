@@ -107,7 +107,10 @@ export interface PopostVideoPage {
    * with has `failures`: every SceneFailure, of every scene, not only the first.
    */
   prepare(): Promise<void>;
-  /** Interactive preview prepares only the scenes visible at this frame. */
+  /**
+   * Interactive preview prepares only the scenes visible at this frame, and of the images only those of the segments
+   * shown and their neighbours; the other images are decoded afterwards, when the browser is idle.
+   */
   preparePreview?(frame: number): Promise<void>;
   /** Sets the whole picture to frame n (clamped to 0..frames-1). A pure function of n. */
   applyFrame(n: number): void;

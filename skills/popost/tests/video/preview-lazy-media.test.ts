@@ -1,8 +1,8 @@
 /**
  * The Studio loads media where the playhead is, not all at once when a project opens: an audio element for a sound
  * near the playhead only (and none for a clip whose sound is off), a waveform for a sound bar in view only, from the
- * server, never by downloading a video in the page. Playback is unchanged: every sound starts once, on its frame, a
- * short effect too.
+ * server, never by downloading a video in the page; the pictures of the shown segments before the first frame and the
+ * others afterwards. Playback is unchanged: every sound starts once, on its frame, a short effect too.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { chromium, type Page } from 'playwright-core';
@@ -124,6 +124,41 @@ describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', 
       expect(loads.some(([f]) => f === 'assets/quiet.mp4')).toBe(false);
       expect(peaks()).not.toContain('assets/quiet.mp4');
       expect(requests.filter((r) => r.type === 'fetch' && r.url.includes('/project/'))).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await browser.close(); await server.close(); }
+  });
+
+  it('decodes the pictures of the shown segments and their neighbours first, the others afterwards', async () => {
+    const dir = rt.path.join(rt.cwd, 'lazy-pictures'); await rt.fs.mkdir(rt.path.join(dir, 'assets'));
+    for (let k = 0; k < 8; k++)
+      await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=360x640:rate=1:duration=1,hue=h=' + k * 40, '-frames:v', '1', rt.path.join(dir, 'assets', 'pic-' + k + '.png')]);
+    await rt.fs.writeFile(rt.path.join(dir, 'video.json'), JSON.stringify({ version: 1, canvas: { width: 180, height: 320, fps: 30 },
+      materials: Array.from({ length: 8 }, (_, k) => ({ id: 'pic-' + k, kind: 'image', file: 'assets/pic-' + k + '.png' })),
+      segments: Array.from({ length: 8 }, (_, k) => ({ id: 's' + k, frames: 30, base: { material: 'pic-' + k } })), tracks: [] }));
+    const server = await startPreview(rt, { projectDir: dir, edit: true, cloud: false });
+    const browser = await chromium.launch({ executablePath: chrome!, headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+      const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+      await thumbnails(page);
+      // Every decode() of a picture in the page, and the moment the shell has its first frame, in order.
+      await page.addInitScript(`(() => {
+        if (window === window.top) {
+          window.__order = [];
+          new MutationObserver(() => { if (document.body?.dataset.ready === '1' && !window.__order.includes('ready')) window.__order.push('ready'); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ready'] });
+          return;
+        }
+        const decode = HTMLImageElement.prototype.decode;
+        HTMLImageElement.prototype.decode = function () { window.top.__order.push((this.getAttribute('src') ?? '').split('/').pop()); return decode.call(this); };
+      })();`);
+      await page.goto(server.url);
+      await page.waitForSelector('body[data-ready="1"][data-applied="0"]');
+      await page.waitForFunction(() => (window as unknown as { __order: string[] }).__order.length >= 9);
+      const order = await page.evaluate(() => (window as unknown as { __order: string[] }).__order);
+      expect(order.slice(0, order.indexOf('ready')).sort()).toEqual(['pic-0.png', 'pic-1.png']);
+      expect(new Set(order.filter((x) => x !== 'ready'))).toEqual(new Set(Array.from({ length: 8 }, (_, k) => 'pic-' + k + '.png')));
+      await page.locator('#jump').fill('225'); await page.locator('#jump').press('Enter');
+      await page.waitForSelector('body[data-applied="225"]');
       expect(errors).toEqual([]);
     } finally { await browser.close(); await server.close(); }
   });
