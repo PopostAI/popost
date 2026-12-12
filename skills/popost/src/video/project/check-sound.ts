@@ -19,6 +19,7 @@ import type { Problem, Project, Resolved, SpeechBasis } from '../types';
 import { audioSeconds } from '../voice/index';
 import { error, warning } from './check-common';
 import { replicationSoundSource } from '../replication/audio-provenance';
+import { holdingLength, unknownSpeechOnce, type Holding } from './check-speech-cut';
 
 /** The record beside the voice a spoken fill mixed (retarget/speak.ts): <voice file>.mix.json with the file's hash. */
 export const VOICE_RECEIPT = '.mix.json';
@@ -182,16 +183,20 @@ const speechUses = (r: Resolved, project: Project, footage: FootageTable, clips:
  * the same take seamlessly (within one source frame: a visual split rounds its offset), and two plays of a clip back
  * to back whose source jumps forward over speech (words skipped) or back over it (words heard twice). An error when
  * the times were measured or are the slots the lines were asked for: a model speaks near its slots, so a cut inside
- * one most likely cuts a word, and speech-check measures the real times. A warning when no time is known (a receipt
- * without lines, an unobserved strict draft): the whole clip then counts as speech, and nothing tells a trimmed silence
- * from a cut word; the final render asks for the measurement (sound/speech-gate.ts).
+ * one most likely cuts a word, and speech-check measures the real times; a play that ends inside a line also gets the
+ * length its segment or window needs (check-speech-cut.ts). When no time is known (a receipt without lines, an
+ * unobserved strict draft) the whole clip counts as speech, and nothing tells a trimmed silence from a cut word: one
+ * warning names those clips and says what to run; the final render asks for the measurement (sound/speech-gate.ts).
  */
 export const nativeSpeechSplices = (r: Resolved, project: Project, footage: FootageTable): Problem[] => {
   const clips = speakingClipsOf(project, footage);
-  return [...speechUses(r, project, footage, clips)].flatMap(([src, uses]) => {
+  const all = [...speechUses(r, project, footage, clips)].map(([src, uses]) => {
     const clip = clips.get(src) as SpeakingClip;
-    return uses.flatMap((use) => speechSpliceProblems(r, src, use, uses, clip));
+    return { src, whole: clip.basis === 'whole', problems: uses.flatMap((use) => speechSpliceProblems(r, src, use, uses, clip, project)) };
   });
+  // Clips whose speech times are not known are named once, with what to run (check-speech-cut.ts).
+  const unknown = all.filter((x) => x.whole && x.problems.length);
+  return [...all.filter((x) => !x.whole).flatMap((x) => x.problems), ...unknownSpeechOnce(unknown.flatMap((x) => x.problems), unknown.map((x) => x.src))];
 };
 
 const atOf = (r: Resolved, id: string): string => {
@@ -220,8 +225,14 @@ const jumpProblem = (r: Resolved, src: string, before: SpeechUse, use: SpeechUse
     'Continue the take where ' + name(before) + ' ends: "in": ' + Math.round(before.sourceEnd * clip.fps) + ' on ' + name(use) + ' ("in" counts frames of the clip itself, at its own ' + rate(clip.fps) + ' fps, not frames of the video). To leave words out on purpose, end and start the two plays at a pause.' + (clip.basis === 'measured' ? '' : MEASURE));
 };
 
+/** How much longer a play that ends inside a stretch of speech must last: to its end, and to the end of all the clip says. */
+const holding = (clip: SpeakingClip, span: readonly [number, number], source: number, frames: (s: number) => number): Holding => {
+  const last = Math.max(...clip.spans.map(([, e]) => e));
+  return { more: frames(span[1] - source), ...(last > span[1] + 1e-6 ? { all: { more: frames(last - source), until: last } } : {}) };
+};
+
 /** A play that starts or ends inside a stretch of speech, with no play of the clip next to it on the timeline. */
-const edgeProblem = (r: Resolved, src: string, use: SpeechUse, edge: 'starts' | 'ends', span: readonly [number, number], clip: SpeakingClip): Problem => {
+const edgeProblem = (r: Resolved, src: string, use: SpeechUse, edge: 'starts' | 'ends', span: readonly [number, number], clip: SpeakingClip, project: Project): Problem => {
   const fps = r.canvas.fps, name = '"' + use.id.replace(/\.audio$/, '') + '"';
   const source = edge === 'starts' ? use.sourceStart : use.sourceEnd;
   const speed = use.end > use.start ? (use.sourceEnd - use.sourceStart) / ((use.end - use.start) / fps) : 1;
@@ -231,11 +242,12 @@ const edgeProblem = (r: Resolved, src: string, use: SpeechUse, edge: 'starts' | 
     ? 'Start it where the clip is silent: "in": ' + Math.floor(span[0] * clip.fps) + ' (before the words)' + (span[1] < use.sourceEnd ? ' or ' + Math.ceil(span[1] * clip.fps) + ' (after them)' : '') + ', in frames of the clip at its own ' + rate(clip.fps) + ' fps'
     : 'End it where the clip is silent: ' + frames(span[1] - source) + ' frames longer (to ' + span[1].toFixed(2) + ' s of the source; shorten the shot after it by as much to keep the length)' + (span[0] > use.sourceStart ? ', or ' + frames(source - span[0]) + ' frames shorter (before ' + span[0].toFixed(2) + ' s)' : '');
   return (clip.basis === 'whole' ? warning : error)(atOf(r, use.id),
-    'The sound of ' + name + ' ' + edge + ' inside speech at ' + seconds(edge === 'starts' ? use.start : use.end, fps) + ' of the video: "' + src + '" is at ' + source.toFixed(2) + ' s, inside its speech ' + range(span[0], span[1]) + ' (' + BASIS_SAID[clip.basis] + '), so ' + (edge === 'starts' ? 'its first' : 'its last') + ' words are cut off.',
+    'The sound of ' + name + ' ' + edge + ' inside speech at ' + seconds(edge === 'starts' ? use.start : use.end, fps) + ' of the video: "' + src + '" is at ' + source.toFixed(2) + ' s, inside its speech ' + range(span[0], span[1]) + ' (' + BASIS_SAID[clip.basis] + '), so ' + (edge === 'starts' ? 'its first' : 'its last') + ' words are cut off.' +
+      (edge === 'ends' && clip.basis !== 'whole' ? holdingLength(r, project, use.id, holding(clip, span, source, frames)) : ''),
     fix + '; or keep the take audible across the picture cut (an audio track with "bed": true, video-sound.md, "Sound that runs past its picture").' + (clip.basis === 'measured' ? '' : MEASURE));
 };
 
-const speechSpliceProblems = (r: Resolved, src: string, use: SpeechUse, uses: SpeechUse[], clip: SpeakingClip): Problem[] => {
+const speechSpliceProblems = (r: Resolved, src: string, use: SpeechUse, uses: SpeechUse[], clip: SpeakingClip, project: Project): Problem[] => {
   const tolerance = 1 / clip.fps + 1e-6;
   const within = (time: number) => clip.spans.find(([s, e]) => time > s + 1e-6 && time < e - 1e-6);
   // A play back to back with another play of the clip: their junction is checked once, as a jump of the source.
@@ -244,7 +256,7 @@ const speechSpliceProblems = (r: Resolved, src: string, use: SpeechUse, uses: Sp
   const jump = before && Math.abs(before.sourceEnd - use.sourceStart) > tolerance ? jumpProblem(r, src, before, use, clip) : undefined;
   const start = before ? undefined : within(use.sourceStart);
   const end = after ? undefined : within(use.sourceEnd);
-  return [...(jump ? [jump] : []), ...(start ? [edgeProblem(r, src, use, 'starts', start, clip)] : []), ...(end ? [edgeProblem(r, src, use, 'ends', end, clip)] : [])];
+  return [...(jump ? [jump] : []), ...(start ? [edgeProblem(r, src, use, 'starts', start, clip, project)] : []), ...(end ? [edgeProblem(r, src, use, 'ends', end, clip, project)] : [])];
 };
 
 /** Every audio track of a project made from a reference names a sound with a record; dir: the project directory. */
