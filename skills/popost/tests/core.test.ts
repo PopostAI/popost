@@ -120,13 +120,13 @@ describe('attach-template and attach-bundle', () => {
     expect(await rt.fs.readText('/work/project/design.md')).toContain('- template: tpl v1.0 (0 refs)');
   });
 
-  it('reports a missing SKILL.md as an error', async () => {
+  it('reports a missing TEMPLATE.md as an error', async () => {
     const rt = await newRuntime();
     await newProject(rt);
     await rt.fs.mkdir('/work/empty');
     const { code } = await runCli(rt, ['attach-template', '--dir', 'project', '--path', 'empty']);
     expect(code).toBe(2);
-    expect(String(rt.json().error)).toContain('SKILL.md is missing');
+    expect(String(rt.json().error)).toContain('TEMPLATE.md is missing');
   });
 
   it('refuses a bundle that validate would refuse, and attaches nothing', async () => {
