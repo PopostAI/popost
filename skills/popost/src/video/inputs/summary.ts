@@ -69,6 +69,7 @@ export interface Summary {
   inferred?: string;
   cast: (Gathered['cast'][number] & { confirmed: boolean })[];
   anchor?: Gathered['anchor'];
+  sittings?: Gathered['sittings'];
   items: SummaryItem[];
   kept: string[];
   voices: SummaryVoice[];
@@ -90,7 +91,7 @@ export const summarize = (g: Gathered, o: { lang?: string; display?: Readonly<Re
   return {
     version: 1, ...(o.lang ? { lang: o.lang } : {}), policy: g.policy, ...(g.model ? { model: g.model } : {}),
     products: g.products.map((p) => ({ ...p, confirmed: done(p.key) })), ...(o.inferred ? { inferred: o.inferred } : {}),
-    cast: g.cast.map((c) => ({ ...c, confirmed: done(c.key) })), ...(g.anchor ? { anchor: g.anchor } : {}),
+    cast: g.cast.map((c) => ({ ...c, confirmed: done(c.key) })), ...(g.anchor ? { anchor: g.anchor } : {}), ...(g.sittings.length ? { sittings: g.sittings } : {}),
     items, kept: g.kept, voices,
     totals: {
       clips: items.filter((i) => i.kind === 'video').length, pictures: items.filter((i) => i.kind === 'image').length,
@@ -139,6 +140,11 @@ export const summaryText = (s: Summary): string => {
     out.push('## ' + msg('People', '出镜人物'), '');
     for (const c of s.cast) out.push('- **' + c.id + '** (' + state(c.confirmed) + '): ' + c.description + (c.picture ? ' · ' + msg('picture: ', '图片：') + c.picture : ' · ' + (c.note ?? '')));
     if (s.anchor) out.push('- ' + s.anchor.note + ': ' + s.anchor.file);
+    out.push('');
+  }
+  if (s.sittings?.length) {
+    out.push('## ' + msg('Filmed in one sitting', '同一场拍摄'), '');
+    for (const x of s.sittings) out.push('- **' + x.id + '**: ' + x.shares + ' · ' + (x.picture ? msg('picture: ', '图片：') + x.picture : msg('a frame of ', '取自 ') + (x.frame?.clip ?? '') + msg(' once it is made', ' 生成后的一帧')) + ' · ' + x.files.join(', '));
     out.push('');
   }
   if (s.items.length) out.push('## ' + msg('Clips and pictures to generate', '待生成的视频片段和图片'), '');

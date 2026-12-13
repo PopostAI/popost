@@ -44,12 +44,16 @@ export interface ProjectFiles {
 /** The last part of a path written with either slash. */
 const baseName = (file: string): string => file.split(/[\\/]/).pop() ?? file;
 
-/** A scene base: an HTML file inside the project; with files, it is on disk and keeps the rules a scene keeps (scene/lint.ts). */
-const checkScene = (file: string, at: string, id: string, files: ProjectFiles | undefined, slots?: Record<string, string>): Problem[] => {
-  if (isOutside(file)) return [error(at, 'The scene "' + file + '" of segment "' + id + '" lies outside the project directory.', 'Put it in the project, for example scenes/' + baseName(file) + ', and write its path relative to the project directory.')];
-  if (!/\.html?$/i.test(file)) return [error(at, 'The scene "' + file + '" of segment "' + id + '" is not an HTML file.', 'A scene is an HTML page, for example scenes/' + id + '.html.')];
+/**
+ * A scene base or an overlay: an HTML file inside the project; with files, it is on disk and keeps the rules a scene
+ * keeps (scene/lint.ts). what: 'scene' or 'overlay', as the messages name it.
+ */
+const checkScene = (file: string, at: string, id: string, files: ProjectFiles | undefined, slots?: Record<string, string>, what = 'scene'): Problem[] => {
+  const the = 'The ' + what + ' "' + file + '" of segment "' + id + '"';
+  if (isOutside(file)) return [error(at, the + ' lies outside the project directory.', 'Put it in the project, for example scenes/' + baseName(file) + ', and write its path relative to the project directory.')];
+  if (!/\.html?$/i.test(file)) return [error(at, the + ' is not an HTML file.', 'A scene is an HTML page, for example scenes/' + id + '.html.')];
   if (files === undefined) return [];
-  if (!files.present.has(file)) return [error(at, 'The scene "' + file + '" of segment "' + id + '" does not exist in ' + files.dir + '.', 'Write the file, or correct the path (it is relative to the project directory).')];
+  if (!files.present.has(file)) return [error(at, the + ' does not exist in ' + files.dir + '.', 'Write the file, or correct the path (it is relative to the project directory).')];
   const html = files.scenes[file] ?? '';
   return [...lintScene(html, at), ...slotProblems(html, slots, at.replace(/\.scene$/, '.slots'))];
 };
@@ -62,7 +66,9 @@ const checkBase = (ctx: CheckContext, s: Segment, k: number, files?: ProjectFile
   const start = ctx.tl.starts[k] ?? 0;
   const span = { start, end: start + (ctx.tl.lengths[k] ?? 0) };
   const camera = checkCamera(ctx, s.base.camera, k, at + '.camera');
-  return ref.length > 0 ? [...ref, ...camera] : [...checkPlay(ctx, s.base, s.base.material, at, 'The base of segment "' + s.id + '"', span), ...camera];
+  const o = s.base.overlay;
+  const overlay = o ? checkScene(o.scene, at + '.overlay.scene', s.id, files, o.slots, 'overlay') : [];
+  return ref.length > 0 ? [...ref, ...camera, ...overlay] : [...checkPlay(ctx, s.base, s.base.material, at, 'The base of segment "' + s.id + '"', span), ...camera, ...overlay];
 };
 
 /**
@@ -84,7 +90,10 @@ export const isOutside = (file: string): boolean => {
 /** Every file of the project video.json names and the check looks for: material and words files, and scenes. */
 const namedFiles = (project: Project): { files: string[]; scenes: string[] } => ({
   files: project.materials.flatMap((m) => [m.file, m.words].filter((f): f is string => typeof f === 'string' && f !== '' && !isOutside(f))),
-  scenes: project.segments.flatMap((s) => ('scene' in s.base && !isOutside(s.base.scene) && /\.html?$/i.test(s.base.scene) ? [s.base.scene] : [])),
+  scenes: project.segments.flatMap((s) => [
+    ...('scene' in s.base ? [s.base.scene] : []),
+    ...('material' in s.base && s.base.overlay ? [s.base.overlay.scene] : []),
+  ].filter((f) => !isOutside(f) && /\.html?$/i.test(f))),
 });
 
 /** Reads what checkProject needs to know about the files of a project in dir (as typed: the problems name it so). */

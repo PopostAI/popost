@@ -102,7 +102,7 @@ export const shotRuns = (shots: readonly unknown[]): ShotRun[] => {
 interface RunWindow { run: ShotRun; start: number; from: number; frames: number; speed: number }
 
 /** The runs that sound their clip: not muted ("audio": false) and not under a bed, which carries the sound instead. */
-const soundingRuns = (shots: readonly unknown[], beds: readonly { shots: readonly [number, number] }[]): ShotRun[] =>
+export const soundingRuns = (shots: readonly unknown[], beds: readonly { shots: readonly [number, number] }[]): ShotRun[] =>
   shotRuns(shots).filter((r) => {
     for (let k = r.first; k <= r.last; k++) if (field(shots[k], 'audio') === false || beds.some((b) => k >= b.shots[0] - 1 && k <= b.shots[1] - 1)) return false;
     return true;

@@ -3,13 +3,13 @@
  * popost.ai. The project is built and rendered for real, so these need ffmpeg (and Chrome for the render); without them
  * they skip.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDiskRuntime, hasChrome, type DiskRuntime } from '../../src/testing/disk';
 import { runCli, type FetchHandler } from '../../src/testing/memory';
 import { hasFfmpeg } from '../../src/video/media/ffmpeg';
-import { CLOUD_LIMITS, cloudTimeoutMs, syncVideoProject } from '../../src/video/preview/cloud';
+import { CLOUD_LIMITS, FILM_PATH, cloudTimeoutMs, noteFilm, syncVideoProject } from '../../src/video/preview/cloud';
 import type { Project } from '../../src/video/types';
 import { tinyPng, type Json } from '../image-helpers';
 
@@ -115,6 +115,22 @@ describe.skipIf(!ffmpeg)('the video project syncs without the Studio', () => {
     expect(platform.syncs).toHaveLength(1);
     expect(platform.tasks.length).toBeGreaterThan(1);
     expect(new Set(platform.tasks)).toEqual(new Set(['c752c0fa82b44e0cbf38e9a6eff158ac']));
+  });
+
+  it('carries the film the last render wrote, and sends the project again when the film is new', async () => {
+    const { rt, platform } = await scene();
+    expect(await syncVideoProject(rt, 'P', 'zh')).toMatchObject({ state: 'saved' });
+    const paths = (k: number) => (platform.syncs[k]?.video as { files: { path: string; bytes: number }[] }).files;
+    expect(paths(0).some((f) => f.path === FILM_PATH)).toBe(false);
+    await writeFile(path.join(rt.dir, 'final.mp4'), Buffer.from('not really a film'));
+    await noteFilm(rt, path.join(rt.dir, 'P'), 'final.mp4');
+    expect(await syncVideoProject(rt, 'P', 'zh')).toMatchObject({ state: 'saved' });
+    expect(platform.syncs).toHaveLength(2);
+    expect(paths(1).find((f) => f.path === FILM_PATH)).toMatchObject({ bytes: 17 });
+    // a film that is gone is left out, and the project is still saved
+    await rm(path.join(rt.dir, 'final.mp4'));
+    expect(await syncVideoProject(rt, 'P', 'zh')).toMatchObject({ state: 'saved' });
+    expect(paths(2).some((f) => f.path === FILM_PATH)).toBe(false);
   });
 
   it('a failed sync is an answer, never an exception', async () => {

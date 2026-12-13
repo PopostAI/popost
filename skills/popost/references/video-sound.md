@@ -74,10 +74,12 @@ or ends inside its speech, and two uses of one clip back to back whose source ju
 skipped: "it skips 0.50 s of its speech, 4.00-4.50 s in the source") or back over it (words heard twice). The problem
 says the basis of the times: measured (`speech-check`, or a strict observation), or the slots the lines were asked for,
 not measured, which is an error too: run `speech-check` and the check follows the real times. With no time known (a
-receipt without lines) the whole clip counts as speech and it is a warning. Each problem gives the output and source
-times and the fix: the `"in"` that continues the take (`"in"` counts frames of the clip at its own rate, never frames
-of the video: a 24 fps clip on a 30 fps timeline continues at `round(seconds × 24)`), or how many frames longer or
-shorter the shot must be. Place a change of speaking source after the last word and before the next source speaks. If the reference cut
+receipt without lines, an unobserved strict draft) the whole clip counts as speech: one warning names those clips and
+their cuts and says to run `speech-check`. Each problem gives the output and source times and the fix: the `"in"`
+that continues the take (`"in"` counts frames of the clip at its own rate, never frames of the video: a 24 fps clip on
+a 30 fps timeline continues at `round(seconds × 24)`), or how many frames longer or shorter the shot must be. A use
+that ends inside a line also says the length its segment or window must have to finish the words and to hold all the
+clip says after them; `"follow"` lets that length come from the clip (`video-project.md`). Place a change of speaking source after the last word and before the next source speaks. If the reference cut
 falls inside the performance, move the cut into a pause, leave the same speech running across the picture cut,
 or fit the full take to its window with pitch preserved and retime its captions. When adjacent shots change
 the framing of the same take, continue at the next source frame and keep one audible copy. A short gain
@@ -278,7 +280,11 @@ asked slots. `render --draft` renders a project whose clips are not measured yet
 delivered (`compare` and `readback` say `deliverable: false`); render again without it once they are measured.
 
 The words are held against the script: a clip that says less than 80% of its words is reported
-(`speech-not-as-written`) with what is missing. Explain the required repair and apply the shared [authorization policy](onboarding.md):
+(`speech-not-as-written`) with what is missing. Every check of a clip says apart a word heard twice ("said twice") and a
+word said as another ("said differently: A → B") from words missing or added: the first two are in the clip, so
+disclose them as a model-output limitation and let the caption say what the clip says when the meaning changes.
+`speech-check` also records each clip's speech observation from the words it heard, which the build, the cut checks and
+the lengths that follow speech read. Explain the required repair and apply the shared [authorization policy](onboarding.md):
 continue with the exact `materials --approve-unplanned <key>` only when that repair and price are already covered;
 otherwise obtain authorization first. Keep the failed result and receipt. The measured word times go into the clip's receipt: the mix lowers other
 sound on what was really said, and `template fill` puts the caption of each spoken line on the time it was said and

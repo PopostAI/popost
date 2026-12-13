@@ -5,7 +5,7 @@
 import type { Resolved, ResolvedItem, ResolvedSegment, ResolvedTextStyle, Shadow } from '../types';
 import { gradientCss } from '../presets/fill';
 import { DEFAULT_LINE_HEIGHT, textParts, type TextPart } from '../presets/text-styles';
-import { backgroundCss, element, n4, px, spanCss } from './css';
+import { backgroundCss, element, focusCss, n4, px, spanCss } from './css';
 import type { SceneNode } from './scene';
 import { sceneAddress } from './times';
 import { buildWords, type WordNodes } from './words';
@@ -18,7 +18,7 @@ export interface SegmentNode {
   /** Directional blur of whip transitions: an SVG filter per layer, referenced as url(#filterId). */
   smear: SVGFEGaussianBlurElement;
   filterId: string;
-  /** A scene base: its frame and the animations it is driven by. */
+  /** A scene base, or the overlay of a picture or video base (SceneNode.overlay): its frame and the animations it is driven by. */
   scene?: SceneNode;
 }
 
@@ -47,11 +47,16 @@ export interface StageNodes {
   items: ItemNode[];
   /** The pictures of image bases and image items (decoded once by prepare). Video pictures change with the frame. */
   images: HTMLImageElement[];
+  /** The pictures with a focus whose size is known only once decoded (image bases and items): placeFocus places them. */
+  focused: FocusedPicture[];
   /** Set by applyFrame: a scene on screen may look different on the next frame although the stage's markup is the same. */
   live: boolean;
   /** Set by applyFrame: the scenes on screen (segment index) and the time each was put at, in seconds. */
   shown: { segment: number; seconds: number }[];
 }
+
+/** A picture whose focus is placed once its size is known: a segment's (its static CSS changes) or an item's. */
+export interface FocusedPicture { img: HTMLImageElement; focus: [number, number]; fit: 'cover' | 'contain'; box: [number, number]; segment?: SegmentNode }
 
 const SVG = 'http://www.w3.org/2000/svg';
 const full = (r: Resolved): string => 'position:absolute;left:0;top:0;width:' + px(r.canvas.width) + ';height:' + px(r.canvas.height) + ';';
@@ -80,20 +85,34 @@ const buildSegment = (doc: Document, r: Resolved, seg: ResolvedSegment, parent: 
   defs.appendChild(filter);
   if (seg.base.kind === 'color') return { layer, layerCss, imgCss: '', smear, filterId };
   if (seg.base.kind === 'scene') {
-    // The scene's page in a frame of its own, the size of the canvas. Scripts run (a scene may draw itself); it
-    // cannot navigate the page it sits in, and nothing in it takes the pointer.
-    const frame = element(doc, 'iframe', 'position:absolute;left:0;top:0;width:100%;height:100%;border:0;display:block;pointer-events:none;background:transparent;', layer);
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-    frame.setAttribute('scrolling', 'no');
-    frame.setAttribute('tabindex', '-1');
+    const frame = sceneFrame(doc, layer);
     return { layer, layerCss, imgCss: '', smear, filterId, scene: { frame, source: sceneAddress(r, seg, seg.base.src), segment: seg.index, animations: [], ...(seg.base.slots ? { slots: seg.base.slots } : {}) } };
   }
-  const imgCss = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform-origin:50% 50%;object-fit:' + seg.base.fit + ';';
+  // A clip's size is known (resolve wrote it); a picture's once it is decoded (placeFocus).
+  const size = seg.base.kind === 'video' ? r.footage?.[seg.base.play.material] : undefined;
+  const at = size?.width && size.height ? { width: size.width, height: size.height, boxWidth: r.canvas.width, boxHeight: r.canvas.height, fit: seg.base.fit } : undefined;
+  const imgCss = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform-origin:50% 50%;object-fit:' + seg.base.fit + ';' + focusCss(seg.base.focus, at);
   const img = element(doc, 'img', imgCss, layer);
   img.alt = '';
   // A video base gets its picture from applyFrame, one frame's picture at a time.
   if (seg.base.kind === 'image') img.src = seg.base.src;
-  return { layer, layerCss, img, imgCss, smear, filterId };
+  // An overlay: a scene in a frame above the picture, inside the segment's layer, so a transition moves both together.
+  const o = seg.base.overlay;
+  const overlay = o ? { scene: { frame: sceneFrame(doc, layer), source: sceneAddress(r, seg, o.src), segment: seg.index, animations: [], overlay: true as const, ...(o.slots ? { slots: o.slots } : {}) } } : {};
+  return { layer, layerCss, img, imgCss, smear, filterId, ...overlay };
+};
+
+/**
+ * The page of a scene base or an overlay in a frame of its own, the size of the canvas. Scripts run (a scene may draw
+ * itself); it cannot navigate the page it sits in, and nothing in it takes the pointer. Its ground is transparent, so
+ * what an overlay leaves empty shows the picture under it.
+ */
+const sceneFrame = (doc: Document, layer: HTMLElement): HTMLIFrameElement => {
+  const frame = element(doc, 'iframe', 'position:absolute;left:0;top:0;width:100%;height:100%;border:0;display:block;pointer-events:none;background:transparent;', layer);
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+  frame.setAttribute('scrolling', 'no');
+  frame.setAttribute('tabindex', '-1');
+  return frame;
 };
 
 const JUSTIFY = { left: 'flex-start', center: 'center', right: 'flex-end' } as const;
@@ -174,7 +193,10 @@ const buildItem = (doc: Document, r: Resolved, item: ResolvedItem, parent: Eleme
     const css = place + (outline || item.type === 'video' ? 'overflow:hidden;' + outline : '');
     const el = element(doc, 'div', css + 'display:none;', parent);
     el.dataset.item = item.id;
-    const img = element(doc, 'img', 'width:100%;height:100%;display:block;object-fit:' + (item.fit ?? 'contain') + ';', el);
+    const size = item.play ? r.footage?.[item.play.material] : undefined;
+    const fit = item.fit ?? 'contain';
+    const at = size?.width && size.height ? { width: size.width, height: size.height, boxWidth: item.box[2] * r.canvas.width, boxHeight: item.box[3] * r.canvas.height, fit } : undefined;
+    const img = element(doc, 'img', 'width:100%;height:100%;display:block;object-fit:' + fit + ';' + focusCss(item.focus, at), el);
     img.alt = '';
     if (item.type === 'image') img.src = item.src ?? '';
     return { el, css, display: 'block', shadow, chars: [], img };
@@ -215,5 +237,30 @@ export const buildStage = (doc: Document, root: Element, r: Resolved, scale: num
   const itemLayer = element(doc, 'div', full(r) + 'z-index:2;isolation:isolate;', stage);
   const items = r.items.map((item) => buildItem(doc, r, item, itemLayer));
   const images = [...segments.filter((_n, k) => r.segments[k]?.base.kind === 'image'), ...items.filter((_n, i) => r.items[i]?.type === 'image')].flatMap((node) => (node.img ? [node.img] : []));
-  return { stage, segments, overlay, overlayCss, items, images, live: false, shown: [] };
+  const focused: FocusedPicture[] = [
+    ...segments.flatMap((node, k) => {
+      const b = r.segments[k]?.base;
+      return b?.kind === 'image' && b.focus && node.img ? [{ img: node.img, focus: b.focus, fit: b.fit, box: [W, H] as [number, number], segment: node }] : [];
+    }),
+    ...items.flatMap((node, i) => {
+      const it = r.items[i];
+      return it?.type === 'image' && it.focus && node.img ? [{ img: node.img, focus: it.focus, fit: it.fit ?? 'contain', box: [it.box[2] * W, it.box[3] * H] as [number, number] }] : [];
+    }),
+  ];
+  return { stage, segments, overlay, overlayCss, items, images, focused, live: false, shown: [] };
+};
+
+/**
+ * Places every decoded picture with a focus (prepare calls it each time a picture is decoded): a segment's picture
+ * through its static CSS, which applyFrame writes on every frame; an item's picture, whose style no frame rewrites,
+ * directly.
+ */
+export const placeFocus = (nodes: StageNodes): void => {
+  for (const f of nodes.focused) {
+    if (!f.img.naturalWidth || !f.img.naturalHeight) continue; // not decoded yet: placed when it is
+    const css = focusCss(f.focus, { width: f.img.naturalWidth, height: f.img.naturalHeight, boxWidth: f.box[0], boxHeight: f.box[1], fit: f.fit });
+    if (!css) continue;
+    if (f.segment) f.segment.imgCss = f.segment.imgCss.replace(/object-position:[^;]*;/, '') + css;
+    else f.img.style.objectPosition = css.slice('object-position:'.length, -1);
+  }
 };

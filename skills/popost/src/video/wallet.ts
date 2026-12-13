@@ -8,11 +8,11 @@ import { ToolError } from './tool';
 
 /** One thing a command will pay for. */
 export interface PriceItem {
-  kind: 'speech' | 'transcription' | 'music' | 'sound-analysis';
+  kind: 'speech' | 'transcription' | 'music' | 'sound-analysis' | 'upscale';
   /** What it is, for the user: the line spoken, the sound transcribed, or the music described. */
   what: string;
   credits: number;
-  /** Seconds of sound, for a transcription or a music track. */
+  /** Seconds of sound, for a transcription or a music track; of video, for a higher resolution. */
   seconds?: number;
 }
 

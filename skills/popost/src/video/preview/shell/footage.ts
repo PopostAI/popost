@@ -41,7 +41,8 @@ export const nativeFootage = (doc: Document, r: Resolved, onFailed: (file: strin
       }
       reveal();
     });
-    parent.append(video); clip.video = video;
+    // Right after its picture, so an overlay of the segment (a frame after the picture) stays above the clip.
+    clip.img.after(video); clip.video = video;
   };
   const release = (clip: Clip): void => {
     clip.video?.pause(); clip.video?.removeAttribute('src'); clip.video?.load(); clip.video?.remove();

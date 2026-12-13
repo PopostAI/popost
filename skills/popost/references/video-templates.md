@@ -58,8 +58,8 @@ A shot is exactly one of:
 | Form | Keys | Notes |
 |---|---|---|
 | scene | `scene`, `slots` | an HTML page in the project that draws the shot (`video-scenes.md`); a slot of an `<img>` takes a picture path relative to the scene file (`"../assets/logo.png"`) |
-| footage | `footage`, `in`, `speed` (0.25 to 4), `audio` (false or -60 to 24 dB), `fit` (`cover` or `contain`), `ground` | `in` is the first frame to show, counted in the clip's own frames (a generated clip is often 24 fps), never the video's; `"in": "continue"`: the shot before shows the same clip, and this one plays it on from where that one stopped; `audio`: the clip's own sound, below |
-| picture | `picture`, `zoom`, `fit`, `ground` | `zoom`: growth per second (0.04 is a slow push in), not a scale |
+| footage | `footage`, `in`, `speed` (0.25 to 4), `audio` (false or -60 to 24 dB), `fit` (`cover` or `contain`), `ground`, `focus`, `resample`, `overlay`, `subject` | `in` is the first frame to show, counted in the clip's own frames (a generated clip is often 24 fps), never the video's; `"in": "continue"`: the shot before shows the same clip, and this one plays it on from where that one stopped; `audio`: the clip's own sound, below; `focus`, `resample`, `subject`: as in `video.json` (`video-project.md`, "Crop", "Subject" and "Frame rate of footage"; a block of shots playing one clip on takes the first `subject` of its shots); `overlay`: a scene drawn over the clip that follows it ([video-overlays.md](video-overlays.md)) |
+| picture | `picture`, `zoom`, `fit`, `ground`, `focus`, `overlay`, `subject` | `zoom`: growth per second (0.04 is a slow push in), not a scale |
 | color | `color` | neighbouring colour shots need clearly different colours |
 | card | `card`: `title`, `lines`, `background`, `color` | a title and lines that enter one after another; 1 s or more |
 
@@ -81,7 +81,7 @@ clip skips part of it, and words with it. Such a run is ONE segment of the proje
 (`shot-05` holds shots 5 to 13): a single block of the timeline, cut where the clip itself cuts, with its sound in one
 piece. The cuts between its shots were the reference's; a generated clip has cuts of its own, somewhere else. A
 continued shot that carries `items` or `words` stays a segment of its own, and so does one that shows the clip another
-way (`speed`, `audio`, `fit`, `ground`). `"keepCuts": true` in the fill makes every shot a segment again, for a video
+way (`speed`, `audio`, `fit`, `ground`, `focus`, `resample`, `overlay`). `"keepCuts": true` in the fill makes every shot a segment again, for a video
 that needs a transition or an effect at the reference's cut inside a clip. `"continue"` on the first shot, or after a shot of other footage, is refused.
 
 A clip made with speech is heard whole. The shots in a row that show it with its sound last at least until its last
@@ -89,7 +89,16 @@ word ends, with a short tail of air: from the words `popost video speech-check` 
 lines were asked for. When they are shorter, fill lengthens them in proportion and moves every later shot, caption
 and line of the voice later; its notes name the shots, the clip and the seconds (say in the delivery notes that the
 video is longer than the reference). `--keep-length` keeps a beat from getting shorter and does not stop this. The
-captions of the lines a clip says are laid where the clip says them. Refused, with the shot, the clip and the
+captions of the lines a clip says are laid where the clip says them.
+
+Without a voice-over, fill writes those lengths as lengths that follow speech (`"follow"`, `video-project.md`): the
+reference's shot length was only the estimate the clip was asked for, and the accepted clip decides. In a run of
+shots over one clip each segment ends after the last line the reference says in it (`"until"`), the next plays on
+(`"in": "continue"`), and the last lasts to the clip's last word; a segment no line ends in keeps the reference's
+length. A shot that a speaking window fills from its first frame to its last (an item with a `video`) lasts as long as
+the window speaks. Its captions are placed by their beats. The build works these lengths out again from what the clips
+are heard to say, so a clip measured or made again needs no new fill; the notes name each segment with its length in
+the reference and now. Shots without speech keep the reference's rhythm. Refused, with the shot, the clip and the
 seconds: a shot that starts the clip inside a word (write `"in": "continue"`, or an earlier `"in"`), a word before the
 first frame a shot shows of it (an earlier `"in"`), and words two shots both play (`"continue"`). A later `"in"` that
 skips silence before the first word is fine. A shot that shows a speaking clip without wanting it heard says
@@ -117,7 +126,8 @@ made at the canvas's proportions. They also warn when one picture fills more tha
 video (a slide show), and name the capture director's zooms over it (`video-tools.md`, "Capture plans").
 
 Any shot may also carry `"items"` (optional `span: [start, end]` uses fractions of the shot; `enter` and `exit` use native motions): clips (`"video"`) and pictures (`"image"`) drawn over it in a `box` of the canvas,
-such as a screen recording in the phone a scene draws (`video-scenes.md`, "Footage inside a scene"). Fill writes them
+such as a screen recording in the phone a scene draws (`video-scenes.md`, "Footage inside a scene"), with the keys of
+a track (`fit`, `focus`, `subject`, `radius`, `mask`, `in`, `speed`, `audio`, and `resample` for a clip). Fill writes them
 into `video.json` as tracks during the shot, so they survive every later fill and move with the shot in a re-flow.
 
 A shot where the source laid words over the picture (a sticker word, a heading over a recording: its titles) has

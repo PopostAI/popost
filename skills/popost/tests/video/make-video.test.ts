@@ -112,7 +112,7 @@ describe('video footage: format, check and frame mapping', () => {
     expect(r.segments[1]?.base).toMatchObject({ kind: 'video', play: { material: 'c30', start: 30, in: 10, speed: 1 } });
     expect(r.items.map((it) => it.play)).toEqual([{ material: 'c30', start: 0, in: 0, speed: 2 }, { material: 'c30', start: 30, in: 30, speed: 1 }]);
     expect(r.audio).toEqual([{ id: 'voice.audio', src: 'assets/c30.mp4', start: 30, end: 60, gain: 0, from: { frame: 30, fps: 30 } }]);
-    expect(r.footage).toEqual({ c30: { src: 'assets/c30.mp4', fps: 30, frames: 90 }, c25: { src: 'assets/c25.mp4', fps: 25, frames: 100 } });
+    expect(r.footage).toEqual({ c30: { src: 'assets/c30.mp4', fps: 30, frames: 90, width: W, height: H }, c25: { src: 'assets/c25.mp4', fps: 25, frames: 100, width: W, height: H } });
   });
 });
 

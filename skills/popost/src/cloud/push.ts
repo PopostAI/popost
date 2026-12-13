@@ -137,19 +137,26 @@ const ensureUploads = async (rt: Runtime, client: PopostClient, pictures: readon
   }
 };
 
-/** The asset positions the platform named as stale: `INVALID_REQUEST` with `issues[].path = assets.<i>.uploadId`. */
-export const staleAssetIndexes = (error: unknown): number[] => {
+/** The positions the platform named as stale in a list of the request: `INVALID_REQUEST` with `issues[].path = <list>.<i>.uploadId`. */
+export const staleIndexes = (error: unknown, list: string): number[] => {
   if (!(error instanceof PopostApiError) || error.code !== 'INVALID_REQUEST') return [];
   const issues = Array.isArray(error.details.issues) ? error.details.issues : [];
   const found: number[] = [];
   for (const issue of issues) {
     if (!isRecord(issue)) continue;
     const path = Array.isArray(issue.path) ? issue.path.map(String).join('.') : String(issue.path ?? '');
-    const match = /^assets\.(\d+)\.uploadId$/.exec(path);
-    if (match) found.push(Number(match[1]));
+    if (!path.startsWith(list + '.') || !path.endsWith('.uploadId')) continue;
+    const index = path.slice(list.length + 1, -'.uploadId'.length);
+    if (/^\d+$/.test(index)) found.push(Number(index));
   }
   return found;
 };
+
+/** The asset positions the platform named as stale: `assets.<i>.uploadId`. */
+export const staleAssetIndexes = (error: unknown): number[] => staleIndexes(error, 'assets');
+
+/** The file positions of a video project the platform named as stale: `video.files.<i>.uploadId`. */
+export const staleFileIndexes = (error: unknown): number[] => staleIndexes(error, 'video.files');
 
 const isWorkbenchUrl = (value: string, baseUrl: string): boolean => {
   try {

@@ -6,7 +6,7 @@
 import type { FootageFacts, FootageSpec, Problem } from '../types';
 import { error, warning, type CheckContext } from './check-common';
 
-const FOOTAGE_KEYS = ['in', 'speed', 'audio'] as const;
+const FOOTAGE_KEYS = ['in', 'speed', 'audio', 'resample'] as const;
 
 /** Frames start .. end-1 on which a use (a segment's base or a video item) plays, i = 0 at start. */
 export interface PlaySpan { start: number; end: number }
@@ -52,6 +52,12 @@ export const slowProblems = (spec: Pick<FootageSpec, 'speed'>, at: string, what:
       'Set "speed" to 1 or more and give the shot enough footage (a longer clip, a second clip, an earlier "in"); keep a lower speed only when the reference shot itself is in slow motion.')]
     : [];
 
+/** resample 'interpolate' on a use whose source rate (times its speed) is the canvas's: every picture is a source frame already. */
+const resampleProblems = (ctx: CheckContext, spec: FootageSpec, f: FootageFacts, at: string, what: string): Problem[] =>
+  spec.resample === 'interpolate' && Math.abs(f.fps * (spec.speed ?? 1) - ctx.fps) < 1e-6
+    ? [warning(at + '.resample', what + ' plays its ' + Number(f.fps.toFixed(3)) + ' fps clip' + ((spec.speed ?? 1) !== 1 ? ' at speed ' + spec.speed : '') + ' on a ' + ctx.fps + ' fps canvas: one source frame per frame, so "resample" changes nothing.', 'Remove "resample".')]
+    : [];
+
 /** in / speed / audio of one use of material id at the JSON path at. what names the use for messages. */
 export const checkPlay = (ctx: CheckContext, spec: FootageSpec, id: string, at: string, what: string, span: PlaySpan | undefined): Problem[] => {
   const m = ctx.materials.get(id);
@@ -61,7 +67,7 @@ export const checkPlay = (ctx: CheckContext, spec: FootageSpec, id: string, at: 
       error(at + '.' + k, '"' + k + '" applies to a video material, but "' + id + '" is ' + (m.kind === 'image' ? 'an image' : 'a ' + m.kind) + ' material.', 'Remove "' + k + '", or use a video material.'));
   const f = factsOf(ctx, id);
   if (!f) return slowProblems(spec, at, what);
-  const sound = [...slowProblems(spec, at, what), ...soundProblems(spec, f, id, at)];
+  const sound = [...slowProblems(spec, at, what), ...soundProblems(spec, f, id, at), ...resampleProblems(ctx, spec, f, at, what)];
   if ((spec.in ?? 0) > f.frames - 1)
     return [error(at + '.in', what + ' starts at source frame ' + spec.in + ', but ' + sourceText(m.file, f) + '.', 'Set "in" to at most ' + (f.frames - 1) + ' (frames are counted from 0 at the source\'s own rate).'), ...sound];
   const out = span ? runsOutAt(ctx, spec, f, span) : undefined;

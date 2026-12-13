@@ -11,7 +11,8 @@ import { TRANSITION_DEFAULTS, transitionFrames } from '../presets/transition';
 import { fillColor, isGradient } from '../presets/fill';
 import { fullMove } from '../presets/camera';
 import { spanFrames, timelineOf, wholeVideo, type Timeline } from './spans';
-import { resolveItems } from './items';
+import { focusOf, resolveItems } from './items';
+import { sequenceKey, sequenceLength } from './footage';
 import { duckOf, givingWay, heardSpan, joinSpans, SFX_DUCK_DB, withGaps } from './mix';
 import { trackWords, type TrackWords, type WordsTable } from './words';
 
@@ -39,7 +40,7 @@ const factsOf = (ctx: Ctx, id: string): FootageFacts => {
   return f;
 };
 
-const playOf = (spec: FootageSpec, id: string, start: number): ResolvedPlay => ({ material: id, start, in: spec.in ?? 0, speed: spec.speed ?? 1 });
+const playOf = (spec: FootageSpec, id: string, start: number): ResolvedPlay => ({ material: id, start, in: spec.in ?? 0, speed: spec.speed ?? 1, ...(spec.resample === 'interpolate' ? { resample: 'interpolate' as const } : {}) });
 
 export const resolveTransition = (spec: TransitionSpec | undefined, boundary: number, fps: number): ResolvedTransition | undefined => {
   if (!spec || spec.transition === 'cut') return undefined;
@@ -64,7 +65,11 @@ export const resolveTransition = (spec: TransitionSpec | undefined, boundary: nu
   };
 };
 
-const resolveBase = (ctx: Ctx, s: Segment, start: number): ResolvedBase => {
+/** A scene's clock against the video's, when it was written for another length: "planned" seconds over frames. */
+const clockRate = (planned: number | undefined, frames: number, fps: number): { rate?: number } =>
+  planned !== undefined && frames > 0 ? { rate: (planned * fps) / frames } : {};
+
+const resolveBase = (ctx: Ctx, s: Segment, start: number, frames: number): ResolvedBase => {
   if ('color' in s.base) return { kind: 'color', color: fillColor(s.base.color), ...(isGradient(s.base.color) ? { gradient: s.base.color } : {}) };
   if ('material' in s.base) {
     const m = material(ctx, s.base.material);
@@ -73,18 +78,20 @@ const resolveBase = (ctx: Ctx, s: Segment, start: number): ResolvedBase => {
     const moves = cam && 'moves' in cam ? { moves: cam.moves.map((mv) => fullMove(mv, start)) } : {};
     const g = s.base.ground;
     const ground = g === undefined ? {} : { ground: { color: fillColor(g), ...(isGradient(g) ? { gradient: g } : {}) } };
-    const view = { fit: s.base.fit ?? 'cover', ...ground, zoom: rate.zoom ?? 0, pan: rate.pan ?? [0, 0], ...moves } as const;
+    const o = s.base.overlay;
+    const overlay = o ? { overlay: { src: o.scene.replace(/\\/g, '/'), ...(o.slots ? { slots: o.slots } : {}), ...(o.offset !== undefined ? { offset: o.offset } : {}), ...clockRate(o.planned, frames, ctx.fps) } } : {};
+    const view = { fit: s.base.fit ?? 'cover', ...ground, zoom: rate.zoom ?? 0, pan: rate.pan ?? [0, 0], ...moves, ...focusOf(s.base.focus), ...overlay } as const;
     if (m?.kind === 'video') return { kind: 'video', play: playOf(s.base, m.id, start), ...view };
     return { kind: 'image', src: materialSrc(m), ...view };
   }
   if (!('scene' in s.base)) throw new Error('resolve: segment "' + s.id + '" has no base.');
-  return { kind: 'scene', src: s.base.scene.replace(/\\/g, '/'), ...(s.base.slots ? { slots: s.base.slots } : {}), ...(s.base.offset !== undefined ? { offset: s.base.offset } : {}) };
+  return { kind: 'scene', src: s.base.scene.replace(/\\/g, '/'), ...(s.base.slots ? { slots: s.base.slots } : {}), ...(s.base.offset !== undefined ? { offset: s.base.offset } : {}), ...clockRate(s.base.planned, frames, ctx.fps) };
 };
 
 const resolveSegment = (ctx: Ctx, s: Segment, k: number): ResolvedSegment => {
   const start = ctx.tl.starts[k] ?? 0;
   const transition = k === 0 ? undefined : resolveTransition(s.in, start, ctx.fps);
-  return { id: s.id, index: k, start, end: start + (ctx.tl.lengths[k] ?? 0), base: resolveBase(ctx, s, start), ...(transition ? { transition } : {}) };
+  return { id: s.id, index: k, start, end: start + (ctx.tl.lengths[k] ?? 0), base: resolveBase(ctx, s, start, ctx.tl.lengths[k] ?? 0), ...(transition ? { transition } : {}) };
 };
 
 /** An audio track on the timeline, with what the mix needs to know of it. */
@@ -222,12 +229,18 @@ const mixedAudio = (ctx: Ctx, segments: readonly ResolvedSegment[], items: reado
   return { audio: [...fromTracks, ...itemSounds(ctx, items), ...fromClips], ...heard, ...music };
 };
 
-/** The video materials the timeline shows, with their source rate and length. */
+/**
+ * The video materials the timeline shows, with their source rate, length and size, and the interpolated sequences of
+ * their uses with resample 'interpolate' (their pictures are made by the build step).
+ */
 const footageTable = (ctx: Ctx, segments: readonly ResolvedSegment[], items: readonly ResolvedItem[]): Record<string, ResolvedFootage> => {
-  const ids = new Set([...segments.flatMap((s) => (s.base.kind === 'video' ? [s.base.play.material] : [])), ...items.flatMap((it) => (it.play ? [it.play.material] : []))]);
+  const plays = [...segments.flatMap((s) => (s.base.kind === 'video' ? [s.base.play] : [])), ...items.flatMap((it) => (it.play ? [it.play] : []))];
+  const ids = new Set(plays.map((p) => p.material));
   return Object.fromEntries([...ids].map((id) => {
     const f = factsOf(ctx, id);
-    return [id, { src: materialSrc(material(ctx, id)), fps: f.fps, frames: f.frames }] as const;
+    const mapped = plays.filter((p) => p.material === id && p.resample === 'interpolate');
+    const sequences = Object.fromEntries(mapped.map((p) => [sequenceKey(p), { frames: sequenceLength(p, f, ctx.fps) }] as const));
+    return [id, { src: materialSrc(material(ctx, id)), fps: f.fps, frames: f.frames, width: f.width, height: f.height, ...(mapped.length ? { sequences } : {}) }] as const;
   }));
 };
 

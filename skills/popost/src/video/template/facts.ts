@@ -2,10 +2,12 @@
  * What a project keeps of its reference. template fill writes reference.facts.json into the project: which template it
  * was filled from, the facts of every reference shot that a check compares a segment with (its length, what it most
  * likely is, how much of its middle picture is not ground), the caption band and the size of its letters, and the
- * reference's on-screen text by shot. The facts are copied, not pointed to, so the project stays whole when the
- * template moves. A project made by hand has no record, and every check works without one.
+ * reference's on-screen text by shot, and the shots a line said on camera begins in. The facts are copied, not
+ * pointed to, so the project stays whole when the template moves. A project made by hand has no record, and every
+ * check works without one.
  */
 import { segmentOfShot } from '../timeline/shot-segment';
+import { fillStarts } from './structure';
 import type { Runtime } from '../../runtime';
 import { looksText } from '../describe/kind';
 import type { Box, Canvas, Measure, Project, Unrecovered } from '../types';
@@ -39,6 +41,8 @@ export interface ShotFacts extends ReadingExtras {
   layout?: string;
   frame?: 'full' | 'designed';
   effect?: { description: string; picture?: string; by: 'this' | 'before'; frames: number };
+  /** A line the reference says on camera begins in this shot (its beat's speech kind): footage shown in it may show the speaker. */
+  speech?: 'on-camera';
 }
 
 export interface ReferenceFacts {
@@ -92,6 +96,9 @@ const readingFacts = (rt: Runtime, pkg: TemplatePackage, s: TemplateShot, projec
 export const factsOf = (rt: Runtime, pkg: TemplatePackage, project: Project, projectDir: string): ReferenceFacts => {
   const t = pkg.template;
   const c = t.captions;
+  // The shots an on-camera line of the reference begins in, on the clock the fill places shots by (speech-rules.ts).
+  const starts = fillStarts(t);
+  const onCamera = (k: number): boolean => (c?.beats ?? []).some((b) => b.speech === 'on-camera' && b.start >= (starts[k] ?? 0) && b.start < (starts[k + 1] ?? t.frames));
   return {
     format: FACTS_FORMAT, version: FACTS_VERSION,
     template: { ...(pkg.dir ? { dir: rt.path.relative(projectDir, pkg.dir) || '.' } : {}), name: t.name, label: t.source.label, measure: t.source.measure, ...(t.source.fingerprint ? { fingerprint: t.source.fingerprint } : {}) },
@@ -100,7 +107,7 @@ export const factsOf = (rt: Runtime, pkg: TemplatePackage, project: Project, pro
     shots: t.shots.map((s, k): ShotFacts => ({
       index: k, segment: project.segments[segmentOfShot(project, k)]?.id ?? 'shot-' + two(k + 1), frames: s.frames, source: s.source,
       ...(s.looks ? { looks: looksText(s.looks) } : {}), ...(s.fill === undefined ? {} : { fill: s.fill }),
-      ...(pkg.text ? { text: pkg.text[k] ?? [] } : {}), ...readingFacts(rt, pkg, s, projectDir),
+      ...(pkg.text ? { text: pkg.text[k] ?? [] } : {}), ...readingFacts(rt, pkg, s, projectDir), ...(onCamera(k) ? { speech: 'on-camera' as const } : {}),
     })),
     ...(pkg.dropped?.length ? { dropped: pkg.dropped } : {}),
     ...(t.dropped?.length ? { omittedShots: t.dropped } : {}),

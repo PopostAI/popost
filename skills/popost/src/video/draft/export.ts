@@ -19,10 +19,13 @@ export interface PreparedDraft {
   captions: DraftCaption[];
   cover: string;
 }
-/** Include scene source and local dependencies, so editing HTML or CSS cannot reuse a stale baked scene. */
+/**
+ * Include scene source and local dependencies, so editing HTML or CSS cannot reuse a stale baked scene. An overlay is
+ * a scene too: it is baked into its segment's video with the footage under it, like everything a segment shows.
+ */
 export const draftSourceHash = async (rt: Runtime, dir: string, source: Project): Promise<string> => {
   const pending = [...source.materials.flatMap(m => [m.file, m.words].filter((s): s is string => !!s)),
-    ...source.segments.flatMap(s => 'scene' in s.base ? [s.base.scene] : [])];
+    ...source.segments.flatMap(s => 'scene' in s.base ? [s.base.scene] : 'material' in s.base && s.base.overlay ? [s.base.overlay.scene] : [])];
   const found = new Map<string, string>();
   while (pending.length) {
     const name = pending.pop()!, file = rt.path.resolve(dir, name), relative = rt.path.relative(rt.path.resolve(dir), file);
@@ -38,7 +41,7 @@ export const draftSourceHash = async (rt: Runtime, dir: string, source: Project)
       if ((await rt.fs.stat(dependency))?.isFile) pending.push(rt.path.relative(dir, dependency));
     }
   }
-  return sha256(JSON.stringify({ source, assets: [...found].sort(([a], [b]) => a.localeCompare(b)), renderer: 'draft-visual-3' }));
+  return sha256(JSON.stringify({ source, assets: [...found].sort(([a], [b]) => a.localeCompare(b)), renderer: 'draft-visual-4' }));
 };
 const tempo = (speed: number): string => {
   const factors: number[] = []; let left = speed;

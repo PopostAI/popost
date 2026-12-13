@@ -113,7 +113,7 @@ promising a fixed tariff or a subscription entitlement.
   interrupted run and refunds. If usage is unavailable, retain receipts and uncertain reservations; missing usage
   or a timeout is not evidence of no charge. The clip record is not a server-wide budget.
 - Every paid command (`transcript`, `describe`, `readback`, `plan --voice`, `template fill --speak`, `retarget --speak`,
-  `voice speak`, `music make`, `materials`, `generate`) keeps `--confirm --max-credits N`, with a finite allocation
+  `voice speak`, `music make`, `upscale make`, `materials`, `generate`) keeps `--confirm --max-credits N`, with a finite allocation
   that fits the commission after actual charges and pending reservations. For parallel work, reserve the batch
   once and give each command a non-overlapping allowance; do not hand every process the same remaining budget.
   `transcript`, `describe` and `voice create` also need `--project P` for their task attribution.
@@ -298,6 +298,32 @@ popost video music make --project project --prompt "<genre, mood, tempo, instrum
   after the track was made keeps it.
 - `popost usage` lists the track under the video's task as an item of kind `music`, with its `seconds`.
 
+## A higher delivery resolution
+
+With a connected account, a finished video can be raised to 720p, 1080p or 2k on popost.ai: the picture is rebuilt
+with more detail, not only made larger. It is the way to deliver at 1080p a video whose clips were generated at 480p
+or 720p, which costs far less than generating the clips at the higher resolution. It is one more paid command of the
+money rule, priced by the video's length (in units of 10 s, rounded up) and the target; the quote is the price.
+
+- Offer it with its quote when the user asks for a higher resolution than the project renders at, or when the cost
+  overview of step 1 names a delivery resolution above that of the clips. Never run it unasked: it is a purchase.
+- It is the last step: run it on the video the user has accepted (or on the final render when they agreed to it
+  beforehand). A change to the video after it means a new render and a new purchase.
+- The target must be above the video's own resolution (`--to` is refused otherwise, nothing charged). The source is
+  an MP4 of at most 5 minutes and 500 MB.
+- The result has the same length and sound and at most 30 frames a second. Its short side is the target (720, 1080
+  or 1440 pixels); the answer gives `width` and `height`. A `note` says when its shape is a little off the video's:
+  look at it then. Look at a few frames of the result in any case (faces, small text, the product) before the
+  delivery, and deliver the video as rendered beside it.
+- It takes several minutes for a minute of video. `--no-wait` returns at once; the same command again picks the
+  result up, never charged twice. A job that fails is refunded.
+- When the service is not available (`"available": false` on the quote), say so once and deliver the video as it is.
+
+```bash
+popost video upscale quote --video project/out/video.mp4 --to 1080p      # free
+popost video upscale make --video project/out/video.mp4 --to 1080p --out project/out/video-1080p.mp4 --confirm --max-credits <left>
+```
+
 ## Sound effects
 
 Free sound effects (CC0) come from the Skill's catalogue, not from the reference: `popost video sfx list` finds them by
@@ -378,6 +404,8 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   seconds of a clip. `aspect`: the canvas's ratio. `images`, `videos`, `audios`: reference files of the project, which
   the prompt names in order as `@image1`, `@video1`, `@audio1`. `note`: what it shows, for `materials.json`
   (default: the prompt).
+- `sitting`: the clips that would have been filmed in one sitting, what they share and the picture that carries it
+  (below, "Sittings"), or `{ "apart": "<why>" }`.
 - It prints, per file, `made`, `credits`, a clip's `seconds` and its `motionAmount`: how much its picture changes
   between frames 1/15 s apart, the measure `describe` gives every reference shot (`shots/NN.md`, `Motion amount`).
   A clip far under its shot's amount moves too little for it: ask again with the action and the pace of the shot in
@@ -414,8 +442,9 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   model's voice and `notes` says so.
 - `{"mode", "speaker", "text"}` without times still works for one speaker's words over a whole clip.
 
-**One anchor picture keeps the clips alike.** Words do not: "the same woman" gives another woman in every clip. With
-two or more clips in the list, one of them is made first (the first that is not a close-up), a frame of it is saved
+**One anchor picture keeps the clips alike.** Words do not: "the same woman" gives another woman in every clip. A
+clip with a cast keeps its people through their identity pictures and its look and place through its sitting, and
+takes no anchor. With two or more clips in the list that have neither, one of them is made first (the first that is not a close-up), a frame of it is saved
 as `anchor.jpg` beside it and goes to every other clip as a reference picture, with a sentence asking that whatever
 the clip shares with it (a person and their clothes, a product, a place) looks the same. It never asks for a person,
 so it holds for clips of a product alone. No clip is made that was not asked for, and on popost.ai a reference
@@ -428,6 +457,37 @@ picture does not change the price.
 | `"anchor": false` in a request | this clip neither gives nor takes the picture. For a clip that shares nothing with the others (another place and subject, a cutaway, an abstract ground): a reference picture pulls a clip towards what it shows |
 | `--no-anchor` | no anchor at all: unrelated clips, or a generator that takes no reference pictures |
 | `--anchor` | the anchor also for a list of one clip, so that a later list finds `anchor.jpg` |
+
+**Sittings.** Clips that would have been filmed in one sitting keep the look of their people and their place
+through one picture ([video-performers.md](video-performers.md), "Look and place: one sitting"):
+
+```json
+[{ "file": "assets/talk-1.mp4", "prompt": "...", "seconds": 8, "cast": ["host"],
+   "sitting": { "id": "studio", "shares": "<what the clips share: the look of each person, the place>", "picture": "assets/looks/studio.png" } },
+ { "file": "assets/talk-2.mp4", "prompt": "...", "seconds": 8, "cast": ["host"], "sitting": { "id": "studio" } }]
+```
+
+- `id` names the sitting on each of its requests; `shares` and the picture are written once per sitting (or
+  repeated as they are). The picture is `"picture"`, a look picture of the project, or `"frame": { "clip": "<a clip
+  of the sitting>", "at": <seconds> }`, a frame of that clip (default its middle), saved beside it as
+  `<clip>.sitting-<id>.png`.
+- Every clip of the sitting gets the picture after its own and the product's pictures and before the cast's, with a
+  sentence built from `shares`; the clip a frame comes from takes none. A clip made from frames takes no sitting.
+- The first clip of each sitting (the frame's clip, else the first listed) is made first. The command in which it
+  comes in sends no other clip of the sitting and prints them in `held` (`file`, `sitting`, `after`, `look`: the
+  frame they would get) with a `next` that says what to look at; the next run of the same command sends them.
+- Refused before anything is paid: a role in two or more clips with no `sitting` on any of them and no
+  `"apart": "<why>"`, a sitting without `shares` or a picture, two of either, a frame from another sitting's clip, a
+  look picture that is not in the project. A sitting never changes a request's hash or a made clip's signature:
+  declared later, it neither disowns a clip nor makes an agreed clip unplanned. Its look picture and `shares` are
+  shown and confirmed with each clip (`inputs show`).
+- `materials` records the sittings in `production/sittings.json`. Once a sitting's clips are made,
+  `popost video sitting sheet project --sitting <id>` draws one row per file (the sitting's picture in a blue frame,
+  then the file's opening, middle and end; `review/sitting/<id>.jpg`, more sheets for more than four files), and
+  `popost video sitting review project --sitting <id> --passed|--failed|--unseen --note "<what you compared and
+  found>"` records the verdict for those very files (`production/sitting-review.json`). `sitting check` lists how
+  each stands; `preflight` refuses a used sitting without a verdict, and warns for a failed or unseen one, which goes
+  into the delivery notes unless the clip is made again.
 
 For shared-scene clips, follow [video-continuity.md](video-continuity.md) before selecting calls and references.
 
@@ -468,8 +528,8 @@ one piece under those shots instead of being cut and re-timed with each (`video-
   clip with frames takes no `"images"`, `"videos"` or `"audios"` and no anchor: what it shows is
   in its first frame.
 
-While a clip another one needs is not there (the anchor clip, the clip it continues), the one that needs it is not
-made. When the needed clip's price waits for the user it is only priced, so `confirm.credits` is the total of the whole
+While a clip another one needs is not there (the anchor clip, the clip it continues, its speaker's voice clip, the
+first clip of its sitting), the one that needs it is not made. When the needed clip's price waits for the user it is only priced, so `confirm.credits` is the total of the whole
 list; when the needed clip failed it is listed with `"waiting": true` and costs nothing. Run the command again once
 the needed clip exists.
 
@@ -653,6 +713,8 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `describe`: `while decoding frames for the sheets`, `Error initializing filters`, `Cannot allocate memory` on a longer reference | Earlier video test builds made a deeply nested FFmpeg selection expression. Update to a build with balanced frame selection, rebuild the matching CLI, and retry the same reference. This error alone does not prove missing dependencies or insufficient physical memory. |
 | `music make`: `problems` at `--prompt` (the description was refused) | Not charged. Describe the music by genre, mood, tempo and instruments, without names or lyrics, or take `suggestion`; run it again. |
 | `music make`: `popost.ai could not make the music` | Not charged (refunded). Run the same command again later; when it keeps failing, deliver without music and say so. |
+| `upscale make`: `problems` at `--to` (the target is not above the video) | Not charged. Ask for a higher target, or deliver the video as it is when it is already at the highest. |
+| `upscale make`: `popost.ai could not raise the resolution of this video` | Not charged (refunded). Run the same command again later; when it keeps failing, deliver the video as rendered and say so. |
 | `template check`: `The fill has N shots; the template has M` | One entry per shot, in order; `template show` lists them. |
 | `template check` / `fill`: a line over its limit or budget | Shorten the line; `fix` gives a shorter version. Do not raise `--pace`. |
 | `template fill`: `Speaking the captions needs a speaker` | No speaker: run it without `--speak --keep-length --fit-tempo`. |
@@ -661,6 +723,15 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `scene check`: `does not fit its box: its glyphs run N px past ...` | Make the element larger (no fixed height), the text shorter, or the `line-height` larger: 1.2 for Chinese, 1.4 for Latin letters that reach below the line. |
 | `scene check`: `is cut off ... X around it hides what lies outside it` | Make the element X larger or remove its fixed height, or shorten the text. |
 | `scene check`: `shows the same flat picture` | Its elements are invisible (opacity, colour on the ground, outside the canvas) or its motion starts after the shot. |
+| `scene check`: `loads N pictures numbered one after another ... it plays the frames of a clip itself` | Make the clip the segment's footage base (or a `video` item) and move what the scene drew over it into the base's `overlay` ([video-overlays.md](video-overlays.md)); delete the frame pictures. |
+| `check`: `plays a 24 fps clip on a 30 fps canvas: N frames a second show the frame before again ... its motion stutters` (`compare`: `repeatedFrames`) | Add `"resample": "interpolate"` to that base or video track, build and look at its frames (`popost video frame`); where fast hands or things passing in front of each other smear, remove it again. Never change `canvas.fps` or `speed` for it. A clip in which a person speaks is left as it is. |
+| `check`: `the box keeps N% of its width, and cuts ...` | Run the command of its fix (`popost video frame <project> --item <id> --out window.jpg`) and open the picture: the strip is the window as drawn, under it the whole picture with the kept part outlined. When the shot's focus (the person, the product, the hand at work, the screen, the words in the picture) is cut, set `"focus": [x, y]` on that item or base to the point of the picture to centre the crop on (a face at `[0.65, 0.4]`), or use `"fit": "contain"`. |
+| `check`: `... cuts its subject ...` (error), `... whole but far ...`, `... tiny ...` (warnings) | The window or opening does not keep the use's `subject` as written. The fix names the `focus` that centres the crop on it, or for an opening the opening (or the `video` item with its `focus`) that holds it; when none can, show it whole or cut the window where it moves. Open `popost video frame <project> --item <id> --out window.jpg` afterwards: the subject is drawn in cyan. |
+| `render` / `look` / `readback`: `review.unseen` lists a `window`, or `review.unplaced` | A window that shows a person was never looked at close up: run `popost video look <render> --unseen --out <dir>` and open `window-<id>.jpg` (the window cut out at its moments). `unplaced`: a window of a cast person without a `subject`; `check` asks for it, then render again (`video-step-7-deliver.md`). |
+| `check`: `... no record says whether it shows a person ...` (error) | A clip with no record of its people (footage the user gave) has sound or speech, or plays where the reference speaks on camera, in a window or under an opening. Run the `look` command of the fix and write `"subject"` with `"person": true` and the person's box, or `"person": false` and what it shows instead. |
+| `check`: `... which shows "<role>" of the cast, ... and says nothing of where that person is` (error) | A clip or picture of a cast person is shown in a window or under an opening without a `subject`. Run the `look` command of the fix at the window's moments, find the person, and write `"subject"` on that item or base (in a filled project in `fill.json`, then fill again). |
+| `check`: `The overlay ... covers its clip ... but for an opening` | Run `popost video frame <project> --item <segment id> --out window.jpg` and open it: the strip is the opening as drawn, under it the whole clip with the part it shows outlined. When what the shot is about is hidden, move the opening over it in the overlay, or play the clip in a `video` item whose box is the opening, with `"focus"` on it. |
+| `check`: `declares its opening at ..., but it leaves ...` | The overlay does not draw the opening you meant: correct the overlay, or `"opening"` to what it draws. |
 | `plan --voice`: `needs a speaker` | No speaker: run `plan` without `--voice`. |
 | `materials`: `the user has not agreed to that price` | Nothing was charged. Within what is left of the agreed budget, run `materials` again with `--confirm --max-credits <left>`; above it, show the user `confirm` and ask first. |
 | `materials` / `generate`: `"reason": "unplanned"` | The blocked clip is outside the recorded plan and was not charged. Check its exact key, purpose, account, price, repair coverage and reservations against existing authorization. Covered: record the reason and rerun with `--approve-unplanned <confirm.clip.key>` and a finite remaining cap. Uncovered: explain and obtain authorization first. |

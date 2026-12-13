@@ -15,7 +15,7 @@ import type { Runtime } from '../../runtime';
 import { probe } from '../media/ffmpeg';
 import { KNOWN_MAX_SECONDS, MARGIN_SECONDS, MIN_SECONDS, MusicRejected, MusicTooLong, MusicUnavailable, PROMPT_MAX, makeMusic, musicEnabled, musicPrice, musicSeconds, quoteOrder, type MadeMusic } from '../music/hosted';
 import { NO_ACCOUNT, UNAVAILABLE_NOW } from '../music/plan';
-import { parseProject } from '../project/schema';
+import { readSettled } from '../compile/settle';
 import { timelineOf } from '../timeline/spans';
 import { PriceNotAgreed, type PriceItem } from '../wallet';
 import { ownSound } from '../music/provenance';
@@ -29,7 +29,7 @@ const REJECTED_FIX = 'Describe the music by genre, mood, tempo and instruments o
 const videoSeconds = async (rt: Runtime, file: string): Promise<number> => {
   if (!(await isFile(rt, file))) throw new VideoCommandError('There is no file at ' + file + '. Check the path; a relative one is read from ' + rt.cwd + '.');
   if (rt.path.extname(file).toLowerCase() !== '.json') return (await probe(rt, file)).duration;
-  const { project } = parseProject(JSON.parse(await rt.fs.readText(file)) as unknown);
+  const project = await readSettled(rt, rt.path.dirname(file));
   if (!project) throw new VideoCommandError(file + ' is not a video project; run popost video check on its folder first.');
   return timelineOf(project).total / project.canvas.fps;
 };

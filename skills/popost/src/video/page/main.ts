@@ -4,7 +4,7 @@
  */
 import { applyFrame } from './apply';
 import type { PageData, PopostVideoPage } from './contract';
-import { buildStage, type StageNodes } from './dom';
+import { buildStage, placeFocus, type StageNodes } from './dom';
 import { sceneFacts } from './fit';
 import { layoutOf } from './layout';
 import { prepareScene, SceneLoadError, type SceneNode } from './scene';
@@ -45,13 +45,13 @@ const loadDeclaredFonts = async (data: PageData): Promise<void> => {
   }));
 };
 
-const prepareStatic = async (nodes: StageNodes, data: PageData): Promise<void> => {
+const checkFootage = (data: PageData): void => {
   const missing = Object.entries(data.resolved.footage ?? {}).filter(([, f]) => f.dir === undefined).map(([id]) => '"' + id + '"');
   if (missing.length > 0 && !data.nativeFootage)
     throw new Error('Video material ' + missing.join(', ') + ' has no extracted frames: the page was compiled from resolve() alone. Build it with buildPage, which extracts them into the project\'s .cache directory.');
-  await Promise.all(nodes.images.map((img) => img.decode().catch(() => {
-    throw new Error('Image "' + (img.getAttribute('src') ?? '') + '" could not be loaded. Check that the file exists in the project directory and is a PNG, JPEG or WebP picture.');
-  })));
+};
+
+const prepareFonts = async (data: PageData): Promise<void> => {
   await loadDeclaredFonts(data);
   const texts = data.resolved.items.map((i) => i.text ?? '').join('');
   // Fonts are matched while text is laid out; asking for each text font with the text makes the browser load them now.
@@ -83,15 +83,74 @@ const createPictures = () => {
   return { settle, set: (imgs: HTMLImageElement[]): void => { shown = imgs; } };
 };
 
+/** The pictures of image bases and image items, each with the frames it is shown on. */
+const pictureSpans = (nodes: StageNodes, r: PageData['resolved']): { img: HTMLImageElement; start: number; end: number }[] => [
+  ...r.segments.flatMap((s, k) => { const img = nodes.segments[k]?.img; return s.base.kind === 'image' && img ? [{ img, start: s.start, end: s.end }] : []; }),
+  ...r.items.flatMap((it, i) => { const img = nodes.items[i]?.img; return it.type === 'image' && img ? [{ img, start: it.start, end: it.end }] : []; }),
+];
+
+/** The frames of the segments shown at frame n and of the segment on either side of them. */
+const nearFrames = (r: PageData['resolved'], n: number): [number, number] => {
+  const shown = segmentsAt(r, clampFrame(r, n)).layers.map((layer) => layer.index);
+  const first = r.segments[Math.max(0, Math.min(...shown) - 1)], last = r.segments[Math.min(r.segments.length - 1, Math.max(...shown) + 1)];
+  return [first?.start ?? 0, last?.end ?? r.frames];
+};
+
+/** After the first frame, in the browser's idle time; a page without requestIdleCallback waits a moment instead. */
+const whenIdle = (fn: () => void): void => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 2000 });
+  else setTimeout(fn, 50);
+};
+
+/**
+ * What a frame needs before it is shown. A render (all) has every picture decoded first, as it always had. The preview
+ * (frame) decodes only the pictures of the shown segments and their neighbours: a project of many full-size pictures
+ * waited for all of them before its first frame. The others are decoded one by one when the browser is idle.
+ */
 const createPreparation = (nodes: StageNodes, data: PageData) => {
-  let assets: Promise<void> | undefined;
-  const shared = () => assets ??= prepareStatic(nodes, data);
+  const r = data.resolved;
+  let fonts: Promise<void> | undefined;
+  const shared = () => fonts ??= prepareFonts(data);
   const scenes = nodes.segments.flatMap((s) => s.scene ? [s.scene] : []);
+  const pictures = pictureSpans(nodes, r);
+  const decoded = new Map<HTMLImageElement, Promise<void>>();
+  const decode = (img: HTMLImageElement): Promise<void> => {
+    const known = decoded.get(img);
+    if (known) return known;
+    const done = img.decode().catch(() => {
+      throw new Error('Image "' + (img.getAttribute('src') ?? '') + '" could not be loaded. Check that the file exists in the project directory and is a PNG, JPEG or WebP picture.');
+    })
+      // A picture's focus needs its size, known once it is decoded (a clip's was known when the page was built).
+      .then(() => placeFocus(nodes));
+    decoded.set(img, done);
+    return done;
+  };
+  let rest: HTMLImageElement[] | undefined;
+  const decodeRest = (): void => {
+    if (rest) return;
+    rest = pictures.map((p) => p.img);
+    const next = (): void => {
+      const img = rest?.shift();
+      if (!img) return;
+      if (decoded.has(img)) return next();
+      whenIdle(() => void decode(img).catch(() => undefined).then(next));
+    };
+    next();
+  };
   return {
-    all: async () => { await shared(); await prepareScenes(scenes); },
-    frame: async (n: number) => {
+    all: async () => {
+      checkFootage(data);
+      await Promise.all(nodes.images.map(decode));
       await shared();
-      const active = segmentsAt(data.resolved, clampFrame(data.resolved, n)).layers.map((layer) => layer.index);
+      await prepareScenes(scenes);
+    },
+    frame: async (n: number) => {
+      checkFootage(data);
+      const [from, to] = nearFrames(r, n);
+      await Promise.all(pictures.filter((p) => p.start < to && p.end > from).map((p) => decode(p.img)));
+      await shared();
+      decodeRest();
+      const active = segmentsAt(r, clampFrame(r, n)).layers.map((layer) => layer.index);
       await prepareScenes(scenes.filter((scene) => active.includes(scene.segment)));
     },
   };

@@ -13,7 +13,7 @@ The page exposes `window.__popostVideo` (`contract.ts`):
 | `frames`, `fps` | Length in frames and frame rate |
 | `width`, `height` | Canvas size in CSS pixels; the viewport is `width*scale` x `height*scale` (`scale` is also exposed) |
 | `prepare()` | Resolves once every image is decoded, every declared font (font materials) and every text font is loaded and the pictures of the current frame are ready; rejects naming the image or font that failed, or a video material whose frames were not extracted. When scenes did not load (their page or a picture in them), the error has `failures` (`SceneFailure` in `contract.ts`): every one, with its segment, the path as written and the address it was resolved to, which the renderer turns into a problem at each segment |
-| `preparePreview(n)` | Interactive preview only: prepares shared assets and the scenes visible at frame `n`, including both scenes in a transition. Each scene loads once. Rendering and validation still use `prepare()` to prepare and report failures from every scene. |
+| `preparePreview(n)` | Interactive preview only: loads the fonts, decodes the images of the segments shown at frame `n` and of the segment on either side (image items whose span meets those segments too), and prepares the scenes visible at `n`, including both scenes in a transition. Each scene loads once and each image is decoded once; the other images are decoded one at a time when the browser is idle, so the first frame does not wait for them. Rendering and validation still use `prepare()` to prepare and report failures from every scene and every image. |
 | `applyFrame(n)` | Puts the whole picture in the state of frame `n` (clamped to `0..frames-1`) |
 | `settle()` | Resolves when every picture the last `applyFrame` referenced (video frames) is loaded and decoded, ready to paint; rejects naming a picture that could not be loaded. When `applyFrame` is called again before it resolves, it waits for the newer pictures instead |
 | `layout()` | After `prepare()`: one `{ id, fits, lines, ink, block }` per text item (`LayoutFact` in `contract.ts`), measured in the item's own box before rotation and motion; boxes are fractions of the canvas. Leaves the picture as it was |
@@ -44,6 +44,17 @@ with the source's own matrix and range, so colours stay true (an untagged HD sou
 (`material`, `start`, `in`, `speed`). `applyFrame(n)` sets a shown video layer's `<img>` to the picture of
 `sourceFrame(play, footage, fps, n)` (`timeline/footage.ts`, the mapping in the header of `types.ts`) and removes the
 picture of a hidden one; nothing else about the layer differs from a picture base, camera and transitions included.
+
+A use with `"resample": "interpolate"` shows its own sequence instead: the build makes one picture per project frame
+by motion interpolation from source frame `in` (`media/footage.ts` interpolateFrames, a directory of its own in
+`.cache/video`, keyed also by in, speed and the canvas rate), named in `Resolved.footage[id].sequences`, and the
+page shows picture `sequenceIndex(play, footage, fps, n)`.
+
+A picture or video base with an `overlay` gets a scene frame after its `<img>`, inside the segment's layer (so the
+camera does not move it and a transition moves both). `applyFrame` drives it as a scene base and passes it the base's
+clock, `footageClock` (`timeline/clock.ts`): the source frame on screen, the exact position, the clip's rate and
+length, and the box of the whole picture on the canvas after fit, focus and camera. The overlay's scene file is part
+of a render chunk's key and of the draft's source hash.
 
 Loading the next frames ahead was measured and is not done: the renderer serves files by request interception, which
 turns off the browser's cache, so a picture loaded ahead was fetched a second time when shown (two requests a frame,

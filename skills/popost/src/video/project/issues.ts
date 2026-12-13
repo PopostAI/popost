@@ -129,12 +129,16 @@ export interface KeyTable {
   canvas: string[];
   material: string[];
   segment: string[];
+  follow: string[];
   transition: string[];
   camera: string[];
   move: string[];
   gradient: string[];
   stop: string[];
   base: { material: string[]; color: string[]; scene: string[] };
+  overlay: string[];
+  subject: string[];
+  subjectKey: string[];
   motion: string[];
   span: string[];
   style: string[];
@@ -178,8 +182,11 @@ const baseKeys = (b: unknown, at: string, t: KeyTable): Problem[] => {
   // With more than one of material / color / scene the schema already reports an error.
   if (!isObj(b) || ['material', 'color', 'scene'].filter((k) => k in b).length > 1) return [];
   const variant = 'material' in b ? t.base.material : 'color' in b ? t.base.color : 'scene' in b ? t.base.scene : t.base.material;
-  return [...extra(b, variant, at), ...cameraKeys(b.camera, join(at, 'camera'), t), ...fillKeys(b.color, join(at, 'color'), t)];
+  return [...extra(b, variant, at), ...cameraKeys(b.camera, join(at, 'camera'), t), ...fillKeys(b.color, join(at, 'color'), t), ...extra(b.overlay, t.overlay, join(at, 'overlay')), ...subjectKeys(b.subject, join(at, 'subject'), t)];
 };
+
+const subjectKeys = (s: unknown, at: string, t: KeyTable): Problem[] =>
+  !isObj(s) ? [] : [...extra(s, t.subject, at), ...list(s.keys).flatMap((k, i) => extra(k, t.subjectKey, at + '.keys[' + i + ']'))];
 
 const spanKeys = (spans: unknown, at: string, t: KeyTable): Problem[] =>
   list(spans).flatMap((s, i) => [...extra(s, t.textSpan, at + '[' + i + ']'), ...extra(isObj(s) ? s.background : undefined, t.background, at + '[' + i + '].background')]);
@@ -204,7 +211,7 @@ const cueKeys = (cues: unknown, at: string, t: KeyTable): Problem[] =>
   });
 
 const segmentKeys = (s: unknown, at: string, t: KeyTable): Problem[] =>
-  !isObj(s) ? [] : [...extra(s, t.segment, at), ...baseKeys(s.base, join(at, 'base'), t), ...extra(s.in, t.transition, join(at, 'in'))];
+  !isObj(s) ? [] : [...extra(s, t.segment, at), ...baseKeys(s.base, join(at, 'base'), t), ...extra(s.in, t.transition, join(at, 'in')), ...extra(s.follow, t.follow, join(at, 'follow'))];
 
 const trackKeys = (tr: unknown, at: string, t: KeyTable): Problem[] => {
   if (!isObj(tr) || typeof tr.type !== 'string' || !t.tracks[tr.type]) return [];
@@ -219,6 +226,7 @@ const trackKeys = (tr: unknown, at: string, t: KeyTable): Problem[] => {
     ...extra(tr.loop, t.loop, join(at, 'loop')),
     ...fillKeys(tr.color, join(at, 'color'), t),
     ...cueKeys(tr.cues, join(at, 'cues'), t),
+    ...subjectKeys(tr.subject, join(at, 'subject'), t),
   ];
 };
 

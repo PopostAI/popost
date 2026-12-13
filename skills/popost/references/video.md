@@ -19,7 +19,7 @@ keep their previous behavior; an approved repair uses a separate project and doe
 - For Jianying Pro or CapCut delivery, use [direct desktop draft export](video-draft-export.md). Local Studio saves into the application's drafts folder and offers Open/Restart after success; a ZIP download is not this interaction.
 
 - When the user supplies a product (a picture of what the video sells or shows), read [the user's product](video-product.md) before anything is generated. Product first: write the product sheet (`popost video product init`), show the user the facts you inferred in one line with the cost, carry the product with the user's real picture wherever the shot allows (packshots, close-ups, label shots: the picture in a scene with motion, never regenerated) and generate only the shots where it is held or used, each request marked `"products"` so that every picture the user gave and the same product block go with it. Invent no variant, size, accessory or label text. Every clip that shows the product and the finished video pass the product check by eye (`product sheet`, `product review`, `product check --deliver`); a product that differs from the user's picture is regenerated or replaced, never delivered with a note.
-- For any generated people or audible dialogue, read [people and shared voices](video-performers.md). Follow explicit user character requirements/material first; otherwise match the role, mood and broad facial style with a new face. Give photographic humans natural skin and living performance, including broad male/female briefs; prepare a readable portrait for talking heads. Keeping a presenter, avatar window or layout does not select the original person's identity. One generated clip may define its new person in the prompt; multiple generated clips reuse one new identity image. Visible mouths and the final audio share one timing source; a mixed video uses one registered voice profile for its speaker and voice-over. A person who speaks on camera in the reference speaks on camera in the re-make, in a generated clip that says the lines; never silent footage with a voice-over on top.
+- For any generated people or audible dialogue, read [people and shared voices](video-performers.md). Follow explicit user character requirements/material first; otherwise match the role, mood and broad facial style with a new face. Give photographic humans natural skin and living performance, including broad male/female briefs; prepare a readable portrait for talking heads. Keeping a presenter, avatar window or layout does not select the original person's identity. One generated clip may define its new person in the prompt; multiple generated clips reuse one new identity image. The identity image keeps the face only: clips that would have been filmed in one sitting declare that sitting, with what they share and a look picture, and are reviewed side by side once made; each clip keeps the focus of its shot inside every window it is shown in. Visible mouths and the final audio share one timing source; a mixed video uses one registered voice profile for its speaker and voice-over. A person who speaks on camera in the reference speaks on camera in the re-make, in a generated clip that says the lines; never silent footage with a voice-over on top.
 - Before authoring a continuously moving shot or any motion-graphics reference, read [video-motion.md](video-motion.md)
   and search the [effects catalogue](video-effects.md). Before planning voice, music, clip audio or effects, read
   [video-sound.md](video-sound.md); before placing effects, read [video-sfx.md](video-sfx.md). These production
@@ -40,7 +40,7 @@ keep their previous behavior; an approved repair uses a separate project and doe
 - Language of prompts: write every clip and picture prompt, the facts of the product sheet and the voice script in
   the language the user is writing in, and pass it once as `--lang <code>` (`product init` or `inputs show`; it is
   stored in the project). The user then confirms exactly the text that is sent. The few sentences the program adds to
-  a prompt (product block, cast, anchor, speech and sound) are Chinese for `zh` and English for every other language.
+  a prompt (product block, cast, sitting, anchor, speech and sound) are Chinese for `zh` and English for every other language.
   Never translated: model ids, aspect ratios, file names, text printed on the product, brand names, quoted on-screen
   text. A model whose entry in `popost video generate --models` says `"promptLanguage": "en"` is the exception: write
   its prompts in English, and give the user a faithful version in their language first with the sent text underneath
@@ -48,13 +48,13 @@ keep their previous behavior; an approved repair uses a separate project and doe
   `displayMissing`, and a changed prompt asks for its version again). The same for a script in another language than
   the user writes. Without `--lang` nothing changes: English sentences, one text.
 - Money: apply one commission authorization, with a budget for this video or an allocation inside an authorized batch.
-  Popost voice-over, transcription, generated clips/pictures and music are paid when used; quotes are read-only.
+  Popost voice-over, transcription, generated clips/pictures, music and a higher delivery resolution are paid when used; quotes are read-only.
   Cover any necessary paid reference analysis before it runs, within existing authorization or a separately agreed
   analysis stage. After reading the reference, refine the remaining production estimate and any covered repair allowance;
   obtain a new decision only for work, accounts or costs outside the agreement. Every paid call is booked under the project's task, and `popost usage --dir project --budget <agreed>` prints
   what popost.ai counts as spent so far (refunds included, also clips paid by a run that stopped) and `budget.left`,
   what is left. Before each paid command (`transcript`, `describe`, `plan --voice`, `template fill --speak`,
-  `retarget --speak`, `readback`, `voice speak`, `music make`, `materials`, `generate`), run it and pass a finite
+  `retarget --speak`, `readback`, `voice speak`, `music make`, `upscale make`, `materials`, `generate`), run it and pass a finite
   `--confirm --max-credits <left>` allocation, reserving parallel work under the shared policy. The
   `chargedCredits` each command prints is a quick check, not the count. Exit code 3 with `confirm` blocks the named
   operation without charging it; other items of a batch may already have been submitted or paid, so reconcile them.
@@ -196,12 +196,13 @@ step needs; a catalogue is searched with its command, not read whole.
 | [video-elements.md](video-elements.md) | what a model reads in each shot (`elements.json`): roles, marks, and how each value is known | step 1, when writing or checking `ref/elements.json` |
 | [video-templates.md](video-templates.md) | templates and fills: the slots and their limits, the forms of a fill, speaking a fill | steps 2, 4 and 6, when a fill is refused or a form is unclear |
 | [video-scenes.md](video-scenes.md) | the scene contract: the clock, timelines, the voice's times, example scenes, slots, screens, the checks | step 5, before writing the first scene |
+| [video-overlays.md](video-overlays.md) | drawing over footage: an overlay that follows what a clip shows, by its source frame | step 5, when something drawn must stay on a thing in a clip |
 | [video-motion.md](video-motion.md) | the motion rulebook: eases by role, each effect as a function of time, sound cues | step 5, for a shot that moves throughout and for motion graphics |
 | [video-effects.md](video-effects.md) | the catalogue of every example scene (generated) | never whole: `popost video scene example --search "<words>"` finds an entry; open it only to browse one class |
 | [video-sound.md](video-sound.md) | the voice-over, the music, the clips' own sound and the effects: the rules | when planning the sound (steps 1, 3 and 4) and when a sound check fails |
 | [video-sfx.md](video-sfx.md) | the catalogue of sound effects, and effects in a project | step 6 (`sfx place`), and to add an effect by hand |
 | [video-product.md](video-product.md) | the user's product: the product sheet, the block every product request carries, real-picture shots, the product check | whenever the user supplies a product, before any generation (steps 1, 3) and at review (step 7) |
-| [video-performers.md](video-performers.md) | people and shared voices: identity by role, recurring people, the voice catalogue | when a shot shows a person or when the voice is chosen (steps 3 and 4) |
+| [video-performers.md](video-performers.md) | people and shared voices: identity by role, recurring people, look and place (sittings), where a clip is shown, the voice catalogue | when a shot shows a person or when the voice is chosen (steps 3 and 4) |
 | [video-native-observation.md](video-native-observation.md) | what generated clips actually say: transcribing them and importing what was heard | after generating clips that speak, in a strict replication |
 | [video-project.md](video-project.md) | the project file `video.json` and what a hand edit may add | before editing `video.json` by hand (after step 6) |
 | [video-tools.md](video-tools.md) | the tools, their environment variables, and common failures with their fixes | when a command fails or a tool is missing ("Common failures") |

@@ -1,7 +1,7 @@
 /** Actual native speech observations are independent of a generator's requested line slots. */
 import { z } from 'zod';
 import type { Runtime } from '../../runtime';
-import { sha256File } from '../../core/util';
+import { sha256, sha256File } from '../../core/util';
 import type { Problem } from '../types';
 import { probe } from '../media/ffmpeg';
 import { error } from '../project/check-common';
@@ -98,6 +98,14 @@ export const readObservedSpeech = async (rt: Runtime, dir: string, file: string,
   } catch (e) { return { problems: [failure(file, e instanceof Error ? e.message : String(e))] }; }
 };
 
+/** The words of a clip's valid observation, in seconds of the clip; undefined without one. */
+export const observedWords = async (rt: Runtime, dir: string, file: string): Promise<{ text: string; start: number; end: number }[] | undefined> => {
+  const read = await readObservedSpeech(rt, dir, file).catch(() => undefined);
+  if (!read?.observation) return undefined;
+  const t = transcriptSchema.parse(JSON.parse(await rt.fs.readText(rt.path.resolve(dir, read.observation.transcript.file))));
+  return t.words.flatMap((w) => (w.text.trim() && w.end > w.start ? [{ text: w.text, start: w.start / t.fps, end: w.end / t.fps }] : []));
+};
+
 const copyEvidence = async (rt: Runtime, from: string, to: string, e: { file: string; sha256: string }, mediaFile?: string): Promise<void> => {
   if (e.file === mediaFile) return;
   const ext = rt.path.extname(e.file).replace(/[^.a-z0-9]/gi, '') || '.bin';
@@ -116,6 +124,33 @@ export const copyObservedSpeech = async (rt: Runtime, from: string, to: string, 
   if (o.reviewSource) await copyEvidence(rt, from, to, o.reviewSource);
   for (const e of o.review?.evidence ?? []) if (e.file && e.sha256) await copyEvidence(rt, from, to, e as ReplicationEvidence & { file: string; sha256: string }, file);
   await rt.fs.writeFile(rt.path.join(to, file) + OBSERVED_SPEECH, JSON.stringify(o, null, 2) + '\n');
+};
+
+/** The ASR clock of what speech-check heard: milliseconds, so its rounded seconds stay exact. */
+const HEARD_FPS = 1000;
+
+/**
+ * What popost video speech-check heard in a clip, recorded as the clip's observation: its words become the bound ASR
+ * file (in replication-speech-evidence/), so a strict project times the clip's speech by them instead of counting the
+ * whole clip as speech. A valid observation of this very clip is kept as it is (an imported one keeps its review);
+ * a stale one is replaced. Words that start past the clip's end are an ASR slip and are left out. Nothing is recorded
+ * for a clip in which nothing was heard.
+ */
+export const recordHeardSpeech = async (rt: Runtime, dir: string, file: string, heard: { language?: string; words: readonly { text: string; start: number; end: number }[] }): Promise<'recorded' | 'kept' | 'none'> => {
+  const existing = await readObservedSpeech(rt, dir, file);
+  if (existing.observation) return 'kept';
+  const media = rt.path.resolve(dir, file), p = await probe(rt, media);
+  const seconds = p.frames / p.fps;
+  const words = [...heard.words].sort((a, b) => a.start - b.start).flatMap((w) => {
+    const start = Math.round(w.start * HEARD_FPS), end = Math.min(Math.round(w.end * HEARD_FPS), Math.floor(seconds * HEARD_FPS));
+    return w.text.trim() && end > start && start < seconds * HEARD_FPS ? [{ text: w.text, start, end }] : [];
+  });
+  if (!p.hasAudio || !words.length) return 'none';
+  const text = JSON.stringify({ fps: HEARD_FPS, ...(heard.language ? { language: heard.language } : {}), words }, null, 2) + '\n';
+  const transcript = rt.path.join(dir, 'replication-speech-evidence', sha256(text) + '.json');
+  await rt.fs.writeFile(transcript, text);
+  await observeNativeSpeech(rt, { dir, media, transcript });
+  return 'recorded';
 };
 
 /** Import real ASR and optional human review without changing the native clip or its requested receipt. */

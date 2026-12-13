@@ -9,12 +9,12 @@
  */
 import { sha256 } from '../../core/util';
 import type { Runtime } from '../../runtime';
-import type { FootageFacts, FootageInfo, Project, Resolved } from '../types';
+import type { FootageFacts, FootageInfo, Project, Resolved, ResolvedFootage } from '../types';
 import { heavyJobs, mapLimit } from '../host';
 import { isOutside } from '../project/check';
 import { cameraPeak } from '../timeline/frame';
-import { usedFrames } from '../timeline/footage';
-import { EXTRACT_VERSION, extractFrames, readFootage, type FootageColour } from '../media/footage';
+import { usedFrames, usedSequences } from '../timeline/footage';
+import { EXTRACT_VERSION, INTERPOLATE_VERSION, extractFrames, interpolateFrames, readFootage, type FootageColour } from '../media/footage';
 import { FOOTAGE_CACHE, markUsed, sweepFrames } from '../cache/frames';
 import type { FootageHold } from '../cache/holds';
 
@@ -105,13 +105,18 @@ const cacheDir = async (rt: Runtime, projectDir: string, rel: string): Promise<s
   return dir;
 };
 
-/** The directory of a clip at an extraction size, and the clip itself (its path, size and date) whatever the size. */
-const keyOf = async (rt: Runtime, projectDir: string, src: string, size: { width: number; height: number }): Promise<{ key: string; source: string }> => {
+/**
+ * The directory of a clip at an extraction size, and the clip itself (its path, size and date) whatever the size. An
+ * interpolated sequence (resample 'interpolate') has a directory of its own, keyed also by its use's in and speed and
+ * the canvas rate; it belongs to the same clip.
+ */
+const keyOf = async (rt: Runtime, projectDir: string, src: string, size: { width: number; height: number }, sequence?: { key: string; fps: number }): Promise<{ key: string; source: string }> => {
   const file = rt.path.resolve(rt.cwd, projectDir, src);
   const info = await rt.fs.stat(file);
   if (!info) throw new Error('The video material ' + src + ' disappeared while the page was built. Build it again.');
+  const own = sequence ? [INTERPOLATE_VERSION, sequence.key, sequence.fps] : [];
   return {
-    key: sha256(JSON.stringify([EXTRACT_VERSION, src, info.size, info.mtimeMs, size.width, size.height])).slice(0, 16),
+    key: sha256(JSON.stringify([EXTRACT_VERSION, src, info.size, info.mtimeMs, size.width, size.height, ...own])).slice(0, 16),
     source: sha256(JSON.stringify([EXTRACT_VERSION, src, info.size, info.mtimeMs])).slice(0, 16),
   };
 };
@@ -130,24 +135,37 @@ export const extractFootage = async (rt: Runtime, r: Resolved, projectDir: strin
     const colour = probed.colour[id];
     if (!facts || 'error' in facts || !colour) throw new Error('extractFootage: video material "' + id + '" was not probed. Pass the result of probeFootage for this project.');
     const size = extractSize(r, id, facts, opts.scale);
-    return { id, f, size, colour, ...(await keyOf(rt, projectDir, f.src, size)) };
+    return { id, f, facts, size, colour, ...(await keyOf(rt, projectDir, f.src, size)) };
   }));
+  const sequences = await Promise.all(usedSequences(r).map(async (use) => {
+    const job = jobs.find((x) => x.id === use.material) as (typeof jobs)[number];
+    return { use, job, ...(await keyOf(rt, projectDir, job.f.src, job.size, { key: use.key, fps: r.canvas.fps })) };
+  }));
+  const keys = [...jobs.map((j) => j.key), ...sequences.map((s) => s.key)];
   // The directories first: a cache that links out of the project is refused before the hold writes anything into it.
   const dirs = new Map<string, string>();
-  for (const j of jobs) dirs.set(j.key, await cacheDir(rt, projectDir, FOOTAGE_CACHE + '/' + j.key));
-  await opts.hold?.keep(jobs.map((j) => j.key));
-  const footage: Resolved['footage'] = {};
+  for (const key of keys) dirs.set(key, await cacheDir(rt, projectDir, FOOTAGE_CACHE + '/' + key));
+  await opts.hold?.keep(keys);
+  const footage: Record<string, ResolvedFootage> = {};
   // One material at a time: each ffmpeg run already uses every core.
   for (const j of jobs) {
-    const rel = FOOTAGE_CACHE + '/' + j.key;
     const dir = dirs.get(j.key) as string;
     const res = await extractFrames(rt, { file: rt.path.resolve(rt.cwd, projectDir, j.f.src), dir, frames: used.get(j.id) ?? [], ...j.size, colour: j.colour });
     await markUsed(rt, dir, j.source, rt.now().getTime());
     stats.extracted += res.extracted;
     stats.reused += res.reused;
-    footage[j.id] = { ...j.f, dir: rel };
+    footage[j.id] = { ...j.f, dir: FOOTAGE_CACHE + '/' + j.key };
   }
-  const swept = await sweepFrames(rt, rt.path.resolve(rt.cwd, projectDir), { needed: jobs.map((j) => j.key), sources: jobs.map((j) => j.source), started, ...(opts.hold ? { ownHold: opts.hold.id } : {}) }).catch(() => undefined);
+  for (const { use, job, key, source } of sequences) {
+    const dir = dirs.get(key) as string;
+    const res = await interpolateFrames(rt, { file: rt.path.resolve(rt.cwd, projectDir, job.f.src), dir, in: use.play.in, speed: use.play.speed, canvasFps: r.canvas.fps, count: use.count, ...job.size, colour: job.colour, source: job.facts });
+    await markUsed(rt, dir, source, rt.now().getTime());
+    stats.extracted += res.extracted;
+    stats.reused += res.reused;
+    const f = footage[use.material] as ResolvedFootage;
+    footage[use.material] = { ...f, sequences: { ...f.sequences, [use.key]: { frames: f.sequences?.[use.key]?.frames ?? use.count, dir: FOOTAGE_CACHE + '/' + key } } };
+  }
+  const swept = await sweepFrames(rt, rt.path.resolve(rt.cwd, projectDir), { needed: keys, sources: jobs.map((j) => j.source), started, ...(opts.hold ? { ownHold: opts.hold.id } : {}) }).catch(() => undefined);
   const cache = swept ? { cacheBytes: swept.bytes, freedBytes: swept.freedBytes, ...(swept.over ? { overCap: swept.over } : {}) } : {};
   return { resolved: { ...r, footage }, stats: { ...stats, ms: Math.round(performance.now() - t0), ...cache } };
 };

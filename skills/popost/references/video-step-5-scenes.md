@@ -32,8 +32,9 @@ The rules (the whole contract: `<skill>/references/video-scenes.md`):
    pop, a draw-on, a morph, particles, a glitch, a counter, lit 3D: the motion helper
    (`popost video scene library project --name motion`), three.js (`--name three`) or an entry of the effects
    catalogue, as `video-motion.md` shows; never one element dropping on a CSS keyframe where the reference bounces.
-   With a voice, bring each thing on at the line or word that says it (`popost-times.js`: "On the voice" in
-   `video-scenes.md`); a list said point by point and pages shown one by one are the `list-cards` and `page-flip`
+   With a voice, or a clip that speaks in the shot, bring each thing on at the line, beat or word that says it
+   (`popost-times.js`: "On the voice" in `video-scenes.md`), never at the reference's seconds: a shot whose length
+   follows speech is as long as its clip speaks (own clock or `"planned"`: "The length of the shot" there); a list said point by point and pages shown one by one are the `list-cards` and `page-flip`
    examples (`popost video scene example list-cards --set items=... --out project/scenes/shot-NN.html`).
 3. Never: `setTimeout`, `setInterval`, `requestAnimationFrame`, `Date.now()`, `performance.now()`,
    `Math.random()`, CSS `transition`, `<video>`, `<audio>`, `<iframe>`, `fetch`.
@@ -48,6 +49,9 @@ The rules (the whole contract: `<skill>/references/video-scenes.md`):
 7. Fonts of the machine (`fc-list : family` lists them): `font-family: "Noto Sans CJK SC", "Noto Sans", sans-serif`.
    The check measures the glyphs: a `line-height` of 1.2 holds Chinese text, Latin letters that reach below the line
    (g, p, y) need 1.4 or room below.
+8. A scene never plays a clip's frames itself. A clip is the shot's footage (`"footage"` in fill.json, or a
+   `"video"` item); a box, an arrow or a label that must stay on something in it is drawn by the shot's `"overlay"`,
+   a scene with a transparent ground that is told which frame of the clip is on screen (`<skill>/references/video-overlays.md`).
 
 Start from this example (1280x720: a card slides in, a label fades up, a number counts up); change its sizes,
 layout, colours, words and motion to the reference shot's:

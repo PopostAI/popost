@@ -4,6 +4,7 @@
  */
 import type { ResolvedItem, ResolvedSegment } from '../../../types';
 import { DIRECTED_TRANSITIONS, ONE_SIDED_TRANSITIONS, type TransitionName } from '../../../presets/transition';
+import { followTail } from '../../../timeline/follow';
 import { h } from '../dom';
 import { t } from '../i18n';
 import { section, type Field } from './fields';
@@ -103,8 +104,12 @@ export const segmentSections = (ctx: FormCtx, target: Extract<Target, { kind: 's
   const base: Path = ['segments', target.index];
   const resolved = ctx.state.resolved?.segments[target.index];
   const fps=ctx.state.resolved?.canvas.fps??30;
+  // A length that follows speech is changed by its tail, the air after the last word; the build works out the rest.
+  const follow = valueAt(ctx.state.source, [...base, 'follow']);
+  const tail: Field = { kind: 'number', label: ctx.lang === 'zh' ? '台词后留白（秒）' : 'Air after the speech (s)', path: [...base, 'follow', 'tail'], value: Number(isObj(follow) && typeof follow.tail === 'number' ? follow.tail : followTail(fps)) / fps, step: .01, range: { min: 0, integer: false }, commit: v => ctx.commit([...base, 'follow', 'tail'], Math.max(0, Math.round(Number(v) * fps))) };
   const frames: Field = { kind: 'number', label:ctx.lang==='zh'?'时长（秒）':'Duration (s)', path: [...base, 'frames'], value:Number(valueAt(ctx.state.source,[...base,'frames']))/fps,step:.01,range:{min:1/fps,integer:false},commit:v=>ctx.commit([...base,'frames'],Math.max(1,Math.round(Number(v)*fps))) };
-  const length = section(ctx.lang === 'zh' ? '镜头时长' : 'Shot duration', [[frames]], ctx, resolved ? [framesHint(ctx, resolved.start, resolved.end)] : []);
+  const follows = isObj(follow) ? [h('div', { class: 'hint', text: ctx.lang === 'zh' ? '时长跟随片段里的台词' : 'The length follows the speech of its clip' })] : [];
+  const length = section(ctx.lang === 'zh' ? '镜头时长' : 'Shot duration', [[isObj(follow) ? tail : frames]], ctx, [...follows, ...(resolved ? [framesHint(ctx, resolved.start, resolved.end)] : [])]);
   const seg = target.segment;
   return [
     length,

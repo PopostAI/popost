@@ -56,4 +56,30 @@ describe('video cloud serialization',()=>{
   expect(await rt.fs.readText('/work/P/.studio/cloud.json')).not.toContain('video-test-key');cloud.dispose();
  });
 
+ it('uploads again the files the platform says it no longer holds, then syncs once more',async()=>{
+  const syncs:Record<string,unknown>[]=[],uploads:Record<string,unknown>[]=[];let puts=0;
+  const rt=createTestRuntime({env:{POPOST_API_KEY:'video-test-key'},files:{'/work/P/assets/card.png':'picture-bytes'},fetchHandler:async request=>{
+   const url=new URL(request.url);
+   if(url.hostname==='storage.test'){puts++;return new Response('',{status:200});}
+   const body=await request.json() as Record<string,unknown>;
+   if(url.pathname.endsWith('/uploads')){uploads.push(body);return Response.json({success:true,data:{uploadId:'upload-'+uploads.length,uploadUrl:'https://storage.test/upload',headers:{}}});}
+   if(url.pathname.endsWith('/projects/sync')){
+    syncs.push(body);
+    // The second save meets a platform that has dropped the bytes of the first upload.
+    if(syncs.length===2)return Response.json({success:false,error:{code:'INVALID_REQUEST',message:'A file of this project is no longer stored.',details:{issues:[{path:'video.files.0.uploadId',message:'stale'}]}}},{status:400});
+    return Response.json({success:true,data:{deckId:'saved-video',webUrl:'https://popost.ai/zh/workspace/projects/saved-video',assetsUrl:'https://popost.ai/zh/assets',version:syncs.length}});
+   }
+   throw Error('Unexpected request');
+  }});
+  const p:Project={version:1,canvas:{width:320,height:180,fps:30},materials:[{id:'card',kind:'image',file:'assets/card.png'}],segments:[{id:'a',frames:60,base:{material:'card',fit:'cover'}}],tracks:[]};
+  let state:PreviewState={generation:0,project:{dir:'/work/P',name:'Video'},source:p,resolved:resolve(p),problems:[],measure:null,referenceMeasure:null,score:null,notes:null,reference:null,messages:[]};
+  const cloud=createVideoCloud(rt,'/work/P',async()=>state);
+  expect((await cloud.push({lang:'zh'})).state).toBe('saved');
+  const updated:Project={...p,tracks:[{id:'text',type:'text',text:'Edited caption',box:[0,0,1,.1],during:{segment:'a',from:0,to:60}}]};state={...state,source:updated,resolved:resolve(updated)};
+  expect((await cloud.push({lang:'zh'})).state).toBe('saved');
+  const sent=(i:number)=>((syncs[i]?.video as {files:{path:string;uploadId:string}[]}).files.find(f=>f.path==='assets/card.png'))?.uploadId;
+  expect(syncs).toHaveLength(3);expect(sent(1)).toBe(sent(0));expect(sent(2)).not.toBe(sent(0));
+  expect(uploads.filter(u=>u.fileName==='card.png')).toHaveLength(2);expect(puts).toBe(uploads.length);cloud.dispose();
+ });
+
 });

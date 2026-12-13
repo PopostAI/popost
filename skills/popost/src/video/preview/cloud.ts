@@ -1,5 +1,6 @@
 import { commandSyncs, deliverToCloud, type CloudDelivery } from '../../cloud/deliver';
 import { CloudError } from '../../cloud/errors';
+import { staleFileIndexes } from '../../cloud/push';
 import { CloudService, type CloudProjectAdapter } from '../../cloud/service';
 import type { CloudRecord } from '../../cloud/state';
 import { sha256 } from '../../core/util';
@@ -19,6 +20,25 @@ interface File { path: string; hash: string; bytes: number; absolute: string }
 const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const rows=(v:unknown):Record<string,unknown>[]=>Array.isArray(v)?v.map(object):[];
 const hashes=new Map<string,{signature:string;hash:string}>();
+/**
+ * The finished film of a project: the MP4 the last `popost video render` wrote. The render notes where it is
+ * (.studio/film.json), and a save carries it with the project under FILM_PATH, so the project in the account shows
+ * what was delivered and not only the pieces. A film that is gone, or larger than a file may be, is left out.
+ */
+export const FILM_NOTE='.studio/film.json';
+export const FILM_PATH='.studio/film/final.mp4';
+export const noteFilm=async(rt:Runtime,dir:string,out:string):Promise<void>=>{
+ const note=rt.path.join(dir,FILM_NOTE);await rt.fs.mkdir(rt.path.dirname(note));
+ await rt.fs.writeFile(note,JSON.stringify({file:rt.path.resolve(rt.cwd,out),at:rt.now().toISOString()},null,2));
+};
+const filmFile=async(rt:Runtime,dir:string):Promise<File|undefined>=>{
+ let absolute:unknown;try{absolute=object(JSON.parse(await rt.fs.readText(rt.path.join(dir,FILM_NOTE)))).file;}catch{return undefined;}
+ if(typeof absolute!=='string'||!/\.mp4$/i.test(absolute))return undefined;
+ const stat=await rt.fs.stat(absolute);if(!stat?.isFile||stat.size<=0||stat.size>MAX_FILE)return undefined;
+ const signature=stat.size+':'+stat.mtimeMs;let hash=hashes.get(absolute)?.signature===signature?hashes.get(absolute)!.hash:undefined;
+ if(!hash){hash=sha256(await rt.fs.readFile(absolute));hashes.set(absolute,{signature,hash});}
+ return {path:FILM_PATH,hash,bytes:stat.size,absolute};
+};
 const MAX_FILE=250*1024*1024;
 /** The platform takes this many files in one project; stills are left out before a project is refused for them. */
 const MAX_FILES=300;
@@ -63,13 +83,17 @@ export const createVideoCloud = (base: Runtime, dir: string, state: ()=>Promise<
  const read=async():Promise<Saved>=>{try{return JSON.parse(await rt.fs.readText(path)) as Saved;}catch{return {projectId:rt.randomUUID()};}};
  const write=async(value:Saved):Promise<void>=>{const temp=path+'.tmp';await rt.fs.writeFile(temp,JSON.stringify(value,null,2));await rt.fs.rename(temp,path);};
  const saved=async():Promise<Saved>=>{let value:Saved|undefined;queue=queue.then(async()=>{value=await read();if(!await rt.fs.stat(path))await write(value);});await queue;return value!;};
- const snapshot=async()=>{const s=await state();if(!s.source||!s.resolved)throw new Error('Fix the project before saving it to the cloud.');const files=await projectFiles(rt,dir,s.source);return {state:s,files,fingerprint:sha256(JSON.stringify([s.source,files.map(f=>[f.path,f.hash])]))};};
+ const snapshot=async()=>{const s=await state();if(!s.source||!s.resolved)throw new Error('Fix the project before saving it to the cloud.');const own=await projectFiles(rt,dir,s.source),film=await filmFile(rt,dir).catch(()=>undefined);const files=film&&!own.some(f=>f.path===FILM_PATH)?[...own,film]:own;return {state:s,files,fingerprint:sha256(JSON.stringify([s.source,files.map(f=>[f.path,f.hash])]))};};
  const push=async(client:PopostClient,force:boolean,lang:'zh'|'en'):Promise<void>=>{
-  const local=await saved(),snap=await snapshot();const uploads=local.scope===scope()?{...local.uploads}:{};const files=[];
+  const local=await saved(),snap=await snapshot();const uploads=local.scope===scope()?{...local.uploads}:{};
   // The cover and one still a shot (stills.ts), drawn here because nothing draws the project where it is shown. They are
   // no part of the fingerprint: they follow from the project, and a machine that cannot draw them still saves it.
   const stills=(await projectStills(rt,dir,snap.state.resolved!,snap.fingerprint)).files;
   const sent=[...snap.files,...stills.slice(0,Math.max(0,MAX_FILES-snap.files.length))];
+  const r=snap.state.resolved!;
+  // One pass: every file not yet uploaded goes up, then the project is synced with the upload ids.
+  const send=async():Promise<Record<string,unknown>>=>{
+  const files=[];
   for(const file of sent){
    let uploadId=uploads[file.hash];
    if(!uploadId){
@@ -86,8 +110,16 @@ export const createVideoCloud = (base: Runtime, dir: string, state: ()=>Promise<
    }
    files.push({path:file.path,sha256:file.hash,bytes:file.bytes,uploadId});
   }
-  const r=snap.state.resolved!;
-  const reply=object(await client.request('POST','/projects/sync',{body:{projectId:local.projectId,title:object(snap.state.source).title??snap.state.project.name,width:r.canvas.width,height:r.canvas.height,assets:[],force,locale:lang,video:{source:snap.state.source,files,duration:r.frames/r.canvas.fps,fps:r.canvas.fps}},timeoutSec:cloudTimeoutMs(sent.reduce((sum,file)=>sum+file.bytes,0),limits)/1000}));
+  return object(await client.request('POST','/projects/sync',{body:{projectId:local.projectId,title:object(snap.state.source).title??snap.state.project.name,width:r.canvas.width,height:r.canvas.height,assets:[],force,locale:lang,video:{source:snap.state.source,files,duration:r.frames/r.canvas.fps,fps:r.canvas.fps}},timeoutSec:cloudTimeoutMs(sent.reduce((sum,file)=>sum+file.bytes,0),limits)/1000}));
+  };
+  // An upload id is remembered for good, but the platform may no longer hold its bytes (a project deleted there, a
+  // file since replaced): it names those files, and they are forgotten here, sent again and the project synced once more.
+  const reply=await send().catch(async(error:unknown)=>{
+   const stale=staleFileIndexes(error).flatMap(i=>sent[i]?[sent[i]!.hash]:[]);if(!stale.length)throw error;
+   for(const hash of stale)delete uploads[hash];
+   await write({...local,scope:scope(),uploads});
+   return send();
+  });
   if(typeof reply.deckId!=='string'||!reply.deckId||!Number.isSafeInteger(reply.version)||Number(reply.version)<0||typeof reply.webUrl!=='string')throw new Error('Cloud save returned an invalid project revision.');
   const webUrl=String(reply.webUrl);if(new URL(webUrl).origin!==new URL(client.baseUrl).origin)throw new Error('Cloud save returned an invalid project URL.');
   await write({scope:scope(),projectId:local.projectId,uploads,record:{assets:uploads,projectId:local.projectId,deckId:String(reply.deckId),webUrl,assetsUrl:String(reply.assetsUrl),version:Number(reply.version),fingerprint:snap.fingerprint,syncedAt:rt.now().toISOString()}});

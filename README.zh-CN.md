@@ -336,3 +336,13 @@ Popost 的源码采用 [Popost 许可证（Apache 2.0 + 附加条款）](./LICEN
 - **创作产物归你所有。** 你可以使用和商业化自己用 Popost 创作的视频、图文、HTML 和其他产物。第三方模型或服务可能有各自条款，使用参考素材也需拥有对应权利。
 
 完整条款见 [LICENSE](./LICENSE)。第三方组件与展示素材分别见 [NOTICE](./NOTICE) 和 [案例署名](./docs/readme-showcase-credits.md)。
+
+## Star 趋势
+
+<a href="https://www.star-history.com/?repos=popostai%2Fpopost&type=date&logscale=&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=popostai/popost&type=date&theme=dark&logscale&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=popostai/popost&type=date&logscale&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=popostai/popost&type=date&logscale&legend=bottom-right" />
+ </picture>
+</a>

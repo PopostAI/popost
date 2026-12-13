@@ -20,6 +20,7 @@ import { characterAnchor } from '../generate/character';
 import { unplannedNext } from '../generate/approved';
 import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport, type PriceToConfirm } from '../generate/index';
 import { GenerationFailed } from '../generate/failure';
+import { heldNext } from '../generate/sitting';
 import { sleep } from '../../providers/time';
 import type { Problem } from '../types';
 import { CONFIRM_EXIT, Wallet } from '../wallet';
@@ -268,9 +269,11 @@ export const materials = command(
     const policy = isChinese(lang) ? (await promptPolicy(rt)).policy : 'user';
     const musicTrack = await hasMusicTrack(rt, dir);
     const spend = newSpend();
+    // The first clips of sittings that come in during this command: the rest of each sitting is sent by the next one.
+    const fresh = new Set<string>();
     const paid = paying(budgeted(generator, wallet, args.list('approve-unplanned')), wallet, spend);
     const r = await allRuns(rt, () => makeMaterials(rt, {
-      requests, dir, generator: paid, plan: wallet !== undefined, submitOnly: true,
+      requests, dir, generator: paid, plan: wallet !== undefined, submitOnly: true, fresh,
       product: { ...limits, paying: !pricedOnly }, frames: frameSupport, provider: route, policy,
       // The template's beats give spoken lines their times; a video with a music track of its own gets clips without music.
       ...(times ? { times } : {}), ...(modes ? { modes } : {}), music: musicTrack,
@@ -279,15 +282,18 @@ export const materials = command(
       onStep: (file, done, total) => rt.stderr(file + ' (' + (done + 1) + '/' + total + ')\n'),
     }), noWait, spend);
     const agree = toAgree(r.materials, r.clipMusic);
+    const held = r.materials.filter((m) => m.held);
     printJson(rt, {
       ok: errorsIn(r.problems) === 0, dir, notes: rt.path.join(dir, NOTES),
-      made: r.materials.filter((m) => m.made).length, kept: r.materials.filter((m) => !m.made && !m.error && !m.waiting && !m.pending && !m.queued).length, failed: r.materials.filter((m) => m.error && !m.confirm).length,
+      made: r.materials.filter((m) => m.made).length, kept: r.materials.filter((m) => !m.made && !m.error && !m.waiting && !m.pending && !m.queued && !m.held).length, failed: r.materials.filter((m) => m.error && !m.confirm).length,
       ...(r.materials.some((m) => m.waiting) ? { waiting: r.materials.filter((m) => m.waiting).length } : {}),
       ...(r.materials.some((m) => m.pending || m.queued) ? {
         pending: r.materials.filter((m) => m.pending).map((m) => ({ file: m.file, ...(m.task ? { task: m.task } : {}) })),
         ...(r.materials.some((m) => m.queued) ? { queued: r.materials.filter((m) => m.queued).map((m) => ({ file: m.file, after: m.waitsFor })) } : {}),
         ...(agree ? {} : { next: pendingNext(internal) }),
       } : {}),
+      // Held: the first clip of their sitting just came in, to be looked at before they are paid for (generate/sitting.ts).
+      ...(held.length ? { held: held.map((m) => ({ file: m.file, sitting: m.sitting, after: m.waitsFor, ...(m.look ? { look: m.look } : {}) })), ...(agree ? {} : { next: heldNext(held) + (r.materials.some((m) => m.pending || m.queued) ? ' ' + pendingNext(internal) : '') }) } : {}),
       credits: r.credits, chargedCredits: r.chargedCredits, ...(r.refundedCredits ? { refundedCredits: r.refundedCredits } : {}), ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
       generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests)],
     });

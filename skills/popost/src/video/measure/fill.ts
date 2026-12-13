@@ -129,6 +129,26 @@ const cellsFrom = (width: number, height: number, channels: number, rowAt: (y: n
   return { w, h, c, size, width, height };
 };
 
+/**
+ * Every pixel of a PNG of 8 bits per channel (grey, grey and alpha, colour, colour and alpha), row after row, channels
+ * values a pixel; undefined for a PNG of another kind or for bytes that are not one. For the small pictures that are
+ * read whole (the screenshots render/openings.ts compares).
+ */
+export const pngPixels = (png: Uint8Array): { width: number; height: number; channels: number; data: Uint8Array } | undefined => {
+  const open = openPng(png);
+  if (!open) return undefined;
+  const { width, height, channels, raw } = open;
+  const stride = width * channels;
+  const data = new Uint8Array(stride * height);
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < height; y++) {
+    const from = y * (stride + 1), cur = data.subarray(y * stride, (y + 1) * stride);
+    if (!unfilterRow(raw[from] ?? -1, raw.subarray(from + 1, from + 1 + stride), prev, cur, channels)) return undefined;
+    prev = cur;
+  }
+  return { width, height, channels, data };
+};
+
 /** The cells of a PNG, read row by row: the full picture is never kept. Undefined for a PNG of another kind (16 bits, a palette, interlaced) or for bytes that are not one. */
 const cellsOfPng = (png: Uint8Array): Cells | undefined => {
   const open = openPng(png);

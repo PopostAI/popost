@@ -142,3 +142,80 @@ export const extractFrames = async (rt: Runtime, job: ExtractJob): Promise<{ ext
     await fs.rm(tmp);
   }
 };
+
+/** Bumped whenever the pictures an interpolation writes would change (its filter or settings), so that old caches are not reused. */
+export const INTERPOLATE_VERSION = 1;
+
+/**
+ * ffmpeg's motion-compensated interpolation with its default motion search (bilateral, overlapped blocks), which was
+ * the faster of the two tried on generated clips (11 s against 18 s for a 7 s clip at 864x496) and looked the same.
+ * Scene change detection stays on, so a cut inside a clip is not morphed: the frame before or after it is shown.
+ */
+const MINTERPOLATE = 'mi_mode=mci:mc_mode=obmc:me_mode=bilat:scd=fdiff';
+
+/** The interpolated pictures of one use (resample 'interpolate', header of types.ts): picture j at source position in + j * fps * speed / canvasFps. */
+export interface InterpolateJob {
+  file: string;
+  dir: string;
+  in: number;
+  speed: number;
+  canvasFps: number;
+  /** How many of the first pictures are made: 0 .. count-1. */
+  count: number;
+  width: number;
+  height: number;
+  colour: FootageColour;
+  /** The source's own size, rate and frame count. */
+  source: { width: number; height: number; fps: number; frames: number };
+}
+
+/**
+ * From source frame "in", time divided by the speed, so that the interpolator's pictures at the canvas rate fall on
+ * the positions of the header (picture 0 is frame "in" itself); smaller first when the pictures are smaller than the
+ * source; a copy of the last frame after the end, because a picture needs the frame after its time; then the colour
+ * of the source read as for the other frame pictures (filterChain).
+ */
+const interpolateChain = (job: InterpolateJob): string => {
+  const end = Math.min(job.source.frames, Math.ceil(job.in + ((job.count - 1) * job.source.fps * job.speed) / job.canvasFps) + 3);
+  const smaller = job.width !== job.source.width || job.height !== job.source.height;
+  return [
+    'trim=start_frame=' + job.in + ':end_frame=' + end,
+    'setpts=(PTS-STARTPTS)/' + job.speed,
+    ...(smaller ? ['scale=' + job.width + ':' + job.height + ':flags=lanczos'] : []),
+    'tpad=stop=2:stop_mode=clone',
+    'minterpolate=fps=' + job.canvasFps + ':' + MINTERPOLATE,
+    'scale=' + job.width + ':' + job.height + ':in_color_matrix=' + job.colour.matrix + ':in_range=' + job.colour.range + ':flags=lanczos+accurate_rnd+full_chroma_int',
+    'format=rgb24',
+  ].join(',');
+};
+
+/**
+ * Writes the pictures 0 .. count-1 of an interpolated use into its cache directory, unless all are there already: one
+ * ffmpeg pass from "in", into a temporary directory, moved into place. When the interpolator gives fewer pictures than
+ * asked (it stops a little early at the very end of some files), the last one it gave stands for the rest: they lie
+ * on the source's last frames.
+ */
+export const interpolateFrames = async (rt: Runtime, job: InterpolateJob): Promise<{ extracted: number; reused: number }> => {
+  const { fs, path } = rt;
+  await fs.mkdir(job.dir);
+  const have = new Set(await fs.readdir(job.dir));
+  const names = Array.from({ length: job.count }, (_, j) => frameName(j));
+  if (names.every((n) => have.has(n))) return { extracted: 0, reused: job.count };
+  const tmp = path.join(job.dir, '.extract-' + rt.randomUUID());
+  await fs.mkdir(tmp);
+  try {
+    await runFfmpegOk(rt, ['-loglevel', 'error', '-i', job.file, '-map', '0:v:0', '-an', '-sn', '-dn', '-vf', interpolateChain(job), '-fps_mode', 'passthrough',
+      '-frames:v', String(job.count), '-c:v', 'png', '-compression_level', '1', '-start_number', '0', path.join(tmp, '%0' + FRAME_DIGITS + 'd.png')]);
+    const written = (await fs.readdir(tmp)).filter((n) => names.includes(n)).sort();
+    const last = written[written.length - 1];
+    if (last === undefined) throw new Error('Interpolating ' + job.file + ' from frame ' + job.in + ' gave no picture. The file may be damaged; re-encode it with ffmpeg, or remove "resample".');
+    const made = new Set(written);
+    for (const n of names) {
+      if (made.has(n)) await fs.rename(path.join(tmp, n), path.join(job.dir, n));
+      else await fs.writeFile(path.join(job.dir, n), await fs.readFile(path.join(job.dir, last)));
+    }
+    return { extracted: job.count, reused: 0 };
+  } finally {
+    await fs.rm(tmp);
+  }
+};

@@ -4,6 +4,7 @@
  *   .cache/render-chunks/<set>/    the shots of the last render with each setting (render/chunked.ts prunes inside a
  *                                  set); a set no render used for a day is removed here
  *   .studio/drafts/<hash>/         the media of a draft made for a desktop editor: removed by `popost video clean`
+ *   .cache/peaks/<hash>.json       the Studio's waveform of a sound file (preview/peaks.ts): a few kB each, kept
  * ageProjectCaches is what every command that works in a project runs; cleanProject is `popost video clean`.
  */
 import type { Runtime } from '../../runtime';

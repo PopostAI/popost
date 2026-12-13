@@ -16,6 +16,7 @@ import { warning } from '../project/check-common';
 import { passesBy } from '../speech/hosted';
 import { transcribe, type Transcriber } from '../speech/index';
 import type { Problem } from '../types';
+import { commonPairs, speechDiff } from './speech-diff';
 
 /**
  * The share of the script's words a clip must say, in order, to pass. A general value, not calibrated on any set:
@@ -45,35 +46,32 @@ export interface SpeechMatch {
   script: number; heard: number; matched: number;
   /** matched / script; 1 for an empty script. */
   share: number;
-  /** Words of the script not heard, and words heard that the script does not have, in order (the first 12 of each). */
+  /**
+   * Words of the script not heard at all, and words heard that the script does not have, in order (the first 12 of
+   * each); neither counts the words of a repetition or a substitution, which are listed apart (sound/speech-diff.ts).
+   */
   missing: string[]; extra: string[];
+  /** Runs of words said twice where the script says them once, as heard ("音效"); absent when none. */
+  repeated?: string[];
+  /** Script words said as other words ({ script: "背景音", heard: "配" }); absent when none. */
+  said?: { script: string; heard: string }[];
 }
-
-/** The pairs (script word, heard word) of a longest common subsequence: what was said, in order. */
-const commonPairs = (a: readonly string[], b: readonly string[]): [number, number][] => {
-  const n = a.length, m = b.length;
-  const table = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  const at = (i: number, j: number): number => (table[i] as Uint16Array)[j] ?? 0;
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) (table[i] as Uint16Array)[j] = a[i] === b[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-  const pairs: [number, number][] = [];
-  let i = 0, j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) pairs.push([i++, j++]);
-    else if (at(i + 1, j) >= at(i, j + 1)) i++;
-    else j++;
-  }
-  return pairs;
-};
 
 /** The script's words against the heard words: how many were said in order, and what is missing or extra. */
 export const matchSpeech = (script: string, heard: string): SpeechMatch => {
   const a = comparedWords(script), b = comparedWords(heard);
-  const pairs = commonPairs(a, b);
-  const saidA = new Set(pairs.map(([i]) => i)), saidB = new Set(pairs.map(([, j]) => j));
-  const missing = a.filter((_w, i) => !saidA.has(i)), extra = b.filter((_w, j) => !saidB.has(j));
-  const n = a.length, matched = pairs.length;
-  return { script: n, heard: b.length, matched, share: n ? Math.round((matched / n) * 100) / 100 : 1, missing: missing.slice(0, 12), extra: extra.slice(0, 12) };
+  const n = a.length, matched = commonPairs(a, b).length;
+  const d = speechDiff(a, b);
+  return {
+    script: n, heard: b.length, matched, share: n ? Math.round((matched / n) * 100) / 100 : 1, missing: d.missing.slice(0, 12), extra: d.extra.slice(0, 12),
+    ...(d.repeated.length ? { repeated: d.repeated.slice(0, 12) } : {}), ...(d.said.length ? { said: d.said.slice(0, 12) } : {}),
+  };
 };
+
+/** What a clip said differently, as a problem says it: repeated, said as other words, not heard, heard besides. */
+const differences = (m: SpeechMatch): string =>
+  (m.repeated?.length ? '; said twice: ' + m.repeated.join(' ') : '') + (m.said?.length ? '; said differently: ' + m.said.map((x) => x.script + ' → ' + x.heard).join(', ') : '') +
+  (m.missing.length ? '; not heard: ' + m.missing.join(' ') : '') + (m.extra.length ? '; heard besides: ' + m.extra.join(' ') : '');
 
 /**
  * When each line of the script was said, from the heard words matched to its words (seconds of the clip); null for a
@@ -120,10 +118,10 @@ export const SPEECH_PROBLEM = 'speech-not-as-written';
 
 /** The problems of a measured clip: model omissions are warnings to disclose, not failed provider generations. */
 export const speechMatchProblems = (file: string, m: SpeechMatch, key?: string): Problem[] => {
-  if (m.share >= MATCH_FLOOR) return m.missing.length || m.extra.length
-    ? [warning(file, 'The clip says ' + m.matched + ' of the ' + m.script + ' words of its script' + (m.missing.length ? '; not heard: ' + m.missing.join(' ') : '') + (m.extra.length ? '; heard besides: ' + m.extra.join(' ') : '') + '.', 'Listen to it; a recogniser mishears a word now and then. The captions and the mix follow the measured times.')]
+  if (m.share >= MATCH_FLOOR) return differences(m)
+    ? [warning(file, 'The clip says ' + m.matched + ' of the ' + m.script + ' words of its script' + differences(m) + '.', 'Listen to it; a recogniser mishears a word now and then.' + (m.repeated?.length || m.said?.length ? ' A word you hear said twice or said differently is in the clip: disclose it as a model-output limitation, and let its caption say what the clip says when the difference changes the meaning.' : '') + ' The captions and the mix follow the measured times.')]
     : [];
-  return [warning(file, SPEECH_PROBLEM + ': the clip says ' + m.matched + ' of the ' + m.script + ' words of its script (' + Math.round(m.share * 100) + '%, under ' + Math.round(MATCH_FLOOR * 100) + '%)' + (m.missing.length ? '; not heard: ' + m.missing.join(' ') : '') + (m.extra.length ? '; heard besides: ' + m.extra.join(' ') : '') + '.',
+  return [warning(file, SPEECH_PROBLEM + ': the clip says ' + m.matched + ' of the ' + m.script + ' words of its script (' + Math.round(m.share * 100) + '%, under ' + Math.round(MATCH_FLOOR * 100) + '%)' + differences(m) + '.',
     'Listen to confirm the actual words. Disclose this model-output limitation and preserve the generated clip; no automatic regeneration or replacement dubbing.' + (key ? ' Request key: ' + key : ''))];
 };
 
@@ -140,7 +138,11 @@ const receiptOf = (rt: Runtime, clip: string): Promise<Receipt | undefined> =>
 export const keptMeasurement = async (rt: Runtime, dir: string, file: string): Promise<MeasuredSpeech | undefined> => {
   const clip = rt.path.resolve(dir, file), receipt = await receiptOf(rt, clip);
   if (!receipt?.measured || !Array.isArray(receipt.measured.words)) return undefined;
-  return receipt.measured.videoSha256 === sha256(await rt.fs.readFile(clip)) ? receipt.measured : undefined;
+  if (receipt.measured.videoSha256 !== sha256(await rt.fs.readFile(clip))) return undefined;
+  // Held against the script again: the same words give the same counts, and a measurement made before repetitions and
+  // substitutions were told apart gets them.
+  const m = receipt.measured;
+  return typeof receipt.text === 'string' && !m.silent ? { ...m, match: matchSpeech(receipt.text, m.words.map((w) => w.text).join(' ')) } : m;
 };
 
 const CLIP_EXT = ['.mp4', '.mov', '.webm', '.mkv', '.m4v'];

@@ -12,14 +12,15 @@ import type { Figure } from './numbers';
 import type { Problem } from '../types';
 
 /** A shot as the findings name it: its index and id, its scene file and its length. */
-export interface Shot { k: number; id: string; src: string; seconds: number }
+/** A scene segment as the findings name it; overlay: the scene is the overlay of its picture or footage base. */
+export interface Shot { k: number; id: string; src: string; seconds: number; overlay?: true }
 
 /** Below this share of the picture that is not ground, a shot that shows little text is nearly empty. */
 export const EMPTY_FILL = 0.02;
 /** Fewer visible characters than this (spaces left out) is little text. */
 export const FEW_CHARACTERS = 6;
 
-const at = (k: number): string => 'segments[' + k + '].base.scene';
+const at = (shot: Shot): string => 'segments[' + shot.k + '].base.' + (shot.overlay ? 'overlay.' : '') + 'scene';
 const cut = (text: string): string => (text.length > 40 ? text.slice(0, 39) + '…' : text);
 const s2 = (seconds: number): string => seconds.toFixed(2) + ' s';
 const quoted = (texts: readonly string[]): string => texts.map((t) => '"' + cut(t) + '"').join(', ');
@@ -61,7 +62,7 @@ export const lateProblem = (shot: Shot, late: readonly { text: string; seen: num
   const by = readBy(shot.seconds);
   const parts = listed.map((t) => '"' + cut(t.text) + '" becomes visible only at about ' + s2(t.seen) + ' and stays ' + s2(Math.max(0, shot.seconds - t.seen)));
   const [they, it] = listed.length > 1 ? ['they', 'them'] : ['it', 'it'];
-  return warning(at(shot.k), 'In ' + where(shot) + ', a shot of ' + s2(shot.seconds) + ', ' + parts.join(', ') + ': too briefly to read ' + it + ' (less than half the shot and less than ' + READING + ' s). At ' + s2(by) + ' ' + they + ' cannot be seen yet; half-way through: ' + picture + '.',
+  return warning(at(shot), 'In ' + where(shot) + ', a shot of ' + s2(shot.seconds) + ', ' + parts.join(', ') + ': too briefly to read ' + it + ' (less than half the shot and less than ' + READING + ' s). At ' + s2(by) + ' ' + they + ' cannot be seen yet; half-way through: ' + picture + '.',
     'Let ' + it + ' be visible by ' + s2(by) + ' here, so that ' + they + ' stay' + (listed.length > 1 ? '' : 's') + ' ' + (by > shot.seconds / 2 ? READING + ' s' : 'half the shot') + ' or more: start the entrance earlier or make it shorter, and hold its end state (animation-fill-mode both). The shot\'s length follows the reference and the voice, so do not count on a longer one.');
 };
 
@@ -73,7 +74,7 @@ export const unseenProblem = (shot: Shot, mine: readonly SceneText[], longer: Sh
   const shown = theirs.filter((t) => t.visible).map((t) => t.index);
   const missing = outermost(mine.filter((t) => !t.visible && shown.includes(t.index))).slice(0, 3);
   if (!missing.length) return undefined;
-  return warning(at(shot.k), 'In ' + where(shot) + ', a shot of ' + s2(shot.seconds) + ', ' + quoted(missing.map((t) => t.text)) + (missing.length > 1 ? ' are' : ' is') + ' never visible (' + picture + '), though segment "' + longer.id + '" (' + s2(longer.seconds) + ') shows ' + (missing.length > 1 ? 'them' : 'it') + ' with the same scene file: the entrance starts after this shorter shot has ended.',
+  return warning(at(shot), 'In ' + where(shot) + ', a shot of ' + s2(shot.seconds) + ', ' + quoted(missing.map((t) => t.text)) + (missing.length > 1 ? ' are' : ' is') + ' never visible (' + picture + '), though segment "' + longer.id + '" (' + s2(longer.seconds) + ') shows ' + (missing.length > 1 ? 'them' : 'it') + ' with the same scene file: the entrance starts after this shorter shot has ended.',
     'Time the entrances for the shortest shot that shows "' + shot.src + '": every text visible by ' + s2(readBy(shot.seconds)) + ', then held. Or give this segment a scene file of its own.');
 };
 
@@ -91,7 +92,7 @@ const counted = (items: number): string =>
 export const emptyProblem = (shot: Shot, fill: number, characters: number, picture: string, items = 0): Problem | undefined => {
   if (!(fill < EMPTY_FILL) || characters >= FEW_CHARACTERS) return undefined;
   const text = characters === 0 ? 'no text' : 'only ' + characters + ' character' + (characters === 1 ? '' : 's') + ' of text';
-  return warning(at(shot.k), 'Half-way through ' + where(shot) + ' the picture is nearly empty: ' + pct1(fill) + ' of it stands out from its ground' + counted(items) + ', and it shows ' + text + ' (' + picture + ').',
+  return warning(at(shot), 'Half-way through ' + where(shot) + ' the picture is nearly empty: ' + pct1(fill) + ' of it stands out from its ground' + counted(items) + ', and it shows ' + text + ' (' + picture + ').',
     'Draw what the shot is about (the card, the picture, the title, the figure of the reference shot) so that it is visible by the middle of the shot, in colours that stand out from the ground. A ground of gradients and soft blurred shapes alone counts as empty.');
 };
 
@@ -108,7 +109,7 @@ export const EMPTIER_GAP = 0.1;
  */
 export const emptierProblem = (shot: Shot, fill: number, reference: { shot: number; fill: number }, picture: string, items = 0): Problem | undefined => {
   if (!(fill <= reference.fill * EMPTIER && reference.fill - fill >= EMPTIER_GAP)) return undefined;
-  return warning(at(shot.k), 'Half-way through ' + where(shot) + ' ' + pct1(fill) + ' of the picture stands out from its ground' + counted(items) + '; in the middle of the reference\'s shot ' + (reference.shot + 1) + ', which it re-creates, ' + pct1(reference.fill) + ' did: the scene is far emptier than its shot (' + picture + ').',
+  return warning(at(shot), 'Half-way through ' + where(shot) + ' ' + pct1(fill) + ' of the picture stands out from its ground' + counted(items) + '; in the middle of the reference\'s shot ' + (reference.shot + 1) + ', which it re-creates, ' + pct1(reference.fill) + ' did: the scene is far emptier than its shot (' + picture + ').',
     'Draw what the reference shot holds, as densely: its cards, pictures, text and figures at their sizes, in colours that stand out from the ground, visible by the middle of the shot. A ground of gradients and soft blurred shapes alone counts as empty.');
 };
 
@@ -123,7 +124,7 @@ const repeatsText = (repeats: readonly Repeat[]): string =>
 /** A warning for the reference's words or numbers that a scene shows. */
 export const sceneRepeatsProblem = (shot: Shot, repeats: readonly Repeat[], picture: string): Problem | undefined =>
   repeats.length
-    ? warning(at(shot.k), where(shot).charAt(0).toUpperCase() + where(shot).slice(1) + ' shows what the reference showed: ' + repeatsText(repeats) + ' (' + picture + '): ' + REFERENCE_CONTENT + '.', REPEAT_FIX)
+    ? warning(at(shot), where(shot).charAt(0).toUpperCase() + where(shot).slice(1) + ' shows what the reference showed: ' + repeatsText(repeats) + ' (' + picture + '): ' + REFERENCE_CONTENT + '.', REPEAT_FIX)
     : undefined;
 
 /** A warning for the reference's words or numbers that a caption or a text item (noun) shows. */
@@ -140,7 +141,7 @@ const NUMBER_FIX = 'If they come from a source, save that text into the project 
 /** A warning for numbers a scene shows that no file of the project holds. none: the project holds no text file at all. */
 export const sceneNumbersProblem = (shot: Shot, figures: readonly Figure[], picture: string, none: boolean): Problem | undefined =>
   figures.length
-    ? warning(at(shot.k), 'The numbers shown in ' + where(shot) + ' are found in no file of the project: ' + figures.slice(0, 8).map((f) => f.shown).join(', ') + ' (' + picture + ').' + tail(none), NUMBER_FIX)
+    ? warning(at(shot), 'The numbers shown in ' + where(shot) + ' are found in no file of the project: ' + figures.slice(0, 8).map((f) => f.shown).join(', ') + ' (' + picture + ').' + tail(none), NUMBER_FIX)
     : undefined;
 
 /** A warning for numbers a caption or a text item (noun) shows that no file of the project holds. */

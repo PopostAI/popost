@@ -33,7 +33,8 @@ time only. Time is counted in seconds from the start of the scene's segment. Thr
    (`<script src="../lib/NAME.min.js"></script>`). Put every tween on that timeline; a tween started on its own runs
    on the real clock and is refused by the check when it can be seen.
 3. **Your own drawing**: `window.__popostScene = { render(seconds, fps) { ... } }`, called for every frame. It must
-   set everything it controls from `seconds` alone (a counter, a typed text, a chart).
+   set everything it controls from `seconds` alone (a counter, a typed text, a chart). An overlay over footage also
+   gets the footage's clock ([video-overlays.md](video-overlays.md)).
 
 Not allowed, because the result would differ from one render to the next: `setTimeout`, `setInterval`,
 `requestAnimationFrame`, `Date.now()`, `performance.now()`, `Math.random()`, CSS `transition`, `<video>`,
@@ -104,6 +105,9 @@ popost video scene library project --name times    # lib/popost-times.js
 - Always give `otherwise`: a sheet (`scene example --sheet`), a check without a voice and a shot in which nothing is
   said get no times. A video without a voice gives the times of its caption lines.
 - Lines are counted in the shot: a shot that starts with its beat has its line 1 at 0 s.
+- A line a clip of the shot says (footage or a window, timed by speech) is there by its beat, its speech receipt's
+  number: `T.beat(9, 2.4)`, `T.beatEnd(9, 4)`, `T.beats`; heard in the clip, so they follow a clip made again. A
+  call that falls back to `otherwise` while the shot has times is recorded, and `scene check` names it.
 - The screen helper takes them as the `at` of its steps (`{ at: T.line(2, 1.3), zoom: [...] }`): the camera moves
   to what a line names as it is said.
 
@@ -282,7 +286,9 @@ shot whose ground moves on across the cuts: start its animation at minus the sho
 (`animation-delay: -12.4s` in the shot that starts at 12.4 s), so that the ground is where the shot before left it. In fill.json it goes in the shot's `items`: `"video"`
 (a picture: `"image"`) and its `box`, the opening in canvas pixels divided by the canvas size, at the clip's
 proportions (a 9:16 clip 576 px tall is 324 px wide; for the frame of `describe`, the box it gives); `"fit": "cover"`
-fills it, `radius` rounds its corners (a fraction of the box's smaller side), `"in"` is the clip's first frame.
+fills it (and crops what does not fit: `"focus": [x, y]` centres the crop on that point of the clip, as far as its
+edges allow, so `[0.5, 0.2]` keeps its upper part; the shot's focus must be inside, `popost video frame <project> --item <id> --out
+window.jpg` shows it), `radius` rounds its corners (a fraction of the box's smaller side), `"in"` is the clip's first frame.
   A video item's own sound follows the rule of footage (`video-templates.md`): with no `"audio"` it is kept in a video
   that has no voice and no `"sound"`, and silent in one that has; `"audio": 0` keeps it, a lower dB gain keeps it
   under narration, `false` mutes it. The sound follows the same trim, speed and segment as its picture. Studio shows
@@ -328,6 +334,16 @@ What `template fill` writes into `video.json` for it as the second shot (the ids
                 "radius": 0.07, "in": 0, "during": { "segment": "shot-02" } } ] }
 ```
 
+## Drawing over footage
+
+A scene never plays a clip's frames itself: no frames of a clip drawn into a canvas or swapped in an `<img>` one after
+another. They would not be shown in step with the video's frames (a clip of another frame rate repeats some of them
+unevenly), whatever is drawn over them would slip against the picture, and `scene check` warns about a scene that loads
+a long run of pictures numbered one after another. A clip is footage: the segment's base, or a `video` item for a
+window. What must stay on something in the clip (a box round a thing that moves, an arrow, a label that rides along)
+is the base's **overlay**, a scene with a transparent ground that is told on every frame which source frame is on
+screen and where the picture lies: [video-overlays.md](video-overlays.md) has the contract and an example.
+
 ## The length of the shot, and what moves in it
 
 The video's timing comes from its reference and, with a voice, from the spoken lines, so a shot can end up longer or
@@ -352,6 +368,14 @@ from the reference's frames, and `timeline.md` marks every shot that `MOVES THRO
   reads as a template. Give each role its own entrance and its own ease (`video-motion.md`, "Ease by role").
 - When speech makes the shot longer than the reference's, the main move keeps its length and the ground keeps going;
   do not stretch a bounce or a pop to fill the time.
+
+A shot whose length follows speech (`"follow"`, `video-project.md`) is as long as its clip speaks. Its scene keeps
+**its own clock** by default: what is placed on the line times (`T.line`, `T.beat`, `T.word`) moves with the words,
+what is written in seconds stays, so a longer shot holds its last moment longer (right for entrances and anything
+tied to a line). `"planned": <seconds>` on the scene base or the overlay, the length it was written for, makes its
+clock run `planned / actual` as fast, so every moment keeps its place in the shot, times and cues alike (right for a
+scene timed by hand to the reference's shot). `scene check` names a cue or an animation that starts after its shot
+ends, and a line the scene waits for that its shot does not have.
 
 After the render, `popost video compare` names every shot that stands still for more than 40% of its length while the
 reference shot moves throughout (`stillShots`, and `worst[].problem` with the fix). That is a problem to fix before
@@ -382,7 +406,7 @@ Before a long render, run `popost video scene check <project-dir> --shots <dir>`
 - Count repeated scene instances, images and large decoded pictures. Parallel render pages multiply this load; start resource-heavy projects with one render page.
 - A continuous, editable master scene can replace repeated instances when it preserves every measured event, cut, overlay, transition, source-in and audio clock. This is a composition change, not automatic renderer deduplication. It must not become a still frame used to fill time.
 - Keep large geometry and tracking data in separate editable source files and, where needed, a generated local data script instead of repeating the same large JSON in every HTML document. Follow the existing sandbox and local-loading rules.
-- Prefer core video items or the footage helper's required-frame extraction. If a custom scene needs frame pictures, bound them to the span it uses; do not preload every native clip's entire sequence in each document.
+- Show clips as footage (a base, or a video item) and draw what follows them in the base's overlay ([video-overlays.md](video-overlays.md)); a scene that loads a clip's frames itself is warned about.
 - Repeat the full-project load preflight after changing resource ownership or assets. A higher timeout, a successful isolated scene, or a generation receipt does not prove a correct full render.
 
 Resource readiness and visual fidelity are separate checks. After consolidation, inspect same-time source/output pairs, transition boundaries and backward seeks; preserving loadability must not change an event's clock or remove a required action.
@@ -410,7 +434,12 @@ shot, about:
   clip or picture laid over the scene (a `video` or `image` item) counts whole: `scenes[].items` says how many lie
   over it and the share of the canvas they cover;
 - numbers shown in a scene or a caption (59K, $59K, 3.5%, 12,000, 2万, x3) that no text file of the project holds
-  outside `scenes/` (`.md`, `.txt`, `.json`, `.csv`, `.html`), however each is written.
+  outside `scenes/` (`.md`, `.txt`, `.json`, `.csv`, `.html`), however each is written;
+- a scene that loads 24 or more pictures numbered one after another from one folder: the frames of a clip played by
+  the scene ([video-overlays.md](video-overlays.md) says what to do instead).
+
+An overlay is checked with the scenes: its problems are at `segments[k].base.overlay.scene`, and its pictures are the
+footage with the overlay over it.
 
 Save the text of every source you take a figure or a claim from into `project/source/` (a `.txt` or `.md` file
 each, the request too), so that the check can find every number the video shows.

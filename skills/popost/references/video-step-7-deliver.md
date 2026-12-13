@@ -45,6 +45,11 @@ replace the shot with one composed from the real picture, render again and check
 note. An agent that cannot look at pictures cannot pass this check: it records `--unseen`, tells the user so and
 gives them the sheets; only the user's own verdict passes it then.
 
+**Every sitting has a verdict.** The clips of each sitting were looked at side by side once they were made
+([video-performers.md](video-performers.md), "Look and place: one sitting"); `preflight` refuses a used sitting
+without a verdict for its files as they are, and `popost video sitting check project` shows how they stand. A failed
+sitting that was not made again within the agreed repair allowance goes into the delivery notes, with what differs.
+
 `compare` scores the whole video per dimension from 0 to 1 (1 is the same), then prints `shots` (each shot of the
 reference against the matching part of yours), `motionAmount` (how much the picture moves in both videos; `less` and
 `more` list the shots that move less than half or more than twice as much as the reference's, and its `note` says what
@@ -54,7 +59,10 @@ the edge; set the scene from the reference's numbers), `notRecovered` (what the 
 recover and what you added: it goes into the delivery notes) and `worst`: the shots that differ most, each with `by` (the dimension
 that makes it so: `picture`, `colour`, `motion`, `text` or `transition`), its seconds in both videos and a `look` command; `stillShots` names every shot
 of yours that stands still for more than 40% of its length while the reference shot moves throughout: each is in `worst` with a `problem`
-(its `message` and its `fix`), and each is fixed (the scene re-written so that it moves to its last frame, `video-motion.md`), never only noted. With a
+(its `message` and its `fix`), and each is fixed (the scene re-written so that it moves to its last frame, `video-motion.md`), never only noted.
+`repeatedFrames` names the shots of yours that move and show a frame twice at a steady interval (one in five: a 24 fps
+clip on a 30 fps canvas): add `"resample": "interpolate"` to that footage's use, unless a person speaks in it
+(`video-project.md`, "Frame rate of footage"), and never play a clip's frames in a scene. With a
 text reader, run `popost video text final.mp4 --out final.text.json` first and add
 `--reference-text ref/text.json --other-text final.text.json`: the shots are then compared on their text too. A round:
 
@@ -83,8 +91,8 @@ before the video does: fix it as their `fix` says (video-tools.md, "Generated mu
 
 **Every shot is looked at.** Each `look` at a render that `render` wrote is recorded: the shots and transitions its
 pictures show count as looked at, in the state the render shows them, until a render draws them differently.
-`render`, `compare`, `look` and `readback` print `review`: `unseen` lists the shots and transitions of the render that
-no look showed yet, `worstUnseen` the worst shots of the last compare not looked at since that compare (with their
+`render`, `compare`, `look` and `readback` print `review`: `unseen` lists the shots, transitions and person windows
+of the render that no look showed yet, `worstUnseen` the worst shots of the last compare not looked at since that compare (with their
 `look` commands), and `compared: false` a state of the project that was never compared. `deliverable` stays `false`
 while any of them is left (and always for a `--draft`), and `next` names the exact command. To see the effects as the
 reference shows them, `popost video look final.mp4 --shots-like ref --out review/frames` draws the pictures of `ref/`
@@ -99,6 +107,18 @@ sent to the model again. An overview (`popost video look final.mp4 --against ref
 per shot) covers every shot too, not the transitions between them; none of these replaces the `look` command of each
 shot of `worst`, which shows where it differs most. Without a reference, `popost video look final.mp4 --unseen --out
 review/<name>` shows your render alone. The program records what the looks drew; you open every picture they write.
+
+**Every window that shows a person is looked at close up.** A person in a window (an item, a base its fit crops, a
+base under an overlay's opening) is small on a shot sheet, and a head cut by the window's edge is easy to miss there.
+So a render's windows that show a person (the use's `subject` says `"person": true`, or its file shows a cast role)
+are units of `review.unseen` too (`window`, with the seconds of its moments): only `look <render> --unseen` covers one,
+drawing the window cut out at its start, middle and end and where it moves (`window-<id>.jpg`). Open each and hold it
+to the rule: head and shoulders whole, reasonably centred or placed by design; a cut is fixed with the use's `focus`
+or box (`check` names it) before delivery. A window of a cast person without a `subject`, or of a clip with sound
+and no record of its people that does not state `"person"`, keeps `deliverable` false (`review.unplaced`): write the
+subject `check` asks for and render again. The record lives in the work directory, so
+after an interruption the same holds: before delivering a render made in an earlier session, run `readback` or `look
+<render> --unseen` and go by the `deliverable` and `review` they print.
 
 **A failing check stops delivery.** When after the rounds a check still fails (a worst shot neither fixed nor with a
 reason that holds; anything in `review`; a `readback`, product check or speech-gate error), stop and ask the user:
@@ -157,3 +177,7 @@ it, and under "Not recovered" every entry of `compare`'s
 `notRecovered` (the reading's list and what you added to `elements.json`): what was not recovered and what the video
 does instead. Never leave an entry out because the result looks fine: the user decides whether the assumption holds. Say what the video's sound is (the voice-over, people who speak in clips, the user's file, the clips' own sound, or none) and whose voice the narration has (the clips' voice cloned, with the personal voice it made on the account; the voice the user gave; or a fallback voice and why, as `template fill`'s notes say), its effects (how many, from the catalogue or the reference's own sounds; none, and why: the reading heard none), the reference's speech kind and what followed from it (a voice-over the user asked for is quoted with their words; `unknown`: not transcribed, so no voice-over), and that the user
 can add or swap music in the Studio or when they post. Say the Studio is open only after it has actually loaded.
+
+A higher delivery resolution (1080p or 2k from a video rendered lower) is a paid last step on the accepted video,
+only when the user asked for it or agreed to its quote: `popost video upscale make` (video-tools.md, "A higher
+delivery resolution"). Deliver its result with the video as rendered beside it.

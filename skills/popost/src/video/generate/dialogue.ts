@@ -84,6 +84,19 @@ const firstShot = (s: DialogueSpeech, times: BeatTimes): number | undefined => {
 };
 
 /**
+ * The shots of the template (from 1) a clip with timed lines plays over when it is placed as its lines ask: from its
+ * first shot for as long as the clip lasts. Undefined when the lines name no shot or beat of a template.
+ */
+export const shotsPlayed = (s: DialogueSpeech, times: BeatTimes | undefined, seconds: number | undefined): number[] | undefined => {
+  if (!times || isFreeForm(s, times)) return undefined;
+  const shot = firstShot(s, times);
+  if (shot === undefined) return undefined;
+  const start = times.shots[shot] ?? 0;
+  const end = start + (seconds ?? 0) * times.fps;
+  return times.shots.flatMap((at, k) => (k === shot || (at > start && at < end) ? [k + 1] : []));
+};
+
+/**
  * A free-form speaking clip (no template's beats, no seconds written): its lines get slots by an estimate of the
  * speaking rate, one after another: a third of a second before the first line and between lines, each line at an
  * ordinary pace (ORDINARY_PACE), never under 0.8 s. The clip is sized from them (estimatedSeconds); what the person

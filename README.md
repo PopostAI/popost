@@ -334,3 +334,13 @@ The Popost source code is released under the [Popost License (Apache 2.0 with ad
 - **Your output belongs to you.** You can use the videos, image posts, HTML, and other outputs you create with Popost commercially. Third-party models and services may have their own terms, and you are responsible for the rights to your reference material.
 
 See [LICENSE](./LICENSE) for the full terms, [NOTICE](./NOTICE) for third-party components, and [showcase credits](./docs/readme-showcase-credits.md) for the sample media.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=popostai%2Fpopost&type=date&logscale=&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=popostai/popost&type=date&theme=dark&logscale&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=popostai/popost&type=date&logscale&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=popostai/popost&type=date&logscale&legend=bottom-right" />
+ </picture>
+</a>

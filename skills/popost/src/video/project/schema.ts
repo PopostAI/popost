@@ -3,7 +3,7 @@
  * become warnings (they are ignored), so a project written for a later version still parses.
  */
 import { z } from 'zod';
-import { LOOP_PRESETS, MOTION_PRESETS, SOUND_MODES, TRANSITION_KINDS } from '../types';
+import { LOOP_PRESETS, MOTION_PRESETS, RESAMPLES, SOUND_MODES, TRANSITION_KINDS } from '../types';
 import type { Base, CameraSpec, Problem, Project } from '../types';
 import { TEXT_STYLE_NAMES } from '../presets/text-styles';
 import { issueProblems, unknownKeyProblems, type KeyTable } from './issues';
@@ -86,9 +86,10 @@ const CameraSchema = CameraObjectSchema.refine((c) => c.moves === undefined || (
   params: { allowed: ['zoom', 'pan', 'moves'], fix: 'Keep "moves" and remove "zoom" and "pan", or the other way round.' },
 }).transform((c): CameraSpec => (c.moves ? { moves: c.moves } : { ...(c.zoom !== undefined ? { zoom: c.zoom } : {}), ...(c.pan ? { pan: c.pan } : {}) }));
 
-/** in / speed / audio / soundMode of a video material (types.ts FootageSpec). */
+/** in / speed / audio / soundMode / resample of a video material (types.ts FootageSpec). */
 const footage = {
   soundMode: z.enum(SOUND_MODES).optional(),
+  resample: z.enum(RESAMPLES).optional(),
   in: z.number().int().min(0).optional(),
   speed: z.number().min(0.25).max(4).optional(),
   audio: z.custom<false | number>((v) => v === false || (typeof v === 'number' && v >= -60 && v <= 24), {
@@ -97,34 +98,80 @@ const footage = {
   }).optional(),
 };
 
+/** Where a picture lies in its box (types.ts Focus): a point of the picture, fractions of its width and height. */
+const focus = z.tuple([fraction, fraction]);
+
+/** A box in fractions of the canvas (or of a picture): [x, y, width, height], inside it. */
+const fractionBox = z.tuple([fraction, fraction, z.number().gt(0).max(1), z.number().gt(0).max(1)])
+  .refine((b) => b[0] + b[2] <= 1.001 && b[1] + b[3] <= 1.001, { error: 'a box [x, y, width, height] lies inside: x + width and y + height are at most 1' });
+
+/** What a use of a picture or clip is about (types.ts Subject): a label, and its box or its keys. */
+export const SubjectKeySchema = z.object({ at: z.number().min(0), box: fractionBox });
+export const SubjectSchema = z.object({
+  what: z.string().trim().min(1).max(120),
+  person: z.boolean().optional(),
+  box: fractionBox.optional(),
+  keys: z.array(SubjectKeySchema).min(1).max(60).optional(),
+}).refine((s) => (s.box === undefined) !== (s.keys === undefined), {
+  error: 'needs exactly one of "box" (where it stays) and "keys" (where it is at a few seconds of the clip, when it moves)',
+  params: { allowed: ['box', 'keys'], fix: 'Write "subject": { "what": "the host, head and shoulders", "box": [0.52, 0.1, 0.3, 0.7] }, the box in fractions of the picture.' },
+}).refine((s) => !s.keys || s.keys.every((k, i, all) => i === 0 || k.at > (all[i - 1]?.at ?? 0)), {
+  error: 'its keys go in time order, each at a later second of the clip than the one before',
+  params: { fix: 'Sort "keys" by "at" (seconds of the clip) and keep one key a moment.' },
+});
+
+/** A scene over a picture or footage base (types.ts Overlay). */
+export const OverlaySchema = z.object({
+  scene: z.string().min(1),
+  slots: z.record(z.string(), z.string()).optional(),
+  offset: z.number().min(0).optional(),
+  planned: z.number().positive().max(3600).optional(),
+  opening: fractionBox.optional(),
+});
+
 /** One flat object with exactly one of material / color / scene, turned into the Base union. */
 export const BaseObjectSchema = z.object({
   material: id.optional(),
   fit: z.enum(['cover', 'contain']).optional(),
   ground: fill.optional(),
   camera: CameraSchema.optional(),
+  focus: focus.optional(),
+  overlay: OverlaySchema.optional(),
+  subject: SubjectSchema.optional(),
   ...footage,
+  // A segment's footage may play on the clip of the segment before ("in": "continue"); the build sets the frame.
+  in: z.union([z.number().int().min(0), z.literal('continue')]).optional(),
   color: fill.optional(),
   scene: z.string().min(1).optional(),
   slots: z.record(z.string(), z.string()).optional(),
   offset: z.number().min(0).optional(),
+  planned: z.number().positive().max(3600).optional(),
 });
-const FOOTAGE_KEYS = ['in', 'speed', 'audio', 'soundMode'] as const;
+const FOOTAGE_KEYS = ['in', 'speed', 'audio', 'soundMode', 'resample'] as const;
 const BaseSchema = BaseObjectSchema.refine(
   (b) => [b.material, b.color, b.scene].filter((v) => v !== undefined).length === 1,
   { error: 'needs exactly one of "material", "color" and "scene"', params: { allowed: ['material', 'color', 'scene'], fix: 'Write { "color": "#101014" } or { "material": "<image material id>" }.' } },
 ).transform((b): Base => {
   if (b.material !== undefined) {
-    const play = { ...(b.in !== undefined ? { in: b.in } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}) };
-    return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...play };
+    const play = { ...(typeof b.in === 'number' ? { in: b.in } : b.in === 'continue' ? { continues: true as const } : {}), ...(b.speed !== undefined ? { speed: b.speed } : {}), ...(b.audio !== undefined ? { audio: b.audio } : {}), ...(b.soundMode !== undefined ? { soundMode: b.soundMode } : {}), ...(b.resample !== undefined ? { resample: b.resample } : {}) };
+    const view = { ...(b.focus ? { focus: b.focus } : {}), ...(b.overlay ? { overlay: b.overlay } : {}), ...(b.subject ? { subject: b.subject } : {}) };
+    return { material: b.material, ...(b.fit ? { fit: b.fit } : {}), ...(b.ground !== undefined ? { ground: b.ground } : {}), ...(b.camera ? { camera: b.camera } : {}), ...view, ...play };
   }
   if (b.color !== undefined) return { color: b.color };
-  return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}) };
+  return { scene: b.scene ?? '', ...(b.slots ? { slots: b.slots } : {}), ...(b.offset !== undefined ? { offset: b.offset } : {}), ...(b.planned !== undefined ? { planned: b.planned } : {}) };
+});
+
+/** A length that follows the speech of a clip (types.ts Follow); check reports a clip it cannot follow. */
+export const FollowSchema = z.object({
+  clip: id.optional(),
+  until: z.number().int().min(1).optional(),
+  tail: z.number().int().min(0).max(600).optional(),
 });
 
 export const SegmentSchema = z.object({
   id,
   frames: z.number().int().optional(),
+  follow: FollowSchema.optional(),
   base: BaseSchema,
   in: TransitionSchema.optional(),
   note: z.string().optional(),
@@ -146,15 +193,20 @@ export const SpanObjectSchema = z.object({
   from: z.number().int().optional(),
   to: z.number().int().optional(),
   phrase: z.string().min(1).optional(),
+  beat: z.number().int().min(0).optional(),
+  line: z.number().int().min(1).optional(),
   occurrence: z.number().int().min(1).optional(),
   of: id.optional(),
   lead: z.number().int().min(-SHIFT).max(SHIFT).optional(),
   hold: z.number().int().min(-SHIFT).max(SHIFT).optional(),
 });
-/** A span is placed by a segment or by a phrase; check reports the rest (from / to on a phrase span, a missing words file). */
-export const SpanSchema = SpanObjectSchema.refine((s) => s.segment !== undefined || s.phrase !== undefined, {
-  error: 'needs "segment" (frames counted from a segment\'s start) or "phrase" (the words of a sound)',
-  params: { allowed: ['segment', 'phrase'], fix: 'Add "segment": "<segment id>", or "phrase": "<words of the script>" when an audio track has a words file.' },
+/**
+ * A span is placed by a segment, by a phrase or by a line a clip says; check reports the rest (from / to on a phrase
+ * span, a missing words file), and the build a line it cannot place.
+ */
+export const SpanSchema = SpanObjectSchema.refine((s) => s.segment !== undefined || s.phrase !== undefined || s.beat !== undefined || s.line !== undefined, {
+  error: 'needs "segment" (frames counted from a segment\'s start), "phrase" (the words of a sound), or "beat" (a line a clip says)',
+  params: { allowed: ['segment', 'phrase', 'beat', 'line'], fix: 'Add "segment": "<segment id>", "phrase": "<words of the script>" when an audio track has a words file, or "beat": <the beat of a line a clip says>.' },
 });
 
 export const StrokeSchema = z.object({ color, width: z.number().min(0).max(1) });
@@ -225,9 +277,9 @@ export const TextTrackSchema = z.object({
   text: z.string().min(1),
   style: textStyle.optional(),
 });
-export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), radius: fraction.optional(), mask: mask.optional() });
+export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional() });
 export const ShapeTrackSchema = z.object({ ...itemCommon, type: z.literal('shape'), shape: z.enum(['rect', 'ellipse']), color: fill, radius: fraction.optional() });
-export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), ...footage, radius: fraction.optional(), mask: mask.optional() });
+export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional() });
 export const AudioTrackSchema = z.object({
   id,
   type: z.literal('audio'),
@@ -278,12 +330,16 @@ const KEY_TABLE: KeyTable = {
   canvas: keys(CanvasSchema),
   material: keys(MaterialSchema),
   segment: keys(SegmentSchema),
+  follow: keys(FollowSchema),
   transition: keys(TransitionSchema),
   camera: keys(CameraObjectSchema),
   move: keys(CameraMoveSchema),
   gradient: keys(GradientSchema),
   stop: ['at', 'color'],
-  base: { material: ['material', 'fit', 'ground', 'camera', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset'] },
+  base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', 'subject', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset', 'planned'] },
+  overlay: keys(OverlaySchema),
+  subject: ['what', 'person', 'box', 'keys'],
+  subjectKey: keys(SubjectKeySchema),
   motion: keys(MotionSchema),
   span: keys(SpanObjectSchema),
   style: keys(TextStyleSchema),

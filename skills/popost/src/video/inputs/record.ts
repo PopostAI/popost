@@ -17,6 +17,7 @@ import { isRecord } from '../../providers/base';
 import type { Runtime } from '../../runtime';
 import { requestHash } from '../generate/approved';
 import { inputKey, type MaterialRequest } from '../generate/index';
+import { sittingIdOf, sittingsOf } from '../generate/sitting';
 import { PRODUCT_FILE, inferredFacts, productBody, readProductSheet, type ProductSheet } from '../product/sheet';
 
 export const INPUTS_FILE = 'production/inputs.json';
@@ -101,12 +102,16 @@ export const currentInputs = async (rt: Runtime, dir: string, o: { requests?: re
   const anchor = o.anchor ? await bytesHash(rt, dir, o.anchor) : null;
   if (o.anchor) items.anchor = hashOf([anchor]);
   const toMake: string[] = [];
+  const sittings = sittingsOf(o.requests);
   for (const r of (Array.isArray(o.requests) ? o.requests : []) as MaterialRequest[]) {
     if (!r || typeof r !== 'object' || typeof r.file !== 'string') continue;
     const named = [...FILES.flatMap((k) => (Array.isArray(r[k]) ? (r[k] as string[]) : [])), r.firstFrame, r.lastFrame].filter((f): f is string => typeof f === 'string');
     const files = await Promise.all(named.map(async (f) => [f, await bytesHash(rt, dir, f)]));
     const key = inputKey(r.file);
-    items[key] = hashOf([requestHash(rt, r), files, (r.products ?? []).map((id: string) => items['product:' + id] ?? null), (r.cast ?? []).map((id: string) => items['cast:' + id] ?? null), anchor]);
+    // Its sitting is shown with it: what they share and the look picture (the moment a frame is taken at is not: it is chosen once the clip is there).
+    const s = sittings.get(sittingIdOf(r) ?? '');
+    const sitting = s ? [[s.id, s.shares, s.picture ? [s.picture, await bytesHash(rt, dir, s.picture)] : null, s.frame?.clip ?? null]] : [];
+    items[key] = hashOf([requestHash(rt, r), files, (r.products ?? []).map((id: string) => items['product:' + id] ?? null), (r.cast ?? []).map((id: string) => items['cast:' + id] ?? null), anchor, ...sitting]);
     if (!(await rt.fs.stat(rt.path.resolve(dir, r.file)))) toMake.push(key);
   }
   return { items, toMake };

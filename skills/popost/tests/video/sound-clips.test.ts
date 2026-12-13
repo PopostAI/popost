@@ -18,6 +18,7 @@ import { fitTrack } from '../../src/video/music/hosted';
 import { retarget } from '../../src/video/retarget/index';
 import { lineTimes, matchSpeech, MATCH_FLOOR, speechMatchProblems, spokenSpans } from '../../src/video/sound/speech-check';
 import { heardShifts } from '../../src/video/template/speech-rules';
+import { OBSERVED_SPEECH, readObservedSpeech } from '../../src/video/replication/speech-observed';
 import type { Measure } from '../../src/video/types';
 import { readVoices, registerVoice } from '../../src/video/voice/profile';
 import { sampleSecondsFor, sampleStart } from '../../src/video/voice/sample';
@@ -161,6 +162,18 @@ describe('the speech check', () => {
     expect(speechMatchProblems('assets/a.mp4', matchSpeech('one two three four five', 'one two'))).toMatchObject([{ level: 'warning', message: expect.stringContaining('speech-not-as-written') }]);
   });
 
+  it('tells a word said twice from a word said as another, and both from a word left out', () => {
+    // A real clip: the script's "背景音乐" said as "配乐", and "音效" said twice.
+    const m = matchSpeech('最后字幕、音效、背景音乐一条龙配齐', '最后字幕、音效、音效、配乐一条龙配齐');
+    expect(m).toMatchObject({ script: 15, heard: 15, matched: 13, repeated: ['音效'], said: [{ script: '背景音', heard: '配' }], missing: [], extra: [] });
+    expect(speechMatchProblems('assets/a.mp4', m)[0]?.message).toContain('said twice: 音效; said differently: 背景音 → 配');
+    // A substitution is not counted again as a word missing and a word besides; a word the script says twice is no repetition.
+    expect(matchSpeech('我让它开口', '我让他开口')).toMatchObject({ matched: 4, said: [{ script: '它', heard: '他' }], missing: [], extra: [] });
+    expect(matchSpeech('谢谢你', '谢谢你').repeated).toBeUndefined();
+    expect(matchSpeech('try it now', 'try it it now')).toMatchObject({ repeated: ['it'], extra: [] });
+    expect(matchSpeech('one two three', 'one three')).toEqual({ script: 3, heard: 2, matched: 2, share: 0.67, missing: ['two'], extra: [] });
+  });
+
   it.skipIf(!ffmpeg)('popost video speech-check prices the transcription first, measures each speaking clip once, and the mix and the captions follow it', async () => {
     const heard = [{ text: 'I', start: 0.7, end: 0.8 }, { text: 'use', start: 0.8, end: 1 }, { text: 'it', start: 1, end: 1.1 }, { text: 'every', start: 1.1, end: 1.3 }, { text: 'single', start: 1.3, end: 1.5 }, { text: 'day', start: 1.5, end: 1.7 }, { text: 'Try', start: 2.4, end: 2.6 }, { text: 'it', start: 2.6, end: 2.8 }];
     const platform = fakePlatform({ balance: 100, heard });
@@ -183,6 +196,11 @@ describe('the speech check', () => {
       expect((await check()).code).toBe(0);
       expect(rt.json()).toMatchObject({ chargedCredits: 0, clips: [{ kept: true }] });
       expect(platform.sent.filter((s) => s.path === '/transcriptions').length).toBe(posts);
+      // What was heard is also the clip's speech observation, which a strict replication times its speech by.
+      expect((await readObservedSpeech(rt, dir, 'assets/talk.mp4')).spans).toEqual([[0.7, 1.7], [2.4, 2.8]]);
+      const observation = await rt.fs.readText(clip + OBSERVED_SPEECH);
+      expect((await check()).code).toBe(0);
+      expect(await rt.fs.readText(clip + OBSERVED_SPEECH)).toBe(observation);
       // The mix reads the measured stretches; the captions of the clip's beats move by what was measured.
       expect(await speechSpans(rt, clip, 3)).toEqual([[0.7, 1.7], [2.4, 2.8]]);
       expect(await heardShifts(rt, { shots: [{ footage: 'assets/talk.mp4' }] }, dir)).toEqual({ 2: { start: 0.2, end: 0.1 }, 3: { start: 0.2, end: 0.1 } });

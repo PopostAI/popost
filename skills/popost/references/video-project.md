@@ -35,14 +35,57 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   what fills it: `{ "color": "#101014" }` (or a gradient: `{ "type": "linear", "angle": 160, "stops": [ { "at": 0,
   "color": "#1b1f3b" }, { "at": 1, "color": "#e94e77" } ] }`), `{ "material": "<id>", "fit": "cover" }` for a picture
   or footage (footage also takes `in`, `speed`, `audio`: a gain in dB or `false`; left out, its own sound is kept only in
-  a project with no `audio` track; a picture a `camera`: `{ "zoom": 0.04 }` or keyframed
-  `moves`), or `{ "scene": "scenes/x.html", "slots": { ... } }`.
+  a project with no `audio` track, and `resample`; a picture a `camera`: `{ "zoom": 0.04 }` or keyframed
+  `moves`; both take `focus` and an `overlay`), or `{ "scene": "scenes/x.html", "slots": { ... } }`.
+- **A length that follows speech**: a segment that plays a speaking clip writes `"follow": {}` in place of `frames`:
+  it lasts from where the clip starts in it to the end of what the clip says, and a `tail` of air (frames, default
+  0.2 s), never into the next line and never past the clip. `"follow": { "until": 2 }` ends it after the clip's 2nd
+  line (the order of its `<clip>.speech.json`), `"follow": { "clip": "<video track id>" }` follows a window placed in
+  the segment. A footage base that writes `"in": "continue"` plays the clip of the segment before on from where it
+  stopped, so a clip over several segments, each to the end of one of its lines, cuts at the clip's own pauses. The
+  times are the words heard in the clip (`popost video speech-check`), else the slots its lines were asked for; the
+  build turns them into frames, so every command sees a plain length. The length of a speaking shot comes from the
+  accepted clip: never copy the reference's frames onto it. To trim, change `tail`; the Studio's duration does.
+- **Frame rate of footage**: frame `i` of a use shows source frame `in + round(i × fps × speed / canvas.fps)`, the
+  nearest one. A clip whose rate does not divide into the canvas's shows some frames twice (24 fps on a 30 fps canvas:
+  one in five), unevenly, which stutters on steady motion. `"resample": "interpolate"` on that footage (a base or a
+  video track) makes the frames in between by motion interpolation when the project is built; `"nearest"`, the
+  default, keeps the clip's own frames. `check` names every use that stutters where its clip moves. Interpolation can
+  smear fast hands and things passing in front of one another: look at the frames, and leave a clip in which a person
+  speaks as it is. Never change `canvas.fps` or `speed` to hide it.
+- **Crop**: `"fit": "cover"` fills the box and cuts what does not fit; a box of other proportions than its picture
+  keeps only part of it (a 16:9 clip in a portrait box keeps a third of its width). `"focus": [x, y]` (fractions of
+  the picture, default `[0.5, 0.5]`) centres the crop on that point of the picture, as far as its edges allow: a face
+  at 65% of the width and 40% of the height is in the middle of the box with `[0.65, 0.4]`; `[0, 0.5]` keeps the left
+  edge and `[1, 0.5]` the right. It is taken by a picture or footage base and by `image` and
+  `video` tracks. The window must keep the shot's focus (a person, a product, a hand at work, a screen, the words in
+  the picture): `check` says how much a window cuts on which sides, and `popost video frame <project> --item <id>
+  --out window.jpg` shows the window at a few moments above the whole picture with the kept part outlined.
+- **Subject**: `"subject": { "what": "the host, head and shoulders", "person": true, "box": [x, y, width, height] }`
+  on a picture or footage base or an `image` or `video` track says what this use of the file is about and where it
+  is, in fractions of the picture; `"keys": [{ "at": 2.5, "box": [...] }, ...]` in place of `box` when it moves (`at`:
+  seconds of the clip, in order; straight lines between keys). Write it after looking at the frames the window shows
+  (`popost video look <clip> --at ...`). `check` holds it against the window, or the opening an overlay leaves, at the
+  window's start, middle and end and at the keys: cut by more than a tenth is an error that names the side, the moment
+  and the `focus` or box that holds it; whole but far off the middle or tiny is a warning. A file that shows a person
+  of the cast (its request's `cast`, or the speaker of its speech) shown in a window or under an opening must carry a
+  subject: `check` says where one is missing. A clip nothing records the people of (footage the user gave, most
+  often) that has sound or speech, or plays where the reference speaks on camera, needs a subject that states
+  `"person": true` or `"person": false` in such a window (a screen recording under a voice-over is `false`); a person
+  is then held to the window and looked at before delivery like a cast one. A person is kept head and shoulders
+  whole, reasonably centred or placed by design; for any other subject the judgement is yours. The window sheet draws
+  the subject in cyan.
+- **Overlay**: `"overlay": { "scene": "scenes/marks.html", "slots": { ... } }` on a picture or footage base draws a
+  scene with a transparent ground over it, told on every frame which source frame is on screen and where the picture
+  lies, so a box, an arrow or a label can follow something in the footage ([video-overlays.md](video-overlays.md)).
+  An overlay that paints all but a part of the canvas frames its footage: `check` measures that opening and checks it
+  as a window (`"opening"` declares where you mean it).
 - **Transition**: the segment's `in`, the change from the shot before: `transition` is one of `cut`, `fade`,
   `flash`, `dissolve`, `wipe`, `slide`, `zoom`, `spin`, `blur`, `glitch`, `shake`, `whip`, with `frames` and,
   by kind, `direction`, `mode` (`push`, `cover`, `reveal`), `via` (`black`, `white`), `side`, `strength`. A
   transition overlaps the cut; it never changes the length of the video.
 - **Track**: something laid over the segments. `text`, `image`, `shape` and `video` tracks are items with a
-  `box`, a `during`, and optionally `enter` / `exit` (`preset`: `none`, `fade`, `pop`, `scale-in`, `slide`,
+  `box` that stays where it is (only `enter`, `exit` and `loop` move it), a `during`, and optionally `enter` / `exit` (`preset`: `none`, `fade`, `pop`, `scale-in`, `slide`,
   `wipe`, `type`, `blur`), a `loop` (`pulse`, `float`, `sway`, `blink`, `spin`), `rotate`, `opacity`,
   `border`, `shadow`, `z`. A text's `style` is a name (`headline`, `subtitle`, `label`, `caption`) or an object
   (`size` as a fraction of the canvas height, `weight`, `color`, `align`, `stroke`, `background`, `spans`, ...).
@@ -51,7 +94,11 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   the reference, `video-sound.md`).
 - **During**: when an item is on screen. `{ "segment": "shot-02", "from": 4, "to": 60 }` counts frames from the start
   of that segment (`to` may run past its end). `{ "phrase": "every word on time", "lead": 4, "hold": 10 }` puts it on
-  the words of a voice that has a words file, so it moves with the voice.
+  the words of a voice that has a words file, so it moves with the voice. `{ "beat": 7 }` puts it on the line a clip
+  says with that beat (the number its speech receipt gives the line), and `{ "line": 2, "of": "<segment or video
+  track id>" }` on a line of the clip that plays there, both with `lead` / `hold`: placed where the line is heard, so
+  a caption or a label stays on its words when a length that follows speech moves them. A caption never runs into
+  the next one.
 
 ## The record of the reference (reference.facts.json)
 
