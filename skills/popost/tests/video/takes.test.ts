@@ -7,6 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createTestRuntime } from '../../src/testing/memory';
+import { cli, newScene, ok } from '../image-helpers';
+import { secondsOf } from '../../src/video/commands/product';
 import { requestHash } from '../../src/video/generate/approved';
 import { dialogueProblems, timedLines, type BeatTimes, type DialogueSpeech } from '../../src/video/generate/dialogue';
 import { clipPlaces, referenceBudget } from '../../src/video/generate/reference-budget';
@@ -204,6 +206,22 @@ describe('how the shots of a run play their take', () => {
     expect(itemContinueProblems([{ footage: TAKE }, { scene: 'b.html', items: [win({ in: 'continue' })] }])).toEqual([]);
   });
 
+  it('agrees with a window that runs on through segments: both keep one take playing, and one plays on after the other', () => {
+    // One window through a and b ("through"), then a window of its own in c that plays the take on ("continues").
+    const p = parseProject({ version: 1, canvas: { width: 64, height: 36, fps: 30 }, materials: [{ id: 'take', kind: 'video', file: TAKE }],
+      segments: [{ id: 'a', follow: { clip: 'w', until: 1 }, base: { color: '#101014' } }, { id: 'b', follow: { clip: 'w', until: 2 }, base: { color: '#202024' } }, { id: 'c', follow: { clip: 'w2' }, base: { color: '#303034' } }],
+      tracks: [{ id: 'w', type: 'video', material: 'take', box: [0, 0, 0.5, 0.5], during: { segment: 'a', through: 'b' } }, { id: 'w2', type: 'video', material: 'take', box: [0.5, 0, 0.5, 0.5], continues: true, during: { segment: 'c' } }] }).project as Project;
+    const r = settleProject(p, { footage: { take: info }, said: { take: said } });
+    expect(r.problems).toEqual([]);
+    const [a, b, c] = r.project.segments.map((x) => x.frames as number);
+    // a: line 1 to 1.7 s and the air (57); b: on to line 2's end, 3.6 s, and the air (114 - 57); c starts on the frame b stopped at.
+    expect([a, b]).toEqual([57, 57]);
+    expect(r.project.tracks.map((t) => (t.type === 'video' ? t.in : undefined))).toEqual([undefined, Math.round((114 * 24) / 30)]);
+    expect(Math.round(((a as number) + (b as number) + (c as number)) / 3)).toBe(69);
+    const facts = { take: { ...info, speech: heard.map(([x, y]) => [x, y] as [number, number]), speechBasis: 'measured' as const } };
+    expect(speechPlayedTwice(resolve(r.project, facts), r.project, facts)).toEqual([]);
+  });
+
   it('plays a window on after a segment that showed the take as its footage, and says when nothing came before', () => {
     const project = (tracks: unknown[]): Project => parseProject({ version: 1, canvas: { width: 64, height: 36, fps: 30 }, materials: [{ id: 'take', kind: 'video', file: TAKE }], segments: [{ id: 'a', frames: 30, base: { material: 'take', in: 12 } }, { id: 'b', frames: 30, base: { color: '#101014' } }, { id: 'c', frames: 30, base: { color: '#101014' } }], tracks }).project as Project;
     const on = (segment: string) => ({ id: 'w-' + segment, type: 'video', material: 'take', box: [0, 0, 0.5, 0.5], continues: true, during: { segment } });
@@ -231,5 +249,58 @@ describe('the checks on a take over several shots', () => {
     const apart = referenceBudget(perShot(), { times }), joined = referenceBudget([take, clip(5, 5, [6])], { times });
     expect([apart.ordered, joined.ordered, joined.reference]).toEqual([26, 22, 20]);
     expect(joined.problems.filter((p) => p.level === 'error')).toEqual([]);
+  });
+});
+
+describe('the takes through the command line', () => {
+  const template = {
+    format: 'popost-video-template', version: 1, name: 't', source: { label: 't', measure: 'sha256:0' }, canvas: { width: 720, height: 1280, fps: 30 }, frames: 600,
+    shots: [0, 1, 2, 3, 4].map(() => ({ frames: 120, source: 'footage', note: '' })),
+    captions: { box: [0.1, 0.8, 0.8, 0.1], style: {}, line: { centre: 0.85, size: 0.05 }, beats: times.beats, script: 'latin' },
+  };
+  const slots = { format: 'popost-video-template-slots', version: 1, shots: template.shots.map(() => ({})), captions: [], voice: {} };
+  const scene = async (model?: unknown) => {
+    const s = await newScene({ files: { '/work/t/template.json': JSON.stringify(template), '/work/t/slots.json': JSON.stringify(slots), '/work/requests.json': JSON.stringify(perShot()), '/work/p/cast.json': '{}' } });
+    if (model) s.stub.set('GET', '/videos/models', () => ok({ models: [model], default: 'm1' }));
+    return s;
+  };
+
+  it('reads the clip lengths of a model\'s entry: a range or the list of lengths it makes', () => {
+    expect(secondsOf({ min: 4, max: 15 })).toEqual({ seconds: { least: 4, longest: 15 } });
+    expect(secondsOf([10, 5, 15])).toEqual({ seconds: { least: 5, longest: 15 } });
+    expect([secondsOf(undefined), secondsOf('15'), secondsOf([])]).toEqual([{}, {}, {}]);
+  });
+
+  it('popost video takes prints the takes and writes the list, with the model\'s longest clip from the model list', async () => {
+    const { rt } = await scene({ id: 'm1', seconds: { min: 4, max: 10 } });
+    const env = { ...rt.env, POPOST_GEN_CMD: 'popost video generate' };
+    const r = await cli({ ...rt, env }, 'video', 'takes', '/work/requests.json', '--template', '/work/t', '--out', '/work/p', '--write', '/work/takes.json');
+    expect(r.code).toBe(0);
+    expect(r.data).toMatchObject({ ok: true, changed: true, limit: { seconds: 10, least: 4, from: 'model' }, clips: { before: 5, takes: 3 }, seconds: { before: 26, reference: 20 } });
+    expect((r.data.takes as { beats: number[] }[]).map((t) => t.beats)).toEqual([[0, 2], [3, 5], [6, 6]]);
+    expect((JSON.parse(await rt.fs.readText('/work/takes.json')) as unknown[]).length).toBe(3);
+    // The caller's number wins; without either, the bound of a list, and the answer says so.
+    const asked = await cli(rt, 'video', 'takes', '/work/requests.json', '--template', '/work/t', '--max-seconds', '30');
+    expect(asked.data).toMatchObject({ limit: { seconds: 30, from: 'asked' }, clips: { before: 5, takes: 2 } });
+    const none = await cli(rt, 'video', 'takes', '/work/requests.json', '--template', '/work/t');
+    expect(none.data).toMatchObject({ limit: { seconds: 30, from: 'list' } });
+    expect(String(none.data.next)).toContain('--max-seconds');
+  });
+
+  it('materials refuses a list that orders the clips apart once the model\'s longest clip is read, and only warns without it', async () => {
+    const { rt, stub } = await scene({ id: 'm1', seconds: { min: 4, max: 30 } });
+    const env = { ...rt.env, POPOST_GEN_CMD: 'popost video generate' };
+    const args = ['video', 'materials', '/work/requests.json', '--out', '/work/p', '--template', '/work/t'];
+    const apart = (data: Record<string, unknown>) => (data.problems as { level: string; at: string; message: string }[]).filter((p) => p.message.includes('ordered apart'));
+    const checked = await cli({ ...rt, env }, ...args, '--check');
+    expect(checked.code).toBe(2);
+    expect(apart(checked.data)).toMatchObject([{ level: 'error', at: 'speech' }]);
+    // The paid run stops before anything is sent or priced.
+    const run = await cli({ ...rt, env }, ...args, '--confirm', '--max-credits', '500');
+    expect([run.code, run.data.ok, apart(run.data).length]).toEqual([2, false, 1]);
+    expect(stub.requests.filter((q) => q.method === 'POST')).toEqual([]);
+    // No model list (a generator of the user's own): the finding is a warning.
+    const own = await cli(rt, ...args, '--check');
+    expect(apart(own.data)).toMatchObject([{ level: 'warning' }]);
   });
 });

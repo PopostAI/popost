@@ -53,7 +53,9 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   window does the same with `"continues": true` on its video track (in place of `in`): it starts on the frame where the
   segment before stopped the same clip, as its footage or in a window, so one take runs through a run of segments
   without a frame skipped or shown twice; `"opacity": 0` on the window lets a segment hear the take and show something
-  else. The
+  else. Which of the two: one window with `"through"` when the take stays in a window over several segments (its
+  `moves` change the window's place); continued windows when each shot has its own item, as a fill writes them, or the
+  take alternates between a window and the full frame. A continued window also plays on after one that ran `through`. The
   times are the words heard in the clip (`popost video speech-check`), else the slots its lines were asked for; the
   build turns them into frames, so every command sees a plain length. The length of a speaking shot comes from the
   accepted clip: never copy the reference's frames onto it. To trim, change `tail`; the Studio's duration does.

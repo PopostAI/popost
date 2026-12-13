@@ -36,7 +36,7 @@ export const builtInGenerator = (rt: Runtime): boolean => {
 };
 
 /** The clip lengths of a model's entry: a range ({ min, max }) or the list of lengths it makes. */
-const secondsOf = (v: unknown): { seconds?: { least?: number; longest: number } } => {
+export const secondsOf = (v: unknown): { seconds?: { least?: number; longest: number } } => {
   const all = (Array.isArray(v) ? v : isRecord(v) ? [v.min, v.max] : []).filter((n): n is number => typeof n === 'number' && n > 0);
   return all.length ? { seconds: { least: Math.min(...all), longest: Math.max(...all) } } : {};
 };
