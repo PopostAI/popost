@@ -70,6 +70,7 @@ export const beatTimesOf = (pkg: TemplatePackage): BeatTimes => ({
   shots: fillStarts(pkg.template),
   beats: (pkg.template.captions?.beats ?? []).map((b) => ({ start: b.start, end: b.end, ...(b.speech ? { speech: b.speech } : {}) })),
   kinds: pkg.template.speech !== undefined,
+  frames: pkg.template.frames,
   ...(pkg.slots.voice.pace ? { pace: pkg.slots.voice.pace } : {}),
 });
 

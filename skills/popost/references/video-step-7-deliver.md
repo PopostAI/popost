@@ -32,6 +32,15 @@ A video in which a clip speaks is then heard as a whole: `popost video speech-ch
 words no line has, each with its second, segments and fix (video-sound.md, "Does the finished video say the script
 once"). Its errors are fixed in the project and the video rendered again before anything else is reviewed.
 
+**A re-make is as long as its reference.** `check`, `preflight` and `render` hold a project made from a reference
+to the reference's length (without the end card or platform mark the template left out): more than 10% longer or
+shorter is an error that names the shots adding or losing most, and `render` then prints `deliverable: false`. Fix
+the shots it names: start a speaking clip where its first word is and end its shot after its last, so that no
+silence before, between or after the lines is shown; shorten a line said longer than its beat. Only a length the
+user asked for changes what the video is held to (`template fill … --length-seconds N --length-asked "<the user's
+words>"`); a timing table, a mapping of the reference's clock or a note of yours does not. A video that cannot reach
+the length is not delivered as finished: tell the user the length and why.
+
 **The product check comes before any other review** when the user supplied a product
 ([video-product.md](video-product.md), "The product check"). None of `compare`, `replication check` or a valid
 materials list looks at it. Build the sheet of the finished video at the opening, middle and end of every shot that

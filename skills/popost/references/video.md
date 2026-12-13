@@ -25,6 +25,15 @@ keep their previous behavior; an approved repair uses a separate project and doe
   [video-sound.md](video-sound.md); before placing effects, read [video-sfx.md](video-sfx.md). These production
   checks remain required when onboarding or authorization has already been completed.
 
+- Four rules about what a generated clip is for. A speaking clip is ordered for the seconds its lines need, and the
+  clips together for the reference's length: `materials` refuses more, and `check` refuses a video over 10% longer or
+  shorter than its reference unless the user asked for another length ([video-tools.md](video-tools.md), "Lines a
+  person says"; [step 7](video-step-7-deliver.md)). Footage is asked for as a clean full frame, and a drawn-in
+  window, caption or mark is never covered with something the reference does not have
+  ([video-performers.md](video-performers.md), "A clean clip"). An effect that needs the person cut out from the
+  background is not imitated by a fixed shape over a moving person ([video-overlays.md](video-overlays.md), "No fake
+  matte"). An object the reference moves like a layer in an editor is composited from pictures, not asked of a video
+  model ([video-motion.md](video-motion.md), "A layer move is composited").
 - Before planning multiple generated clips of one scene, read [video-continuity.md](video-continuity.md). Plan action and audio handoffs before generation and inspect every actual cut after rendering.
 - Inputs first: before the first paid generation of a video, show the user everything that was prepared as the
   input of a model and wait for their yes. `popost video inputs show project --requests requests.json --lang <the

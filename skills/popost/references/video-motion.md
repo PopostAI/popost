@@ -24,6 +24,23 @@ popost video scene cues project                        # where the scenes' sound
 4. **Check.** `popost video scene check` for the scene; `popost video compare` after the render names every shot that
    stands still for more than 40% of its length while the reference moves throughout. That is fixed, not noted.
 
+**A layer move is composited, not generated.** When the reference moves an object the way an editor moves a layer
+(a rigid slide, scale or turn over a picture that stays still or a locked-off background: a lamp dragged left and
+right with its selection box, a product slid into place), that motion does not happen in the physical world. A
+video model asked for an object that "glides as if dragged in an image editor" answers with physics: the lamp's arm
+swings, a hand carries the vase. Build the shot from layers instead:
+
+- a picture of the background without the object (generate or retouch it once, as a still);
+- the object as a cut-out picture of its own, with a transparent ground;
+- the scene moves the object on the path measured in the reference (`popost video measure curve reference.mp4 --from
+  S --to S --roi x,y,w,h`), with the reference's holds and easing;
+- its light and shadow as drawn layers that move with it (a soft gradient for the glow, a blurred dark shape for the
+  shadow), and the selection box or handles as one more layer on the same path.
+
+`materials` warns about a clip prompt that asks for such motion, and `template fill` about a shot whose reading
+describes it and that is filled with a generated clip. Keep a generated clip for motion that happens in front of a
+camera.
+
 ## 2. Three layers: what makes a shot move to its last frame
 
 | Layer | What it is | How long | Examples |

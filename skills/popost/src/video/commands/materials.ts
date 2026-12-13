@@ -18,7 +18,7 @@ import type { Runtime } from '../../runtime';
 import { readUserJson } from '../../workflow/io';
 import { characterAnchor } from '../generate/character';
 import { unplannedNext } from '../generate/approved';
-import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport, type PriceToConfirm } from '../generate/index';
+import { checkRequests, commandGenerator, groupingAdvice, lengthAdvice, speechBudgets, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport, type PriceToConfirm } from '../generate/index';
 import { GenerationFailed } from '../generate/failure';
 import { heldNext } from '../generate/sitting';
 import { sleep } from '../../providers/time';
@@ -35,6 +35,8 @@ import type { ClipMusicUse } from '../generate/clip-sound';
 import { castPictureCount, productRequestProblems } from '../product/requests';
 import { confirmationOf, inferredHash, PRODUCT_FILE, readProductSheet } from '../product/sheet';
 import { builtInGenerator, referenceLimits } from './product';
+import { lengthAskedOf, recordLengthAsked } from '../project/length-asked';
+import { promptAdvice } from '../generate/prompt-advice';
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
 
@@ -201,6 +203,8 @@ export const materials = command(
       ...CREDIT_OPTIONS,
       { flag: '--approve-unplanned', kind: 'append', metavar: 'KEY', help: 'apply user authorization to this exact clip outside the recorded plan (key from confirm.clip); reuse existing scope/account/budget and repair coverage when valid, otherwise obtain authorization first; repeat only for covered keys' },
       { flag: '--unattended', metavar: 'TEXT', help: 'nobody can be asked (a batch the user commissioned to run without questions): who authorised going on without showing the inputs, in their words. Recorded as such; the delivery notes say so' },
+      { flag: '--length-seconds', kind: 'number', metavar: 'N', help: 'only when the user asked for a video of another length than the reference: that length in seconds, with --length-asked; kept in the project, and the checks of the clips ordered and of the finished video hold the video to it' },
+      { flag: '--length-asked', metavar: 'WORDS', help: 'the user\'s own words that asked for that length' },
       { flag: '--no-wait', kind: 'flag', help: 'send every clip and picture that can be sent and return at once when the selected generator supports it; "pending" lists them. Run the same command again to pick them up (and to send the clips queued after them); nothing is paid twice. Without it the command sends them all and waits until they are there' },
     ],
   },
@@ -227,12 +231,16 @@ export const materials = command(
       fix: 'Confirm that the adapter sends first and last frames as exact frame constraints, then set POPOST_GEN_FRAMES=true. If it sends them as ordinary references, use POPOST_GEN_FRAMES=false and cut at an intentional change of shot.',
     }] : [];
     const generation = route ? { pipeline: 'popost video materials', provider: route } : undefined;
+    const lengthAsked = lengthAskedOf(args.number('length-seconds'), args.string('length-asked'));
+    if (lengthAsked.error) throw new VideoCommandError(lengthAsked.error);
+    if (lengthAsked.length) await recordLengthAsked(rt, dir, lengthAsked.length);
     if (args.flag('check')) {
       const wrong = await checkRequests(rt, requests, dir, {selectedIdentity:!!(args.string('character')||args.string('anchor-image')), frames: frameSupport, ...(times ? { times } : {}), clipMusic: await clipMusicExceptions(rt, dir)});
       const product = Array.isArray(requests) ? await productRequestProblems(rt, requests, dir, { loaded: sheet, castPictures: await castPictureCount(rt, dir), hint: true, ...limits }) : [];
       const stops = wrong.length + errorsIn(product);
       // Advice on how the list is cut into calls is a warning: the list can be made as it is.
-      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests)] });
+      const budgets = await speechBudgets(rt, requests, dir, times);
+      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, ...(budgets.length ? { speechBudget: budgets } : {}), problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)] });
       return stops ? 2 : 0;
     }
     const [image, character, off] = [args.string('anchor-image'), args.string('character'), args.flag('no-anchor')];
@@ -295,7 +303,7 @@ export const materials = command(
       // Held: the first clip of their sitting just came in, to be looked at before they are paid for (generate/sitting.ts).
       ...(held.length ? { held: held.map((m) => ({ file: m.file, sitting: m.sitting, after: m.waitsFor, ...(m.look ? { look: m.look } : {}) })), ...(agree ? {} : { next: heldNext(held) + (r.materials.some((m) => m.pending || m.queued) ? ' ' + pendingNext(internal) : '') }) } : {}),
       credits: r.credits, chargedCredits: r.chargedCredits, ...(r.refundedCredits ? { refundedCredits: r.refundedCredits } : {}), ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
-      generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests)],
+      generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)],
     });
     return agree ? CONFIRM_EXIT : errorsIn(r.problems) ? 2 : 0;
   },

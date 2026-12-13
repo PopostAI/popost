@@ -8,7 +8,7 @@ import { audioSeconds } from '../voice/index';
 import { dialoguePrompt, isDialogue, type DialogueSpeech, type TimedDialogue } from './dialogue';
 
 /** Native speech keeps the model's own sound. A replacement voice must pass through an actual lip-sync tool. */
-export interface PlainSpeech { mode: 'native' | 'lip-sync'; text: string; speaker: string; audio?: string }
+export interface PlainSpeech { mode: 'native' | 'lip-sync'; text: string; speaker: string; audio?: string; /** A delivery the user asked for (speech-budget.ts). */ pace?: 'slow' | number; paceAsked?: string }
 /** What a request says of visible speech: one speaker's words (the first form), or timed lines with their language (dialogue.ts). */
 export type VisibleSpeech = PlainSpeech | DialogueSpeech;
 /** Speech as it is sent and recorded: the first form as written, or the lines with the times the program gave them. */

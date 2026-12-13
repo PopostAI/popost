@@ -65,6 +65,27 @@ The sheet has one row per file of the sitting: its picture in a blue frame, then
 
 A clip is composed for the windows it will be shown in. Before writing its prompt, name its focus: what the shot is there to show, from the reference shot and the new content. Look up every window the template shows the clip in (its box, and so its aspect, or the opening an overlay leaves over it); the focus lies inside the part of the frame all of those windows keep, and the prompt says so in plain words. The rest of the composition is yours to decide: a full-frame shot may follow the reference's framing, and nothing is centred for its own sake. When the focus is a person on screen, above all one who speaks, their head and shoulders stay whole inside every window. `inputs show` notes the template shots a clip with timed lines plays over. A window that crops its clip can still have its crop moved after the clip is made, but only within what the clip holds: compose for it first. Once the clip is made, look at it where each window shows it and write the person's place as the use's `subject` (`video-project.md`, "Subject"); `check` asks for it wherever a clip of the cast is shown in a window or under an opening.
 
+## A clean clip
+
+Footage that will be shown in a window or under graphics is asked for as a clean full frame: what the camera sees,
+and nothing drawn on it. No inset window or picture-in-picture, no caption, no logo, no sticker or graphic. Those are
+the project's: a window is a video item's box or an overlay's opening, a caption a text track, a mark a picture or a
+scene. `materials` warns about a prompt that asks for one inside the clip.
+
+- A picture handed to a video model for a person (an identity image, a sitting's picture, a first frame, `images`)
+  shows the person and their place, nothing else. Never hand over a whole frame of the reference or of a finished
+  layout, with its windows, captions and marks: the model re-draws what it is shown, and the clip comes back with a
+  window in it. Crop the picture to the person first (`popost video look` writes frames; crop with any tool), or make
+  the look picture from a prompt.
+- Look at every clip for drawn-in elements before it is placed (a small window with a face, burnt-in captions, a
+  mark in a corner). When a clip has one, in this order: crop it out with the window or the camera of the shot (the
+  use's `focus`, the item's box) when what is left still holds the person whole; otherwise make the clip again when
+  the agreed clips or the repair allowance cover it; otherwise deliver the clip as it is and say in the delivery
+  notes what the model drew and in which shots.
+- Never cover a drawn-in element with something the reference does not have: no badge, sticker, logo or panel put
+  there to hide it, and above all no brand mark. A cover adds a second thing that is not in the reference, and a
+  brand mark puts the user's brand on a defect.
+
 ## Photographic people should feel alive
 
 For every photographic human, including an unspecified host, broad male/female brief or selected human character, set `visual.realism: "natural-human"`. Record observed broad facial traits in `visual.archetype.facialStyle`; explicit user changes take priority. Leave this treatment off for illustration, animation, dolls and deliberately stylized avatars unless the user asks for a photographic human. Preserve a supplied person's actual age, features and skin; do not invent identity marks or beautify them.

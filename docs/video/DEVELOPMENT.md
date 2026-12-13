@@ -214,6 +214,15 @@ Speech and sound follow what the reference has, and what was not asked for is re
   slots; `src/video/retarget/clips.ts` reads them), lengthened by a map on top of the voice's re-flow when shorter
   (`speechHolds`, `stretchMap`), and a fill whose cut falls inside a word, leaves words unheard or plays them twice
   is refused.
+- Lengths follow the lines and the reference, worked out before anything is paid: a speaking clip's `seconds` are
+  not more than its lines need (`src/video/generate/speech-budget.ts`: a default rate per language, replaced by what
+  the same speaker was heard to do in this project, `speech-pace.ts`; `speech.pace` with `paceAsked` when the user
+  asked for a slow delivery); the speaking clips together are not over 10% more than the reference gives their lines
+  (`generate/reference-budget.ts`); a finished video over 10% longer or shorter than its reference is an error
+  (`project/check-length.ts`; `check`, `preflight`, `render`). Only a length the user asked for changes that
+  (`--length-seconds` with `--length-asked`, `project/length-asked.ts`); a timing table does not. The two reminders
+  read from prompts and from the reading of the reference (a layer move is composited, not generated; no windows or
+  captions drawn into a clip) are in `generate/prompt-advice.ts`, as warnings only.
 - The mix is layered from known times, no level detection (`src/video/timeline/mix.ts`): `resolve` gives a sound
   that gives way to speech a `duck` (spans, dB, ramp), the render writes it as an ffmpeg volume expression
   (`render/encode.ts`, `duckFilter`), the Studio applies it per frame, and a draft export bakes it into the audio file.
