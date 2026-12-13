@@ -5,7 +5,10 @@
  * the clip starts in it at a line: at that line's first word less a short lead, never inside the words before it, so
  * a use that plays some lines of a longer take names them and no source frame is computed by hand. A segment base with
  * "in": "continue" starts at the source frame where the segment before stopped showing the same clip, whatever that
- * segment's length. Both are worked out in segment order, so a run of segments over one clip, each to the end of one of
+ * segment's length. A window does the same ("continues": true on a video track, an item's "in": "continue" in a fill):
+ * it starts where the segment before stopped showing or sounding the same clip, as its footage or in a window, so one
+ * take plays through the cuts of a run of shots without a source frame skipped or shown twice, whatever is drawn
+ * around it. All are worked out in segment order, so a run of segments over one clip, each to the end of one of
  * its lines, cuts at the clip's own pauses. Then what is placed on a line of speech gets its frames (timeline/lines.ts).
  * Pure: what each clip says is read by project/said.ts. A project with none of these is returned as it is, the same
  * object, so a project with fixed lengths builds exactly as before.
@@ -43,12 +46,22 @@ export interface Settled { project: Project; problems: Problem[] }
 const continues = (b: Base): boolean => 'material' in b && b.continues === true;
 
 /** Whether anything of the project is timed by speech, so that the build has to read what the clips say. */
-export const timedBySpeech = (project: Project): boolean => project.segments.some((s) => s.follow !== undefined || continues(s.base)) || hasLineSpans(project);
+export const timedBySpeech = (project: Project): boolean =>
+  project.segments.some((s) => s.follow !== undefined || continues(s.base)) || project.tracks.some((t) => t.type === 'video' && t.continues === true) || hasLineSpans(project);
 
 /** How a clip plays where a segment follows it: its material, first source frame, speed, and frames into the segment. */
 interface Use { material: string; in: number; speed: number; offset: number; name: string; track?: string }
 
-interface Ctx { project: Project; footage: Readonly<Record<string, FootageInfo>>; said: SaidTable; fps: number; unmeasured: Set<string> }
+interface Ctx {
+  project: Project; footage: Readonly<Record<string, FootageInfo>>; said: SaidTable; fps: number; unmeasured: Set<string>;
+  /** Windows that play on ("continues"): the source frame each starts at, once its segment is reached. */
+  starts: Map<string, number>;
+}
+
+type Window = Extract<Track, { type: 'video' }>;
+/** The windows placed in a segment by its id (not on a phrase or a line). */
+const windowsOf = (project: Project, id: string): Window[] =>
+  project.tracks.filter((t): t is Window => t.type === 'video' && t.during.segment === id && t.during.phrase === undefined);
 
 const s2 = (v: number): string => v.toFixed(2) + ' s';
 const fileOf = (ctx: Ctx, id: string): string => ctx.project.materials.find((m) => m.id === id)?.file ?? id;
@@ -60,7 +73,7 @@ const useOf = (ctx: Ctx, s: Segment, base: Base, at: string): Use | Problem => {
     const t = ctx.project.tracks.find((x): x is Extract<Track, { type: 'video' }> => x.id === name && x.type === 'video');
     if (!t) return error(at + '.clip', 'Segment "' + s.id + '" follows the speech of "' + name + '", which is not a video track of the project.', 'Name the video track (the window) that plays the speaking clip in this segment, or leave "clip" out to follow the segment\'s own footage.', ctx.project.tracks.filter((x) => x.type === 'video').map((x) => x.id));
     if (t.during.segment !== s.id || t.during.phrase !== undefined) return error(at + '.clip', 'Segment "' + s.id + '" follows the speech of "' + name + '", which is not placed in it ("during": { "segment": "' + s.id + '" }).', 'Place the window in this segment, or follow the clip of a window that is.');
-    return { material: t.material, in: t.in ?? 0, speed: t.speed ?? 1, offset: Math.max(0, t.during.from ?? 0), name: '"' + name + '"', track: name };
+    return { material: t.material, in: ctx.starts.get(t.id) ?? t.in ?? 0, speed: t.speed ?? 1, offset: Math.max(0, t.during.from ?? 0), name: '"' + name + '"', track: name };
   }
   const m = 'material' in base ? ctx.project.materials.find((x) => x.id === base.material) : undefined;
   if (!('material' in base) || m?.kind !== 'video') return error(at, 'Segment "' + s.id + '" follows the speech of its own footage, and its base is not a clip.', 'Name the window that speaks in it: "follow": { "clip": "<video track id>" }, or give it "frames".');
@@ -145,22 +158,35 @@ const placed = (base: Base, from: number | undefined): Base => {
  */
 export const settleProject = (project: Project, o: { footage: Readonly<Record<string, FootageInfo>>; said: SaidTable }): Settled => {
   if (!timedBySpeech(project)) return { project, problems: [] };
-  const ctx: Ctx = { project, footage: o.footage, said: o.said, fps: project.canvas.fps, unmeasured: new Set() };
+  /** Windows that start at a line ("from" with "clip") or play on ("continues"): the source frame each starts at. */
+  const starts = new Map<string, number>();
+  const ctx: Ctx = { project, footage: o.footage, said: o.said, fps: project.canvas.fps, unmeasured: new Set(), starts };
   const problems: Problem[] = [];
   const segments: Segment[] = [];
-  /** Windows that start at a line ("from" with "clip"): the source frame each starts at. */
-  const starts = new Map<string, number>();
   let before: { material: string; in: number; frames: number; speed: number } | undefined;
+  /** Where the segment before stopped each clip it showed or sounded, as footage or in a window: the next source frame. */
+  let stopped = new Map<string, number>();
+  const rate = (material: string): number | undefined => { const f = o.footage[material]; return f && !('error' in f) ? f.fps : undefined; };
   project.segments.forEach((s, k) => {
     let from: number | undefined;
     if (continues(s.base)) {
-      const got = continued(ctx, s, k, before);
+      const mine = 'material' in s.base ? s.base.material : '';
+      // The segment before showed the clip in a window, not as its footage: the footage plays on from there all the same.
+      const got = (!before || before.material !== mine) && stopped.has(mine) ? (stopped.get(mine) as number) : continued(ctx, s, k, before);
       if (typeof got === 'number') from = got; else { problems.push(got); from = 0; }
+    }
+    const windows = windowsOf(project, s.id);
+    for (const w of windows) {
+      if (w.continues !== true) continue;
+      const at = stopped.get(w.material);
+      if (at !== undefined) starts.set(w.id, at);
+      else problems.push(error('tracks.' + w.id + '.continues', 'The window "' + w.id + '" plays its clip on from the segment before ("continues"), and that segment neither shows nor sounds "' + fileOf(ctx, w.material) + '".', 'Put it after a segment that plays the same clip (as footage or in a window), or remove "continues" and write the frame to start at ("in"), or the line ("follow": { "clip": "' + w.id + '", "from": n } on the segment).'));
     }
     let base = placed(s.base, from);
     let frames = s.frames;
     if (s.follow) {
       if (s.frames !== undefined) problems.push(error('segments[' + k + '].frames', 'Segment "' + s.id + '" has "frames" and "follow": its length is one or the other.', 'Remove "frames" to let the length follow the speech, or remove "follow" to fix it.'));
+      if (s.follow.from !== undefined && s.follow.clip !== undefined && windows.some((w) => w.id === s.follow?.clip && w.continues === true)) problems.push(error('segments[' + k + '].follow.from', 'Segment "' + s.id + '" starts the window "' + s.follow.clip + '" at line ' + s.follow.from + ' ("from"), and the window plays on from the segment before ("continues"): it is one or the other.', 'Remove "from" to play the take on without a jump, or remove "continues" from the window to start at the line.'));
       if (s.follow.from !== undefined && s.follow.clip === undefined && continues(s.base)) problems.push(error('segments[' + k + '].follow.from', 'Segment "' + s.id + '" plays its clip on from the segment before ("in": "continue") and also starts it at line ' + s.follow.from + ' ("from"): it is one or the other.', 'Remove "from" to play the clip on without a jump, or remove "in": "continue" to start at the line.'));
       const got = followFrames(ctx, s, base, k);
       if ('level' in got) problems.push(got);
@@ -174,10 +200,23 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
     }
     segments.push({ ...s, base, ...(frames !== undefined ? { frames } : {}) });
     before = 'material' in base && frames !== undefined ? { material: base.material, in: base.in ?? 0, frames, speed: base.speed ?? 1 } : undefined;
+    // What this segment plays and where each stops, for a base or a window of the next that plays on.
+    const next = new Map<string, number>();
+    const stop = (material: string, first: number, shown: number, speed: number): void => { const fps = rate(material); if (fps !== undefined && shown > 0) next.set(material, first + Math.round((shown * fps * speed) / ctx.fps)); };
+    const length = frames ?? 0;
+    for (const w of windows) stop(w.material, starts.get(w.id) ?? w.in ?? 0, Math.min(length, w.during.to ?? length) - Math.max(0, w.during.from ?? 0), w.speed ?? 1);
+    if (before) stop(before.material, before.in, before.frames, before.speed);
+    stopped = next;
   });
   if (ctx.unmeasured.size) problems.push(warning('segments', 'Lengths follow the speech of ' + [...ctx.unmeasured].join(', ') + ' by the slots its lines were asked for: what the clip really says was not measured, so a length may cut a word or leave air.', 'Run popost video speech-check <project>: the lengths then follow the words heard.'));
   // With the lengths known, what is placed on a line of speech is placed on frames (timeline/lines.ts).
-  const tracks = starts.size ? project.tracks.map((t) => (t.type === 'video' && starts.has(t.id) ? { ...t, in: starts.get(t.id) as number } : t)) : project.tracks;
+  const tracks = starts.size || project.tracks.some((t) => t.type === 'video' && t.continues)
+    ? project.tracks.map((t): Track => {
+      if (t.type !== 'video' || !(starts.has(t.id) || t.continues)) return t;
+      const { continues: _c, ...rest } = t;
+      return starts.has(t.id) ? { ...rest, in: starts.get(t.id) as number } : rest;
+    })
+    : project.tracks;
   const lines = placeLines({ ...project, segments, tracks }, o);
   return { project: lines.project, problems: [...problems, ...lines.problems] };
 };

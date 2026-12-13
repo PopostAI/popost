@@ -280,7 +280,7 @@ export const TextTrackSchema = z.object({
 });
 export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional() });
 export const ShapeTrackSchema = z.object({ ...itemCommon, type: z.literal('shape'), shape: z.enum(['rect', 'ellipse']), color: fill, radius: fraction.optional() });
-export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional() });
+export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional(), continues: z.literal(true).optional() });
 export const AudioTrackSchema = z.object({
   id,
   type: z.literal('audio'),

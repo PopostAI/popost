@@ -48,7 +48,11 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   (ffmpeg, an editor): a cut made by ear runs past the pause, the file then holds the first words of the next line,
   and the video says them twice. Two uses that play the same speech of a clip are an error that names both. A footage
   base that writes `"in": "continue"` plays the clip of the segment before on from where it
-  stopped, so a clip over several segments, each to the end of one of its lines, cuts at the clip's own pauses. The
+  stopped, so a clip over several segments, each to the end of one of its lines, cuts at the clip's own pauses. A
+  window does the same with `"continues": true` on its video track (in place of `in`): it starts on the frame where the
+  segment before stopped the same clip, as its footage or in a window, so one take runs through a run of segments
+  without a frame skipped or shown twice; `"opacity": 0` on the window lets a segment hear the take and show something
+  else. The
   times are the words heard in the clip (`popost video speech-check`), else the slots its lines were asked for; the
   build turns them into frames, so every command sees a plain length. The length of a speaking shot comes from the
   accepted clip: never copy the reference's frames onto it. To trim, change `tail`; the Studio's duration does.

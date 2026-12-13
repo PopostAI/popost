@@ -479,8 +479,16 @@ export interface TextTrack extends ItemCommon { type: 'text'; text: string; styl
 export interface ImageTrack extends ItemCommon { type: 'image'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject }
 /** radius (rect only): corner radius as a fraction of the box's smaller side. */
 export interface ShapeTrack extends ItemCommon { type: 'shape'; shape: 'rect' | 'ellipse'; color: Fill; radius?: number }
-/** A video material in a box. fit default 'contain'; radius and mask as for a picture. */
-export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject }
+/** A video material in a box. fit default 'contain'; radius and mask as for a picture. opacity 0: heard, not drawn. */
+export interface VideoTrack extends ItemCommon, FootageSpec {
+  type: 'video'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject;
+  /**
+   * The window plays its clip on from the source frame where the segment before stopped showing or sounding the same
+   * clip (as its footage or in a window), in place of "in": one take runs through the cuts of a run of shots, no frame
+   * of it skipped or shown twice. The build sets the frame (timeline/follow.ts); the window is placed by its segment.
+   */
+  continues?: true;
+}
 /**
  * bed: the track is the sound of a clip that runs on under several shots cut from that clip: its material is that video
  * material, 'in' is the source frame the sound starts at, and footage that starts inside its span is silent unless it
