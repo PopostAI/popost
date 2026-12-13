@@ -16,7 +16,7 @@ import { gapsOf } from '../sound/breaks';
 import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
 import { targetFps } from './fps';
-import { footageAudioProblems, itemSpan, itemTracks, shotItemProblems, viewValueProblems, type ShotItem } from './items';
+import { footageAudioProblems, itemContinueProblems, itemSpan, itemTracks, shotItemProblems, viewValueProblems, type ShotItem } from './items';
 import { paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
 import { continueProblems, holdNotes, saidBeats, sourceStarts, speechHolds, stretchMap, type ClipSpeech, type FootageClock } from './runs';
@@ -312,7 +312,7 @@ const overlayProblems = (o: unknown, at: string, allowed: boolean): Problem[] =>
 };
 
 const checkPlan = (plan: RetargetPlan, shots: number, beats: { shown: boolean }[], places: number[]): Problem[] => {
-  const out: Problem[] = [...captionOptionProblems(plan), ...(Array.isArray(plan.shots) ? [...bedProblems(plan.beds, shots), ...continueProblems(plan.shots)] : [])];
+  const out: Problem[] = [...captionOptionProblems(plan), ...(Array.isArray(plan.shots) ? [...bedProblems(plan.beds, shots), ...continueProblems(plan.shots), ...itemContinueProblems(plan.shots)] : [])];
   if (!Array.isArray(plan.shots)) return [{ level: 'error', at: 'shots', message: 'The plan needs "shots": one entry per shot of the reference (' + shots + ').', fix: 'Add "shots": [ ... ] with ' + shots + ' entries.' }];
   if (plan.shots.length !== shots) {
     out.push({ level: 'error', at: 'shots', message: 'The plan has ' + plan.shots.length + ' shots; the reference has ' + shots + '. They are matched by position.', fix: plan.shots.length < shots ? 'Add ' + (shots - plan.shots.length) + ' more entries (see timeline.md for what each shot is).' : 'Remove the last ' + (plan.shots.length - shots) + ' entries.' });
@@ -546,7 +546,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   });
   const tracks: Track[] = plan.shots.flatMap((fill, k) => [
     ...('card' in fill ? cardItems('shot-' + two(k + 1), fill.card, lengths[k] ?? 1) : []),
-    ...(fill.items?.length ? itemTracks('shot-' + two(k + 1), fill.items, use, lengths[k] ?? 1, itemsCleared.spans.get(k)) : []),
+    ...(fill.items?.length ? itemTracks('shot-' + two(k + 1), fill.items, use, lengths[k] ?? 1, itemsCleared.spans.get(k), sl?.playsOn.get(k)) : []),
     ...(fill.words?.length ? wordTracks('shot-' + two(k + 1), fill.words, places[k] ?? [], (f) => at(toFrames((m.shots[k]?.start ?? 0) + f)) - (starts[k] ?? 0), lengths[k] ?? 1) : []),
   ]);
   if (bar && plan.bar?.length) tracks.push(...barTracks(bar, plan.bar, m.shots.map((_s, k) => shotAt(k)), total));
@@ -757,7 +757,7 @@ const clearNativeItems = (
           const said = clipSpeech?.[item.video], clock = footage?.[item.video];
           let requiredEnd = segStart + from + 1;
           if (said?.spans.length && clock && item.audio !== false) {
-            const clipIn = (item.in ?? 0) / clock.fps;
+            const clipIn = (typeof item.in === 'number' ? item.in : 0) / clock.fps;
             const lastWord = Math.max(...said.spans.map(([, e]) => e));
             if (lastWord > clipIn) {
               const speed = item.speed && item.speed > 0 ? item.speed : 1;

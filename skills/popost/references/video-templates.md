@@ -91,9 +91,13 @@ and line of the voice later; its notes name the shots, the clip and the seconds 
 video is longer than the reference). `--keep-length` keeps a beat from getting shorter and does not stop this. The
 captions of the lines a clip says are laid where the clip says them.
 
-One take may be played by several shots that are not in a row (full frame for one line, in a window over other
-pictures for the next): name the same file in each, uncut, and leave `in` out. Fill gives each use the lines the
-reference says in its shots (`"from"`, `"until"`), so no word is heard twice. Never cut the take into files yourself.
+One take is played by every shot of its run (`video-performers.md`, "One take per run"), in a row or not, full frame
+or in a window: name the same file in each, uncut, and leave `in` out. Fill gives each use the lines the reference
+says in its shots (`"until"`, and `"from"` after a break), so no word is heard twice. Windows of one take in shots in a
+row play it on from the frame the shot before stopped at (the track gets `"continues": true`; an item may say
+`"in": "continue"` itself), and a shot no line ends in keeps its length while the take runs through it. An item with
+`"show": false` is heard and not drawn: a shot that shows something else while the take's voice goes on. Never cut the
+take into files yourself.
 
 Without a voice-over, fill writes those lengths as lengths that follow speech (`"follow"`, `video-project.md`): the
 reference's shot length was only the estimate the clip was asked for, and the accepted clip decides. In a run of

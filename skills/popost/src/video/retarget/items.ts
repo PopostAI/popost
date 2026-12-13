@@ -20,14 +20,17 @@ interface ItemTiming {
 /**
  * fit: 'cover' fills the box and crops (default), 'contain' shows it whole. focus: which part of the picture the box
  * keeps (types.ts Focus). radius: a fraction of the box's smaller side. in: the clip's first frame. resample: how a
- * clip of another frame rate than the canvas's gets its frames (types.ts FootageSpec).
+ * clip of another frame rate than the canvas's gets its frames (types.ts FootageSpec). "in": "continue": the window
+ * plays the clip on from where the shot before stopped it, as its footage or in an item of its own (one take over a run
+ * of shots). show: false: the clip is heard and not drawn (a shot that shows something else while the take's voice
+ * runs on).
  */
 export type ShotItem = ItemTiming & (
-  | { video: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; in?: number; speed?: number; audio?: false | number; resample?: Resample; subject?: Subject }
+  | { video: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; in?: number | 'continue'; speed?: number; audio?: false | number; resample?: Resample; subject?: Subject; show?: false }
   | { image: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject });
 
 const EXAMPLE = '{ "video": "assets/app.mp4", "box": [0.6, 0.1, 0.2531, 0.8], "fit": "cover", "radius": 0.07, "in": 0 }';
-const KEYS = ['video', 'image', 'box', 'fit', 'focus', 'radius', 'mask', 'in', 'speed', 'audio', 'resample', 'span', 'enter', 'exit', 'subject'];
+const KEYS = ['video', 'image', 'box', 'fit', 'focus', 'radius', 'mask', 'in', 'speed', 'audio', 'resample', 'span', 'enter', 'exit', 'subject', 'show'];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const err = (at: string, message: string, fix: string): Problem => ({ level: 'error', at, message, fix });
 
@@ -73,7 +76,9 @@ const itemProblems = (item: unknown, at: string): Problem[] => {
   if ('image' in item && (item.in !== undefined || item.speed !== undefined)) out.push(err(at, '"in" and "speed" are for a clip, not a picture.', 'Remove them.'));
   if ('image' in item && item.audio !== undefined) out.push(err(at + '.audio', 'A picture has no source audio.', 'Remove audio.'));
   out.push(...footageAudioProblems(item.audio, at + '.audio'), ...viewValueProblems(item, at, 'video' in item));
-  if (item.in !== undefined && !(Number.isInteger(item.in) && (item.in as number) >= 0)) out.push(err(at + '.in', '"in" is the clip\'s first frame, a whole number from 0; it is ' + JSON.stringify(item.in) + '.', 'Write "in": 0.'));
+  if (item.in !== undefined && item.in !== 'continue' && !(Number.isInteger(item.in) && (item.in as number) >= 0)) out.push(err(at + '.in', '"in" is the clip\'s first frame, a whole number from 0, or "continue" to play on the clip the shot before plays; it is ' + JSON.stringify(item.in) + '.', 'Write "in": 0.'));
+  if (item.show !== undefined && !(item.show === false && 'video' in item)) out.push(err(at + '.show', '"show": false is for a clip that is heard and not drawn (a take whose voice runs on under a shot that shows something else); it is ' + JSON.stringify(item.show) + ('video' in item ? '' : ' on a picture') + '.', 'Remove "show".'));
+  if (item.in === 'continue' && item.span !== undefined) out.push(err(at + '.span', 'An item that plays its clip on ("in": "continue") is there for the whole shot: the take runs through it.', 'Remove "span", or give the item a frame to start at.'));
   if (item.speed !== undefined && !(typeof item.speed === 'number' && item.speed >= 0.25 && item.speed <= 4)) out.push(err(at + '.speed', '"speed" is 0.25 to 4; it is ' + JSON.stringify(item.speed) + '.', 'Write "speed": 1, or remove it.'));
   else if ('video' in item) out.push(...slowProblems(item as { speed?: number }, at, 'The clip of this item'));
   if (item.span !== undefined && !(Array.isArray(item.span) && item.span.length === 2 && item.span.every((v) => typeof v === 'number' && Number.isFinite(v)) && item.span[0] >= 0 && item.span[0] < item.span[1] && item.span[1] <= 1))
@@ -93,6 +98,23 @@ export const shotItemProblems = (shot: Record<string, unknown>, at: string): Pro
   return shot.items.flatMap((item, j) => itemProblems(item, at + '.items[' + j + ']'));
 };
 
+const videoOf = (v: unknown): string | undefined => (isObject(v) && typeof v.video === 'string' ? v.video : undefined);
+
+/** The clips a shot of a fill plays: its footage and the clips of its items. */
+export const clipsPlayed = (shot: unknown): string[] =>
+  isObject(shot) ? [...(typeof shot.footage === 'string' ? [shot.footage] : []), ...(Array.isArray(shot.items) ? shot.items.flatMap((i) => videoOf(i) ?? []) : [])] : [];
+
+/** An item with "in": "continue" whose clip the shot before does not play. */
+export const itemContinueProblems = (shots: readonly unknown[]): Problem[] => shots.flatMap((shot, k): Problem[] => {
+  const items = isObject(shot) && Array.isArray(shot.items) ? shot.items : [];
+  return items.flatMap((item: unknown, j): Problem[] => {
+    const file = videoOf(item);
+    if (!isObject(item) || item.in !== 'continue' || file === undefined || (k > 0 && clipsPlayed(shots[k - 1]).includes(file))) return [];
+    return [err('shots[' + k + '].items[' + j + '].in', 'The item plays "' + file + '" on ("in": "continue"), and ' + (k === 0 ? 'shot 1 has no shot before it' : 'shot ' + k + ' does not play that clip') + '.',
+      'Play the same clip in shot ' + k + ' too (as its footage, or as an item; "show": false for a shot that only hears it), or leave "in" out: after a break the item starts at its own lines.')];
+  });
+});
+
 /** The file each item shows, with its kind. */
 export const itemFile = (item: ShotItem): { file: string; kind: 'video' | 'image' } => ('video' in item ? { file: item.video, kind: 'video' } : { file: item.image, kind: 'image' });
 
@@ -103,14 +125,14 @@ export const itemSpan = (frames: number, span?: [number, number]): [number, numb
 };
 
 /** The tracks of a shot's items, during its segment: "<segment>-video-1", "<segment>-image-2", in the order given (later is nearer). */
-export const itemTracks = (segment: string, items: readonly ShotItem[], use: (file: string, kind: 'video' | 'image') => string, frames = 1, spans?: ReadonlyMap<number, [number, number]>): Track[] =>
+export const itemTracks = (segment: string, items: readonly ShotItem[], use: (file: string, kind: 'video' | 'image') => string, frames = 1, spans?: ReadonlyMap<number, [number, number]>, playsOn?: ReadonlySet<number>): Track[] =>
   items.map((item, j): Track => {
     const { file, kind } = itemFile(item);
-    const look = { box: item.box, fit: item.fit ?? 'cover', ...(item.focus ? { focus: item.focus } : {}), ...(item.radius ? { radius: item.radius } : {}), ...(item.mask ? { mask: item.mask } : {}), ...(item.subject ? { subject: item.subject } : {}) };
+    const look = { box: item.box, fit: item.fit ?? 'cover', ...(item.focus ? { focus: item.focus } : {}), ...(item.radius ? { radius: item.radius } : {}), ...(item.mask ? { mask: item.mask } : {}), ...(item.subject ? { subject: item.subject } : {}), ...('video' in item && item.show === false ? { opacity: 0 } : {}) };
     const id = segment + '-' + kind + '-' + (j + 1);
     const override = spans?.get(j);
     const [from, to] = override ?? itemSpan(frames, item.span);
     const timing = { during: { segment, ...(item.span || override ? { from, to } : {}) }, ...(item.enter ? { enter: item.enter } : {}), ...(item.exit ? { exit: item.exit } : {}) };
-    if ('video' in item) return { id, type: 'video', material: use(file, 'video'), ...look, ...(item.in !== undefined ? { in: item.in } : {}), ...(item.speed && item.speed !== 1 ? { speed: item.speed } : {}), ...(item.audio !== undefined ? { audio: item.audio } : {}), ...(item.resample ? { resample: item.resample } : {}), ...timing };
+    if ('video' in item) return { id, type: 'video', material: use(file, 'video'), ...look, ...(item.in === 'continue' || playsOn?.has(j) ? { continues: true as const } : item.in !== undefined ? { in: item.in } : {}), ...(item.speed && item.speed !== 1 ? { speed: item.speed } : {}), ...(item.audio !== undefined ? { audio: item.audio } : {}), ...(item.resample ? { resample: item.resample } : {}), ...timing };
     return { id, type: 'image', material: use(file, 'image'), ...look, ...timing };
   });

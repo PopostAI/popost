@@ -7,7 +7,11 @@
  * it ("in": "continue"). A shot whose whole length a speaking window fills (an item that plays the shot through) lasts
  * as long as the window speaks. One take may be played by several of these (a full-frame shot for one line, a window
  * for the next): each then plays the lines the reference says in its shots and no more ("from", "until"), so that no
- * word is heard twice and nobody cuts the take into files. Shots without speech keep the reference's rhythm.
+ * word is heard twice and nobody cuts the take into files. Windows of one take in shots in a row play it on: each after
+ * the first starts where the shot before stopped it ("continues" on its track), ends after its own lines, and a shot no
+ * line ends in keeps the reference's length while the take runs through it, so the mouth and the words are continuous
+ * across the cuts. After a break (a shot that does not play the take) a use starts at its line. Shots without speech
+ * keep the reference's rhythm.
  *
  * The lengths are worked out by the same settling the build does (timeline/follow.ts) on what the clips say
  * (project/said.ts), so the project as filled and as built agree frame for frame; when a clip is measured again or
@@ -50,9 +54,11 @@ export interface SpeechLengths {
   files: ReadonlySet<string>;
   /** Each shot's length now. */
   lengths: number[];
+  /** By shot: the items (by index) whose window plays its take on from the shot before ("continues" on the track). */
+  playsOn: ReadonlyMap<number, ReadonlySet<number>>;
 }
 
-const NONE: SpeechLengths = { follow: new Map(), continues: new Set(), files: new Set(), lengths: [] };
+const NONE: SpeechLengths = { follow: new Map(), continues: new Set(), files: new Set(), lengths: [], playsOn: new Map() };
 
 /** The beat of a clip's line j (from 0), heard or asked. */
 const beatOf = (said: SaidClip, j: number): number | undefined => (said.lines[j] ?? said.asked[j])?.beat;
@@ -142,7 +148,18 @@ const speakingItem = (o: SpeechLengthInput, k: number): { j: number; file: strin
 const underBed = (o: SpeechLengthInput, k: number): boolean => (o.beds ?? []).some((b) => k >= b.shots[0] - 1 && k <= b.shots[1] - 1);
 
 /** The segments that follow one clip together: a run of footage, or one shot a speaking window fills. */
-interface Group { file: string; follow: Map<number, Follow>; continues: number[]; item?: { k: number; j: number } }
+interface Group { file: string; follow: Map<number, Follow>; continues: number[]; item?: { k: number; j: number; on?: true } }
+
+/**
+ * How a window that plays its take on from the shot before follows it: to the end of the last line the reference says
+ * in its shot, the last use to the end of the take; undefined for a shot no line ends in (it keeps its length).
+ */
+const onFollow = (o: SpeechLengthInput, w: { k: number; j: number; file: string }, played: number, later: boolean): Follow | undefined => {
+  const clip = 'shot-' + two(w.k + 1) + '-video-' + (w.j + 1), said = o.said?.[w.file] as SaidClip;
+  if (!later) return played < said.lines.length ? { clip } : undefined;
+  const until = Math.max(played, saidInShot(o, w.k, said));
+  return until > played ? { clip, until } : undefined;
+};
 
 /** Which segments follow speech: runs of footage that sound a clip, and shots a speaking window fills. */
 const groupsOf = (o: SpeechLengthInput): Group[] => {
@@ -170,7 +187,18 @@ const groupsOf = (o: SpeechLengthInput): Group[] => {
     }
     const w = use.w;
     if (out.some((g) => g.follow.has(w.k))) continue;
-    const follow = windowFollow(o, w, before, laterWindow || runs.some((r) => r.file === file && r.first > w.k));
+    const later = laterWindow || runs.some((r) => r.file === file && r.first > w.k);
+    // The shot before plays the same take in a window too (or the plan says "in": "continue"): this window plays it on.
+    // After a full-frame shot of the take a window starts at its line: the picture changes there anyway.
+    const given = rec((rec(o.shots[w.k]).items as unknown[])[w.j]).in;
+    const on = typeof given !== 'number' && (given === CONTINUE || windows.some((x) => x.file === file && x.k === w.k - 1));
+    if (on) {
+      const f = onFollow(o, w, before, later);
+      out.push({ file, follow: new Map(f ? [[w.k, f]] : []), continues: [], item: { k: w.k, j: w.j, on: true } });
+      if (f) played.set(file, reachOf(new Map([[w.k, f]]), said, before));
+      continue;
+    }
+    const follow = windowFollow(o, w, before, later);
     if (!follow) continue;
     out.push({ file, follow: new Map([[w.k, follow]]), continues: [], item: { k: w.k, j: w.j } });
     played.set(file, reachOf(new Map([[w.k, follow]]), said, before));
@@ -178,11 +206,11 @@ const groupsOf = (o: SpeechLengthInput): Group[] => {
   return out;
 };
 
-const choose = (groups: readonly Group[]): { follow: Map<number, Follow>; continues: Set<number>; files: Set<string>; items: Map<number, { j: number; file: string }> } => ({
+const choose = (groups: readonly Group[]): { follow: Map<number, Follow>; continues: Set<number>; files: Set<string>; items: Map<number, { j: number; file: string; on?: true }> } => ({
   follow: new Map(groups.flatMap((g) => [...g.follow])),
   continues: new Set(groups.flatMap((g) => g.continues)),
   files: new Set(groups.map((g) => g.file)),
-  items: new Map(groups.flatMap((g) => (g.item ? [[g.item.k, { j: g.item.j, file: g.file }] as const] : []))),
+  items: new Map(groups.flatMap((g) => (g.item ? [[g.item.k, { j: g.item.j, file: g.file, ...(g.item.on ? { on: true as const } : {}) }] as const] : []))),
 });
 
 /** The segments of the fill reduced to what settling reads: lengths, clips, where they start, and how they follow. */
@@ -195,9 +223,9 @@ const sketch = (o: SpeechLengthInput, c: ReturnType<typeof choose>): Project => 
     const f = c.follow.get(b);
     return { id, ...(f ? { follow: f } : { frames: Math.max(1, frames) }), base };
   });
-  const tracks: Track[] = [...c.items].map(([k, { j, file }]) => {
+  const tracks: Track[] = [...c.items].map(([k, { j, file, on }]) => {
     const item = rec((rec(o.shots[k]).items as unknown[])[j]);
-    return { id: 'shot-' + two(k + 1) + '-video-' + (j + 1), type: 'video', material: file, box: [0, 0, 1, 1], ...(typeof item.in === 'number' ? { in: item.in } : {}), ...(speedOf(item) !== 1 ? { speed: speedOf(item) } : {}), during: { segment: 'shot-' + two(k + 1) } };
+    return { id: 'shot-' + two(k + 1) + '-video-' + (j + 1), type: 'video', material: file, box: [0, 0, 1, 1], ...(on ? { continues: true as const } : typeof item.in === 'number' ? { in: item.in } : {}), ...(speedOf(item) !== 1 ? { speed: speedOf(item) } : {}), during: { segment: 'shot-' + two(k + 1) } };
   });
   const files = [...new Set([...segments.flatMap((s) => ('material' in s.base ? [s.base.material] : [])), ...[...c.items.values()].map((x) => x.file)])];
   return { version: 1, canvas: { width: 2, height: 2, fps: o.fps }, materials: files.map((f) => ({ id: f, kind: 'video' as const, file: f })), segments, tracks };
@@ -220,25 +248,30 @@ const spread = (o: SpeechLengthInput, b: number, n: number, out: number[]): void
  */
 export const speechLengths = (o: SpeechLengthInput): SpeechLengths & { problems: Problem[] } => {
   const footage: Record<string, FootageInfo> = Object.fromEntries(Object.entries(o.footage ?? {}).map(([f, x]) => [f, { width: 2, height: 2, fps: x.fps, frames: x.frames, hasAudio: true }]));
-  const heads = [...new Set(o.blockOf)], problems: Problem[] = [];
+  const problems: Problem[] = [];
   let groups = groupsOf(o);
   // A group settling refuses (a segment whose line was played before it starts, say) keeps the reference's lengths.
   for (;;) {
     const c = choose(groups);
     if (!c.follow.size) return { ...NONE, problems };
+    const heads = [...new Set(o.blockOf)];
     const settled = settleProject(sketch(o, c), { footage, said: o.said ?? {} });
     const refused = settled.problems.find((p) => p.level === 'error');
     const k = refused ? Number(/^segments\[(\d+)\]/.exec(refused.at)?.[1]) : undefined;
-    const group = k === undefined ? undefined : groups.find((g) => g.follow.has(heads[k] as number) || g.continues.includes(heads[k] as number));
+    // A window that cannot play on is named by its track ("shot-07-video-1"): its group is the one of that shot.
+    const shot = refused ? Number(/^tracks\.shot-(\d+)-video-/.exec(refused.at)?.[1]) - 1 : NaN;
+    const group = k !== undefined && !Number.isNaN(k) ? groups.find((g) => g.follow.has(heads[k] as number) || g.continues.includes(heads[k] as number)) : groups.find((g) => g.item?.k === shot);
     if (refused && group) {
-      problems.push({ level: 'warning', at: 'shots[' + (heads[k as number] ?? 0) + ']', message: 'The shots that play "' + group.file + '" keep the reference\'s lengths: their lengths cannot follow its speech. ' + refused.message, fix: 'Look at where the shots start in the clip ("in") and what it says there; template fill gives them lengths of its speech once each line ends in the shot the reference says it in.' });
+      problems.push({ level: 'warning', at: 'shots[' + (group.item?.k ?? heads[k as number] ?? 0) + ']', message: 'The shots that play "' + group.file + '" keep the reference\'s lengths: their lengths cannot follow its speech. ' + refused.message, fix: 'Look at where the shots start in the clip ("in") and what it says there; template fill gives them lengths of its speech once each line ends in the shot the reference says it in.' });
       groups = groups.filter((g) => g !== group);
       continue;
     }
     if (refused) return { ...NONE, problems: [...problems, { ...refused, level: 'warning' }] };
     const lengths = [...o.lengths];
     heads.forEach((b, i) => { if (c.follow.has(b) || c.continues.has(b)) spread(o, b, settled.project.segments[i]?.frames ?? 1, lengths); });
-    return { follow: c.follow, continues: c.continues, files: c.files, lengths, problems };
+    const playsOn = new Map<number, Set<number>>();
+    for (const [k, x] of c.items) if (x.on) playsOn.set(k, new Set([...(playsOn.get(k) ?? []), x.j]));
+    return { follow: c.follow, continues: c.continues, files: c.files, lengths, playsOn, problems };
   }
 };
 
