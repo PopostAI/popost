@@ -436,6 +436,10 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   beat that is not said on camera, lines out of order or past the clip's `seconds`, a line too long to say in its
   slot (more than 1.25 times the reference speaker's pace, or 1.25 times 5 full-width or 15 Latin characters a
   second), a beat two clips say, and an on-camera beat no clip says.
+- The reference cuts in the middle of a sentence as often as between two. A beat said across a cut belongs to the
+  clip of the shot most of it is said in: give that clip the beat (and `"shot"`); a first line may begin before its
+  clip's shot by less than half of its beat, and the clip then starts with it. Do not let a clip run on into the
+  next clip's time to finish a line.
 - The clip's receipt (`<file>.speech.json`) keeps the lines, the language and the times; the mix keeps such a clip at
   full level. A project with a registered voice still speaks natively: the voice is passed as the timbre reference
   when it is registered `--mode native-reference` and the clip is made from references, else the clip has the

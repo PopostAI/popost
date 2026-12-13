@@ -122,11 +122,25 @@ export const estimatedLines = (s: DialogueSpeech): TimedLine[] => {
 /** The whole seconds a free-form clip needs for its lines: to the end of the last one and half a second more. */
 export const estimatedSeconds = (s: DialogueSpeech): number => Math.ceil((estimatedLines(s).at(-1)?.to ?? 0) + ESTIMATE.tail - 1e-6);
 
+/**
+ * The frame of the template a clip with beats starts at: where its first shot starts, or where its first line's beat
+ * starts when that is a little earlier. A reference cuts in the middle of a sentence as often as between two, so a
+ * beat can begin a few frames before the shot most of it is said in; the clip of that shot ("shot") may say it, and
+ * then starts with it. "A little": less than half of the beat. Undefined without a template or a first shot.
+ */
+export const clipZero = (s: DialogueSpeech, times: BeatTimes | undefined): number | undefined => {
+  const shot = times ? firstShot(s, times) : undefined;
+  if (!times || shot === undefined) return undefined;
+  const start = times.shots[shot] ?? 0;
+  const first = s.lines.flatMap((l) => (l && Number.isInteger(l.beat) && times.beats[l.beat as number] ? [times.beats[l.beat as number]] : []))[0];
+  return first && first.start < start && (start - first.start) * 2 < first.end - first.start ? first.start : start;
+};
+
 /** The lines with their slots in the clip; a line whose time cannot be told keeps none (the problems say why). */
 export const timedLines = (s: DialogueSpeech, times: BeatTimes | undefined): (TimedLine | undefined)[] => {
   if (isFreeForm(s, times)) return estimatedLines(s);
   const shot = times ? firstShot(s, times) : undefined;
-  const zero = times && shot !== undefined ? (times.shots[shot] ?? 0) : 0;
+  const zero = clipZero(s, times) ?? 0;
   return s.lines.map((l): TimedLine | undefined => {
     const said = { speaker: l.speaker, text: l.text, ...(l.offscreen ? { offscreen: true as const } : {}) };
     if (l.beat !== undefined) {
@@ -187,7 +201,7 @@ export const dialogueProblems = (s: DialogueSpeech, o: { at: string; cast: reado
   lines.forEach((l, i) => {
     if (!l) return;
     const where = at + '.lines[' + i + ']', prev = lines[i - 1];
-    if (l.at < 0) { out.push(error(where, 'Line ' + i + (l.beat !== undefined ? ' (beat ' + l.beat + ')' : '') + ' begins ' + (-l.at).toFixed(2) + ' s before the clip does.', 'Start the clip at an earlier shot ("shot": the number of the shot the beat begins in), or give the line to the clip of that shot.')); return; }
+    if (l.at < 0) { out.push(error(where, 'Line ' + i + (l.beat !== undefined ? ' (beat ' + l.beat + ')' : '') + ' begins ' + (-l.at).toFixed(2) + ' s before the clip does.', 'Start the clip at an earlier shot ("shot": the number of the shot the beat begins in), or give the line to the clip of that shot. (A first line may begin before its clip\'s shot by less than half of its beat: the clip then starts with it.)')); return; }
     if (prev && l.at < prev.to - 0.01) out.push(error(where, 'Line ' + i + ' begins at ' + l.at.toFixed(2) + ' s, before line ' + (i - 1) + ' ends (' + prev.to.toFixed(2) + ' s): the lines of a clip follow one another.', 'Write the lines in the order they are said, each in a beat of its own.'));
     if (o.seconds !== undefined && l.to > o.seconds + 0.01) out.push(error(where, 'Line ' + i + ' ends at ' + l.to.toFixed(2) + ' s; the clip is ' + o.seconds + ' s long.', 'Ask for a clip of at least ' + Math.ceil(l.to) + ' s, or give the line to the clip of the next shot.'));
     const chars = spokenChars(l.text).length, slot = l.to - l.at, most = Math.floor(fastestPace(l.text, times?.pace) * slot);
