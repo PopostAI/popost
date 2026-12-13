@@ -14,7 +14,7 @@
  *   3. the reference speaker's pace, in a video made from a template;
  *   4. an ordinary pace for the language.
  * In a video made from a template a clip may also last as long as the reference's own shots do, from where the clip
- * starts to the end of the shot its last line ends in: there the reference held the picture after the words (a
+ * starts to the end of the shot its last line begins in: there the reference held the picture after the words (a
  * gesture, a product shown), and the clips together are held to the reference elsewhere (reference-budget.ts).
  * A clip nobody speaks in, a clip whose every line is said off camera (footage under a narrator: its length is the
  * picture's) and a lip-synced one (its audio file says how long it is) are not looked at. Pure.
@@ -85,17 +85,20 @@ export interface SpeechBudget {
   rate: SpeechRate;
   /** Seconds to the end of the last line's slot, when the lines keep a template's beats or times written by hand. */
   slotsEnd?: number;
-  /** Seconds from the clip's start to the end of the reference shot its last line ends in, in a video made from a template. */
+  /** Seconds from the clip's start to the end of the reference shot its last line begins in, in a video made from a template. */
   shotsEnd?: number;
 }
 
-/** The seconds the reference's own shots last, from where the clip starts to the end of the shot its last beat ends in. */
+/**
+ * The seconds the reference's own shots last, from where the clip starts to the end of the shot its last beat begins
+ * in. A beat that runs on over the cut earns nothing of the shot after it: that shot is another clip's.
+ */
 const shotsEndOf = (s: DialogueSpeech, times: BeatTimes | undefined): number | undefined => {
   const zero = clipZero(s, times);
-  const ends = times ? s.lines.flatMap((l) => (l && Number.isInteger(l.beat) && times.beats[l.beat as number] ? [times.beats[l.beat as number]?.end ?? 0] : [])) : [];
-  if (!times || zero === undefined || !ends.length) return undefined;
-  const last = Math.max(...ends);
-  const end = times.shots.find((start) => start >= last) ?? times.frames;
+  const starts = times ? s.lines.flatMap((l) => (l && Number.isInteger(l.beat) && times.beats[l.beat as number] ? [times.beats[l.beat as number]?.start ?? 0] : [])) : [];
+  if (!times || zero === undefined || !starts.length) return undefined;
+  const last = Math.max(...starts);
+  const end = times.shots.find((start) => start > last) ?? times.frames;
   return end === undefined || end <= zero ? undefined : (end - zero) / times.fps;
 };
 

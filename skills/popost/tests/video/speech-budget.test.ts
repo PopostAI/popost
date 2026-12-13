@@ -89,6 +89,9 @@ describe('what the lines need', () => {
     expect(speechBudget(said, { times: long })).toMatchObject({ needs: 4, most: 9, shotsEnd: 9 });
     expect(speechBudgetProblems({ speech: said, seconds: 9 }, { at: '[0]', times: long })).toEqual([]);
     expect(speechBudgetProblems({ speech: said, seconds: 10 }, { at: '[0]', times: long })[0]?.message).toContain('its last line ends 2.80 s into the clip');
+    // A beat that runs on over the cut earns nothing of the long shot after it.
+    const over: BeatTimes = { fps: 30, shots: [0, 120, 180, 900], kinds: false, beats: [{ start: 135, end: 204 }] };
+    expect(speechBudget(said, { times: over })).toMatchObject({ needs: 4, most: 5, shotsEnd: 2 });
   });
 
   it('is not asked of footage under a narrator: lines said off camera only', () => {

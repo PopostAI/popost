@@ -445,7 +445,7 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   second batch of a project is sized by the first), the reference speaker's pace, an ordinary pace for the language
   (`from`: `asked`, `measured`, `reference`, `default`). A clip still to pay for that is ordered for more than `most`
   (a second or 15% over `needs`; 5 s or less always passes; in a video made from a template, as long as the
-  reference's own shots last to the end of the shot the last line ends in) is refused with the number to write. What
+  reference's own shots last to the end of the shot the last line begins in) is refused with the number to write. What
   the person does without speaking is a clip of its own without `speech`. Only when the user asked for a slow
   delivery: `"pace": "slow"` (or the characters a second) with `"paceAsked": "<the user's words>"` in `speech`.
   Clips nobody speaks in, and footage under lines that are all `"offscreen": true`, are not held to this.
