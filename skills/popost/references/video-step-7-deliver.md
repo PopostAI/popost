@@ -27,6 +27,11 @@ at before then takes `--draft`; it prints `deliverable: false`, and `compare` an
 deliver it. When nothing here can measure speech, `render` warns instead and prints `speechTiming: "asked-slots"`:
 write in the delivery notes that the captions and the cuts follow the asked slots of those clips.
 
+A video in which a clip speaks is then heard as a whole: `popost video speech-check project --final final.mp4`
+(priced first; `readback` with a transcriber does the same) reports words said twice, lines missing or cut off and
+words no line has, each with its second, segments and fix (video-sound.md, "Does the finished video say the script
+once"). Its errors are fixed in the project and the video rendered again before anything else is reviewed.
+
 **The product check comes before any other review** when the user supplied a product
 ([video-product.md](video-product.md), "The product check"). None of `compare`, `replication check` or a valid
 materials list looks at it. Build the sheet of the finished video at the opening, middle and end of every shot that

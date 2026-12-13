@@ -257,6 +257,34 @@ in the clips: the video would have two unrelated voices. A narrator who is anoth
 gets a voice of their own (`voice use project --speaker narrator --voice <voice>`, then `"voice": "speaker:narrator"`).
 A wholly AI video has no narration of this kind: `--speak` stays refused there.
 
+## Does the finished video say the script once: the sound track check
+
+Every clip can say its line and every cut can lie in a pause, and the video still says a phrase twice: one use of a
+take ends with the words the next begins with. After the render:
+
+```bash
+popost video speech-check project --final final.mp4                    # prices the transcription: exit code 3
+popost video speech-check project --final final.mp4 --confirm --max-credits <left>
+```
+
+It hears the render once (the same sound is never paid twice; `readback` does this check too when it hears the
+render) and holds the words, in order, against the lines the timeline plays: the lines of every speaking clip a use
+sounds, and the voice-over. Each finding has the second of the video, the segments playing then, the clip files and a
+fix:
+
+- `repeat`: words heard twice in a row where the script says them once, or a line heard again later;
+- `missing`, `cut`: a line of the script not heard, or heard without its start or end;
+- `extra`: words no line has.
+
+An error is the edit's: exit code 2, fix the project (never the receipt) and render again. A warning is the clip's own
+(it was measured saying the same: a model-output limit for the delivery notes) or words where no line plays (sung
+words, a sound effect). A recogniser's slips are tolerated: homophones, a dropped particle, numbers written another
+way. `replication check --artifact` refuses a speaking video without this check of that very file.
+
+The repair is in the project, not in the files. **Never cut a speaking clip with another tool**: keep the whole take
+and let each use play its lines, `"follow": { "from": a, "until": b }` (`video-project.md`); `template fill` writes
+these when several shots play one take.
+
 ## Did the clip say its lines: the speech check
 
 A model speaks the lines of its prompt, but not always all of them, and not exactly in their slots. After speaking
@@ -280,7 +308,9 @@ asked slots. `render --draft` renders a project whose clips are not measured yet
 delivered (`compare` and `readback` say `deliverable: false`); render again without it once they are measured.
 
 The words are held against the script: a clip that says less than 80% of its words is reported
-(`speech-not-as-written`) with what is missing. Every check of a clip says apart a word heard twice ("said twice") and a
+(`speech-not-as-written`) with what is missing, and a clip that says words its script does not have, at its start or
+end too, or a run twice, is reported with their seconds (`words-not-the-script`). Each clip's `words` in the output is
+that computed finding (`passed` or `failed`); a review cannot declare it. Every check of a clip says apart a word heard twice ("said twice") and a
 word said as another ("said differently: A → B") from words missing or added: the first two are in the clip, so
 disclose them as a model-output limitation and let the caption say what the clip says when the meaning changes.
 `speech-check` also records each clip's speech observation from the words it heard, which the build, the cut checks and

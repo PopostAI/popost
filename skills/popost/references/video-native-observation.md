@@ -20,7 +20,9 @@ happens when; the accepted clip decides how long its shot is.
 
 A missing observation may render a first draft. Strict drafts conservatively protect the entire speaking clip until its timing is observed, rather than advertising the requested slots as actual timing. A malformed, stale or changed observation is an error and never silently falls back to requested slots. Legacy projects and clips without speech retain their existing behavior.
 
-ASR estimates audible word times. It does not prove that the words are correct or that the visible mouth says them. Inspect the actual clip's audio and at least two distinct frames during articulation. Save that internal review as JSON, with the actual values from the inspected media:
+The words finding is computed: the final check holds the words heard in the clip against the script of its receipt, and `"words": "passed"` in a review does not pass a clip that says under 80% of its script, a run of words its script does not have (the first words of another line at its end included, when a use plays them) or a run twice. Write what the comparison says; the articulation finding is yours, from the frames.
+
+ASR estimates audible word times. It does not prove that the visible mouth says the words. Inspect the actual clip's audio and at least two distinct frames during articulation. Save that internal review as JSON, with the actual values from the inspected media:
 
 ```json
 {
