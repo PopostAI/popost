@@ -103,7 +103,7 @@ export const clipMusicRecords = async (rt: Runtime, dir: string, r: Resolved): P
 };
 
 /** A clip in which a person speaks, as the build read it: its rate, where its speech is (seconds) and on what basis. */
-interface SpeakingClip { fps: number; spans: readonly [number, number][]; basis: SpeechBasis }
+export interface SpeakingClip { fps: number; spans: readonly [number, number][]; basis: SpeechBasis }
 
 /** Stretches in order, those that touch joined: the slots of two lines said one after the other are one stretch. */
 const joined = (spans: readonly [number, number][]): [number, number][] =>
@@ -148,7 +148,7 @@ export const speakingCuts = (r: Resolved, clips: ReadonlyMap<string, SpeakingCli
   });
 };
 
-interface SpeechUse { id: string; start: number; end: number; sourceStart: number; sourceEnd: number }
+export interface SpeechUse { id: string; start: number; end: number; sourceStart: number; sourceEnd: number }
 
 /** The sound of a use is not speech here: the use (or the clip's receipt) makes it an exhibit or an ambience. */
 const notSpeech = (r: Resolved, project: Project, footage: FootageTable, id: string): boolean => {
@@ -163,7 +163,7 @@ const notSpeech = (r: Resolved, project: Project, footage: FootageTable, id: str
 };
 
 /** Every heard play of a speaking clip's sound, by src: the shots that show it, and a bed that carries it under others. */
-const speechUses = (r: Resolved, project: Project, footage: FootageTable, clips: ReadonlyMap<string, SpeakingClip>): Map<string, SpeechUse[]> => {
+export const speechUses = (r: Resolved, project: Project, footage: FootageTable, clips: ReadonlyMap<string, SpeakingClip>): Map<string, SpeechUse[]> => {
   const dialogue = new Set(r.speech?.dialogue.map((d) => d.id));
   const bySource = new Map<string, SpeechUse[]>();
   for (const a of r.audio) {
@@ -205,7 +205,7 @@ const atOf = (r: Resolved, id: string): string => {
 };
 
 /** The stretches of speech inside [a, b] (seconds of the source), and how long they are together. */
-const speechWithin = (spans: readonly [number, number][], a: number, b: number): { said: [number, number][]; seconds: number } => {
+export const speechWithin = (spans: readonly [number, number][], a: number, b: number): { said: [number, number][]; seconds: number } => {
   const said = spans.flatMap(([s, e]): [number, number][] => (Math.min(e, b) - Math.max(s, a) > 1e-6 ? [[Math.max(s, a), Math.min(e, b)]] : []));
   return { said, seconds: said.reduce((n, [s, e]) => n + e - s, 0) };
 };

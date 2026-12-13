@@ -309,9 +309,16 @@ export interface Follow {
   /** The clip: the id of a video track placed in this segment (a window). Default: the segment's own footage. */
   clip?: string;
   /**
+   * The first line it plays (from 1, in the order of the clip's speech receipt): the clip starts in the segment at that
+   * line's first word, less a short lead of air and never inside the line before, whatever "in" the use has. So a
+   * segment or a window that plays some lines of a longer take names them ("from": 2, "until": 3) and nobody computes a
+   * source frame or cuts the take into files. Default: the use's own "in".
+   */
+  from?: number;
+  /**
    * The last line it plays (from 1, in the order of the clip's speech receipt): the segment ends after that line,
-   * before the next one starts, and a next segment of the same clip ("in": "continue") plays on from there. Default:
-   * the clip's last word.
+   * before the next one starts (or before any other word the clip says after it), and a next segment of the same clip
+   * ("in": "continue") plays on from there. Default: the clip's last word, words beyond its lines included.
    */
   until?: number;
   /** Frames of air after the last word: the trim to change. Default FOLLOW_TAIL. Never past the clip's end or into the next line. */

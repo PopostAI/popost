@@ -41,7 +41,13 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   it lasts from where the clip starts in it to the end of what the clip says, and a `tail` of air (frames, default
   0.2 s), never into the next line and never past the clip. `"follow": { "until": 2 }` ends it after the clip's 2nd
   line (the order of its `<clip>.speech.json`), `"follow": { "clip": "<video track id>" }` follows a window placed in
-  the segment. A footage base that writes `"in": "continue"` plays the clip of the segment before on from where it
+  the segment. `"follow": { "from": 2 }` starts the clip in the segment at its 2nd line (its first word less a short
+  lead, never inside the words before), whatever `in` the use has. So one take played by several uses gives each its
+  own lines: a full-frame segment `"follow": { "until": 1 }`, then a segment whose window says the rest
+  `"follow": { "clip": "<window id>", "from": 2 }`. **A speaking clip is never cut into files with another tool**
+  (ffmpeg, an editor): a cut made by ear runs past the pause, the file then holds the first words of the next line,
+  and the video says them twice. Two uses that play the same speech of a clip are an error that names both. A footage
+  base that writes `"in": "continue"` plays the clip of the segment before on from where it
   stopped, so a clip over several segments, each to the end of one of its lines, cuts at the clip's own pauses. The
   times are the words heard in the clip (`popost video speech-check`), else the slots its lines were asked for; the
   build turns them into frames, so every command sees a plain length. The length of a speaking shot comes from the

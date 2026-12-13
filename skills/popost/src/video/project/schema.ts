@@ -164,6 +164,7 @@ const BaseSchema = BaseObjectSchema.refine(
 /** A length that follows the speech of a clip (types.ts Follow); check reports a clip it cannot follow. */
 export const FollowSchema = z.object({
   clip: id.optional(),
+  from: z.number().int().min(1).optional(),
   until: z.number().int().min(1).optional(),
   tail: z.number().int().min(0).max(600).optional(),
 });

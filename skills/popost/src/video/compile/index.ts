@@ -13,6 +13,7 @@ import { extractFootage, probeFootage, releaseFootage, type FootageStats } from 
 import type { FootageHold } from '../cache/holds';
 import { loadWords } from './words';
 import { checkSpeechLocks } from '../generate/speech-lock';
+import { speechPlayedTwice } from '../project/check-speech-twice';
 import { settleOnDisk } from './settle';
 import { heardLines } from '../timeline/lines';
 import { nativeAudioRecords, clipMusicRecords, musicBreakProblems, musicEndingProblems, musicOverlap, nativeSpeechSplices, soundRecords, speakingClipsOf, speakingCuts, speechOverlap } from '../project/check-sound';
@@ -46,6 +47,8 @@ export interface BuildOptions {
   fetchEffects?: boolean;
   /** The caller shows the page for longer than the build: the frame directories it shows are named in this hold (cache/holds.ts). */
   hold?: FootageHold;
+  /** Only the checked timeline (resolved, project, facts): no video frames are extracted and no page is compiled. */
+  timelineOnly?: boolean;
 }
 
 /** Said once by the command when the frames a timeline shows are larger than the cache's cap: nothing is wrong, and nothing is to do. */
@@ -92,8 +95,9 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   // In a project timed by speech the scenes also get the lines the clips say, by their beats (page/times.ts).
   const timeline = resolve(project, probed.info, words);
   const plain = settled.said ? { ...timeline, said: heardLines(project, probed.info, settled.said) } : timeline;
-  problems.push(...await nativeAudioRecords(rt, dir, project, plain), ...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain, speakingClipsOf(project, probed.info)), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));
+  problems.push(...await nativeAudioRecords(rt, dir, project, plain), ...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...speechPlayedTwice(plain, project, probed.info), ...musicOverlap(plain), ...speakingCuts(plain, speakingClipsOf(project, probed.info)), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));
   if (problems.some(p => p.level === 'error')) return { problems, project };
+  if (opts.timelineOnly) return { resolved: plain, project, problems, facts: probed.info };
   const shows = Object.keys(plain.footage ?? {}).length > 0;
   const native = opts.nativeFootage && Object.keys(plain.footage ?? {}).every(id => probed.native?.[id] === true);
   const extract = shows && !native;

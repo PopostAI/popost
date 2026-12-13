@@ -1,7 +1,9 @@
 /**
  * Lengths that follow speech and footage that plays on, turned into plain numbers before check and resolve. A segment
  * with "follow" (types.ts Follow) lasts from where its clip starts in it to the end of the clip's speech, or of the
- * line "until" names, and a tail of air: never into the next line, never past the clip. A segment base with
+ * line "until" names, and a tail of air: never into the next line or any other word, never past the clip. With "from"
+ * the clip starts in it at a line: at that line's first word less a short lead, never inside the words before it, so
+ * a use that plays some lines of a longer take names them and no source frame is computed by hand. A segment base with
  * "in": "continue" starts at the source frame where the segment before stopped showing the same clip, whatever that
  * segment's length. Both are worked out in segment order, so a run of segments over one clip, each to the end of one of
  * its lines, cuts at the clip's own pauses. Then what is placed on a line of speech gets its frames (timeline/lines.ts).
@@ -16,6 +18,9 @@ import { hasLineSpans, placeLines } from './lines';
 export const FOLLOW_TAIL_SECONDS = 0.2;
 export const followTail = (fps: number): number => Math.round(FOLLOW_TAIL_SECONDS * fps);
 
+/** The air kept before the first word of the line "from" names, in seconds of the clip. */
+export const FOLLOW_LEAD_SECONDS = 0.12;
+
 /** One line of a clip's speech receipt, in seconds of the clip: heard there, else the slot it was asked for. */
 export interface SaidLine { at: number; to: number; beat?: number; text?: string }
 
@@ -24,7 +29,11 @@ export interface SaidLine { at: number; to: number; beat?: number; text?: string
  * for (null for a line without one), the words heard in it (seconds of the clip; none when it was not measured), and on
  * what basis the times of "lines" are known.
  */
-export interface SaidClip { lines: (SaidLine | null)[]; asked: (SaidLine | null)[]; words: readonly { text: string; start: number; end: number }[]; basis: 'measured' | 'asked' }
+export interface SaidClip {
+  lines: (SaidLine | null)[]; asked: (SaidLine | null)[]; words: readonly { text: string; start: number; end: number }[]; basis: 'measured' | 'asked';
+  /** Stretches of heard words that belong to no line (seconds of the clip): a length that ends at a line never runs into them. */
+  besides?: readonly (readonly [number, number])[];
+}
 
 /** What the clips of a project say, by material id (project/said.ts). A video material not in it has no speech receipt. */
 export type SaidTable = Readonly<Record<string, SaidClip>>;
@@ -37,7 +46,7 @@ const continues = (b: Base): boolean => 'material' in b && b.continues === true;
 export const timedBySpeech = (project: Project): boolean => project.segments.some((s) => s.follow !== undefined || continues(s.base)) || hasLineSpans(project);
 
 /** How a clip plays where a segment follows it: its material, first source frame, speed, and frames into the segment. */
-interface Use { material: string; in: number; speed: number; offset: number; name: string }
+interface Use { material: string; in: number; speed: number; offset: number; name: string; track?: string }
 
 interface Ctx { project: Project; footage: Readonly<Record<string, FootageInfo>>; said: SaidTable; fps: number; unmeasured: Set<string> }
 
@@ -51,7 +60,7 @@ const useOf = (ctx: Ctx, s: Segment, base: Base, at: string): Use | Problem => {
     const t = ctx.project.tracks.find((x): x is Extract<Track, { type: 'video' }> => x.id === name && x.type === 'video');
     if (!t) return error(at + '.clip', 'Segment "' + s.id + '" follows the speech of "' + name + '", which is not a video track of the project.', 'Name the video track (the window) that plays the speaking clip in this segment, or leave "clip" out to follow the segment\'s own footage.', ctx.project.tracks.filter((x) => x.type === 'video').map((x) => x.id));
     if (t.during.segment !== s.id || t.during.phrase !== undefined) return error(at + '.clip', 'Segment "' + s.id + '" follows the speech of "' + name + '", which is not placed in it ("during": { "segment": "' + s.id + '" }).', 'Place the window in this segment, or follow the clip of a window that is.');
-    return { material: t.material, in: t.in ?? 0, speed: t.speed ?? 1, offset: Math.max(0, t.during.from ?? 0), name: '"' + name + '"' };
+    return { material: t.material, in: t.in ?? 0, speed: t.speed ?? 1, offset: Math.max(0, t.during.from ?? 0), name: '"' + name + '"', track: name };
   }
   const m = 'material' in base ? ctx.project.materials.find((x) => x.id === base.material) : undefined;
   if (!('material' in base) || m?.kind !== 'video') return error(at, 'Segment "' + s.id + '" follows the speech of its own footage, and its base is not a clip.', 'Name the window that speaks in it: "follow": { "clip": "<video track id>" }, or give it "frames".');
@@ -69,29 +78,47 @@ const speechEnd = (said: SaidClip, until: number | undefined, from: number): { e
     if (until > said.lines.length) return '"until": ' + until + ', and the clip has ' + said.lines.length + ' line' + (said.lines.length === 1 ? '' : 's');
     const last = lines.filter((x) => x.n <= until).pop();
     if (!last) return 'none of its lines 1 to ' + until + ' was heard';
-    const next = lines.find((x) => x.n > until)?.line.at;
-    return { end: last.line.to, ...(next !== undefined ? { next } : {}) };
+    // What is said next: the next line, or words of no line (the take says more than its lines).
+    const after = [lines.find((x) => x.n > until)?.line.at, ...(said.besides ?? []).map(([a]) => a)].filter((t): t is number => t !== undefined && t >= last.line.to - 1e-6);
+    return { end: last.line.to, ...(after.length ? { next: Math.min(...after) } : {}) };
   }
   const ends = [...said.words.map((w) => w.end), ...lines.map((x) => x.line.to)].filter((t) => t > from);
   return ends.length ? { end: Math.max(...ends) } : 'it says nothing after ' + s2(from) + ' of the clip, where the segment starts it';
 };
 
+/**
+ * The second of the clip a use starts at when it follows "from" line n: the line's first word less the lead, and not
+ * before the end of what is said before it (the line before, words of no line), so the use plays none of that.
+ */
+const lineStart = (said: SaidClip, n: number): number | string => {
+  if (n > said.lines.length) return '"from": ' + n + ', and the clip has ' + said.lines.length + ' line' + (said.lines.length === 1 ? '' : 's');
+  const line = numbered(said.lines).find((x) => x.n >= n)?.line;
+  if (!line) return 'none of its lines from ' + n + ' on was heard';
+  const before = [...numbered(said.lines).filter((x) => x.n < n).map((x) => x.line.to), ...(said.besides ?? []).map(([, b]) => b)].filter((t) => t <= line.at + 1e-6);
+  return Math.max(0, line.at - FOLLOW_LEAD_SECONDS, ...before);
+};
+
 /** The frames of a following segment: its clip's speech from where the segment starts it, the tail, the clip's end. */
-const followFrames = (ctx: Ctx, s: Segment, base: Base, k: number): { frames: number } | Problem => {
+const followFrames = (ctx: Ctx, s: Segment, base: Base, k: number): { frames: number; start?: { frame: number; track?: string } } | Problem => {
   const at = 'segments[' + k + '].follow';
-  const use = useOf(ctx, s, base, at);
-  if ('level' in use) return use;
-  const facts = ctx.footage[use.material], said = ctx.said[use.material], file = fileOf(ctx, use.material);
+  const used = useOf(ctx, s, base, at);
+  if ('level' in used) return used;
+  const facts = ctx.footage[used.material], said = ctx.said[used.material], file = fileOf(ctx, used.material);
   if (!facts || 'error' in facts) return error(at, 'Segment "' + s.id + '" follows the speech of "' + file + '", and the file could not be read' + (facts ? ' (' + facts.error + ')' : '') + '.', 'Put the clip in the project and check its path.');
   if (!said) return error(at, 'Segment "' + s.id + '" follows the speech of "' + file + '", which has no speech receipt: nothing says when it speaks.', 'Give it "frames", or follow a clip made with speech.');
   if (said.basis !== 'measured') ctx.unmeasured.add(file);
+  const first = s.follow?.from, begin = first === undefined ? undefined : lineStart(said, first);
+  if (typeof begin === 'string') return error(at + '.from', 'Segment "' + s.id + '" follows the speech of "' + file + '" (' + used.name + '), and ' + begin + '.', 'Write "from" as a line of the clip (its speech receipt numbers them from 1), or leave it out and give the frame the clip starts at ("in").');
+  if (first !== undefined && s.follow?.until !== undefined && s.follow.until < first) return error(at + '.until', 'Segment "' + s.id + '" follows "' + file + '" from line ' + first + ' until line ' + s.follow.until + ', which is before it.', 'Write "until" as the last line the segment plays: ' + first + ' or later.');
+  // Not before the first frame at or after that second: a frame earlier could show the end of the word before.
+  const use = begin === undefined ? used : { ...used, in: Math.min(Math.ceil(begin * facts.fps - 1e-6), Math.max(0, facts.frames - 1)) };
   const from = use.in / facts.fps, clipEnd = facts.frames / facts.fps;
   const end = speechEnd(said, s.follow?.until, from);
   if (typeof end === 'string') return error(at, 'Segment "' + s.id + '" follows the speech of "' + file + '" (' + use.name + '), and ' + end + '.', 'Write "until" as a line of the clip that it plays, or give the segment "frames".');
   const frames = (seconds: number, round: (x: number) => number): number => round(((seconds - from) / use.speed) * ctx.fps);
   const tail = s.follow?.tail ?? followTail(ctx.fps);
   const want = Math.min(frames(end.end + (tail / ctx.fps) * use.speed, Math.round), end.next !== undefined ? frames(end.next, (x) => Math.floor(x + 1e-6)) : Infinity, frames(clipEnd, (x) => Math.floor(x + 1e-6)));
-  return { frames: use.offset + Math.max(1, frames(end.end, (x) => Math.ceil(x - 1e-6)), want) };
+  return { frames: use.offset + Math.max(1, frames(end.end, (x) => Math.ceil(x - 1e-6)), want), ...(begin !== undefined ? { start: { frame: use.in, ...(use.track ? { track: use.track } : {}) } } : {}) };
 };
 
 /** The source frame a base with "in": "continue" starts at: where the segment before stopped showing the same clip. */
@@ -121,6 +148,8 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
   const ctx: Ctx = { project, footage: o.footage, said: o.said, fps: project.canvas.fps, unmeasured: new Set() };
   const problems: Problem[] = [];
   const segments: Segment[] = [];
+  /** Windows that start at a line ("from" with "clip"): the source frame each starts at. */
+  const starts = new Map<string, number>();
   let before: { material: string; in: number; frames: number; speed: number } | undefined;
   project.segments.forEach((s, k) => {
     let from: number | undefined;
@@ -128,12 +157,19 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
       const got = continued(ctx, s, k, before);
       if (typeof got === 'number') from = got; else { problems.push(got); from = 0; }
     }
-    const base = placed(s.base, from);
+    let base = placed(s.base, from);
     let frames = s.frames;
     if (s.follow) {
       if (s.frames !== undefined) problems.push(error('segments[' + k + '].frames', 'Segment "' + s.id + '" has "frames" and "follow": its length is one or the other.', 'Remove "frames" to let the length follow the speech, or remove "follow" to fix it.'));
+      if (s.follow.from !== undefined && s.follow.clip === undefined && continues(s.base)) problems.push(error('segments[' + k + '].follow.from', 'Segment "' + s.id + '" plays its clip on from the segment before ("in": "continue") and also starts it at line ' + s.follow.from + ' ("from"): it is one or the other.', 'Remove "from" to play the clip on without a jump, or remove "in": "continue" to start at the line.'));
       const got = followFrames(ctx, s, base, k);
-      if ('level' in got) problems.push(got); else frames = got.frames;
+      if ('level' in got) problems.push(got);
+      else {
+        frames = got.frames;
+        // "from": the use starts at its line, whatever "in" it had.
+        if (got.start && got.start.track === undefined) base = placed(base, got.start.frame);
+        else if (got.start?.track !== undefined) starts.set(got.start.track, got.start.frame);
+      }
       frames ??= 1;
     }
     segments.push({ ...s, base, ...(frames !== undefined ? { frames } : {}) });
@@ -141,6 +177,7 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
   });
   if (ctx.unmeasured.size) problems.push(warning('segments', 'Lengths follow the speech of ' + [...ctx.unmeasured].join(', ') + ' by the slots its lines were asked for: what the clip really says was not measured, so a length may cut a word or leave air.', 'Run popost video speech-check <project>: the lengths then follow the words heard.'));
   // With the lengths known, what is placed on a line of speech is placed on frames (timeline/lines.ts).
-  const lines = placeLines({ ...project, segments }, o);
+  const tracks = starts.size ? project.tracks.map((t) => (t.type === 'video' && starts.has(t.id) ? { ...t, in: starts.get(t.id) as number } : t)) : project.tracks;
+  const lines = placeLines({ ...project, segments, tracks }, o);
   return { project: lines.project, problems: [...problems, ...lines.problems] };
 };

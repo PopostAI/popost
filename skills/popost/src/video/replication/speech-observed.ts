@@ -9,6 +9,7 @@ import { isOutside } from '../project/check';
 import { evidenceSchema, type ReplicationEvidence } from './contract';
 import { evidenceProblems } from './io';
 import { joinSpans } from '../timeline/mix';
+import { verdictText, wordsVerdict } from '../sound/words-verdict';
 
 export const OBSERVED_SPEECH = '.speech-observed.json';
 const hash = z.string().regex(/^[a-f0-9]{64}$/i);
@@ -69,8 +70,23 @@ const reviewProblems = (file: string, o: NativeSpeechObservation, audioSha256?: 
   return out;
 };
 
+/**
+ * The words finding is computed, not declared: the words heard in the clip are held against the script of its speech
+ * receipt (sound/words-verdict.ts), and a review that says "passed" does not pass a clip that says other words. played:
+ * the parts of the clip the video plays with its sound; words besides the script that no use plays do not count. A
+ * receipt without its script (an old project) has nothing to compare, and the review stands as before.
+ */
+const computedWords = (file: string, script: unknown, raw: unknown, played?: readonly (readonly [number, number])[]): Problem[] => {
+  if (typeof script !== 'string' || !script.trim()) return [];
+  const t = transcriptSchema.parse(raw);
+  const v = wordsVerdict(script, t.words.flatMap((w) => (w.text.trim() ? [{ text: w.text, start: w.start / t.fps, end: w.end / t.fps }] : [])), played);
+  if (v.verdict === 'passed') return [];
+  return [error(file + OBSERVED_SPEECH, 'The words heard in ' + file + ' are not its script: ' + verdictText(v) + '. A review that says words "passed" does not pass it: the program holds the heard words against the script itself.',
+    'Words of another line at the start or the end mean the file was cut from a longer take past a pause: use the whole take and let each use play its own lines ("follow": { "from": a, "until": b }, video-project.md); a speaking clip is never cut with another tool. When the clip itself says more than its lines, end every use before those words (the times above). When it says too little of its script, record the limitation with words "failed" or "unknown" instead of "passed"; never edit the receipt to fit.')];
+};
+
 /** Missing observations can render a first draft; a strict final check calls this with required:true. */
-export const readObservedSpeech = async (rt: Runtime, dir: string, file: string, options: { required?: boolean; final?: boolean; clock?: Clock } = {}): Promise<{ observation?: NativeSpeechObservation; spans?: [number, number][]; problems: Problem[] }> => {
+export const readObservedSpeech = async (rt: Runtime, dir: string, file: string, options: { required?: boolean; final?: boolean; clock?: Clock; played?: readonly (readonly [number, number])[] } = {}): Promise<{ observation?: NativeSpeechObservation; spans?: [number, number][]; problems: Problem[] }> => {
   const full = rt.path.resolve(dir, file), sidecar = full + OBSERVED_SPEECH;
   if (!await rt.fs.stat(sidecar)) return { problems: options.required ? [failure(file, 'Actual native speech timing has not been observed; requested line slots are not evidence of when the model spoke.')] : [] };
   try {
@@ -83,7 +99,7 @@ export const readObservedSpeech = async (rt: Runtime, dir: string, file: string,
     const raw: unknown = JSON.parse(await rt.fs.readText(rt.path.resolve(dir, o.transcript.file)));
     const measured = observedSeconds(raw, o.source.frames / o.source.fps);
     if (measured.fps !== o.transcript.fps || JSON.stringify(measured.spans) !== JSON.stringify(o.spansSeconds)) throw new Error('Observed spans differ from the bound actual ASR clock/words. Re-import the actual observation.');
-    const receipt = await rt.fs.readText(full + '.speech.json').then(t => JSON.parse(t) as { videoSha256?: string; audioSha256?: string }, () => undefined);
+    const receipt = await rt.fs.readText(full + '.speech.json').then(t => JSON.parse(t) as { videoSha256?: string; audioSha256?: string; text?: unknown }, () => undefined);
     if (receipt?.videoSha256 && receipt.videoSha256 !== o.videoSha256) throw new Error('The original speech receipt belongs to a different media file.');
     if (o.reviewSource) {
       const original: unknown = JSON.parse(await rt.fs.readText(rt.path.resolve(dir, o.reviewSource.file)));
@@ -92,7 +108,7 @@ export const readObservedSpeech = async (rt: Runtime, dir: string, file: string,
       const portable = (v: unknown): unknown => Array.isArray(v) ? v.map(portable) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'file').map(([k, value]) => [k, portable(value)])) : v;
       if (JSON.stringify(portable(checked)) !== JSON.stringify(portable(o.review))) throw new Error('The observation review differs from its bound review file.');
     }
-    if (options.final) problems.push(...reviewProblems(file, o, receipt?.audioSha256));
+    if (options.final) problems.push(...reviewProblems(file, o, receipt?.audioSha256), ...computedWords(file, receipt?.text, raw, options.played));
     if (problems.some(p => p.level === 'error')) return { problems };
     return { observation: o, spans: o.spansSeconds, problems };
   } catch (e) { return { problems: [failure(file, e instanceof Error ? e.message : String(e))] }; }

@@ -62,7 +62,7 @@ export const keptFor = (rt: Runtime, dir: string, language?: string) => async (w
   (await keptTranscript(rt, rt.path.join(dir, TRANSCRIPT_CACHE), transcriptKey(rt, wav, language, fps))) !== undefined;
 
 /** The render's sound as the transcriber hears it, and its transcript: the kept one when the sound is the same. */
-const hear = async (rt: Runtime, o: { video: string; cacheFile: string; transcriber: Transcriber; language?: string; onStage?: OnStage }): Promise<{ transcript?: Transcript; reused: boolean }> => {
+export const hear = async (rt: Runtime, o: { video: string; cacheFile: string; transcriber: Transcriber; language?: string; onStage?: OnStage }): Promise<{ transcript?: Transcript; reused: boolean }> => {
   const info = await probe(rt, o.video);
   if (!info.hasAudio) return { reused: false };
   return withTempDir(rt, 'popost-video-audio-', async (dir) => {

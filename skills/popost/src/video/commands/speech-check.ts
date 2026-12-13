@@ -10,6 +10,9 @@
  * that passes by itself (a dropped connection, a timeout, a 5xx, a failed upload) is tried again for that clip, three
  * tries 5 s and 20 s apart, never paying twice (the same sound finds its job again). When a clip still fails, the
  * command stops with the clips measured and the clips left; the same command again hears only the ones left.
+ *
+ * With --final <render> it hears the finished video instead and holds its whole sound track against the script
+ * (commands/final-speech.ts, sound/soundtrack.ts): what no clip's own check can see.
  */
 import { errorText } from '../../core/error-text';
 import { printJson } from '../../core/util';
@@ -20,10 +23,12 @@ import { FfmpegError, probe } from '../media/ffmpeg';
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, TRANSCRIBER_HINT, transcriberKind, type Transcriber } from '../speech/index';
 import { keptMeasurement, MATCH_FLOOR, measureClipSpeech, retryPassing, silentClipProblems, speakingClips, speechMatchProblems, type MeasuredSpeech } from '../sound/speech-check';
+import { verdictText, wordsVerdict, type WordsVerdict } from '../sound/words-verdict';
 import type { Problem } from '../types';
 import { OBSERVED_SPEECH, recordHeardSpeech } from '../replication/speech-observed';
 import type { PriceItem, Wallet } from '../wallet';
 import { CREDIT_OPTIONS, walletFor } from './credits';
+import { finalSpeech } from './final-speech';
 import { command, userPath, VideoCommandError } from './shared';
 
 /** A clip of the project as a project path; a path outside it is refused. */
@@ -33,9 +38,25 @@ const inProject = (rt: Runtime, dir: string, given: string): string => {
   return rel;
 };
 
+/**
+ * The words finding of a clip as the program computes it (sound/words-verdict.ts): the heard words against the script
+ * of its receipt. Undefined for a clip that says nothing or has no script.
+ */
+const computed = async (rt: Runtime, dir: string, file: string, m: MeasuredSpeech): Promise<WordsVerdict | undefined> => {
+  const text = await rt.fs.readText(rt.path.resolve(dir, file) + '.speech.json').then((t) => (JSON.parse(t) as { text?: unknown } | null)?.text, () => undefined);
+  return typeof text === 'string' && text.trim() && !m.silent ? wordsVerdict(text, m.words) : undefined;
+};
+
+/** Words the script does not have, or said twice: in the file, and in the video when a use plays them. */
+const besidesProblems = (file: string, v: WordsVerdict | undefined): Problem[] =>
+  v && (v.extra.length || v.twice.length)
+    ? [{ level: 'warning', at: file, message: 'words-not-the-script: ' + file + ' is ' + verdictText({ ...v, share: 1 }) + '. Its words finding is "failed" as the program computes it, whatever a review declares.',
+      fix: 'A use that plays those seconds of the clip says them in the video: end each use at its own line ("follow": { "until": n }) or start it at its line ("follow": { "from": n }), video-project.md. Words of another line at an end mean the file was cut from a longer take past a pause: use the whole take; a speaking clip is never cut with another tool. popost video speech-check <project> --final <render> and the strict review refuse a video in which they are heard.' }]
+    : [];
+
 /** What a clip's line of the report says: its share of the script and what was missing or extra. */
-const entry = (file: string, m: MeasuredSpeech, kept: boolean) => ({
-  file, share: m.match.share, matched: m.match.matched, script: m.match.script, heard: m.match.heard,
+const entry = (file: string, m: MeasuredSpeech, kept: boolean, v?: WordsVerdict) => ({
+  file, ...(v ? { words: v.verdict } : {}), share: m.match.share, matched: m.match.matched, script: m.match.script, heard: m.match.heard,
   ...(m.match.repeated?.length ? { repeated: m.match.repeated } : {}), ...(m.match.said?.length ? { said: m.match.said } : {}),
   ...(m.match.missing.length ? { missing: m.match.missing } : {}), ...(m.match.extra.length ? { extra: m.match.extra } : {}),
   spans: m.spans, ...(m.lines ? { lines: m.lines } : {}), ...(m.silent ? { silent: true } : {}), ...(kept ? { kept: true } : {}),
@@ -95,8 +116,9 @@ const hearAll = async (rt: Runtime, dir: string, files: readonly string[], kept:
       return { clips, problems, failed: { file: f, error } };
     }
     if (!m) { problems.push({ level: 'warning', at: f, message: f + ' has no script to say (no speech receipt with its text).', fix: 'Leave it out: only a clip made with "speech" is checked.' }); continue; }
-    clips.push(entry(f, m, kept.has(f)));
-    problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)), ...await observed(rt, dir, f, m));
+    const v = await computed(rt, dir, f, m);
+    clips.push(entry(f, m, kept.has(f), v));
+    problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)), ...besidesProblems(f, v), ...await observed(rt, dir, f, m));
   }
   return { clips, problems };
 };
@@ -113,15 +135,18 @@ const stopped = (rt: Runtime, dir: string, files: readonly string[], heard: Hear
 };
 
 export const speechCheck = command(
-  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is reported as a limitation (never remade here). The measured times go into the receipts and each clip\'s speech observation, which the mix, the checks of the cuts, the lengths that follow speech and the captions follow, and the final render needs them. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again. A dropped connection, a timeout or a failed upload is tried again by itself; a clip that still fails stops the command with the clips measured and the clips left: run it again',
+  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is reported as a limitation (never remade here). The measured times go into the receipts and each clip\'s speech observation, which the mix, the checks of the cuts, the lengths that follow speech and the captions follow, and the final render needs them. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again. A dropped connection, a timeout or a failed upload is tried again by itself; a clip that still fails stops the command with the clips measured and the clips left: run it again. With --final <render>: the finished video\'s whole sound track against the script instead',
   {
     positionals: [{ name: 'project', help: 'the project directory' }],
     options: [
       { flag: '--clip', kind: 'append', metavar: 'FILE', help: 'only this clip (repeat it); default every speaking clip under assets/' },
+      { flag: '--final', metavar: 'RENDER', help: 'hear the finished video instead (the MP4 popost video render wrote) and hold its sound track against the script, in order: words said twice in a row or again across a cut, a line missing or cut off, words no line has; each with its time, the segments and clips playing then, and a fix. Writes soundtrack.check.json; a sound heard before is free' },
+      { flag: '--language', help: 'with --final: what the speech is in, such as zh (default: what the clips\' receipts say, else the transcriber detects it)' },
       ...CREDIT_OPTIONS,
     ],
   },
   async (args, rt) => {
+    if (args.string('final') !== undefined) return finalSpeech(args, rt);
     const dir = userPath(rt, args.req('project'));
     const listed = args.list('clip').map((c) => inProject(rt, dir, c));
     const files = listed.length ? listed : await speakingClips(rt, dir);
