@@ -37,6 +37,20 @@ under the project's tracks, on the segment's clock.
   source frames, enough keys that a straight line between two of them stays on it.
 - Text and marks that do not follow anything (a title over the clip) need no overlay: a `text` track does it.
 
+**No fake matte.** Some effects need the person cut out from the background: something the person wears (a costume
+sticker that fits the body, with the hands in front of it), something between the person and the background, text
+behind the head. A fixed shape drawn over a moving person is not that effect: an apron drawn as a fixed SVG covers
+the chin as soon as the head moves, and a soft hole of fixed size where the head "should be" lets the letters cross
+the hair. This engine has no person matte, so until one exists:
+
+- Place the element where it does not overlap the person in any frame of the shot: the word beside or above the
+  head, the sticker beside the body, sized and timed as in the reference. Look at the first, the middle and the last
+  frame of the shot to be sure.
+- An element that follows a thing in the clip without having to go behind or around it (a label that rides along, a
+  box round an object) is an ordinary overlay keyed to the clip's frames, as above.
+- Write in the delivery notes what was simplified and why ("the word stands beside the head, not behind it: no
+  person matte"). Never present the simplification as the effect.
+
 **An overlay that frames its footage.** One that paints the canvas but a part of it (a panel round a window, a frame
 that closes in on the presenter) shows the clip only through that opening, a window like a `video` item's box.
 `check` measures the opening from the overlay itself at five moments of the shot (kept in `.cache/openings` until the
