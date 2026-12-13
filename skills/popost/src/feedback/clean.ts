@@ -80,7 +80,7 @@ const ASSIGNMENT = /(["']?)\b([A-Za-z_][A-Za-z0-9_.-]*)\1(\s*[:=：＝]\s*)(["']
  * 密钥, 秘钥, 密码, 口令, 令牌, 私钥), `:` or `=` (also the full-width `：` `＝`), then at least 12 letters and digits with both in
  * them. Code (`token: params.token`, `secret = readSecret()`) does not match: the value stops at a dot or a bracket.
  */
-const PROSE_CREDENTIAL = /((?:\b(?:app[ _-]?secret|client[ _-]?secret|secret|token|password|passwd|pwd|api[ _-]?key|access[ _-]?key)\b|密钥|秘钥|密码|口令|令牌|私钥)\s*[:=：＝]\s*)([A-Za-z0-9_+/=-]{12,})(?![A-Za-z0-9_.(\[])/gi;
+const PROSE_CREDENTIAL = /((?:\b(?:app[ _-]?secret|client[ _-]?secret|secret|token|password|passwd|pwd|api[ _-]?key|access[ _-]?key)\b|密钥|秘钥|密码|口令|令牌|私钥)\s*[:=：＝]\s*)([A-Za-z0-9_+/=-]{12,})(?![A-Za-z0-9_.([])/gi;
 const MIXED = /[A-Za-z]/;
 const DIGIT = /[0-9]/;
 /** `data:<mime>;base64,<at least 1 KB>` inside a longer text (an HTML page with an inline picture). */
