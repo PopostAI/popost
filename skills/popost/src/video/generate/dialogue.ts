@@ -16,7 +16,7 @@ import type { Problem } from '../types';
 /** One line of a request: who says what, in which beat of the template (or, without beats, from when to when in the clip). */
 export interface SpeechLine { speaker: string; text: string; beat?: number; at?: number; to?: number; offscreen?: boolean }
 /** Native speech with timed lines: the model speaks them, lips and voice made together. */
-export interface DialogueSpeech { mode: 'native'; language: string; lines: SpeechLine[]; shot?: number }
+export interface DialogueSpeech { mode: 'native'; language: string; lines: SpeechLine[]; shot?: number; /** A delivery the user asked for (speech-budget.ts): "slow", or characters a second, with their words in paceAsked. */ pace?: 'slow' | number; paceAsked?: string }
 /** A line with its slot in the clip, in seconds from the clip's first frame. */
 export interface TimedLine { speaker: string; text: string; at: number; to: number; beat?: number; offscreen?: true }
 export interface TimedDialogue { mode: 'native'; language: string; lines: TimedLine[] }
@@ -30,6 +30,8 @@ export interface BeatTimes {
   /** true: the template says which beats are said on camera (a template saved with the kinds of its speech). */
   kinds: boolean;
   pace?: Pace;
+  /** The length of the template in frames (the end of its last shot); absent in times built before it was kept. */
+  frames?: number;
 }
 
 export const isDialogue = (v: unknown): v is DialogueSpeech =>
@@ -52,9 +54,9 @@ export const languageName = (tag: string): string => {
   return NAMES[t] ?? NAMES[t.split('-')[0] ?? ''] ?? tag.trim();
 };
 
-const wideLanguage = (tag: string): boolean => WIDE_LANGUAGES.includes(tag.trim().toLowerCase().split('-')[0] ?? '');
+export const wideLanguage = (tag: string): boolean => WIDE_LANGUAGES.includes(tag.trim().toLowerCase().split('-')[0] ?? '');
 /** Whether most of a line's characters are Han, kana or hangul. */
-const wideText = (text: string): boolean => {
+export const wideText = (text: string): boolean => {
   const chars = spokenChars(text);
   return chars.filter((c) => WIDE.test(c)).length * 2 >= chars.length;
 };

@@ -42,6 +42,8 @@ import { requestHash, startPlan, unplannedNext, type UnplannedClip } from './app
 import { castImages, personPrompt, readCast } from './cast';
 import { finalizeSpeech, isVisibleSpeech, speakersOf, speechAudio, speechPrompt, type SentSpeech, type VisibleSpeech } from './speech';
 import { coverageProblems, dialogueProblems, isDialogue, noMusic, timedDialogue, type BeatTimes } from './dialogue';
+import { speechBudget, speechBudgetProblems, type MeasuredPace, type SpeechRate } from './speech-budget';
+import { measuredPaces } from './speech-pace';
 import { pl, readProjectLang, withPromptLang, type PromptPolicy } from '../prompt-lang';
 import { readClipRecord } from './approved';
 import { readVoices, voiceProfile, type VoiceProfile } from '../voice/profile';
@@ -363,6 +365,8 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     try { for(const role of (await readCast(rt,dir)).roles)if(role.identity==='user'||role.identity==='reference')preserved.add(role.id); }
     catch { /* The cast preflight reports missing or invalid manifests before generation. */ }
   }
+  // How fast this project's speakers were heard to speak: the lines of their next clips are sized by it (speech-budget.ts).
+  const paces = requests.some((r: Partial<MaterialRequest> | null) => r?.speech) ? await measuredPaces(rt, dir) : [];
   const each = requests.flatMap((r: Partial<MaterialRequest> | null, i): Problem[] => {
     const at = '[' + i + ']';
     if (!r || typeof r !== 'object') return [error(at, 'A request is an object with "file" and "prompt".', 'Write { "file": "assets/desk.mp4", "prompt": "..." }.')];
@@ -383,6 +387,8 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     // Timed lines (dialogue.ts) are held to their language, their beats and their slots; the first form to its one speaker.
     if (isDialogue(r.speech)) out.push(...dialogueProblems(r.speech, { at, cast: Array.isArray(r.cast) ? r.cast : [], ...(typeof r.seconds === 'number' ? { seconds: r.seconds } : {}), ...(policy.times ? { times: policy.times } : {}) }));
     else if (r.speech !== undefined && (!isVisibleSpeech(r.speech) || !r.cast?.includes(r.speech.speaker))) out.push(error(at + '.speech', 'Visible speech needs native or lip-sync mode, final text and a speaker listed in this clip’s cast.', 'Set speech: {"mode":"native","language":"en-US","lines":[{"speaker":"host","text":"Exact spoken words","beat":3}]} (timed lines), or {"mode":"native","speaker":"host","text":"Exact spoken words"}. Replacement voices require mode lip-sync and audio.'));
+    // A clip still to pay for is not ordered longer than its lines need; one that is made is left to the timeline.
+    if (!out.length && typeof r.file === 'string' && !made.has(r.file) && kindOf(r.file) === 'video') out.push(...speechBudgetProblems(r, { at, measured: paces, ...(policy.times ? { times: policy.times } : {}) }));
     const audio = speechAudio(r.speech);
     if (r.speech?.mode === 'lip-sync' && (!audio || !toolCommand(rt, 'POPOST_LIPSYNC_CMD'))) out.push(error(at + '.speech', 'Replacement dialogue needs a final audio file and a real lip-sync tool.', 'Configure POPOST_LIPSYNC_CMD, or keep native speech and its original audio.'));
     if(r.speech?.mode==='lip-sync'&&audio){const seconds=durations.get(audio);if(!found.has(audio)||!Number.isFinite(seconds))out.push(error(at+'.speech.audio','The final voice is missing or unreadable.','Generate/import the final audio before requesting the visible performance.'));else if(r.seconds===undefined||r.seconds<(seconds??0))out.push(error(at+'.seconds','The performance must be at least as long as the final voice.','Set seconds to at least '+Math.ceil(seconds??0)+'; do not stretch mouth motion independently.'));}
@@ -406,6 +412,21 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
   const whole = policy.times ? coverageProblems(requests.filter((r): r is Partial<MaterialRequest> => r !== null && typeof r === 'object'), policy.times, policy.covered) : [];
   // Sittings (sitting.ts): each declaration and each sitting as a whole, then a role in several files that none declares.
   return [...each, ...sittingProblems(requests, found, new Set(clips.keys())), ...silenceProblems(requests, made), ...whole];
+};
+
+/** What the lines of one speaking clip of a list need against what it is ordered for (speech-budget.ts), for whoever reads a check. */
+export interface ClipBudget { file: string; seconds?: number; needs: number; most: number; charactersPerSecond: number; from: SpeechRate['from']; over?: true }
+
+/** The speaking clips of a list with the seconds their lines need: shown by materials --check, so that "seconds" is written from it. */
+export const speechBudgets = async (rt: Runtime, requests: unknown, dir: string, times?: BeatTimes, measured?: readonly MeasuredPace[]): Promise<ClipBudget[]> => {
+  if (!Array.isArray(requests)) return [];
+  const paces = measured ?? await measuredPaces(rt, dir);
+  return requests.flatMap((r: Partial<MaterialRequest> | null): ClipBudget[] => {
+    if (!r || typeof r !== 'object' || typeof r.file !== 'string' || kindOf(r.file) !== 'video') return [];
+    const b = speechBudget(r.speech, { measured: paces, ...(times ? { times } : {}) });
+    if (!b) return [];
+    return [{ file: r.file, ...(typeof r.seconds === 'number' ? { seconds: r.seconds } : {}), needs: b.needs, most: b.most, charactersPerSecond: b.rate.charactersPerSecond, from: b.rate.from, ...(typeof r.seconds === 'number' && r.seconds > b.most ? { over: true as const } : {}) }];
+  });
 };
 
 /** The beats the clips a project already has say: the lines of their speech receipts (<clip>.speech.json) that name a beat. */

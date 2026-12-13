@@ -147,8 +147,10 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=64x36:r=30:d=' + seconds, '-f', 'lavfi', '-i', 'sine=frequency=300:duration=' + seconds, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', out]);
     return {};
   } });
-  const says = (file: string, text: string, seconds: number): MaterialRequest => ({ file, prompt: 'A presenter at a desk', seconds, cast: ['host'], speech: { mode: 'native', speaker: 'host', text } });
-  const offscreen = (file: string, seconds: number): MaterialRequest => ({ file, prompt: 'Product close-up with the same host narrating offscreen', cast: [], seconds, speech: { mode: 'native', language: 'en-US', lines: [{ speaker: 'host', text: 'Look at this.', offscreen: true }] } });
+  /** The clips here are as long as a voice sample needs, not as their few words need: the length is not under test (generate/speech-budget.ts). */
+  const UNHURRIED = { pace: 0.5, paceAsked: 'voice test: take your time' } as const;
+  const says = (file: string, text: string, seconds: number): MaterialRequest => ({ file, prompt: 'A presenter at a desk', seconds, cast: ['host'], speech: { mode: 'native', speaker: 'host', text, ...UNHURRIED } });
+  const offscreen = (file: string, seconds: number): MaterialRequest => ({ file, prompt: 'Product close-up with the same host narrating offscreen', cast: [], seconds, speech: { mode: 'native', language: 'en-US', ...UNHURRIED, lines: [{ speaker: 'host', text: 'Look at this.', offscreen: true }] } });
   const narrator = (rt: DiskRuntime, p: string, ...more: string[]) => runCli(rt, ['video', 'voice', 'narrator', p, '--speaker', 'host', ...more]);
 
   it('clones the model\'s own voice from the speaker\'s clips without asking anyone, after the clips', async () => {

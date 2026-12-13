@@ -18,7 +18,7 @@ import type { Runtime } from '../../runtime';
 import { readUserJson } from '../../workflow/io';
 import { characterAnchor } from '../generate/character';
 import { unplannedNext } from '../generate/approved';
-import { checkRequests, commandGenerator, groupingAdvice, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport, type PriceToConfirm } from '../generate/index';
+import { checkRequests, commandGenerator, groupingAdvice, speechBudgets, makeMaterials, NOTES, StillMaking, type AnchorPicture, type Generator, type MadeMaterial, type MaterialRequest, type MaterialsReport, type PriceToConfirm } from '../generate/index';
 import { GenerationFailed } from '../generate/failure';
 import { heldNext } from '../generate/sitting';
 import { sleep } from '../../providers/time';
@@ -232,7 +232,8 @@ export const materials = command(
       const product = Array.isArray(requests) ? await productRequestProblems(rt, requests, dir, { loaded: sheet, castPictures: await castPictureCount(rt, dir), hint: true, ...limits }) : [];
       const stops = wrong.length + errorsIn(product);
       // Advice on how the list is cut into calls is a warning: the list can be made as it is.
-      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests)] });
+      const budgets = await speechBudgets(rt, requests, dir, times);
+      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, ...(budgets.length ? { speechBudget: budgets } : {}), problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests)] });
       return stops ? 2 : 0;
     }
     const [image, character, off] = [args.string('anchor-image'), args.string('character'), args.flag('no-anchor')];

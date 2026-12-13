@@ -106,8 +106,9 @@ its clips the agreed clips; any other paid clip later is "unplanned" (the money 
   `motionAmount`: hold it against the shot's before you use the clip.
 - A clip is never slowed down to fill a shot (the checks warn about a `"speed"` under 0.9): ask for a clip as long as
   the shot needs (`footage.seconds` in `template show`), make a second clip, or start earlier. For a clip that
-  speaks, the reference's seconds are an estimate to ask with, not a length to hit: estimate how long the lines take
-  before requesting, and once the clip is accepted its shot lasts as long as it speaks (`"follow"`, fill writes it;
+  speaks, the reference's seconds are an estimate to ask with, not a length to hit: order the seconds the lines need
+  (`materials --check` lists them as `speechBudget`; a clip ordered longer is refused, because the model fills the
+  spare seconds with pauses: `video-tools.md`, "Lines a person says"), and once the clip is accepted its shot lasts as long as it speaks (`"follow"`, fill writes it;
   `video-templates.md`). Never trim a speaking clip to the reference's frames. A clip that moves less
   than its shot may be sped up with a `"speed"` above 1 when it is long enough.
 - The user's product is not carried by the anchor or by words: in a project with a product sheet every request says

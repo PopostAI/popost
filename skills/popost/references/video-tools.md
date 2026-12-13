@@ -436,6 +436,19 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   beat that is not said on camera, lines out of order or past the clip's `seconds`, a line too long to say in its
   slot (more than 1.25 times the reference speaker's pace, or 1.25 times 5 full-width or 15 Latin characters a
   second), a beat two clips say, and an on-camera beat no clip says.
+- `"seconds"` follows the lines. A video model fills the seconds it is given: a clip ordered longer than its lines
+  take comes back with pauses between the words and silence before and after them, and the video grows by them.
+  `materials --check` lists every speaking clip as `speechBudget`: `{ file, seconds, needs, most, charactersPerSecond,
+  from }`. Write `needs` as `"seconds"`: a short lead, the lines at the speaking rate, a short gap between two and a
+  short tail, in whole seconds, and never less than to the end of the last beat. The rate is the first of: a delivery
+  the user asked for, what this project's clips of the same speaker were heard to say (after `speech-check`, so the
+  second batch of a project is sized by the first), the reference speaker's pace, an ordinary pace for the language
+  (`from`: `asked`, `measured`, `reference`, `default`). A clip still to pay for that is ordered for more than `most`
+  (a second or 15% over `needs`; 5 s or less always passes; in a video made from a template, as long as the
+  reference's own shots last to the end of the shot the last line ends in) is refused with the number to write. What
+  the person does without speaking is a clip of its own without `speech`. Only when the user asked for a slow
+  delivery: `"pace": "slow"` (or the characters a second) with `"paceAsked": "<the user's words>"` in `speech`.
+  Clips nobody speaks in, and footage under lines that are all `"offscreen": true`, are not held to this.
 - The reference cuts in the middle of a sentence as often as between two. A beat said across a cut belongs to the
   clip of the shot most of it is said in: give that clip the beat (and `"shot"`); a first line may begin before its
   clip's shot by less than half of its beat, and the clip then starts with it. Do not let a clip run on into the
