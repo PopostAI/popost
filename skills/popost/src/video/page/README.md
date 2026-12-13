@@ -102,7 +102,9 @@ antialiased edge pixel when frame `n` followed `n-1` but not when it followed a 
 2. The overlay of fade and flash transitions.
 3. The item layer: every text, picture, video and shape, above all segment layers, so an item is never wiped with a
    segment. A caption track arrives here as one text item per cue. A picture or video clips to its box, with rounded
-   corners (radius) or an ellipse (mask). An item's border is static CSS inside its box; its drop shadow is a static
+   corners (radius) or an ellipse (mask). A picture or video with `moves` (a window that moves, `presets/window.ts`)
+   has no box in its static CSS: `applyFrame` writes its box, its corner radii and the place of its picture inside the
+   box from `windowAt(item, n)` on every frame it shows, one style write per item. An item's border is static CSS inside its box; its drop shadow is a static
    `drop-shadow()` put before the blur of a motion in the per-frame `filter`, so it follows glyphs, shapes and a
    picture's transparency. Its rotation, its own opacity and its loop (`presets/loop.ts`) are composed with the entrance
    and exit by `itemStateAt`: opacities and scales multiply, offsets and rotations add.

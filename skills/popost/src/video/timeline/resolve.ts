@@ -266,7 +266,7 @@ export const resolve = (project: Project, footage: FootageTable = {}, words: Wor
   };
   const fonts = new Set(project.materials.flatMap((m) => (m.kind === 'font' ? [m.id] : [])));
   const spoken = trackWords(project, ctx.tl, words);
-  const items = resolveItems({ tl: ctx.tl, materials: ctx.materials, fps: ctx.fps, src: materialSrc, fonts, words: spoken }, project.tracks);
+  const items = resolveItems({ tl: ctx.tl, materials: ctx.materials, fps: ctx.fps, canvas: project.canvas, src: materialSrc, fonts, words: spoken }, project.tracks);
   const heard = wordsOut(spoken);
   const segments = project.segments.map((s, k) => resolveSegment(ctx, s, k));
   return {

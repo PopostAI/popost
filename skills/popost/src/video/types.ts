@@ -51,6 +51,14 @@
  * that the last picture holds). Picture 0 is source frame "in" itself, and so is every picture whose position is a
  * whole frame. Time, "in", "speed" and the sound are the same in both modes; only the pictures between source frames
  * differ.
+ *
+ * A window that moves (a picture or video item with "moves", WindowMove). The item starts in its own box, radius and
+ * mask. A move runs on frames from .. to, counted from the item's first frame, or from the first frame of the segment
+ * the move names; with e = ease((n - from) / (to - from)) the box and the corner radii on frame n lie the share e of
+ * the way from the state before the move to the move's own, so frame "from" still shows the state before and frame
+ * "to" the new one. Before the first move the item's own state holds; between moves and after the last, the last state
+ * reached. On every frame the picture is fitted to the box of that frame ("fit", "focus"), never to another
+ * (presets/window.ts, the one function the page, the checks and the build share).
  */
 
 /** [x, y, width, height] as fractions of the canvas, origin top left. */
@@ -306,7 +314,10 @@ export type Base =
  * length is the sum as ever.
  */
 export interface Follow {
-  /** The clip: the id of a video track placed in this segment (a window). Default: the segment's own footage. */
+  /**
+   * The clip: the id of a video track (a window) placed in this segment, or in an earlier one and on screen through
+   * this one ("through"): it is then followed from where it has got to. Default: the segment's own footage.
+   */
   clip?: string;
   /**
    * The first line it plays (from 1, in the order of the clip's speech receipt): the clip starts in the segment at that
@@ -366,6 +377,11 @@ export interface Span {
   from?: number;
   /** End (exclusive), counted from the segment's start. Default: the end of the segment. May run past it. */
   to?: number;
+  /**
+   * A later segment (or the same one) the span runs through: it ends where that segment ends, whatever the lengths of
+   * the segments between, so one clip or picture stays on screen while the segments change under it. Instead of "to".
+   */
+  through?: string;
   /** Words of the script of an audio track with words, matched unit by unit (src/align tokenize). */
   phrase?: string;
   /** Which time the phrase is spoken, from 1. Required when it is spoken more than once. */
@@ -474,13 +490,40 @@ interface ItemCommon extends ItemLook {
   note?: string;
 }
 
+/**
+ * One move of a window (a picture or video item): on frames from .. to its box, corner radius and mask go from the
+ * state before the move to this one, eased (the header has the frames). What a move leaves out stays as it was: a move
+ * with only "box" keeps a circle a circle. "radius" alone ends as a rounded rectangle; "mask": "none" takes an ellipse
+ * mask off (the corners then have "radius", or the radius before the mask). The full frame is box [0, 0, 1, 1] with
+ * radius 0. The picture is fitted to the box as it is on each frame, so a person in footage that shrinks into a small
+ * circle is the whole person, small. The item's "border" is the window's ring: where the window is the full frame it
+ * wears none, and it thins away or grows on while the window travels to or from the full frame.
+ */
+export interface WindowMove {
+  /** First and last frame of the move, counted from the item's start, or from the start of "segment" when given. */
+  from: number;
+  to: number;
+  /**
+   * A segment whose first frame "from" and "to" count from, for an item that runs on over several segments. They may
+   * be negative then: { "segment": "shot-03", "from": -12, "to": 0 } ends the move on the cut into shot-03.
+   */
+  segment?: string;
+  /** Where the window is at "to": [x, y, width, height], fractions of the canvas. */
+  box: Box;
+  /** Corner radius at "to", a fraction of the box's smaller side (0.5: a circle when the box is square on screen). */
+  radius?: number;
+  mask?: 'ellipse' | 'none';
+  /** Default 'in-out'. */
+  ease?: Ease;
+}
+
 export interface TextTrack extends ItemCommon { type: 'text'; text: string; style?: string | TextStyle }
-/** radius: corner radius as a fraction of the box's smaller side; mask 'ellipse' shows the ellipse inside the box. */
-export interface ImageTrack extends ItemCommon { type: 'image'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject }
+/** radius: corner radius as a fraction of the box's smaller side; mask 'ellipse' shows the ellipse inside the box. moves: the window changes place, size and outline over time (WindowMove). */
+export interface ImageTrack extends ItemCommon { type: 'image'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject; moves?: WindowMove[] }
 /** radius (rect only): corner radius as a fraction of the box's smaller side. */
 export interface ShapeTrack extends ItemCommon { type: 'shape'; shape: 'rect' | 'ellipse'; color: Fill; radius?: number }
-/** A video material in a box. fit default 'contain'; radius and mask as for a picture. */
-export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject }
+/** A video material in a box. fit default 'contain'; radius, mask and moves as for a picture. */
+export interface VideoTrack extends ItemCommon, FootageSpec { type: 'video'; material: string; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject; moves?: WindowMove[] }
 /**
  * bed: the track is the sound of a clip that runs on under several shots cut from that clip: its material is that video
  * material, 'in' is the source frame the sound starts at, and footage that starts inside its span is silent unless it
@@ -706,6 +749,19 @@ export interface ResolvedWord { from: number; to: number; start: number; end: nu
 
 export interface ResolvedLoop { preset: LoopPreset; period: number; amount: number }
 
+/**
+ * A move of a window in absolute frames (WindowMove; the header has the frames): the box before and after, and the
+ * corner radii before and after as [x, y], fractions of the canvas' width and of its height (a circle of a square
+ * window is half its box each way; a rounded rectangle has the same length both ways on screen).
+ */
+export interface ResolvedWindowMove {
+  from: number;
+  to: number;
+  box: [Box, Box];
+  corner: [[number, number], [number, number]];
+  ease: Ease;
+}
+
 export interface ResolvedItem {
   id: string;
   type: 'text' | 'image' | 'shape' | 'video';
@@ -732,6 +788,8 @@ export interface ResolvedItem {
   focus?: Focus;
   /** video only. */
   play?: ResolvedPlay;
+  /** image and video: the moves of the window, in time order; box, radius and mask are then its state before the first. */
+  moves?: ResolvedWindowMove[];
   /** Written only when not the default (0, 1, none). */
   rotate?: number;
   opacity?: number;

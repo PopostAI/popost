@@ -100,7 +100,10 @@ shot's scene": the cut moves to the effect's start, and the scene begins with th
 before. Start from the nearest example scene when there is one (an object that leads a reveal, a card that turns in
 depth, doors that fold, a wipe in streaks: `popost video scene example` lists them with their parameters), set its
 parameters from the shot's measured "Paths" and hold a sheet of its frames against the reference's
-(`<skill>/references/video-scenes.md`, "Example scenes with parameters"). Never replace the effect by a preset, and never patch `video.json` with a script after `template fill`: the
+(`<skill>/references/video-scenes.md`, "Example scenes with parameters"). When the effect is the footage itself changing its window (a presenter's full frame that shrinks into a bubble, a bubble that grows into a
+large window and travels), the scene draws only the page; the clip is one `video` item with `moves` over it
+(`<skill>/references/video-project.md`, "A window that moves"; in `fill.json`, the shot's `items`), never a hole in
+an overlay over full-frame footage. Never replace the effect by a preset, and never patch `video.json` with a script after `template fill`: the
 template holds it. Layers the reading gave the role `platform` or `creator` (a watermark, an account, the platform's
 end card, the author's face or name) are never drawn.
 

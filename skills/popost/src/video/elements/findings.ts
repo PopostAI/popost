@@ -16,7 +16,8 @@ import type { TemplatePackage } from '../template/types';
 import type { Box, Problem, Project, Track } from '../types';
 import { captionFillProblems, captionProjectProblems } from './caption-reading';
 import { extrasOf, extrasOfFacts, type ReadingExtras } from './main';
-import { motionFillProblems, motionProjectProblems, sizeFillProblems, sizeProjectProblems } from './picture';
+import { motionFillProblems, motionProjectProblems, sizeFillProblems, sizeProjectProblems, writtenBox } from './picture';
+import { mainBox } from '../presets/window';
 
 /** What the checks need of a shot's reading; picture: the path to show for the picture of the effect's frames. */
 /** beats: the fill's caption beats (from 0) that fall in the shot. */
@@ -84,6 +85,13 @@ const effectFix = (e: NonNullable<ShotReadingFacts['effect']>, owner: string, in
     ? 'Draw it in the scene of ' + owner + ' from its first frame: the picture before it, the moving object and the picture it reveals, as its frames show; template fill cuts at the start of the effect, so that scene covers all of it.'
     : 'Draw it at the end of the scene of ' + owner + ', whose motion runs on into ' + into + ': the moving object and the picture it reveals, as its frames show; template fill cuts at the end of the effect, so that scene runs on over the first frames of ' + into + '.';
 
+/** What to do when the effect is footage or a picture changing its window: said with every effect nothing draws. */
+const WINDOW_EFFECT = ' When the effect is footage or a picture itself that shrinks, grows or travels into another window (full frame into a bubble, a bubble into a large window), the scene does not draw it: play the clip in one "video" (or "image") item over the scene and give the item "moves", its box, radius and mask at each place it rests in (video-project.md, "A window that moves"). Never as a hole in an overlay over full-frame footage with camera shifts: nothing scales the footage into the hole.';
+
+/** Whether a picture or video item whose window moves is placed in the segment: it draws a change of window itself. */
+const movingWindow = (project: Project, segment: string): boolean =>
+  project.tracks.some((t) => (t.type === 'video' || t.type === 'image') && !!t.moves?.length && (t.during.segment === segment || t.moves.some((m) => m.segment === segment)));
+
 const effectFillProblems = (rf: ReadingFacts, fill: RetargetPlan): Problem[] =>
   rf.shots.flatMap((s, k) => {
     const e = s.effect, o = e?.by === 'before' ? k - 1 : k;
@@ -91,7 +99,7 @@ const effectFillProblems = (rf: ReadingFacts, fill: RetargetPlan): Problem[] =>
     if (!e || !isObject(shot) || 'scene' in shot) return [];
     const kind = ['footage', 'picture', 'color', 'card', 'keep'].find((x) => x in shot) ?? 'fill';
     return [warning('shots[' + o + ']', effectOwner(e, o + 1, k + 1) + effectText(e) + '. A ' + kind + ' cannot draw it, and the engine cuts there.',
-      'Fill shots[' + o + '] with a scene. ' + effectFix(e, 'shots[' + o + ']', 'shots[' + k + ']'))];
+      'Fill shots[' + o + '] with a scene. ' + effectFix(e, 'shots[' + o + ']', 'shots[' + k + ']') + WINDOW_EFFECT.replace('give the item "moves"', 'give the item (the shot\'s "items") "moves"'))];
   });
 
 const effectProjectProblems = (rf: ReadingFacts, project: Project): Problem[] =>
@@ -103,9 +111,9 @@ const effectProjectProblems = (rf: ReadingFacts, project: Project): Problem[] =>
     if (seg.in && seg.in.transition !== 'cut')
       out.push(warning('segments[' + k + '].in', 'The change into segment "' + seg.id + '" is the preset "' + seg.in.transition + '"; the reading saw an effect of its own there: ' + effectText(e) + '. A preset does not make it.',
         'Remove "in" (a cut). ' + effectFix(e, 'segment "' + own.id + '"', 'segment "' + seg.id + '"') + ' Running template fill again does both.'));
-    if (!('scene' in own.base))
+    if (!('scene' in own.base) && !movingWindow(project, own.id))
       out.push(warning('segments[' + o + '].base', effectOwner(e, o + 1, k + 1, 'Segment') + effectText(e) + '; segment "' + own.id + '" is not a scene, so nothing draws it.',
-        'Make segment "' + own.id + '" a scene. ' + effectFix(e, 'segment "' + own.id + '"', 'segment "' + seg.id + '"')));
+        'Make segment "' + own.id + '" a scene. ' + effectFix(e, 'segment "' + own.id + '"', 'segment "' + seg.id + '"') + WINDOW_EFFECT));
     else if ((own.frames ?? 0) < e.frames)
       out.push(warning('segments[' + o + '].frames', 'Segment "' + own.id + '" draws an effect of ' + e.frames + ' frames (' + effectText(e) + ') and is ' + (own.frames ?? 0) + ' frames long.', 'Run template fill again: it moves the cut so that the scene covers the effect.'));
     return out;
@@ -200,7 +208,7 @@ const layoutProblem = (at: string, s: ShotReadingFacts, k: number, built: string
 
 /** What a fill makes of a shot, as far as the layout goes: full-frame material, a designed picture, or not known (a scene without items). */
 const fillFrame = (s: Record<string, unknown>): { frame?: 'full' | 'designed'; built: string } => {
-  const items = Array.isArray(s.items) ? s.items.filter(isObject).map((i) => i.box).filter((b): b is Box => Array.isArray(b) && b.length === 4) : [];
+  const items = Array.isArray(s.items) ? s.items.filter(isObject).filter((i) => Array.isArray(i.box) && i.box.length === 4).map(writtenBox) : [];
   if (items.length) return coverOf(items) >= FILLS ? { frame: 'full', built: 'a scene with pictures over most of the frame' } : { frame: 'designed', built: 'a designed scene whose pictures cover ' + pct(coverOf(items)) + ' of the frame' };
   if ('card' in s || 'color' in s) return { frame: 'designed', built: 'a ' + ('card' in s ? 'card' : 'flat colour') };
   if (('footage' in s || 'picture' in s) && s.fit !== 'contain') return { frame: 'full', built: 'its material full frame' };
@@ -221,7 +229,8 @@ const frameProjectProblems = (rf: ReadingFacts, project: Project): Problem[] =>
   rf.shots.flatMap((s, k) => {
     const seg = project.segments[segmentOfShot(project, k)];
     if (!s.frame || !seg) return [];
-    const items = project.tracks.filter((t) => isPicture(t, seg.id)).map((t) => ('box' in t ? t.box : [0, 0, 0, 0] as Box));
+    // A window that moves counts where it rests longest in the shot (presets/window.ts).
+    const items = project.tracks.filter((t) => isPicture(t, seg.id)).map((t) => mainBox(t.box, t.moves, (t.during.to ?? seg.frames ?? 0) - Math.max(0, t.during.from ?? 0) || undefined));
     const b = seg.base;
     const f = items.length ? (coverOf(items) >= FILLS ? { frame: 'full', built: 'pictures over most of the frame' } : { frame: 'designed', built: 'a designed picture whose pictures cover ' + pct(coverOf(items)) + ' of the frame' })
       : 'color' in b ? { frame: 'designed', built: 'a flat colour' }

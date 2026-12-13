@@ -35,14 +35,18 @@ export interface SpanFrames {
 export const framesOf = (tl: Timeline, rawStart: number, rawEnd: number): SpanFrames => ({ rawStart, rawEnd, start: Math.max(0, rawStart), end: Math.min(tl.total, rawEnd) });
 
 /**
- * Absolute frames of a span placed by a segment; undefined when it has no segment or its segment does not exist. A
+ * Absolute frames of a span placed by a segment; undefined when it has no segment or its segment does not exist. It
+ * ends at "to", else at the end of the segment "through" names, else at the end of its own segment. A
  * phrase span is placed on the words (timeline/words.ts placeSpan).
  */
 export const spanFrames = (tl: Timeline, span: Span): SpanFrames | undefined => {
   const k = span.segment === undefined ? undefined : tl.index.get(span.segment);
   if (k === undefined) return undefined;
   const s = tl.starts[k] ?? 0;
-  return framesOf(tl, s + (span.from ?? 0), s + (span.to ?? tl.lengths[k] ?? 0));
+  // "through": to the end of that segment (an unknown one, which check reports, counts as the span's own).
+  const last = span.through === undefined ? k : (tl.index.get(span.through) ?? k);
+  const end = span.to !== undefined ? s + span.to : (tl.starts[last] ?? 0) + (tl.lengths[last] ?? 0);
+  return framesOf(tl, s + (span.from ?? 0), end);
 };
 
 /** The whole video, for an audio track without "during". */
