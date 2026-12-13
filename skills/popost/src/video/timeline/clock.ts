@@ -3,7 +3,8 @@
  * the exact source position, and where the whole source picture lies on the canvas after its fit, focus and camera.
  * DOM-free and pure: the page runtime calls it with the frame number, and the tests compute the same values.
  */
-import type { Box, Focus, FootageClock, Resolved, ResolvedPlay } from '../types';
+import type { Box, Focus, FootageClock, Resolved, ResolvedPlay, ResolvedWindowMove } from '../types';
+import { boxAt } from '../presets/window';
 import { cameraAt } from './frame';
 import { sourceFrame, sourcePosition } from './footage';
 
@@ -75,6 +76,8 @@ export interface Window {
   /** The index of the segment when the window is a segment's base (its box is then the whole canvas). */
   segment?: number;
   box: Box;
+  /** The moves of an item's window (ResolvedItem.moves): box is then where it starts, and windowBox where it is on a frame. */
+  moves?: ResolvedWindowMove[];
   fit: 'cover' | 'contain';
   focus?: Focus;
   src: string;
@@ -83,12 +86,15 @@ export interface Window {
   end: number;
 }
 
+/** Where a window is on the canvas on frame n: its box, or the box its moves give that frame (presets/window.ts). */
+export const windowBox = (w: Pick<Window, 'box' | 'moves'>, n: number): Box => boxAt(w, n);
+
 /** The window of a video or image track, or of the picture or footage base of a segment, by id; undefined when there is none. */
 export const windowOf = (r: Resolved, id: string): Window | undefined => {
   const item = r.items.find((it) => it.id === id && (it.type === 'video' || it.type === 'image'));
   if (item) {
     const src = item.play ? r.footage?.[item.play.material]?.src : item.src;
-    return src ? { id, box: item.box, fit: item.fit ?? 'contain', ...(item.focus ? { focus: item.focus } : {}), src, ...(item.play ? { play: item.play } : {}), start: item.start, end: item.end } : undefined;
+    return src ? { id, box: item.box, ...(item.moves?.length ? { moves: item.moves } : {}), fit: item.fit ?? 'contain', ...(item.focus ? { focus: item.focus } : {}), src, ...(item.play ? { play: item.play } : {}), start: item.start, end: item.end } : undefined;
   }
   const seg = r.segments.find((s) => s.id === id);
   const b = seg?.base;

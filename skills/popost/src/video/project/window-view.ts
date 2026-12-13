@@ -5,7 +5,7 @@
  * sheet share it, so the outline drawn and the numbers said are one.
  */
 import type { Box, Resolved } from '../types';
-import { fitRect, footageClock, type Window } from '../timeline/clock';
+import { fitRect, footageClock, windowBox, type Window } from '../timeline/clock';
 
 type Rect = [number, number, number, number];
 
@@ -16,16 +16,18 @@ export const pictureRect = (r: Resolved, w: Window, n: number, size: { width: nu
     if (clock) return clock.box;
   }
   const W = r.canvas.width, H = r.canvas.height;
-  const [x, y, pw, ph] = fitRect(size.width, size.height, w.box[2] * W, w.box[3] * H, w.fit, w.focus);
-  return [w.box[0] * W + x, w.box[1] * H + y, pw, ph];
+  // A window that moves is fitted to the box it has on this frame, as the page draws it.
+  const box = windowBox(w, n);
+  const [x, y, pw, ph] = fitRect(size.width, size.height, box[2] * W, box[3] * H, w.fit, w.focus);
+  return [box[0] * W + x, box[1] * H + y, pw, ph];
 };
 
-/** The part of the canvas a window lets its picture show through, in CSS pixels: its box, within an opening when there is one. */
-const frameRect = (r: Resolved, w: Window, opening?: Box): Rect => {
+/** The part of the canvas a window lets its picture show through on frame n, in CSS pixels: its box then, within an opening when there is one. */
+const frameRect = (r: Resolved, w: Window, n: number, opening?: Box): Rect => {
   const W = r.canvas.width, H = r.canvas.height;
-  const b = opening ?? w.box;
-  const x0 = Math.max(0, b[0] * W, w.box[0] * W), y0 = Math.max(0, b[1] * H, w.box[1] * H);
-  const x1 = Math.min(W, (b[0] + b[2]) * W, (w.box[0] + w.box[2]) * W), y1 = Math.min(H, (b[1] + b[3]) * H, (w.box[1] + w.box[3]) * H);
+  const own = windowBox(w, n), b = opening ?? own;
+  const x0 = Math.max(0, b[0] * W, own[0] * W), y0 = Math.max(0, b[1] * H, own[1] * H);
+  const x1 = Math.min(W, (b[0] + b[2]) * W, (own[0] + own[2]) * W), y1 = Math.min(H, (b[1] + b[3]) * H, (own[1] + own[3]) * H);
   return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
 };
 
@@ -45,7 +47,7 @@ const r4 = (v: number): number => Math.round(v * 1e4) / 1e4;
 export const viewAt = (r: Resolved, w: Window, n: number, size: { width: number; height: number }, opening?: Box): WindowView => {
   const W = r.canvas.width, H = r.canvas.height;
   const pic = pictureRect(r, w, n, size);
-  const [fx, fy, fw, fh] = frameRect(r, w, opening);
+  const [fx, fy, fw, fh] = frameRect(r, w, n, opening);
   const x0 = Math.max(pic[0], fx), y0 = Math.max(pic[1], fy), x1 = Math.min(pic[0] + pic[2], fx + fw), y1 = Math.min(pic[1] + pic[3], fy + fh);
   const picture: Box = [r4(pic[0] / W), r4(pic[1] / H), r4(pic[2] / W), r4(pic[3] / H)];
   if (x1 - x0 < 0.5 || y1 - y0 < 0.5) return { frame: n, picture };

@@ -52,8 +52,9 @@ export const timedBySpeech = (project: Project): boolean =>
 /** How a clip plays where a segment follows it: its material, first source frame, speed, and frames into the segment. */
 interface Use { material: string; in: number; speed: number; offset: number; name: string; track?: string }
 
+/** done: the segments before the one being settled, with their lengths (the frames a window that runs on has played by then). */
 interface Ctx {
-  project: Project; footage: Readonly<Record<string, FootageInfo>>; said: SaidTable; fps: number; unmeasured: Set<string>;
+  project: Project; footage: Readonly<Record<string, FootageInfo>>; said: SaidTable; fps: number; unmeasured: Set<string>; done: Segment[];
   /** Windows that play on ("continues"): the source frame each starts at, once its segment is reached. */
   starts: Map<string, number>;
 }
@@ -66,13 +67,31 @@ const windowsOf = (project: Project, id: string): Window[] =>
 const s2 = (v: number): string => v.toFixed(2) + ' s';
 const fileOf = (ctx: Ctx, id: string): string => ctx.project.materials.find((m) => m.id === id)?.file ?? id;
 
+/**
+ * A window placed in an earlier segment that stays on screen through this one ("during": { "segment", "through" }):
+ * the clip is by now as far as the segments between have played it, so this segment follows it from there. undefined
+ * when the window does not run on into the segment, or its clip's rate was not read.
+ */
+const runsOn = (ctx: Ctx, t: Extract<Track, { type: 'video' }>, s: Segment): Use | undefined => {
+  const ids = ctx.project.segments.map((x) => x.id);
+  const first = t.during.segment === undefined ? -1 : ids.indexOf(t.during.segment), last = t.during.through === undefined ? -1 : ids.indexOf(t.during.through);
+  const k = ctx.done.length, facts = ctx.footage[t.material];
+  if (first < 0 || first >= k || last < k || ids[k] !== s.id || !facts || 'error' in facts) return undefined;
+  const played = ctx.done.slice(first).reduce((n, x) => n + (x.frames ?? 0), 0) - Math.max(0, t.during.from ?? 0);
+  if (played < 0) return undefined;
+  const speed = t.speed ?? 1;
+  return { material: t.material, in: (t.in ?? 0) + Math.round((played * facts.fps * speed) / ctx.fps), speed, offset: 0, name: '"' + t.id + '"' };
+};
+
 /** The clip a following segment follows: the window "clip" names, placed in this segment, or the segment's own footage. */
 const useOf = (ctx: Ctx, s: Segment, base: Base, at: string): Use | Problem => {
   const name = s.follow?.clip;
   if (name !== undefined) {
     const t = ctx.project.tracks.find((x): x is Extract<Track, { type: 'video' }> => x.id === name && x.type === 'video');
     if (!t) return error(at + '.clip', 'Segment "' + s.id + '" follows the speech of "' + name + '", which is not a video track of the project.', 'Name the video track (the window) that plays the speaking clip in this segment, or leave "clip" out to follow the segment\'s own footage.', ctx.project.tracks.filter((x) => x.type === 'video').map((x) => x.id));
-    if (t.during.segment !== s.id || t.during.phrase !== undefined) return error(at + '.clip', 'Segment "' + s.id + '" follows the speech of "' + name + '", which is not placed in it ("during": { "segment": "' + s.id + '" }).', 'Place the window in this segment, or follow the clip of a window that is.');
+    const on = runsOn(ctx, t, s);
+    if (on) return on;
+    if (t.during.segment !== s.id || t.during.phrase !== undefined) return error(at + '.clip', 'Segment "' + s.id + '" follows the speech of "' + name + '", which is not placed in it ("during": { "segment": "' + s.id + '" }).', 'Place the window in this segment, or one that runs on through it ("during": { "segment": "<an earlier segment>", "through": "<this one or a later one>" }), or follow the clip of a window that is.');
     return { material: t.material, in: ctx.starts.get(t.id) ?? t.in ?? 0, speed: t.speed ?? 1, offset: Math.max(0, t.during.from ?? 0), name: '"' + name + '"', track: name };
   }
   const m = 'material' in base ? ctx.project.materials.find((x) => x.id === base.material) : undefined;
@@ -158,11 +177,11 @@ const placed = (base: Base, from: number | undefined): Base => {
  */
 export const settleProject = (project: Project, o: { footage: Readonly<Record<string, FootageInfo>>; said: SaidTable }): Settled => {
   if (!timedBySpeech(project)) return { project, problems: [] };
+  const segments: Segment[] = [];
   /** Windows that start at a line ("from" with "clip") or play on ("continues"): the source frame each starts at. */
   const starts = new Map<string, number>();
-  const ctx: Ctx = { project, footage: o.footage, said: o.said, fps: project.canvas.fps, unmeasured: new Set(), starts };
+  const ctx: Ctx = { project, footage: o.footage, said: o.said, fps: project.canvas.fps, unmeasured: new Set(), done: segments, starts };
   const problems: Problem[] = [];
-  const segments: Segment[] = [];
   let before: { material: string; in: number; frames: number; speed: number } | undefined;
   /** Where the segment before stopped each clip it showed or sounded, as footage or in a window: the next source frame. */
   let stopped = new Map<string, number>();
@@ -176,6 +195,8 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
       if (typeof got === 'number') from = got; else { problems.push(got); from = 0; }
     }
     const windows = windowsOf(project, s.id);
+    // Windows placed earlier that are still on screen ("through"): where each has got to in its clip by now.
+    const running = project.tracks.filter((t): t is Window => t.type === 'video' && runsOn(ctx, t, s) !== undefined);
     for (const w of windows) {
       if (w.continues !== true) continue;
       const at = stopped.get(w.material);
@@ -205,6 +226,11 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
     const stop = (material: string, first: number, shown: number, speed: number): void => { const fps = rate(material); if (fps !== undefined && shown > 0) next.set(material, first + Math.round((shown * fps * speed) / ctx.fps)); };
     const length = frames ?? 0;
     for (const w of windows) stop(w.material, starts.get(w.id) ?? w.in ?? 0, Math.min(length, w.during.to ?? length) - Math.max(0, w.during.from ?? 0), w.speed ?? 1);
+    // Counted from the window's own start, as runsOn counts it: no rounding carried from segment to segment.
+    for (const t of running) {
+      const first = segments.findIndex((x) => x.id === t.during.segment);
+      stop(t.material, t.in ?? 0, segments.slice(first).reduce((n, x) => n + (x.frames ?? 0), 0) - Math.max(0, t.during.from ?? 0), t.speed ?? 1);
+    }
     if (before) stop(before.material, before.in, before.frames, before.speed);
     stopped = next;
   });

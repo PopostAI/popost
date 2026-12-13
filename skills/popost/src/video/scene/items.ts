@@ -7,6 +7,7 @@
  */
 import { inRegion, type Region } from '../measure/fill';
 import { itemStateAt } from '../timeline/frame';
+import { windowAt } from '../presets/window';
 import type { Resolved, ResolvedItem } from '../types';
 
 /** An item entering or leaving counts from this opacity on. */
@@ -23,15 +24,17 @@ export const itemRegion = (r: Resolved, item: ResolvedItem, n: number): Region |
   const s = itemStateAt(item, n);
   if (!s || s.opacity < VISIBLE) return undefined;
   const { width: W, height: H } = r.canvas;
-  const [x, y, w, h] = item.box;
+  // A window that moves is where its moves put it on this frame (presets/window.ts).
+  const state = windowAt(item, n);
+  const [x, y, w, h] = state?.box ?? item.box;
   const [top, right, bottom, left] = s.clip;
   // The clip hides parts of the item's own box; the scale is about the box's centre, the offset in the canvas' smaller side.
   const cx = x + w / 2 + (s.translate[0] * Math.min(W, H)) / W, cy = y + h / 2 + (s.translate[1] * Math.min(W, H)) / H;
   const x0 = cx + (w * left - w / 2) * s.scale, x1 = cx + (w / 2 - w * right) * s.scale;
   const y0 = cy + (h * top - h / 2) * s.scale, y1 = cy + (h / 2 - h * bottom) * s.scale;
   if (x1 <= Math.max(0, x0) || y1 <= Math.max(0, y0) || x0 >= 1 || y0 >= 1) return undefined;
-  const ellipse = item.mask === 'ellipse' || item.shape === 'ellipse';
-  const radius = (item.radius ?? 0) * Math.min(w * W, h * H) * s.scale;
+  const ellipse = state ? false : item.mask === 'ellipse' || item.shape === 'ellipse';
+  const radius = (state ? Math.min(state.corner[0] * W, state.corner[1] * H) : (item.radius ?? 0) * Math.min(w * W, h * H)) * s.scale;
   return { box: [x0, y0, x1 - x0, y1 - y0], ...(ellipse ? { ellipse } : radius > 0 ? { radius } : {}) };
 };
 

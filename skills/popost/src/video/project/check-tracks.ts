@@ -9,6 +9,7 @@ import { checkSpan } from './check-span';
 import { checkPlay, silentBedProblems } from './check-footage';
 import { checkLook, checkTextStyle } from './check-look';
 import { checkCaption } from './check-caption';
+import { checkMoves } from './check-moves';
 
 export { MIN_TEXT_SIZE } from './check-look';
 
@@ -43,6 +44,7 @@ const checkVisual = (ctx: CheckContext, t: VisualTrack, i: number): Problem[] =>
       ? [warning(at + '.style.spoken', '"spoken" has no effect on text item "' + t.id + '": only a caption track that follows the words has a word being spoken.', 'Remove "spoken", or make it a caption track with "words": true.')]
       : []),
     ...checkLook(t, at),
+    ...(t.type === 'image' || t.type === 'video' ? checkMoves(ctx, t, at, frames) : []),
     ...(t.type === 'image' ? materialRef(ctx, t.material, at + '.material', 'image', 'image item "' + t.id + '"') : []),
     ...(t.type === 'video' ? checkVideo(ctx, t, at, frames) : []),
     ...(t.sound !== undefined ? materialRef(ctx, t.sound, at + '.sound', 'audio', 'the sound of "' + t.id + '"') : []),

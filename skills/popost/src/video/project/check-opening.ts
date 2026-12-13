@@ -59,6 +59,15 @@ const sec = (n: number, fps: number): string => String(Math.round((n / fps) * 10
 const boxText = (b: Box): string => '[' + b.map((v) => Math.round(v * 1000) / 1000).join(', ') + ']';
 const same = (a: Box | undefined, b: Box | undefined, tol = 0.02): boolean => !!a && !!b && a.every((v, i) => Math.abs(v - (b[i] ?? 0)) <= tol);
 
+/** An opening that moves by more than this share of the canvas between two moments measured is a window that moves. */
+const OPENING_MOVES = 0.05;
+
+/** Whether an opening changes place or size over its moments (the whole canvas counts as a place): a window that moves. */
+export const openingMoves = (o: SegmentOpening | undefined): boolean => {
+  const boxes = (o?.at ?? []).flatMap((a) => (a.box ? [a.box] : []));
+  return boxes.some((b) => !same(b, boxes[0], OPENING_MOVES));
+};
+
 /** "37.4, 39.6 and 41.8 s". */
 export const secondsList = (frames: readonly number[], fps: number): string => {
   const s = frames.map((n) => sec(n, fps));
@@ -118,7 +127,8 @@ export const openingProblems = (r: Resolved, openings: ReadonlyMap<number, Segme
     if (!worst || score(worst) >= 1 - cut) continue;
     const shows = worst.kept ? 'shows ' + pct(worst.kept[2]) + ' of its width and ' + pct(worst.kept[3]) + ' of its height and hides ' + hiddenSides(worst.kept) : 'shows nothing of it';
     out.push(warning(at, the + ' covers its ' + what + ' ("' + o.window.src + '", ' + size.width + 'x' + size.height + ') but for an opening: ' + placesOf(o, fps) + '. At ' + secondsList([worst.frame], fps) + ' the opening ' + shows + '. Whatever the shot is meant to show must lie inside the opening.',
-      'Look at the opening as it is drawn: popost video frame ' + typed + ' --item ' + seg.id + ' --out window.jpg (the opening at a few moments above the whole ' + what + ' with the part it shows outlined). If what the shot is about is hidden, move the opening over it in the overlay, or show the ' + what + ' in a "' + (o.window.play ? 'video' : 'image') + '" item whose box is the opening, with "focus" on it.'));
+      'Look at the opening as it is drawn: popost video frame ' + typed + ' --item ' + seg.id + ' --out window.jpg (the opening at a few moments above the whole ' + what + ' with the part it shows outlined). If what the shot is about is hidden, move the opening over it in the overlay, or show the ' + what + ' in a "' + (o.window.play ? 'video' : 'image') + '" item whose box is the opening, with "focus" on it.' +
+        (openingMoves(o) ? ' This opening changes place or size while the ' + what + ' under it stays the size of the canvas, so the ' + what + ' is never scaled into it: build it as one item with "moves" (its box at each place the opening rests in; video-project.md, "A window that moves"), not as a hole over full-frame footage with camera shifts.' : '')));
   }
   return out;
 };

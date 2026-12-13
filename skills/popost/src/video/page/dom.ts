@@ -36,6 +36,13 @@ export interface ItemNode {
   img?: HTMLImageElement;
   /** A caption cue that follows the words: its tokens, restyled per frame (words.ts). chars are then its characters. */
   words?: WordNodes;
+  /**
+   * A window that moves (ResolvedItem.moves): css then leaves the box and the outline out, and applyFrame writes them
+   * for the frame, and with a focus the place of the picture in the box of that frame (imgCss: the picture's static
+   * CSS; size: a clip's own size, a picture's being read from it once decoded; border: its border's width in pixels,
+   * which the full frame does not wear).
+   */
+  moving?: { imgCss: string; fit: 'cover' | 'contain'; focus?: [number, number]; size?: { width: number; height: number }; border: number };
 }
 
 export interface StageNodes {
@@ -162,13 +169,14 @@ const buildText = (doc: Document, r: Resolved, item: ResolvedItem, el: HTMLEleme
   return { chars: buildParts(doc, textParts(item.text, s.spans), size, typing, run), block };
 };
 
-/** Static CSS every visual item shares: its box, stacking, border, and the outline a radius or mask gives it. */
+/** Static CSS every visual item shares: its box (a window that moves gets it from applyFrame), stacking and border. */
 const placeCss = (r: Resolved, item: ResolvedItem): string => {
   const [x, y, w, h] = item.box;
   const W = r.canvas.width;
   const H = r.canvas.height;
   const border = item.border ? 'border:' + px(item.border.width * minSide(r)) + ' solid ' + item.border.color + ';' : '';
-  return 'position:absolute;left:' + px(x * W) + ';top:' + px(y * H) + ';width:' + px(w * W) + ';height:' + px(h * H) + ';z-index:' + item.z + ';transform-origin:50% 50%;' + border;
+  const box = item.moves?.length ? '' : 'left:' + px(x * W) + ';top:' + px(y * H) + ';width:' + px(w * W) + ';height:' + px(h * H) + ';';
+  return 'position:absolute;' + box + 'z-index:' + item.z + ';transform-origin:50% 50%;' + border;
 };
 
 /** border-radius of an item: an ellipse (shape or mask), or a radius as a fraction of the box's smaller side. */
@@ -189,17 +197,21 @@ const buildItem = (doc: Document, r: Resolved, item: ResolvedItem, parent: Eleme
   }
   if (item.type === 'image' || item.type === 'video') {
     // A picture or video clips to its box, with rounded corners or an ellipse when it has a radius or a mask.
-    const outline = radiusCss(r, item);
-    const css = place + (outline || item.type === 'video' ? 'overflow:hidden;' + outline : '');
+    const moves = !!item.moves?.length;
+    const outline = moves ? '' : radiusCss(r, item);
+    const css = place + (outline || moves || item.type === 'video' ? 'overflow:hidden;' + outline : '');
     const el = element(doc, 'div', css + 'display:none;', parent);
     el.dataset.item = item.id;
     const size = item.play ? r.footage?.[item.play.material] : undefined;
     const fit = item.fit ?? 'contain';
-    const at = size?.width && size.height ? { width: size.width, height: size.height, boxWidth: item.box[2] * r.canvas.width, boxHeight: item.box[3] * r.canvas.height, fit } : undefined;
-    const img = element(doc, 'img', 'width:100%;height:100%;display:block;object-fit:' + fit + ';' + focusCss(item.focus, at), el);
+    const known = size?.width && size.height ? { width: size.width, height: size.height } : undefined;
+    const at = known ? { ...known, boxWidth: item.box[2] * r.canvas.width, boxHeight: item.box[3] * r.canvas.height, fit } : undefined;
+    const imgCss = 'width:100%;height:100%;display:block;object-fit:' + fit + ';';
+    const img = element(doc, 'img', imgCss + (moves ? '' : focusCss(item.focus, at)), el);
     img.alt = '';
     if (item.type === 'image') img.src = item.src ?? '';
-    return { el, css, display: 'block', shadow, chars: [], img };
+    const moving = moves ? { moving: { imgCss, fit, ...(item.focus ? { focus: item.focus } : {}), ...(known ? { size: known } : {}), border: (item.border?.width ?? 0) * minSide(r) } } : {};
+    return { el, css, display: 'block', shadow, chars: [], img, ...moving };
   }
   const css = place + 'background:' + (item.gradient ? gradientCss(item.gradient) : (item.color ?? '#ffffff')) + ';' + radiusCss(r, item);
   const el = element(doc, 'div', css + 'display:none;', parent);
@@ -244,7 +256,8 @@ export const buildStage = (doc: Document, root: Element, r: Resolved, scale: num
     }),
     ...items.flatMap((node, i) => {
       const it = r.items[i];
-      return it?.type === 'image' && it.focus && node.img ? [{ img: node.img, focus: it.focus, fit: it.fit ?? 'contain', box: [it.box[2] * W, it.box[3] * H] as [number, number] }] : [];
+      // A window that moves places its picture on every frame (applyFrame).
+      return it?.type === 'image' && it.focus && node.img && !node.moving ? [{ img: node.img, focus: it.focus, fit: it.fit ?? 'contain', box: [it.box[2] * W, it.box[3] * H] as [number, number] }] : [];
     }),
   ];
   return { stage, segments, overlay, overlayCss, items, images, focused, live: false, shown: [] };

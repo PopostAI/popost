@@ -193,6 +193,7 @@ export const SpanObjectSchema = z.object({
   segment: id.optional(),
   from: z.number().int().optional(),
   to: z.number().int().optional(),
+  through: id.optional(),
   phrase: z.string().min(1).optional(),
   beat: z.number().int().min(0).optional(),
   line: z.number().int().min(1).optional(),
@@ -271,6 +272,17 @@ const itemCommon = {
 };
 const textStyle = z.union([z.enum(TEXT_STYLE_NAMES), TextStyleSchema]);
 const mask = z.enum(['ellipse']);
+/** One move of a window (types.ts WindowMove); check holds the moves to their order, their item and the canvas. */
+export const WindowMoveSchema = z.object({
+  from: z.number().int(),
+  to: z.number().int(),
+  segment: id.optional(),
+  box,
+  radius: z.number().min(0).max(0.5).optional(),
+  mask: z.enum(['ellipse', 'none']).optional(),
+  ease: ease.optional(),
+});
+const moves = z.array(WindowMoveSchema).min(1).max(64);
 
 export const TextTrackSchema = z.object({
   ...itemCommon,
@@ -278,9 +290,9 @@ export const TextTrackSchema = z.object({
   text: z.string().min(1),
   style: textStyle.optional(),
 });
-export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional() });
+export const ImageTrackSchema = z.object({ ...itemCommon, type: z.literal('image'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional(), moves: moves.optional() });
 export const ShapeTrackSchema = z.object({ ...itemCommon, type: z.literal('shape'), shape: z.enum(['rect', 'ellipse']), color: fill, radius: fraction.optional() });
-export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional(), continues: z.literal(true).optional() });
+export const VideoTrackSchema = z.object({ ...itemCommon, type: z.literal('video'), material: id, fit: z.enum(['cover', 'contain']).optional(), focus: focus.optional(), ...footage, radius: fraction.optional(), mask: mask.optional(), subject: SubjectSchema.optional(), moves: moves.optional(), continues: z.literal(true).optional() });
 export const AudioTrackSchema = z.object({
   id,
   type: z.literal('audio'),
@@ -335,6 +347,7 @@ const KEY_TABLE: KeyTable = {
   transition: keys(TransitionSchema),
   camera: keys(CameraObjectSchema),
   move: keys(CameraMoveSchema),
+  windowMove: keys(WindowMoveSchema),
   gradient: keys(GradientSchema),
   stop: ['at', 'color'],
   base: { material: ['material', 'fit', 'ground', 'camera', 'focus', 'overlay', 'subject', ...FOOTAGE_KEYS], color: ['color'], scene: ['scene', 'slots', 'offset', 'planned'] },

@@ -135,7 +135,14 @@ video (a slide show), and name the capture director's zooms over it (`video-tool
 
 Any shot may also carry `"items"` (optional `span: [start, end]` uses fractions of the shot; `enter` and `exit` use native motions): clips (`"video"`) and pictures (`"image"`) drawn over it in a `box` of the canvas,
 such as a screen recording in the phone a scene draws (`video-scenes.md`, "Footage inside a scene"), with the keys of
-a track (`fit`, `focus`, `subject`, `radius`, `mask`, `in`, `speed`, `audio`, and `resample` for a clip). Fill writes them
+a track (`fit`, `focus`, `subject`, `radius`, `mask`, `moves`, `in`, `speed`, `audio`, and `resample` for a clip).
+`moves` makes the item a window that changes place, size or outline during the shot (`video-project.md`, "A window
+that moves"): where the reading says the footage itself shrinks, grows or travels into another window (TEMPLATE.md:
+a `custom` change such as "the full-frame footage shrinks into a rounded rectangle that travels to the top right and
+becomes a circular bubble"), fill the shot with the scene of the designed page and put the clip in its `items`, its
+`box` where the window was in the shot before and one move to where this shot holds it (the shot's `main` box), over
+the frames the reading gives the change. `template fill` does not write these items itself: the reading says in words
+which window the footage came from, so the boxes are yours to set from the shots' layouts and `ref/transitions/NN.jpg`. Fill writes them
 into `video.json` as tracks during the shot, so they survive every later fill and move with the shot in a re-flow.
 
 A shot where the source laid words over the picture (a sticker word, a heading over a recording: its titles) has

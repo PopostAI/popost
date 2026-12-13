@@ -8,6 +8,7 @@ import type { Measure } from '../../types';
 import type { Actions, Store, View } from './app';
 import { h, placeBox } from './dom';
 import { t } from './i18n';
+import { boxAt } from '../../presets/window';
 import { eventLabel, eventsAt, itemsAt, safeArea, segmentAt, timelineFps } from './model';
 import { nativeFootage } from './footage';
 
@@ -79,7 +80,7 @@ const drawOverlays = (p: Parts, v: View, actions: Actions): void => {
     for (const o of [p.render.overlay, p.reference.overlay]) o.append(placeBox(h('div', { class: 'safe' }), safeArea(s.resolved.canvas)));
   if (v.overlays.boxes)
     for (const it of itemsAt(s.resolved, v.frame))
-      p.render.overlay.append(placeBox(h('div', { class: 'ibox', title: it.id, on: { click: () => actions.pin({ kind: 'item', id: it.id }) } }, [h('span', { text: it.id })]), it.box));
+      p.render.overlay.append(placeBox(h('div', { class: 'ibox', title: it.id, on: { click: () => actions.pin({ kind: 'item', id: it.id }) } }, [h('span', { text: it.id })]), boxAt(it, v.frame)));
   if (v.overlays.events) {
     eventBoxes(p.render.overlay, s.measure?.measure, v.frame, fps);
     eventBoxes(p.reference.overlay, s.referenceMeasure?.measure, v.frame, fps);

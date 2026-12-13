@@ -63,6 +63,12 @@ of the frame the opening shows ([video-performers.md](video-performers.md), "Whe
 `subject` (`video-project.md`, "Subject") is checked against the opening at its moments: `check` names the opening, or
 the `video` item and `focus`, that would hold it.
 
+An opening is for a frame that stays where it is. Footage whose window **changes place or size** (the full frame that
+shrinks into a bubble, a bubble that grows into a large window and travels) is never an opening that moves over
+full-frame footage, with or without camera shifts under it: the footage keeps the size of the canvas, so the opening
+shows a close-up of whatever part lies under it. It is one `video` item with `moves` over a scene that draws the
+page (`video-project.md`, "A window that moves"): the clip is then fitted to the window on every frame.
+
 A ring that follows a thing across the clip, with a label above it:
 
 ```html
