@@ -10,6 +10,9 @@
  * that passes by itself (a dropped connection, a timeout, a 5xx, a failed upload) is tried again for that clip, three
  * tries 5 s and 20 s apart, never paying twice (the same sound finds its job again). When a clip still fails, the
  * command stops with the clips measured and the clips left; the same command again hears only the ones left.
+ *
+ * With --final <render> it hears the finished video instead and holds its whole sound track against the script
+ * (commands/final-speech.ts, sound/soundtrack.ts): what no clip's own check can see.
  */
 import { errorText } from '../../core/error-text';
 import { printJson } from '../../core/util';
@@ -24,6 +27,7 @@ import type { Problem } from '../types';
 import { OBSERVED_SPEECH, recordHeardSpeech } from '../replication/speech-observed';
 import type { PriceItem, Wallet } from '../wallet';
 import { CREDIT_OPTIONS, walletFor } from './credits';
+import { finalSpeech } from './final-speech';
 import { command, userPath, VideoCommandError } from './shared';
 
 /** A clip of the project as a project path; a path outside it is refused. */
@@ -113,15 +117,18 @@ const stopped = (rt: Runtime, dir: string, files: readonly string[], heard: Hear
 };
 
 export const speechCheck = command(
-  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is reported as a limitation (never remade here). The measured times go into the receipts and each clip\'s speech observation, which the mix, the checks of the cuts, the lengths that follow speech and the captions follow, and the final render needs them. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again. A dropped connection, a timeout or a failed upload is tried again by itself; a clip that still fails stops the command with the clips measured and the clips left: run it again',
+  'transcribe the speaking clips of a project (each clip whose speech receipt has a script) and hold what each says against its lines: under ' + Math.round(MATCH_FLOOR * 100) + '% of the words is reported as a limitation (never remade here). The measured times go into the receipts and each clip\'s speech observation, which the mix, the checks of the cuts, the lengths that follow speech and the captions follow, and the final render needs them. popost.ai\'s transcriber is priced first (exit code 3) and paid with --confirm --max-credits N; a clip heard before is not heard, or paid for, again. A dropped connection, a timeout or a failed upload is tried again by itself; a clip that still fails stops the command with the clips measured and the clips left: run it again. With --final <render>: the finished video\'s whole sound track against the script instead',
   {
     positionals: [{ name: 'project', help: 'the project directory' }],
     options: [
       { flag: '--clip', kind: 'append', metavar: 'FILE', help: 'only this clip (repeat it); default every speaking clip under assets/' },
+      { flag: '--final', metavar: 'RENDER', help: 'hear the finished video instead (the MP4 popost video render wrote) and hold its sound track against the script, in order: words said twice in a row or again across a cut, a line missing or cut off, words no line has; each with its time, the segments and clips playing then, and a fix. Writes soundtrack.check.json; a sound heard before is free' },
+      { flag: '--language', help: 'with --final: what the speech is in, such as zh (default: what the clips\' receipts say, else the transcriber detects it)' },
       ...CREDIT_OPTIONS,
     ],
   },
   async (args, rt) => {
+    if (args.string('final') !== undefined) return finalSpeech(args, rt);
     const dir = userPath(rt, args.req('project'));
     const listed = args.list('clip').map((c) => inProject(rt, dir, c));
     const files = listed.length ? listed : await speakingClips(rt, dir);

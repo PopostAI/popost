@@ -3,6 +3,7 @@ import type { Runtime } from '../../runtime';
 import { printJson, sha256File } from '../../core/util';
 import { probe } from '../media/ffmpeg';
 import { buildPage } from '../compile/index';
+import { finalSpeechGate, scriptOfBuilt } from '../sound/soundtrack-run';
 import { materialReceiptFile, readMaterialReceipt } from '../generate/provenance';
 import { REPLICATION_FILE, REPLICATION_FORMAT, REVIEW_FILE, parseReplicationReview, type ReplicationContract, type ReplicationEvidence } from '../replication/contract';
 import { assessReplication, checkReplicationReadiness, checkReplicationSource } from '../replication/check';
@@ -192,6 +193,8 @@ const check = command('check source readiness, or an exact final artifact and it
   const built = await buildPage(rt, dir); problems.push(...built.problems);
   if (built.resolved) {
     problems.push(...await outputPlanProblems(rt, dir, c, built.resolved), ...await outputAudioProblems(rt, dir, c, built.resolved));
+    // A project that speaks is accepted only with the check of this very file's sound track against the script (sound/soundtrack-run.ts).
+    if (built.project) problems.push(...await finalSpeechGate(rt, { dir, shown: args.req('dir'), artifact: args.req('artifact'), fingerprint: actual.fingerprint, lines: (await scriptOfBuilt(rt, dir, { project: built.project, resolved: built.resolved, ...(built.facts ? { facts: built.facts } : {}) })).lines.length }));
     if (c.events.some(e => e.kind === 'comparison')) {
       try {
         const value: unknown = JSON.parse(await rt.fs.readText(rt.path.join(dir, PAIRS_FILE)));

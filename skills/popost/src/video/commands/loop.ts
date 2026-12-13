@@ -35,6 +35,7 @@ import { commandTranscriber, NO_TRANSCRIBER, transcriberKind } from '../speech/i
 import { keptFor } from '../eval/readback-run';
 import { deliveryFor, draftOf, recordLook, unseenOf, type Delivery } from '../render/record';
 import { speechGate, type SpeechGate } from '../sound/speech-gate';
+import { runSoundtrackCheck, scriptOfBuilt } from '../sound/soundtrack-run';
 import type { Transcript } from '../speech/types';
 import { jsonText, loadTemplate } from '../template/save';
 import { FILES, SHOTS_FILE } from '../template/types';
@@ -334,11 +335,15 @@ const readbackCommand = command(
     const reader = commandTextReader(rt);
     if (!reader) throw new VideoCommandError('readback needs a text reader: ' + OCR_HINT + '.');
     if (!(await isFile(rt, video))) throw new VideoCommandError('There is no file at ' + video + '. Check the path; a relative one is read from ' + rt.cwd + '.');
-    const language = args.string('language');
     const voiced = page.resolved.audio.some((x) => x.id === 'sound');
-    // popost.ai hears only a project with a voice, priced first (a kept transcript of the same sound is free).
+    // The lines the video should say (speaking clips, the voice-over): its whole sound track is held against them (sound/soundtrack.ts).
+    const script = page.project ? await scriptOfBuilt(rt, dir, { project: page.project, resolved: page.resolved, ...(page.facts ? { facts: page.facts } : {}) }) : undefined;
+    const speaks = voiced || Boolean(script?.lines.length);
+    // The language the clips' receipts name, so that this and speech-check --final share one kept transcript.
+    const language = args.string('language') ?? script?.languages[0];
+    // popost.ai hears only a project that speaks, priced first (a kept transcript of the same sound is free).
     const kind = args.flag('no-speech') ? undefined : transcriberKind(rt);
-    const wallet = kind === 'hosted' && voiced ? await walletFor(rt, args, await transcriptionPrice(rt, video, 'the voice of the render', keptFor(rt, dir, language))) : undefined;
+    const wallet = kind === 'hosted' && speaks ? await walletFor(rt, args, await transcriptionPrice(rt, video, 'the voice of the render', keptFor(rt, dir, language))) : undefined;
     const transcriber = kind === 'own' || wallet ? commandTranscriber(rt, wallet) : undefined;
     const { text, transcript, contrast, took } = await runReadback(rt, { dir, video, resolved: page.resolved, reader, ...(transcriber ? { transcriber } : {}), ...(language ? { language } : {}), write: (line) => rt.stderr(line + '\n') });
     const planned = await optionalJson<RetargetPlan>(rt, rt.path.join(dir, 'plan.json'));
@@ -346,7 +351,9 @@ const readbackCommand = command(
     // Whether the render can be delivered as to the speech of its clips: measured, or a draft made without (sound/speech-gate.ts).
     const gate = await speechGate(rt, dir, args.req('project-dir'));
     const clipSpeech = clipSpeechOf(gate, await draftOf(rt, video).catch(() => undefined), args.req('project-dir'));
-    const r = { ...read, problems: [...read.problems, ...clipSpeech.problems], ...(clipSpeech.record ? { clipSpeech: clipSpeech.record } : {}) };
+    // The finished sound track against the script: words said twice, lines missing or cut off, words no line has.
+    const soundtrack = transcript && script?.lines.length ? await runSoundtrackCheck(rt, { dir, video, resolved: page.resolved, script, transcript }) : undefined;
+    const r = { ...read, problems: [...read.problems, ...clipSpeech.problems, ...(soundtrack?.problems ?? [])], ...(clipSpeech.record ? { clipSpeech: clipSpeech.record } : {}), ...(soundtrack ? { soundtrack: { lines: soundtrack.script.lines.length, findings: soundtrack.findings } } : {}) };
     const file = rt.path.join(dir, 'readback.json');
     await rt.fs.writeFile(file, JSON.stringify(r, null, 2) + '\n');
     const errors = errorsIn(r.problems);
@@ -356,7 +363,8 @@ const readbackCommand = command(
       ok: errors === 0, file, texts: r.lines.length, legible: r.legibleShare,
       ...(delivery ? { review: delivery.review, deliverable: errors === 0 && delivery.deliverable, ...(delivery.left.length ? { next: delivery.left.join(' ') } : {}) } : {}),
       ...(clipSpeech.record ? { clipSpeech: clipSpeech.record } : {}),
-      ...(r.heardShare === undefined ? { speechChecked: false, ...(transcriber ? {} : { why: args.flag('no-speech') ? '--no-speech was given' : kind === 'hosted' ? 'the project has no voice' : NO_TRANSCRIBER }) } : { speechChecked: true, heard: r.heardShare, meanLag: r.meanLag ?? 0 }),
+      ...(soundtrack ? { soundtrack: { lines: soundtrack.script.lines.length, findings: soundtrack.findings.map((f) => ({ kind: f.kind, level: f.level, seconds: f.seconds, words: f.words, segments: f.segments, files: f.files })) } } : {}),
+      ...(r.heardShare === undefined ? { speechChecked: false, ...(transcriber ? {} : { why: args.flag('no-speech') ? '--no-speech was given' : kind === 'hosted' ? 'the project has no voice and no speaking clip' : NO_TRANSCRIBER }) } : { speechChecked: true, heard: r.heardShare, meanLag: r.meanLag ?? 0 }),
       lines: r.lines.map((l) => ({ start: l.start, end: l.end, legible: l.legible, ...(l.heardScore === undefined ? {} : { heard: l.heardScore }), ...(l.lag === undefined ? {} : { lag: l.lag }), text: l.text })),
       textSizes: r.shots.filter((s) => s.lines).map((s) => ({ at: s.at, seconds: s.seconds, lines: s.lines, smallest: s.smallest, median: s.median })),
       captionContrast: contrastByShot(r.contrast),

@@ -46,6 +46,8 @@ export interface BuildOptions {
   fetchEffects?: boolean;
   /** The caller shows the page for longer than the build: the frame directories it shows are named in this hold (cache/holds.ts). */
   hold?: FootageHold;
+  /** Only the checked timeline (resolved, project, facts): no video frames are extracted and no page is compiled. */
+  timelineOnly?: boolean;
 }
 
 /** Said once by the command when the frames a timeline shows are larger than the cache's cap: nothing is wrong, and nothing is to do. */
@@ -94,6 +96,7 @@ export const buildPage = async (rt: Runtime, projectDir: string, opts: BuildOpti
   const plain = settled.said ? { ...timeline, said: heardLines(project, probed.info, settled.said) } : timeline;
   problems.push(...await nativeAudioRecords(rt, dir, project, plain), ...await checkSpeechLocks(rt, dir, plain), ...speechOverlap(plain), ...musicOverlap(plain), ...speakingCuts(plain, speakingClipsOf(project, probed.info)), ...nativeSpeechSplices(plain, project, probed.info), ...await clipMusicRecords(rt, dir, plain), ...await soundRecords(rt, dir, project), ...await effectLevels(rt, dir, project, plain), ...await musicEndingProblems(rt, dir, project, plain), ...await musicBreakProblems(rt, dir, project, plain));
   if (problems.some(p => p.level === 'error')) return { problems, project };
+  if (opts.timelineOnly) return { resolved: plain, project, problems, facts: probed.info };
   const shows = Object.keys(plain.footage ?? {}).length > 0;
   const native = opts.nativeFootage && Object.keys(plain.footage ?? {}).every(id => probed.native?.[id] === true);
   const extract = shows && !native;
