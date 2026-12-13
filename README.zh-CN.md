@@ -31,7 +31,7 @@
 
 <table width="100%">
 <tr><th width="50%">千万博主秋芝</th><th width="50%">粘贴抖音链接做同款</th></tr>
-<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.webp" width="1000" alt="千万博主秋芝"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.webp" width="1000" alt="粘贴抖音链接做同款"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference-sync.webp" width="1000" alt="千万博主秋芝"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake-sync.webp" width="1000" alt="粘贴抖音链接做同款"></a></td></tr>
 </table>
 
 <table width="100%">
@@ -83,9 +83,21 @@ XXX
 
 例如：
 
-> 参考视频：https://x.com/ChrisGPT/status/2119998815856218494
+**示例 1：Motion 动效，知识大赏，不消耗视频模型，纯 0 元制作**
+
+提示词：
+
+> 参考视频：https://www.douyin.com/video/7698566047506517258
 >
-> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把英文文案换成「我只看五分钟」的故事。五分钟变五小时，时钟变黑眼圈，最后说「明天一定早睡」。保留字形和线条的接力动效。
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把这个人物介绍换成李白，叙事逻辑跟原片一样，但是李白的介绍。口播、字幕和画面文案如有，使用中文；成片时长与原片一致。
+
+**示例 2：数字人口播，需要调用视频模型，可接入自带视频模型 API Key 或者用 Popost 托管的视频模型**
+
+提示词：
+
+> 参考视频：https://www.douyin.com/video/7640385127511641382
+>
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：女生换成一个男生，主题是在介绍popost这个产品，在Agent里复刻任何爆款社媒视频和图文。相关的素材从popost github仓库和官网获取。视频模型用popost的Seedance2.0mini模型480P去生成，只需生成前10秒。
 
 我们用Popost复刻的社媒爆款视频、图文，[查看更多案例](https://jcnkim8lphow.feishu.cn/docx/XJehdFYIjoYTRpxjPTocFaDUnhb?from=from_copylink)
 
@@ -119,7 +131,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 <!-- video-case:t02 -->
 <table width="100%">
 <tr><th width="50%">参考：秋芝2046</th><th width="50%">Popost：开源免费 Popost 奶爸级教程</th></tr>
-<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.webp" width="1000" alt="参考：秋芝2046"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.webp" width="1000" alt="Popost：开源免费 Popost 奶爸级教程"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference-sync.webp" width="1000" alt="参考：秋芝2046"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake-sync.webp" width="1000" alt="Popost：开源免费 Popost 奶爸级教程"></a></td></tr>
 </table>
 
 > 用popost复刻这个视频，一样的钩子、画面和风格。女生换成一个男生，开头一样的钩子和风格、画面，主题是在介绍popost这个产品，开源免费展示popost的功能，复刻任何爆款社媒内容。在你的AI Agent里用社媒链接生成ins、tiktok、youtube、X、小红书、抖音等同款百万爆款，粘贴社媒链接就可以，支持视频、图文类型，post to code，任何帖子都可以继续修改编辑，无需重新生成。相关的素材从popost github仓库和官网获取。视频模型用popost的happywan模型去生成。
