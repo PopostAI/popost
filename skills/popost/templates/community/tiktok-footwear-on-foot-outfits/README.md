@@ -1,6 +1,6 @@
 # Complete Outfit and On-foot Views
 
-真人穿搭与上脚展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+真人穿搭与上脚展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-footwear-on-foot-outfits/cover-2aee5a8d7c03.webp" width="180" alt="Animated cover">
 

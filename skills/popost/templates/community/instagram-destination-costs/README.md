@@ -1,6 +1,6 @@
 # Destination Cost Reference
 
-目的地花费对照卡 · [Instructions](SKILL.md) · [Metadata](template.json)
+目的地花费对照卡 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/1d767088113035c187e5b5eab82ddd73692a89f44994ba1a6e954882842633b2.webp" width="180" alt="Animated cover">
 

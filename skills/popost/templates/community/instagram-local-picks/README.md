@@ -1,6 +1,6 @@
 # Local Picks List
 
-本地精选去处清单 · [Instructions](SKILL.md) · [Metadata](template.json)
+本地精选去处清单 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/7dc6b248632eac09abe49711088a7868d786935203671d8ae4f0c90920703078.webp" width="180" alt="Animated cover">
 

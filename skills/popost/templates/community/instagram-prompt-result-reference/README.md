@@ -1,6 +1,6 @@
 # Prompt and Result Reference
 
-提示词与效果对照 · [Instructions](SKILL.md) · [Metadata](template.json)
+提示词与效果对照 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/fe5196995b11e96cb00e5713ca972a9dca61930b4183550132688501fdb812fe.webp" width="180" alt="Animated cover">
 

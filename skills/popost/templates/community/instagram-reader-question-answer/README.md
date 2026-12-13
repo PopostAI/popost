@@ -1,6 +1,6 @@
 # Reader Question and Answer
 
-读者来信与专家回应 · [Instructions](SKILL.md) · [Metadata](template.json)
+读者来信与专家回应 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/67e972b7bbb208ba70fbd76d39da80737fd2d3e75fca8dfe8059b81d47f2fe1c.webp" width="180" alt="Animated cover">
 

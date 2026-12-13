@@ -1,6 +1,6 @@
 # Everyday Photo Diary
 
-我的日常与工作之外 · [Instructions](SKILL.md) · [Metadata](template.json)
+我的日常与工作之外 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/d22a98db585f10cc9822faaf7a4ed39b40ed918363e0d71020060b6f275fa6d3.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Home Essentials in Real Use
 
-家居好物功能实拍 · [Instructions](SKILL.md) · [Metadata](template.json)
+家居好物功能实拍 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-home-product-real-use/cover-c4ea5cf7b2f3.webp" width="180" alt="Animated cover">
 

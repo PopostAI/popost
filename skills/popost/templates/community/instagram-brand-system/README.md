@@ -1,6 +1,6 @@
 # Brand System Showcase
 
-品牌系统与应用展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+品牌系统与应用展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/0516db155dfd9154e0b15b5207b84d359485bfb62d6e6f66ca19aa6377c23875.webp" width="180" alt="Animated cover">
 

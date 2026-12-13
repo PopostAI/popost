@@ -1,6 +1,6 @@
 # Age Expectations Reframed
 
-年龄期待与真实节奏 · [Instructions](SKILL.md) · [Metadata](template.json)
+年龄期待与真实节奏 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/b463545b5e4ad2ec3d9b073d73aed8fd38d1389fb7bde0cc8a9b97b9e6dbd97e.webp" width="180" alt="Animated cover">
 

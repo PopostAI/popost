@@ -1,6 +1,6 @@
 # Experiment Story Explainer
 
-一个实验是怎样发生的 · [Instructions](SKILL.md) · [Metadata](template.json)
+一个实验是怎样发生的 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/8503f0e8953e2c8fb6dc8f00e553e63eac41ceb1cd3f740d269959f8c8cfb806.webp" width="180" alt="Animated cover">
 

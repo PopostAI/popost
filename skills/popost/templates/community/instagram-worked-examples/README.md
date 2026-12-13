@@ -1,6 +1,6 @@
 # Worked Example Tutorial
 
-例子加做法教程 · [Instructions](SKILL.md) · [Metadata](template.json)
+例子加做法教程 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/4d16718e85d6e9735429d088957962a9de309cda9ec1ccc380d7576ae62c9c5a.webp" width="180" alt="Animated cover">
 

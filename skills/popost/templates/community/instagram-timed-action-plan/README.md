@@ -1,6 +1,6 @@
 # Timed Action Plan
 
-限期行动与挑战计划 · [Instructions](SKILL.md) · [Metadata](template.json)
+限期行动与挑战计划 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/617e05dafda04206219dea8fc93656ae8925c7b44f3ea8c30766ede8e3466846.webp" width="180" alt="Animated cover">
 

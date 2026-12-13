@@ -1,7 +1,7 @@
 /**
  * Scene Skill (template) mounting, pure local (port of `template_plugins.py`).
- * - `locateSkill` really reads the scene Skill's SKILL.md, hashes it, lists the references. A missing or unreadable
- *   SKILL.md is an error result: never a silent fallback, never a downgrade to free creation.
+ * - `locateSkill` really reads the scene template's TEMPLATE.md (or an external Skill's SKILL.md), hashes it, lists the
+ *   references. A missing or unreadable entry file is an error result: never a silent fallback, never a downgrade to free creation.
  * - `recallCandidates` is lexical recall only (`verdict_authoritative` is always false). Platform words are never a
  *   content key. The agent reads the full text and decides.
  * - `detectConflict` does not assert a conflict; it only flags `requiresReview`.
@@ -101,23 +101,28 @@ const listReferences = async (rt: Runtime, path: string, text: string): Promise<
 
 export const locateSkill = async (rt: Runtime, userPath: string): Promise<SkillLocation> => {
   const path = fromCwd(rt, userPath);
-  let skillMd = rt.path.join(path, 'SKILL.md');
-  const alternative = rt.path.join(path, 'SOURCE-SKILL.md');
-  if (!(await isFile(rt, skillMd)) && (await isFile(rt, alternative))) skillMd = alternative;
-  if (!(await isFile(rt, skillMd)))
+  const candidates = ['TEMPLATE.md', 'SKILL.md', 'SOURCE-SKILL.md'].map((name) => rt.path.join(path, name));
+  let entryFile = candidates[0]!;
+  for (const candidate of candidates) {
+    if (await isFile(rt, candidate)) {
+      entryFile = candidate;
+      break;
+    }
+  }
+  if (!(await isFile(rt, entryFile)))
     return {
       ok: false,
       route: 'error',
       path,
-      error: msg(`SKILL.md is missing: ${skillMd} (a resource error; nothing is silently substituted)`, `SKILL.md 缺失：${skillMd}（资源错误，不静默替换）`),
+      error: msg(`TEMPLATE.md is missing: ${entryFile} (a resource error; nothing is silently substituted)`, `TEMPLATE.md 缺失：${entryFile}（资源错误，不静默替换）`),
     };
-  const text = await readSkillText(rt, skillMd);
+  const text = await readSkillText(rt, entryFile);
   if (text === null)
     return {
       ok: false,
       route: 'error',
       path,
-      error: msg('SKILL.md is not valid UTF-8 (a resource error; no fallback to free creation)', 'SKILL.md 非合法 UTF-8（资源错误，不降级自由创作）'),
+      error: msg(`${rt.path.basename(entryFile)} is not valid UTF-8 (a resource error; no fallback to free creation)`, `${rt.path.basename(entryFile)} 非合法 UTF-8（资源错误，不降级自由创作）`),
     };
   const frontmatter = parseFrontmatter(text);
   const references = await listReferences(rt, path, text);
@@ -153,7 +158,7 @@ const tokens = (text: string): Set<string> => {
   return out;
 };
 
-/** Directories (up to three levels below a root) that hold a SKILL.md. */
+/** Directories (up to three levels below a root) that hold a TEMPLATE.md or SKILL.md. */
 const scanRoots = async (rt: Runtime, roots: readonly string[]): Promise<string[]> => {
   const found = new Set<string>();
   const walk = async (dir: string, depth: number): Promise<void> => {
@@ -163,7 +168,7 @@ const scanRoots = async (rt: Runtime, roots: readonly string[]): Promise<string[
       const full = rt.path.join(dir, name);
       const stat = await rt.fs.stat(full);
       if (stat?.isDirectory) subdirs.push(full);
-      else if (stat?.isFile && name === 'SKILL.md') found.add(dir);
+      else if (stat?.isFile && (name === 'TEMPLATE.md' || name === 'SKILL.md')) found.add(dir);
     }
     for (const sub of subdirs) await walk(sub, depth + 1);
   };

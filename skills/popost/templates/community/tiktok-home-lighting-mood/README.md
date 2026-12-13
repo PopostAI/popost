@@ -1,6 +1,6 @@
 # Real Home Lighting and Atmosphere
 
-居家灯光氛围实拍 · [Instructions](SKILL.md) · [Metadata](template.json)
+居家灯光氛围实拍 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-home-lighting-mood/cover-98c9f34293f6.webp" width="180" alt="Animated cover">
 

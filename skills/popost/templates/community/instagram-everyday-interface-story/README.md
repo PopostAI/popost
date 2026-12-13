@@ -1,6 +1,6 @@
 # Everyday Interface Story
 
-用熟悉界面讲自己的事 · [Instructions](SKILL.md) · [Metadata](template.json)
+用熟悉界面讲自己的事 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/ab28127b0e24d13baedbc4a7fdb84de0140a8c20d559c4fb37ef4a0a389b5cf5.webp" width="180" alt="Animated cover">
 

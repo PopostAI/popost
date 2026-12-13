@@ -29,15 +29,15 @@ export const renderCatalog = (index) => {
     '',
     `${index.templates.length} creation recipes: ${count('tiktok')} TikTok commerce formats, ${count('xiaohongshu')} editorial layouts and ${count('instagram')} Instagram carousels. Search index schema: ${index.schemaVersion}.`,
     '',
-    'Shortlist 1–3 templates by subject and intended layout. Read each linked SKILL.md before choosing. Keyword lookup: `popost template search`.',
+    'Shortlist 1–3 templates by subject and intended layout. Read each linked TEMPLATE.md before choosing. Keyword lookup: `popost template search`.',
     '',
-    '按主题与图文结构初选 1–3 套，再完整阅读对应 SKILL.md。也可用 `popost template search` 按关键词查找。',
+    '按主题与图文结构初选 1–3 套，再完整阅读对应 TEMPLATE.md。也可用 `popost template search` 按关键词查找。',
   ];
   for (const [key, entries] of groups) {
     const label = groupLabel(entries);
     lines.push('', `## ${label.zh} / ${label.en} (\`${key}\`, ${entries.length})`, '');
     for (const entry of entries) {
-      lines.push(`- [${entry.copy.zh.name} / ${entry.copy.en.name}](./${entry.id}/SKILL.md)`);
+      lines.push(`- [${entry.copy.zh.name} / ${entry.copy.en.name}](./${entry.id}/TEMPLATE.md)`);
       lines.push(`  - ${entry.copy.zh.useWhen}`, `  - ${entry.copy.en.useWhen}`);
     }
   }

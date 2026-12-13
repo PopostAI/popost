@@ -1,6 +1,6 @@
 # Evidence-to-method Case Study
 
-成果证据到执行方法 · [Instructions](SKILL.md) · [Metadata](template.json)
+成果证据到执行方法 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/0a25c9893420da45bd36171fce36cbc06edd5050bdb1df0a7723e1b439026ec7.webp" width="180" alt="Animated cover">
 

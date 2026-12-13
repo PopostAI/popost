@@ -1,6 +1,6 @@
 # Numbers at Human Scale
 
-把数字换成看得见的规模 · [Instructions](SKILL.md) · [Metadata](template.json)
+把数字换成看得见的规模 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/c22792c18a1d9afe93804392570d0f589fbf7d20962c54df186a2c3c526a0f71.webp" width="180" alt="Animated cover">
 

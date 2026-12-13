@@ -1,6 +1,6 @@
 # Said and Meant Opinion
 
-说出口的话与真正含义 · [Instructions](SKILL.md) · [Metadata](template.json)
+说出口的话与真正含义 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/d3afc3131fab2c93bc09904c76b99e146afff87bc0958a44c27ef17a7de8821c.webp" width="180" alt="Animated cover">
 

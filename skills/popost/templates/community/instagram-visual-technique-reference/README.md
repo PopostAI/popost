@@ -1,6 +1,6 @@
 # Visual Technique Reference
 
-视觉手法参考图鉴 · [Instructions](SKILL.md) · [Metadata](template.json)
+视觉手法参考图鉴 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/b203dd4e7a12d017ed0891f667a8d41e29471199038ab97dfd6a8ac235800882.webp" width="180" alt="Animated cover">
 

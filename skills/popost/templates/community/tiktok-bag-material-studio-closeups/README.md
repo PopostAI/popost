@@ -1,6 +1,6 @@
 # Bag Materials and Studio Details
 
-包袋材质棚拍与细节特写 · [Instructions](SKILL.md) · [Metadata](template.json)
+包袋材质棚拍与细节特写 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-bag-material-studio-closeups/cover-b7071aee0576.webp" width="180" alt="Animated cover">
 

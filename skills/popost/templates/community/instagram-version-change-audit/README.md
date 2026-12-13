@@ -1,6 +1,6 @@
 # Version Change Audit
 
-旧版与新版逐项检查 · [Instructions](SKILL.md) · [Metadata](template.json)
+旧版与新版逐项检查 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/6854ca02d0287847a95ade3a51bcab012a25fafa1004d045984d8a8e807e7065.webp" width="180" alt="Animated cover">
 

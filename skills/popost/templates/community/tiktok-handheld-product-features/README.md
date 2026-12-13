@@ -1,6 +1,6 @@
 # Handheld Product Feature Walkthrough
 
-手持实物功能展开 · [Instructions](SKILL.md) · [Metadata](template.json)
+手持实物功能展开 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/6efa38f9e04ee64f80d9bdd0aeddfa0256c4c910f13361be1f5e9a18032a5b79.webp" width="180" alt="Animated cover">
 

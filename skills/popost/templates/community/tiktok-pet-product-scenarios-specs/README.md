@@ -1,6 +1,6 @@
 # Pet Products in Scenes with Specifications
 
-宠物用品场景与参数展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+宠物用品场景与参数展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-pet-product-scenarios-specs/cover-dbdca949ff15.webp" width="180" alt="Animated cover">
 

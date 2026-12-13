@@ -1,6 +1,6 @@
 # Computer Unboxing and First-use Steps
 
-数码设备开箱与上手流程 · [Instructions](SKILL.md) · [Metadata](template.json)
+数码设备开箱与上手流程 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-computer-unboxing-first-use/cover-dd1996fab6e4.webp" width="180" alt="Animated cover">
 

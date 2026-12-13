@@ -1,6 +1,6 @@
 # Category and Use Guide
 
-品类与用途指南 · [Instructions](SKILL.md) · [Metadata](template.json)
+品类与用途指南 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/74b20d7c0c5e24f17a1289cccd9dc067f7ab8e0f517942508c7a6391f4c2f79c.webp" width="180" alt="Animated cover">
 

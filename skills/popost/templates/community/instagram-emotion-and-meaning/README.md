@@ -1,6 +1,6 @@
 # Emotion and Meaning Opinion
 
-情绪在提醒我什么 · [Instructions](SKILL.md) · [Metadata](template.json)
+情绪在提醒我什么 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/74cf2d906188b231a7509369ee968a89c7357b306c4ec0f5d1b46dfd2b2a5416.webp" width="180" alt="Animated cover">
 

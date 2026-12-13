@@ -1,6 +1,6 @@
 # Public Follow-up Case Study
 
-回看旧帖与公开修正 · [Instructions](SKILL.md) · [Metadata](template.json)
+回看旧帖与公开修正 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/1306fb751454afe41e3a3e2e90050ef50e75e8f413b586ab63ef89755fc26d41.webp" width="180" alt="Animated cover">
 

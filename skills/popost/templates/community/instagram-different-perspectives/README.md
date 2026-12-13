@@ -1,6 +1,6 @@
 # Different Perspectives Opinion
 
-同一问题的不同角色视角 · [Instructions](SKILL.md) · [Metadata](template.json)
+同一问题的不同角色视角 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/957baa6b2de14daa55f836288d2805c573e562e81c2d01aeb8a4cfbba71ba8c6.webp" width="180" alt="Animated cover">
 

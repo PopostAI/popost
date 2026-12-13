@@ -1,6 +1,6 @@
 # Identity Match Quiz
 
-哪种设定像你 · [Instructions](SKILL.md) · [Metadata](template.json)
+哪种设定像你 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/134052bb1c306efc0d4c083dfda4d639ad64127f5ef16524df4c3d4d3ff5354e.webp" width="180" alt="Animated cover">
 

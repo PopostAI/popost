@@ -1,6 +1,6 @@
 # Device Combinations, Specs and Connections
 
-设备组合参数与接口拆解 · [Instructions](SKILL.md) · [Metadata](template.json)
+设备组合参数与接口拆解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-device-setup-ports-guide/cover-7385b9fda2cd.webp" width="180" alt="Animated cover">
 

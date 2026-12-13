@@ -1,6 +1,6 @@
 # Research Brief
 
-新研究到实际意义 · [Instructions](SKILL.md) · [Metadata](template.json)
+新研究到实际意义 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/cef7f97906739ee774e3a5225436fec6eae5854388771f71a70dba4c2f5768ce.webp" width="180" alt="Animated cover">
 

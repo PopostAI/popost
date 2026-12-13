@@ -1,6 +1,6 @@
 # Personal Experiment Case Study
 
-亲自试过的实验记录 · [Instructions](SKILL.md) · [Metadata](template.json)
+亲自试过的实验记录 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/66ff2c4e2c3a2ab7961e96948ad4ca510bf8ca91981101adbae4aab4fe21c704.webp" width="180" alt="Animated cover">
 

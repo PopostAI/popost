@@ -1,6 +1,6 @@
 # Effort and Outcome Opinion
 
-看得见的成果与背后付出 · [Instructions](SKILL.md) · [Metadata](template.json)
+看得见的成果与背后付出 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/b2c77a386538916dc82aab9c0a49104b00b10c11b4a9a36775836c9ce151eded.webp" width="180" alt="Animated cover">
 

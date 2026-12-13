@@ -13,7 +13,7 @@ const lastOf = (argv: readonly string[], on: string, off: string): boolean => {
 };
 
 const locate = (): Subcommand => ({
-  spec: { description: msg('locate a real scene Skill and read the whole SKILL.md', '定位真实场景 Skill 并读 SKILL.md 全文'), options: [{ flag: '--path', required: true }] },
+  spec: { description: msg('locate a real scene template/Skill and read the whole TEMPLATE.md or SKILL.md', '定位真实场景模板/Skill 并读 TEMPLATE.md 或 SKILL.md 全文'), options: [{ flag: '--path', required: true }] },
   run: async (args, rt) => {
     const info = await locateSkill(rt, args.req('path'));
     printJson(rt, info, true);
@@ -61,7 +61,7 @@ const search = (): Subcommand => ({
     const limit = Number(args.string('limit') ?? 10);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) { printJson(rt, { ok: false, error: msg('limit must be between 1 and 50', 'limit 必须在 1 到 50 之间') }, true); return 2; }
     const results = searchTemplateIndex(index.templates, { q: args.req('query'), platform: args.string('platform') ?? undefined, category: args.string('category') ?? undefined, limit });
-    printJson(rt, { ok: true, automaticSelection: false, items: results.map(({ template, score }) => ({ ...template, score, skillPath: rt.path.join(root, template.id, 'SKILL.md') })) }, true);
+    printJson(rt, { ok: true, automaticSelection: false, items: results.map(({ template, score }) => ({ ...template, score, skillPath: rt.path.join(root, template.id, 'TEMPLATE.md') })) }, true);
     return 0;
   },
 });

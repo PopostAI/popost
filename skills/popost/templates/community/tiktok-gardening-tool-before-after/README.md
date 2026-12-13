@@ -1,6 +1,6 @@
 # Gardening Work Before and After
 
-园艺工具作业前后对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+园艺工具作业前后对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-gardening-tool-before-after/cover-a143bd1cdcfd.webp" width="180" alt="Animated cover">
 

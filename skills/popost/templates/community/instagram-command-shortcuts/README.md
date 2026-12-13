@@ -1,6 +1,6 @@
 # Command Shortcut Cheat Sheet
 
-指令快捷语速查 · [Instructions](SKILL.md) · [Metadata](template.json)
+指令快捷语速查 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/5aadd672b945733ed152763130302e5cdf2ba7d9f03e5e7df15957bf08aa603c.webp" width="180" alt="Animated cover">
 

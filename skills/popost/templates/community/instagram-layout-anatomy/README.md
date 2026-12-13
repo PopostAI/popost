@@ -1,6 +1,6 @@
 # Layout Anatomy Tutorial
 
-构图与版式标注教程 · [Instructions](SKILL.md) · [Metadata](template.json)
+构图与版式标注教程 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/ae80eac3387d248dd591132c16cad6b3915cba0ca92a5fbd1b46579680af035f.webp" width="180" alt="Animated cover">
 

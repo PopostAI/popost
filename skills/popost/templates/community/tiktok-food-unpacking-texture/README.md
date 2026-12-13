@@ -1,6 +1,6 @@
 # Food Unpacking and Texture Close-ups
 
-美食开包与质地特写 · [Instructions](SKILL.md) · [Metadata](template.json)
+美食开包与质地特写 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-food-unpacking-texture/cover-85218927862e.webp" width="180" alt="Animated cover">
 

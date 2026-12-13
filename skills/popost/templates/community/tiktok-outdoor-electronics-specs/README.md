@@ -1,6 +1,6 @@
 # Electronic Features in Outdoor Settings
 
-数码功能参数与户外场景 · [Instructions](SKILL.md) · [Metadata](template.json)
+数码功能参数与户外场景 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-outdoor-electronics-specs/cover-8fd23da009b3.webp" width="180" alt="Animated cover">
 

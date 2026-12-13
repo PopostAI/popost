@@ -1,6 +1,6 @@
 # Snack Flavors and Packaging
 
-零食多口味与包装展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+零食多口味与包装展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-snack-flavor-packaging/cover-3071bb19da3c.webp" width="180" alt="Animated cover">
 

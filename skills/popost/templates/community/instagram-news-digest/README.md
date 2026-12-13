@@ -1,6 +1,6 @@
 # News Digest
 
-本期值得知道的更新 · [Instructions](SKILL.md) · [Metadata](template.json)
+本期值得知道的更新 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/ba53237b75a139050572f75be6dc231eef2048ca06e542bfcc74a45a6a1dd61b.webp" width="180" alt="Animated cover">
 

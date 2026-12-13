@@ -1,6 +1,6 @@
 # Handheld Shoes and Detail Close-ups
 
-鞋履手持与细节特写 · [Instructions](SKILL.md) · [Metadata](template.json)
+鞋履手持与细节特写 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-footwear-handheld-detail/cover-eb186d3a25fa.webp" width="180" alt="Animated cover">
 

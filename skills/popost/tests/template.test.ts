@@ -10,12 +10,12 @@ const SKILL_A = `${FIXTURES}/scene-skill-a`;
 
 const skill = (rt: TestRuntime, dir: string, text: string | Uint8Array, files: Record<string, string> = {}) =>
   Promise.all([
-    rt.fs.writeFile(`/work/${dir}/SKILL.md`, text),
+    rt.fs.writeFile(`/work/${dir}/TEMPLATE.md`, text),
     ...Object.entries(files).map(([name, data]) => rt.fs.writeFile(`/work/${dir}/${name}`, data)),
   ]);
 
 describe('locate', () => {
-  it('reads the whole SKILL.md: name, version, hash, references', async () => {
+  it('reads the whole TEMPLATE.md: name, version, hash, references', async () => {
     const rt = await newRuntime();
     const info = await plugins.locateSkill(rt, SKILL_A);
     expect(info).toMatchObject({ ok: true, route: 'found', name: 'scene-skill-a', version: '1.0.0', skillId: 'scene-skill-a', resourcesPresent: true, missingRefs: [] });
@@ -25,14 +25,14 @@ describe('locate', () => {
     expect(info.fullTextBytes).toBeGreaterThan(0);
   });
 
-  it('is an error, never a silent fallback, when SKILL.md is missing, a directory or not UTF-8', async () => {
+  it('is an error, never a silent fallback, when TEMPLATE.md is missing, a directory or not UTF-8', async () => {
     const rt = await newRuntime();
     expect(await plugins.locateSkill(rt, `${FIXTURES}/no-such-skill`)).toMatchObject({ ok: false, route: 'error' });
     await rt.fs.mkdir('/work/empty');
     const missing = await plugins.locateSkill(rt, 'empty');
-    expect(missing).toEqual({ ok: false, route: 'error', path: '/work/empty', error: 'SKILL.md is missing: /work/empty/SKILL.md (a resource error; nothing is silently substituted)' });
+    expect(missing).toEqual({ ok: false, route: 'error', path: '/work/empty', error: 'TEMPLATE.md is missing: /work/empty/TEMPLATE.md (a resource error; nothing is silently substituted)' });
     await skill(rt, 'bad', new Uint8Array([0x2d, 0x2d, 0x2d, 0xff, 0xfe]));
-    expect(await plugins.locateSkill(rt, 'bad')).toMatchObject({ ok: false, error: 'SKILL.md is not valid UTF-8 (a resource error; no fallback to free creation)' });
+    expect(await plugins.locateSkill(rt, 'bad')).toMatchObject({ ok: false, error: 'TEMPLATE.md is not valid UTF-8 (a resource error; no fallback to free creation)' });
     expect((await runCli(rt, ['template', 'locate', '--path', 'empty'])).code).toBe(2);
     expect(rt.json()).toMatchObject({ ok: false, route: 'error' });
   });
@@ -64,8 +64,10 @@ describe('locate', () => {
     ]);
   });
 
-  it('falls back to SOURCE-SKILL.md, keeps a byte-order mark and hashes with universal newlines like Python', async () => {
+  it('falls back to SKILL.md and SOURCE-SKILL.md, keeps a byte-order mark and hashes with universal newlines like Python', async () => {
     const rt = await newRuntime();
+    await rt.fs.writeFile('/work/ext/SKILL.md', '---\nname: ext\n---\nbody');
+    expect(await plugins.locateSkill(rt, 'ext')).toMatchObject({ ok: true, name: 'ext' });
     await rt.fs.writeFile('/work/src/SOURCE-SKILL.md', '---\nname: src\n---\nbody');
     expect(await plugins.locateSkill(rt, 'src')).toMatchObject({ ok: true, name: 'src' });
     await skill(rt, 'crlf', '---\r\nname: x\r\nversion: 2\r\n---\r\nbody\r\n');
@@ -173,7 +175,7 @@ describe('template-profile', () => {
   const setup = async () => {
     const rt = await newRuntime();
     await newProject(rt);
-    await rt.fs.writeFile('/work/tpl/SKILL.md', '---\nname: tpl\nversion: 1\n---\nSee [x](references/x.md).\n');
+    await rt.fs.writeFile('/work/tpl/TEMPLATE.md', '---\nname: tpl\nversion: 1\n---\nSee [x](references/x.md).\n');
     await rt.fs.writeFile('/work/tpl/references/x.md', 'x');
     const write = (profile: unknown) => rt.fs.writeFile('/work/profile.json', JSON.stringify(profile));
     return { rt, write };
@@ -220,7 +222,7 @@ describe('template-profile', () => {
     report = await buildProject(await Project.load(rt, 'project'), true);
     expect(report.warnings).toEqual([]);
     expect(report.blockers).not.toContain('the template source changed: read it again and update the rules');
-    await rt.fs.writeFile('/work/tpl/SKILL.md', '---\nname: tpl\n---\nchanged\n');
+    await rt.fs.writeFile('/work/tpl/TEMPLATE.md', '---\nname: tpl\n---\nchanged\n');
     report = await buildProject(await Project.load(rt, project.root), true);
     expect(report.blockers).toContain('the template source changed: read it again and update the rules');
   });

@@ -1,6 +1,6 @@
 # Holiday Unboxing and Building Steps
 
-节日礼物开箱与拼搭展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+节日礼物开箱与拼搭展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-holiday-gift-building-unboxing/cover-3221d8d970ee.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Kitchen Tools in Step-by-step Use
 
-厨房好物步骤演示 · [Instructions](SKILL.md) · [Metadata](template.json)
+厨房好物步骤演示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-kitchen-tool-step-demo/cover-0d485e47b72d.webp" width="180" alt="Animated cover">
 

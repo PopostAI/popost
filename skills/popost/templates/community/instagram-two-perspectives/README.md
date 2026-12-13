@@ -1,6 +1,6 @@
 # Two Perspectives Story
 
-同一瞬间的两个视角 · [Instructions](SKILL.md) · [Metadata](template.json)
+同一瞬间的两个视角 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/3bea92e50457806a719da65acfb75c35ec6069b1c28a9ac4047f43bbe02909b4.webp" width="180" alt="Animated cover">
 

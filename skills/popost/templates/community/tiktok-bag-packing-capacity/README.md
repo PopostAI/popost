@@ -1,6 +1,6 @@
 # Bag Flat Lays and Real Packing
 
-包袋平铺与容量实装 · [Instructions](SKILL.md) · [Metadata](template.json)
+包袋平铺与容量实装 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-bag-packing-capacity/cover-3e432d57aa61.webp" width="180" alt="Animated cover">
 

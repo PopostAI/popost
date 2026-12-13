@@ -1,6 +1,6 @@
 # One Input, Multiple Outcomes
 
-同一输入的多种创作结果 · [Instructions](SKILL.md) · [Metadata](template.json)
+同一输入的多种创作结果 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/ab3eadc36a61443c0f3e0e092461a148bc5ad407130b0acf21954e0d0eae0e1c.webp" width="180" alt="Animated cover">
 

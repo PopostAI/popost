@@ -1,6 +1,6 @@
 # Furniture Sets and Functional Features
 
-家具组合与功能拆解 · [Instructions](SKILL.md) · [Metadata](template.json)
+家具组合与功能拆解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-furniture-set-feature-breakdown/cover-7c2552a9584b.webp" width="180" alt="Animated cover">
 

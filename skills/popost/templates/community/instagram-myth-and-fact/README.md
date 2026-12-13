@@ -1,6 +1,6 @@
 # Myth and Fact Opinion
 
-常见说法与事实核查 · [Instructions](SKILL.md) · [Metadata](template.json)
+常见说法与事实核查 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/e1c23add0ac8efdc45b09394b011859ca94d56bdd5de28ceb56cd4ef77e01dac.webp" width="180" alt="Animated cover">
 

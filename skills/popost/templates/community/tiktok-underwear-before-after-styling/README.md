@@ -1,6 +1,6 @@
 # Underwear Styling Before and After
 
-内衣穿搭前后对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+内衣穿搭前后对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-underwear-before-after-styling/cover-3a86464612e7.webp" width="180" alt="Animated cover">
 

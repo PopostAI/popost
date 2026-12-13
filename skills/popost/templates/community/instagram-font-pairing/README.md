@@ -1,6 +1,6 @@
 # Font Pairing Showcase
 
-字体搭配样张 · [Instructions](SKILL.md) · [Metadata](template.json)
+字体搭配样张 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/d3f5441e8b83c8b669f739578d4d48083444864be3f10a642b563b00e0faa26a.webp" width="180" alt="Animated cover">
 

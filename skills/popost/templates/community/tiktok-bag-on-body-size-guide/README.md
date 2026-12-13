@@ -1,6 +1,6 @@
 # Bags on the Body and Size Guides
 
-包袋上身比例与尺寸展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+包袋上身比例与尺寸展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-bag-on-body-size-guide/cover-8dbc708f76c5.webp" width="180" alt="Animated cover">
 

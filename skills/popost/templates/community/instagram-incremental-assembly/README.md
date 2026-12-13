@@ -1,6 +1,6 @@
 # Incremental Assembly Tutorial
 
-固定机位逐步累加教程 · [Instructions](SKILL.md) · [Metadata](template.json)
+固定机位逐步累加教程 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/c626c0f78295d932301866b0d65d0a2db73d776fc721957f49d31187d2f47718.webp" width="180" alt="Animated cover">
 

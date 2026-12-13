@@ -1,6 +1,6 @@
 # Pet-product Features and Sourced Feedback
 
-宠物好物功能图解与口碑 · [Instructions](SKILL.md) · [Metadata](template.json)
+宠物好物功能图解与口碑 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-pet-product-features-reviews/cover-f0f143155ae0.webp" width="180" alt="Animated cover">
 

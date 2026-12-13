@@ -1,6 +1,6 @@
 # Bedding Setup and Fabric Details
 
-床品铺床与面料细节展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+床品铺床与面料细节展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-bedding-setup-fabric/cover-434c951c46d3.webp" width="180" alt="Animated cover">
 

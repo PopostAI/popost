@@ -1,6 +1,6 @@
 # Budget Chat Product Reveal
 
-预算反差短信推荐 · [Instructions](SKILL.md) · [Metadata](template.json)
+预算反差短信推荐 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/d7cd48a1c88dfaf7d509e8b726e84fbeb23a354f01a53a9718450f18f330d5c5.webp" width="180" alt="Animated cover">
 

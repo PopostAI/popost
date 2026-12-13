@@ -1,6 +1,6 @@
 # Behind-the-scenes Story
 
-幕后制作纪实 · [Instructions](SKILL.md) · [Metadata](template.json)
+幕后制作纪实 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/987212b165096e8f42bc012367b5359dccf817ef5790b4b505adeeda15793274.webp" width="180" alt="Animated cover">
 

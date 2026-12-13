@@ -1,6 +1,6 @@
 # Photo Story
 
-一个真实片刻的照片故事 · [Instructions](SKILL.md) · [Metadata](template.json)
+一个真实片刻的照片故事 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/8e8fbc869c25af4ece569153ab54eb3a050f99a2dc17879d6f98f0bf9832f6b1.webp" width="180" alt="Animated cover">
 

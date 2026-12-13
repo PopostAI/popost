@@ -1,6 +1,6 @@
 # Document Reveal Case Study
 
-原始文件证据揭晓 · [Instructions](SKILL.md) · [Metadata](template.json)
+原始文件证据揭晓 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/8f8ced3017d22b275ab179796d4309536053bd33d4e722df1e42889fafa66393.webp" width="180" alt="Animated cover">
 

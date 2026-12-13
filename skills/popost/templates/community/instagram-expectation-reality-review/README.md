@@ -1,6 +1,6 @@
 # Expectation and Reality Review
 
-期待与实际的评价卡 · [Instructions](SKILL.md) · [Metadata](template.json)
+期待与实际的评价卡 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/d91ef60fae231e2700d249f8f8af35468910978edd718891db3cfc6432625df9.webp" width="180" alt="Animated cover">
 

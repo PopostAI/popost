@@ -1,6 +1,6 @@
 # Fill-in Workbook
 
-边读边填练习册 · [Instructions](SKILL.md) · [Metadata](template.json)
+边读边填练习册 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/97cdad72ffcdd6f88fef6433365e6b4a14623647330edfa7b975762f9bd9656d.webp" width="180" alt="Animated cover">
 

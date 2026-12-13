@@ -1,6 +1,6 @@
 # Curated Resource List
 
-主题资源收藏清单 · [Instructions](SKILL.md) · [Metadata](template.json)
+主题资源收藏清单 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/23e98800ee4053237b07404d57b2d8da64a0054b4b842405c15c21c6a14e5c43.webp" width="180" alt="Animated cover">
 

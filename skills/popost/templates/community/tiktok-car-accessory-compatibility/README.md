@@ -1,6 +1,6 @@
 # Car Accessories, Features and Compatibility
 
-汽车配件功能与适配图解 · [Instructions](SKILL.md) · [Metadata](template.json)
+汽车配件功能与适配图解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-car-accessory-compatibility/cover-d5b116460f75.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Car Tools in Multiple Use Cases
 
-车载工具多场景功能展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+车载工具多场景功能展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-car-tool-use-cases/cover-0f56b91668dd.webp" width="180" alt="Animated cover">
 

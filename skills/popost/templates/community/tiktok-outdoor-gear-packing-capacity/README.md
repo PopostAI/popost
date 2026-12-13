@@ -1,6 +1,6 @@
 # Packing Outdoor Equipment to Show Capacity
 
-户外装备容量实装展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+户外装备容量实装展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-outdoor-gear-packing-capacity/cover-bdc96a990eea.webp" width="180" alt="Animated cover">
 

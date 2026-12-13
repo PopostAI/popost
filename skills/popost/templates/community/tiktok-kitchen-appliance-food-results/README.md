@@ -1,6 +1,6 @@
 # Kitchen Appliances and Finished Food
 
-厨电成品与功能展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+厨电成品与功能展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-kitchen-appliance-food-results/cover-095a644b8005.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Digital Product Benefits and Scenarios
 
-数码功能卖点与场景展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+数码功能卖点与场景展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-digital-product-feature-scenarios/cover-cc5c5b5e280c.webp" width="180" alt="Animated cover">
 

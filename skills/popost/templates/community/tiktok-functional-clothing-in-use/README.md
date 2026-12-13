@@ -1,6 +1,6 @@
 # Functional Clothing in Everyday Scenes
 
-服装功能细节与场景展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+服装功能细节与场景展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-functional-clothing-in-use/cover-9fc9eb5686ec.webp" width="180" alt="Animated cover">
 

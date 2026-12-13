@@ -1,6 +1,6 @@
 # Streetwear Try-on and Street Scenes
 
-模特上身与街拍展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+模特上身与街拍展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-streetwear-try-on/cover-b475e3360f9e.webp" width="180" alt="Animated cover">
 

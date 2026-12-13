@@ -1,6 +1,6 @@
 # Nutrition Drinks, Mixing and Daily Scenes
 
-营养饮品冲调与场景实拍 · [Instructions](SKILL.md) · [Metadata](template.json)
+营养饮品冲调与场景实拍 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-nutrition-drink-mixing/cover-26fa49fc036f.webp" width="180" alt="Animated cover">
 

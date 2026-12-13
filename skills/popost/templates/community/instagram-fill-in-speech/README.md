@@ -1,6 +1,6 @@
 # Fill-in Speech Outline
 
-填空式发言提纲 · [Instructions](SKILL.md) · [Metadata](template.json)
+填空式发言提纲 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/4ea23fd369c58534d7ca47a0f84a69d16d59ad2cddf07b4fff1e27b9f61a281d.webp" width="180" alt="Animated cover">
 

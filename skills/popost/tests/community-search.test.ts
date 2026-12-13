@@ -26,6 +26,6 @@ it('exposes indexed lookup as an explicit read-only CLI command', async () => {
   await rt.fs.mkdir(root);
   await rt.fs.writeFile(rt.path.join(root, 'index.json'), JSON.stringify({ schemaVersion: 2, templates: items }));
   expect((await runCli(rt, ['template', 'search', '--query', '防水上脚', '--platform', 'tiktok', '--category', 'shoes'])).code).toBe(0);
-  expect(rt.json()).toMatchObject({ ok: true, automaticSelection: false, items: [{ id: 'waterproof-shoes', skillPath: rt.path.join(root, 'waterproof-shoes/SKILL.md') }] });
+  expect(rt.json()).toMatchObject({ ok: true, automaticSelection: false, items: [{ id: 'waterproof-shoes', skillPath: rt.path.join(root, 'waterproof-shoes/TEMPLATE.md') }] });
   expect((await runCli(rt, ['template', 'search', '--query', '防水上脚', '--limit', '0'])).code).toBe(2);
 });

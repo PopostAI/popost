@@ -1,6 +1,6 @@
 # Furniture Sets, Room Scenes and Dimensions
 
-家具套装场景与尺寸图解 · [Instructions](SKILL.md) · [Metadata](template.json)
+家具套装场景与尺寸图解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-furniture-set-dimensions/cover-adad1ee1f0ce.webp" width="180" alt="Animated cover">
 

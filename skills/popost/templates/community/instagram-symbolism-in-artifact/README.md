@@ -1,6 +1,6 @@
 # Symbolism in an Artifact
 
-一件作品里的象征 · [Instructions](SKILL.md) · [Metadata](template.json)
+一件作品里的象征 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/c0ad7f5484ec0a98adad7121dea316d0cdbbd57db239c1716355471cff73a4bf.webp" width="180" alt="Animated cover">
 

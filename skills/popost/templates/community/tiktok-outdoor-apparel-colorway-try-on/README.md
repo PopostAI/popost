@@ -1,6 +1,6 @@
 # Outdoor Apparel Colorways and Try-ons
 
-户外穿戴多色与上身展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+户外穿戴多色与上身展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-outdoor-apparel-colorway-try-on/cover-6b55b290a235.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Style Assembly Tutorial
 
-用元素组装一种风格 · [Instructions](SKILL.md) · [Metadata](template.json)
+用元素组装一种风格 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/a1dea0a789a1f01888821d8ed1f9742f541696ae649ebcf8a841fe6e3c70a5b2.webp" width="180" alt="Animated cover">
 

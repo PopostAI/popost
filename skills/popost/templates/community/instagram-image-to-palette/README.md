@@ -1,6 +1,6 @@
 # Image-to-palette Showcase
 
-从照片提取配色 · [Instructions](SKILL.md) · [Metadata](template.json)
+从照片提取配色 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/fbf9bb970d1b9ad9e923b735a4d91a59b4c3db8e410811cb930edce238d74c67.webp" width="180" alt="Animated cover">
 

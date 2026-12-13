@@ -1,6 +1,6 @@
 # Appliance Specs and Use Scenarios
 
-家电参数与使用场景图解 · [Instructions](SKILL.md) · [Metadata](template.json)
+家电参数与使用场景图解 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-appliance-spec-use-guide/cover-e48ef56074e5.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Reverse Instruction Quiz
 
-越不让翻越想翻 · [Instructions](SKILL.md) · [Metadata](template.json)
+越不让翻越想翻 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/2b5bfa8487700dc1653bf3614eadbee41af129ed2098395c7c13b13dba9f0fff.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Object-led Activity List
 
-实物带出行动清单 · [Instructions](SKILL.md) · [Metadata](template.json)
+实物带出行动清单 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/5bb502d923e2ecce944c6242a4eb5eb2b443ece3b1d8ec4e43763011ae623545.webp" width="180" alt="Animated cover">
 

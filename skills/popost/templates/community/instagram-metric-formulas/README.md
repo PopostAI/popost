@@ -1,6 +1,6 @@
 # Metric Formula Reference
 
-指标公式速查 · [Instructions](SKILL.md) · [Metadata](template.json)
+指标公式速查 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/00aa39a24a9e7070ddd4a24162a980c6b4860a63cd4b944b925d573ad977be29.webp" width="180" alt="Animated cover">
 

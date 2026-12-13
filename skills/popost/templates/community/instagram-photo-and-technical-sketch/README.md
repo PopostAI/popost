@@ -1,6 +1,6 @@
 # Photo and Technical Sketch
 
-实拍与技术草图对照 · [Instructions](SKILL.md) · [Metadata](template.json)
+实拍与技术草图对照 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/66a28d48ff0a57dc5c2ed0140f02b64f1e5cbc7f706fc13de782c807af64ff4a.webp" width="180" alt="Animated cover">
 

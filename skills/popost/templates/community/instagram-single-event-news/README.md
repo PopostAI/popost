@@ -1,6 +1,6 @@
 # Single-event News
 
-一件事的新闻图文 · [Instructions](SKILL.md) · [Metadata](template.json)
+一件事的新闻图文 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/8c3e46c48de8ce843afe960ad42a8c918a471d47382f6aea91851d7f76e71d6c.webp" width="180" alt="Animated cover">
 

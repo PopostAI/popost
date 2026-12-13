@@ -1,6 +1,6 @@
 # Handheld Accessories and Wearing Details
 
-配饰手持与佩戴特写 · [Instructions](SKILL.md) · [Metadata](template.json)
+配饰手持与佩戴特写 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-accessory-wearing-closeups/cover-e152ad1ae10c.webp" width="180" alt="Animated cover">
 

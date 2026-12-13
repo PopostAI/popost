@@ -1,6 +1,6 @@
 # Two Views of One Dataset
 
-同一数据的两种视角 · [Instructions](SKILL.md) · [Metadata](template.json)
+同一数据的两种视角 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/2b90f0ae6c72e53734b84205b5391ef996e802853abe5a937e61dc8d3df61c6c.webp" width="180" alt="Animated cover">
 

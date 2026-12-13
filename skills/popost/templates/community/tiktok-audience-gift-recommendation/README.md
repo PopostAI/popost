@@ -1,6 +1,6 @@
 # Audience Callout Gift Recommendation
 
-人群点名礼物推荐 · [Instructions](SKILL.md) · [Metadata](template.json)
+人群点名礼物推荐 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/c38f5432e0b69f022e59ed0896999eea61bc29651cf39717d4fbb59a1daffd56.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Everyday Conversation and Finished Results
 
-生活话题引入与成品展示 · [Instructions](SKILL.md) · [Metadata](template.json)
+生活话题引入与成品展示 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-lifestyle-hook-finished-results/cover-0b3e4c1e192d.webp" width="180" alt="Animated cover">
 

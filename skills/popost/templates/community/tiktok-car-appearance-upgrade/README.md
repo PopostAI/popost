@@ -1,6 +1,6 @@
 # Vehicle Appearance Before and After
 
-汽车外观升级前后对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+汽车外观升级前后对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-car-appearance-upgrade/cover-b3c8c26c1367.webp" width="180" alt="Animated cover">
 

@@ -1,6 +1,6 @@
 # Mood Scenes and Fragrance Notes
 
-氛围场景与香调揭晓 · [Instructions](SKILL.md) · [Metadata](template.json)
+氛围场景与香调揭晓 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-perfume-mood-fragrance-notes/cover-2a4eb4169072.webp" width="180" alt="Animated cover">
 

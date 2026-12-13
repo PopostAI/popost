@@ -1,6 +1,6 @@
 # Artwork Detail Story
 
-一件作品的细节解读 · [Instructions](SKILL.md) · [Metadata](template.json)
+一件作品的细节解读 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/2356dcf8edc949fe06c9ee8f7b2105fe25fc16f70905eb3a6b0ba14c026e0e41.webp" width="180" alt="Animated cover">
 

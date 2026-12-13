@@ -1,6 +1,6 @@
 # Sensory Mood Product Reveal
 
-感官意象同款揭晓 · [Instructions](SKILL.md) · [Metadata](template.json)
+感官意象同款揭晓 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/883970b744670867c8c0efa96db0313f43d01f8621413632e0f634a845ba109b.webp" width="180" alt="Animated cover">
 

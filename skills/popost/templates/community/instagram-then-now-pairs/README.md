@@ -1,6 +1,6 @@
 # Then and Now Photo Pairs
 
-小时候与现在的同一种热爱 · [Instructions](SKILL.md) · [Metadata](template.json)
+小时候与现在的同一种热爱 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/5d2cfc8c8f43081fffd1e30f31ba9f670a83fc869763de70d505fd355b3e95cb.webp" width="180" alt="Animated cover">
 

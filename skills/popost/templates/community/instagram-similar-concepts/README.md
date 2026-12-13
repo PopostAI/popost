@@ -1,6 +1,6 @@
 # Similar Concepts Compared
 
-相似概念对照指南 · [Instructions](SKILL.md) · [Metadata](template.json)
+相似概念对照指南 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/bd5e3e3b0fa7424743e802a6b33d69e473c1c26aeb3fb22430d883770a544372.webp" width="180" alt="Animated cover">
 

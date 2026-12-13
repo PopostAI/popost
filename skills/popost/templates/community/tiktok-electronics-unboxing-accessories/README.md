@@ -1,6 +1,6 @@
 # Electronics Unboxing and Accessory Layout
 
-数码开箱与配件平铺 · [Instructions](SKILL.md) · [Metadata](template.json)
+数码开箱与配件平铺 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-electronics-unboxing-accessories/cover-250e3a4caced.webp" width="180" alt="Animated cover">
 

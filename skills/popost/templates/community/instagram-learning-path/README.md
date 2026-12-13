@@ -1,6 +1,6 @@
 # Learning Path
 
-从入门到进阶路线 · [Instructions](SKILL.md) · [Metadata](template.json)
+从入门到进阶路线 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/template-covers/230e362fa4f9a11e7ed158d93a086902f6b95c4e76cefe37d0576ed4c0f118f2.webp" width="180" alt="Animated cover">
 

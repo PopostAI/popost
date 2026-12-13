@@ -1,6 +1,6 @@
 # Bedside Storage Before and After
 
-床边收纳痛点与前后对比 · [Instructions](SKILL.md) · [Metadata](template.json)
+床边收纳痛点与前后对比 · [Instructions](TEMPLATE.md) · [Metadata](template.json)
 
 <img src="https://static.popost.ai/templates/tiktok-bedside-storage-before-after/cover-021dc35f0697.webp" width="180" alt="Animated cover">
 
