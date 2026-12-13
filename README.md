@@ -6,7 +6,7 @@
 
 <p align="center">Works with links from 10+ major social platforms worldwide, including Instagram, TikTok, YouTube, X, Threads, LinkedIn, Reddit, Lemon8, Xiaohongshu, Douyin, WeChat, Weibo, Bilibili, and Kuaishou</p>
 
-<p align="center">Paste a link to remake <strong>million-view videos and image posts</strong> in one click.</p>
+<p align="center">Paste a social link to <strong>remake any viral video or image post</strong>.</p>
 
 <p align="center"><strong>Your go-to open-source alternative to Higgsfield, Canva, and CapCut</strong><br>200+ ready-to-use viral content templates</p>
 
@@ -28,6 +28,11 @@
 </p>
 
 <p align="center"><em>⭐ Help more people discover Popost and grow the community. <a href="https://github.com/PopostAI/popost"><strong>Star this repo!</strong></a></em></p>
+
+<table width="100%">
+<tr><th width="50%">10M-Follower Creator Qiuzhi</th><th width="50%">Paste a Douyin link to remake</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference-sync.webp" width="1000" alt="10M-Follower Creator Qiuzhi"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake-sync.webp" width="1000" alt="Paste a Douyin link to remake"></a></td></tr>
+</table>
 
 <table width="100%">
 <tr>
@@ -54,10 +59,6 @@ The project stays editable in Popost’s image-post and video editors. Tell your
 
 <table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>Remake a video</sub></strong><br><sub>Bring a new character, product, or topic to a reference’s look, structure, rhythm, and motion.</sub></td><td width="33%" valign="top"><strong><sub>Remake a carousel</sub></strong><br><sub>Use your own copy and visuals, with text, images, and layout you can keep editing.</sub></td><td width="33%" valign="top"><strong><sub>Save inspiration</sub></strong><br><sub>Save post links from supported platforms to My Inspirations for your next project.</sub></td></tr></table>
 
-<!-- homepage-demo:start -->
-<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-550b8395c939.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-ebd8886eb167.gif" width="100%" alt="Website demo: remake videos, remake carousels, save inspiration"></a><br><sub>Website demo: remake videos, remake carousels, save inspiration</sub></p>
-<!-- homepage-demo:end -->
-
 <a id="quick-start"></a>
 
 ## Install once. Start with a link next time.
@@ -82,9 +83,23 @@ My content: YOUR_IDEA
 
 For example:
 
-> Reference video: https://x.com/ChrisGPT/status/2119998815856218494
+**Example 1: Motion design & knowledge explainer — no video model needed, $0 production cost**
+
+Prompt:
+
+> Reference video: https://www.douyin.com/video/7698566047506517258
 >
-> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the English copy with a story called “I’ll only watch for five minutes.” Five minutes turn into five hours, a clock morphs into dark circles under the eyes, and it ends with “Tomorrow, I’m definitely going to bed early.” Keep the way the letterforms and lines pass the motion from one to the next.
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the biographical subject with Li Bai, keeping the exact same narrative flow as the reference. Use Chinese for voiceover, captions, and on-screen copy where applicable, and match the reference video’s duration.
+
+**Example 2: AI presenter — requires a video model (bring your own video model API key or use Popost-hosted video models)**
+
+Prompt:
+
+> Reference video: https://www.douyin.com/video/7640385127511641382
+>
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the female host with a male host introducing Popost—remaking any viral social video or image post right inside your AI agent. Pull relevant product assets from the Popost GitHub repository and official website. Generate with Popost’s Seedance 2.0 mini model at 480p, first 10 seconds only.
+
+Explore more viral social videos and image posts remade with Popost in our [showcase gallery](https://jcnkim8lphow.feishu.cn/docx/XJehdFYIjoYTRpxjPTocFaDUnhb?from=from_copylink).
 
 For a product remake, include your product photos. Local reference videos, images, and screenshots work too. Without a reference, start from your brief or one of [200+ viral content templates](#templates).
 
@@ -103,9 +118,41 @@ See the [Skill instructions](./skills/popost/SKILL.md) or use the [web app](http
 
 ## Real examples
 
-[Creative ads](#case-18) · [Product promos](#case-22) · [Motion design](#case-14) · [AI presenters](#case-17) · [Animation](#case-24) · [Explainers](#case-04)
+[AI presenters](#case-t02) · [Creative ads](#case-18) · [Product promos](#case-s03) · [Motion design](#case-s05) · [Shoppable videos](#case-08) · [Animation](#case-24) · [Explainers](#case-04)
 
-These six video remake examples each include the reference, the Popost remake, and an adaptation brief. Click an animated preview to watch the full video. Open the video editor to play and edit a copy of the project in your browser tab.
+These seven video remake categories each include the reference, the Popost remake, and an adaptation brief. Click an animated preview to watch the full video. Open the video editor to play and edit a copy of the project in your browser tab.
+
+<a id="case-t02"></a>
+
+### AI presenters · Remaking Qiuzhi2046: Open-source free Popost beginner’s guide
+
+**Douyin source reference** · 60.00s
+
+<!-- video-case:t02 -->
+<table width="100%">
+<tr><th width="50%">Reference: Qiuzhi2046</th><th width="50%">Popost: Open-source free Popost beginner’s guide</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference-sync.webp" width="1000" alt="Reference: Qiuzhi2046"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake-sync.webp" width="1000" alt="Popost: Open-source free Popost beginner’s guide"></a></td></tr>
+</table>
+
+> Use Popost to remake this video with the same hook, framing, and style. Replace the female host with a male host introducing Popost as a free, open-source tool to remake any viral social content inside your AI agent—pasting links from Instagram, TikTok, YouTube, X, Xiaohongshu, Douyin, and more for both videos and image posts, with post-to-code editing so you never have to regenerate from scratch. Pull assets from the Popost GitHub repo and website, and generate with Popost’s HappyWan video model.
+
+[Source and creator](https://www.douyin.com/video/7640385127511641382) · [Full reference](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4) · [Full remake](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4)
+
+<a id="case-t01"></a>
+
+### AI presenters · Remaking Tim: Which parts of this shot are AI?
+
+**Local video reference remake** · 42.17s
+
+<!-- video-case:t01 -->
+<table align="center" width="67%">
+<tr><th width="50%">Reference: Tim original</th><th width="50%">Popost: Which parts are AI?</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-reference.webp" width="320" alt="Reference: Tim original"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-remake.webp" width="320" alt="Popost: Which parts are AI?"></a></td></tr>
+</table>
+
+> Remake this video with the exact same hook, framing, style, and playful “which elements are AI and then vanish” gag. Keep the scenes and beats aligned, replace the presenter with a female host while preserving the natural lifelike look, and swap the course pitch to Popost—remaking any viral social video or image post from a link inside your AI agent with post-to-code editing. Generate with Popost’s HappyWan video model.
+
+[Full reference](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-reference.mp4) · [Full remake](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-remake.mp4)
 
 <a id="case-18"></a>
 
@@ -123,53 +170,53 @@ These six video remake examples each include the reference, the Popost remake, a
 
 [Source and creator](https://x.com/DiscussingFilm/status/2122428691758108871) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-18/en.html)
 
-<a id="case-22"></a>
+<a id="case-s03"></a>
 
-### Product promos · Grok Bot → Popost
+### Product promos · Popost: From a wall of viral hits to editable remakes
 
-**56,285,000 source X post views** · 79.10s
+**5,335,523 source X post views** · 56.46s
 
-<!-- video-case:22 -->
+<!-- video-case:s03 -->
 <table width="100%">
-<tr><th width="50%">Reference: Grok Bot promo</th><th width="50%">Popost: social content remakes</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-e78159553174.webp" width="1000" alt="Reference: Grok Bot promo"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-da6d707a4a28.webp" width="1000" alt="Popost: social content remakes"></a></td></tr>
+<tr><th width="50%">Reference: Claude promo</th><th width="50%">Popost: From viral hits to editable remakes</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-reference.webp" width="1000" alt="Reference: Claude promo"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-remake.webp" width="1000" alt="Popost: From viral hits to editable remakes"></a></td></tr>
 </table>
 
-> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace Grok Bot with Popost. Three coworkers send Instagram, TikTok, and X links, and their AI agent remakes the posts for their own content.
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the product with Popost—the world’s first open-source, free project that remakes both viral videos and image posts from links across 10+ major platforms. Every video and image post is editable HTML code so any shot or font stays editable and can export to Jianying / CapCut. Pull assets from popost.ai and GitHub. Use English for voiceover, captions, and on-screen copy, matching the reference duration.
 
-[Source and creator](https://x.com/bot/status/2120582957782200586) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-22/en.html)
+[Source and creator](https://x.com/claudeai/status/2130738235211129256) · [Full reference](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-reference.mp4) · [Full remake](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-remake.mp4)
 
-<a id="case-14"></a>
+<a id="case-s05"></a>
 
-### Motion design · Kinetic type → “Just five minutes”
+### Motion design · Li Bai: Summoned to the capital at 42, famed ever after
 
-**165,830 source X post views** · 43.60s
+**172,298 source Douyin likes** · 158.83s
 
-<!-- video-case:14 -->
+<!-- video-case:s05 -->
+<table width="100%">
+<tr><th width="50%">Reference: Douyin original</th><th width="50%">Popost: Li Bai’s story</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-reference.webp" width="1000" alt="Reference: Douyin original"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-remake.webp" width="1000" alt="Popost: Li Bai’s story"></a></td></tr>
+</table>
+
+> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the biographical subject with Li Bai, keeping the exact same narrative logic as the reference. Use Chinese for voiceover, captions, and on-screen text where applicable, and match the reference video’s duration.
+
+[Source and creator](https://www.douyin.com/video/7698566047506517258) · [Full reference](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-reference.mp4) · [Full remake](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-remake.mp4)
+
+<a id="case-08"></a>
+
+### Shoppable videos · Café reactions: Calm lead and stunned bystanders
+
+**13,943,561 source TikTok video views** · 10.04s
+
+<!-- video-case:08 -->
 <table align="center" width="67%">
-<tr><th width="50%">Reference: vertical kinetic type</th><th width="50%">Popost: “Just five minutes”</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" width="320" alt="Reference: vertical kinetic type"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" width="320" alt="Popost: “Just five minutes”"></a></td></tr>
+<tr><th width="50%">Reference: stylish grandma</th><th width="50%">Popost: bold-outfit grandpa</th></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="320" alt="Reference: stylish grandma"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="320" alt="Popost: bold-outfit grandpa"></a></td></tr>
 </table>
 
-> Use Popost to remake this viral video, following its style, structure, and hook. My content: Change the copy to “Just five minutes”: five minutes become five hours, the clock turns into dark circles, and the last line is “I’ll go to bed early tomorrow.” Text in English.
+> Remake this video: https://www.tiktok.com/@grannyspills/video/7701040240282111245. Replace the stylish grandma up front with a boldly dressed older white gentleman calmly adjusting his outfit and handbag in a café while two bystanders behind him stare in disbelief. Keep the original actions, bystander reactions, and cut rhythm.
 
-[Source and creator](https://x.com/ChrisGPT/status/2119998815856218494) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-14/en.html)
-
-<a id="case-17"></a>
-
-### AI presenters · AI double → a fitness coach still in bed
-
-**31,648 source X post views** · 17.80s
-
-<!-- video-case:17 -->
-<table align="center" width="67%">
-<tr><th width="50%">Reference: AI double introduction</th><th width="50%">Popost: male fitness coach</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" width="320" alt="Reference: AI double introduction"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" width="320" alt="Popost: male fitness coach"></a></td></tr>
-</table>
-
-> Use Popost to remake this viral video, following its style, structure, and hook. My content: Replace the woman with an American male fitness coach: “My face. My voice. But the me telling you to get up is still in bed.”
-
-[Source and creator](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4) · [Open video editor](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-17/en.html)
+[Source and creator](https://www.tiktok.com/@grannyspills/video/7701040240282111245) · [Full reference](https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4) · [Full remake](https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4)
 
 <a id="case-24"></a>
 
