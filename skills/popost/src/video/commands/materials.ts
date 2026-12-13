@@ -36,6 +36,7 @@ import { castPictureCount, productRequestProblems } from '../product/requests';
 import { confirmationOf, inferredHash, PRODUCT_FILE, readProductSheet } from '../product/sheet';
 import { builtInGenerator, referenceLimits } from './product';
 import { lengthAskedOf, recordLengthAsked } from '../project/length-asked';
+import { promptAdvice } from '../generate/prompt-advice';
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
 
@@ -239,7 +240,7 @@ export const materials = command(
       const stops = wrong.length + errorsIn(product);
       // Advice on how the list is cut into calls is a warning: the list can be made as it is.
       const budgets = await speechBudgets(rt, requests, dir, times);
-      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, ...(budgets.length ? { speechBudget: budgets } : {}), problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times)] });
+      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, ...(budgets.length ? { speechBudget: budgets } : {}), problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)] });
       return stops ? 2 : 0;
     }
     const [image, character, off] = [args.string('anchor-image'), args.string('character'), args.flag('no-anchor')];
@@ -302,7 +303,7 @@ export const materials = command(
       // Held: the first clip of their sitting just came in, to be looked at before they are paid for (generate/sitting.ts).
       ...(held.length ? { held: held.map((m) => ({ file: m.file, sitting: m.sitting, after: m.waitsFor, ...(m.look ? { look: m.look } : {}) })), ...(agree ? {} : { next: heldNext(held) + (r.materials.some((m) => m.pending || m.queued) ? ' ' + pendingNext(internal) : '') }) } : {}),
       credits: r.credits, chargedCredits: r.chargedCredits, ...(r.refundedCredits ? { refundedCredits: r.refundedCredits } : {}), ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
-      generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times)],
+      generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)],
     });
     return agree ? CONFIRM_EXIT : errorsIn(r.problems) ? 2 : 0;
   },
