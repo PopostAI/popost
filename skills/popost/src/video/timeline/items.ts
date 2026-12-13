@@ -12,11 +12,14 @@ import { LOOP_DEFAULTS } from '../presets/loop';
 import type { SpanFrames, Timeline } from './spans';
 import { pickWords, placeSpan, type TrackWords } from './words';
 import { cueWords } from './cue-words';
+import { resolveMoves } from '../presets/window';
 
 export interface ItemCtx {
   tl: Timeline;
   materials: ReadonlyMap<string, Material>;
   fps: number;
+  /** The canvas' size: a window's corner radii are resolved against it (presets/window.ts). */
+  canvas: { width: number; height: number };
   src: (m: Material | undefined) => string;
   /** Ids of the font materials, quoted where a style names them. */
   fonts: ReadonlySet<string>;
@@ -85,6 +88,14 @@ const itemContent = (ctx: ItemCtx, t: VisualTrack, start: number): Partial<Resol
   }
 };
 
+/** The moves of a picture or video item in absolute frames (presets/window.ts); nothing for an item without any. */
+const movesOf = (ctx: ItemCtx, t: VisualTrack, start: number): Pick<ResolvedItem, 'moves'> => {
+  if ((t.type !== 'image' && t.type !== 'video') || !t.moves?.length) return {};
+  const first = { box: t.box, radius: t.radius ?? 0, ellipse: t.mask === 'ellipse' };
+  const segmentStart = (id: string): number | undefined => { const k = ctx.tl.index.get(id); return k === undefined ? undefined : ctx.tl.starts[k]; };
+  return { moves: resolveMoves(first, t.moves, start, ctx.canvas, segmentStart) };
+};
+
 const visualItem = (ctx: ItemCtx, t: VisualTrack): Omit<ResolvedItem, 'z'> => {
   const span = placeOf(ctx, t.during, 'item "' + t.id + '"');
   return {
@@ -96,6 +107,7 @@ const visualItem = (ctx: ItemCtx, t: VisualTrack): Omit<ResolvedItem, 'z'> => {
     enter: resolveMotion(t.enter, 'enter', ctx.fps),
     exit: resolveMotion(t.exit, 'exit', ctx.fps),
     ...itemContent(ctx, t, span.start),
+    ...movesOf(ctx, t, span.start),
     ...lookOf(t),
   };
 };

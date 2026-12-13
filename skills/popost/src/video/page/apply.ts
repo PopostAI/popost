@@ -10,6 +10,8 @@ import type { LayerClip } from '../presets/transition';
 import { clampFrame, itemStateAt, segmentsAt, type LayerView } from '../timeline/frame';
 import { frameUrl } from '../timeline/footage';
 import { footageClock } from '../timeline/clock';
+import { windowAt } from '../presets/window';
+import { focusCss } from './css';
 import { sceneSeconds } from './times';
 import type { ItemNode, SegmentNode, StageNodes } from './dom';
 import { seekScene } from './scene';
@@ -60,12 +62,29 @@ const itemFilter = (node: ItemNode, blur: number, g: Geometry): string => {
   return parts.length > 0 ? parts.join(' ') : 'none';
 };
 
-const itemCss = (node: ItemNode, s: ElementState, g: Geometry): string =>
-  node.css + 'display:' + node.display + ';opacity:' + n4(s.opacity) + ';transform:' + transformCss(s.translate[0] * g.min, s.translate[1] * g.min, s.rotate, s.scale) +
+/**
+ * The box and the outline of a window that moves, on frame n (presets/window.ts), and its picture placed in that box:
+ * object-fit scales the picture to the box of the frame, and a focus is worked out for that box too.
+ */
+const windowCss = (node: ItemNode, item: ResolvedItem, g: Geometry, n: number): string => {
+  const w = node.moving ? windowAt(item, n) : undefined;
+  if (!w || !node.moving) return '';
+  const [x, y, bw, bh] = w.box;
+  const m = node.moving, img = node.img;
+  if (img && m.focus) {
+    const size = m.size ?? (img.naturalWidth && img.naturalHeight ? { width: img.naturalWidth, height: img.naturalHeight } : undefined);
+    img.style.cssText = m.imgCss + focusCss(m.focus, size ? { ...size, boxWidth: bw * g.W, boxHeight: bh * g.H, fit: m.fit } : undefined);
+  }
+  return 'left:' + px(x * g.W) + ';top:' + px(y * g.H) + ';width:' + px(bw * g.W) + ';height:' + px(bh * g.H) + ';border-radius:' + px(w.corner[0] * g.W) + ' / ' + px(w.corner[1] * g.H) + ';' +
+    (m.border > 0 ? 'border-width:' + px(m.border * w.ring) + ';' : '');
+};
+
+const itemCss = (node: ItemNode, s: ElementState, g: Geometry, place = ''): string =>
+  node.css + place + 'display:' + node.display + ';opacity:' + n4(s.opacity) + ';transform:' + transformCss(s.translate[0] * g.min, s.translate[1] * g.min, s.rotate, s.scale) +
   ';filter:' + itemFilter(node, s.blur, g) + ';clip-path:' + insetCss(s.clip) + ';';
 
 const applyItem = (node: ItemNode, item: ResolvedItem, s: ElementState | undefined, g: Geometry, n: number): void => {
-  node.el.style.cssText = s ? itemCss(node, s, g) : node.css + 'display:none;';
+  node.el.style.cssText = s ? itemCss(node, s, g, node.moving ? windowCss(node, item, g, n) : '') : node.css + 'display:none;';
   // Hidden characters keep their place in the layout (visibility, not display), so the text does not reflow.
   const shown = s ? charsShown(item, s, node.chars.length, n) : node.chars.length;
   if (node.words) applyWords(node.words, item, n, shown);

@@ -9,10 +9,11 @@
  * nobody looked into. A use that names no subject and shows no one of the cast is left to the agent's judgement.
  */
 import type { Box, Problem, Project, Resolved, Subject } from '../types';
-import { coverCut, windowsOf, type Window } from '../timeline/clock';
+import { coverCut, windowBox, windowsOf, type Window } from '../timeline/clock';
+import { moveFrames } from '../presets/window';
 import { sourcePosition } from '../timeline/footage';
 import { error, warning } from './check-common';
-import { opens, secondsList, type SegmentOpening } from './check-opening';
+import { openingMoves, opens, secondsList, type SegmentOpening } from './check-opening';
 import { onCanvas, viewAt, type WindowView } from './window-view';
 
 /** More than this share of the subject's width or height outside what is shown is a cut (its box is drawn by eye). */
@@ -109,12 +110,15 @@ export const clipSecond = (r: Resolved, w: Window, n: number): number => {
   return w.play && f ? sourcePosition(w.play, f, r.canvas.fps, n) / f.fps : 0;
 };
 
-/** The moments a window is looked at: its start, a quarter, the middle, three quarters and its last frame, and its subject's keys. */
+/**
+ * The moments a window is looked at: its start, a quarter, the middle, three quarters and its last frame, its
+ * subject's keys, and where the window itself moves: before each move, at its start, its middle and its end.
+ */
 export const windowFrames = (r: Resolved, w: Window, s?: Subject): number[] => {
   const last = Math.max(w.start, w.end - 1);
   const spread = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(w.start + (last - w.start) * t));
   const keys = (s?.keys ?? []).flatMap((k) => { const n = frameOfSecond(r, w, k.at); return n === undefined ? [] : [n]; });
-  return [...new Set([...spread, ...keys])].sort((a, b) => a - b);
+  return [...new Set([...spread, ...keys, ...moveFrames(w, w.start, w.end)])].sort((a, b) => a - b);
 };
 
 /** One moment of a subject in its window: what is shown, where the subject is, and how much of it lies outside. */
@@ -156,6 +160,8 @@ const offMiddle = (m: Moment): [number, number] => {
   const x0 = Math.max(b[0], k[0]), x1 = Math.min(b[0] + b[2], k[0] + k[2]), y0 = Math.max(b[1], k[1]), y1 = Math.min(b[1] + b[3], k[1] + k[3]);
   return [((x0 + x1) / 2 - (k[0] + k[2] / 2)) / k[2], ((y0 + y1) / 2 - (k[1] + k[3] / 2)) / k[3]];
 };
+/** A box that is the whole canvas, or all but a sliver of it. */
+const fullFrame = (b: Box): boolean => b[0] <= 0.02 && b[1] <= 0.02 && b[0] + b[2] >= 0.98 && b[1] + b[3] >= 0.98;
 const isTiny = (m: Moment): boolean => !!m.view.kept && m.subject[2] / m.view.kept[2] < TINY && m.subject[3] / m.view.kept[3] < TINY;
 
 const around = (boxes: readonly Box[]): Box => {
@@ -173,7 +179,7 @@ const focusFor = (size: Size, w: number, h: number, boxes: readonly Box[]): { fo
 };
 
 /** What would hold the subject: the focus of a cover window, or for an opening the opening that would and the item that would. */
-const holdWords = (r: Resolved, sw: SubjectWindow, size: Size, moments: readonly Moment[]): string => {
+const holdWords = (r: Resolved, sw: SubjectWindow, size: Size, moments: readonly Moment[], worst?: Moment): string => {
   const boxes = moments.map((m) => m.subject), what = sw.subject?.what ?? 'the subject';
   const W = r.canvas.width, H = r.canvas.height, w = sw.window;
   if (sw.opening) {
@@ -184,11 +190,18 @@ const holdWords = (r: Resolved, sw: SubjectWindow, size: Size, moments: readonly
     want[3] = r3(pad(on[1] + on[3], 0.1 * on[3]) - want[1]);
     const place = moments.find((m) => m.view.place)?.view.place;
     const item = place ? focusFor(size, place[2] * W, place[3] * H, boxes) : undefined;
+    const kind = w.play ? 'video' : 'image', thing = w.play ? 'clip' : 'picture';
+    // An opening that changes place or size is a window that moves: an item scales its picture into it, a hole does not.
+    if (openingMoves(sw.opening))
+      return 'The opening changes place or size over its ' + thing + ', which stays the size of the canvas under it: nothing scales the ' + thing + ' into the opening, so a small opening shows a close-up of a part. Build it as one "' + kind + '" item instead: its "box" where the window starts ([0, 0, 1, 1] for the full frame), "fit": "cover", a "focus" on ' + what + ', and "moves": [{ "from": <frame>, "to": <frame>, "box": [x, y, width, height], "radius": 0.5 }, ...] to each place the opening rests in; the ' + thing + ' is then fitted to the box of every frame, and the designed page stays the scene under it (video-project.md, "A window that moves").';
     return 'An opening at ' + boxText(want) + ' of the canvas holds ' + what + ' at every moment: move the opening there in the overlay (and its "opening")' +
-      (item?.focus && place ? ', or play the ' + (w.play ? 'clip' : 'picture') + ' in a "' + (w.play ? 'video' : 'image') + '" item whose box is the opening, ' + boxText(place) + ', with "fit": "cover" and "focus": [' + item.focus.join(', ') + ']' : '') + '.';
+      (item?.focus && place ? ', or play the ' + thing + ' in a "' + kind + '" item whose box is the opening, ' + boxText(place) + ', with "fit": "cover" and "focus": [' + item.focus.join(', ') + ']' : '') + '.';
   }
   if (w.fit === 'contain') return 'The picture is shown whole: move or resize the box, or crop it with "fit": "cover" and a "focus" on ' + what + '.';
-  const f = focusFor(size, w.box[2] * W, w.box[3] * H, boxes);
+  // A window that moves: the box it has at the moment in question (one focus serves every box when it holds the tightest).
+  const box = w.moves && worst ? windowBox(w, worst.view.frame) : w.box;
+  const f = focusFor(size, box[2] * W, box[3] * H, boxes);
+  if (w.moves && !f.focus) return 'Here ' + f.why + ' (the box at that moment is ' + boxText(box) + '): give the move that ends there a box nearer the picture\'s proportions or a larger one, or frame the clip closer.';
   return f.focus ? 'Write "focus": [' + f.focus.join(', ') + '] on ' + sw.at + ': the crop is then centred on ' + what + '.' : 'Here ' + f.why + ': show it whole with "fit": "contain", give the box the picture\'s proportions, or cut the window where it moves.';
 };
 
@@ -263,19 +276,23 @@ export const subjectProblems = (r: Resolved, windows: readonly SubjectWindow[], 
       const most = (m: Moment): number => (m.gone ? Infinity : Math.max(...SIDES.map((k) => m.out[k])));
       const worst = cut.reduce((a, b) => (most(b) > most(a) ? b : a));
       add(JSON.stringify(['cut', subjectKey, cutWords(worst).replace(/\d+%/g, '')]), sw, (tail) => error(sw.at + '.subject', sw.who + tail + ' cuts its subject, ' + s.what + ', ' + shown + ': at ' + secondsList([worst.view.frame], fps) + ' it is ' + cutWords(worst) + ' outside what is shown' + (cut.length > 1 ? ' (cut at ' + secondsList(cut.map((m) => m.view.frame), fps) + ')' : '') + '. The ' + what + ' shows ' + boxText(worst.view.kept as Box) + ' of itself there; the subject is at ' + boxText(worst.subject) + '.',
-        holdWords(r, sw, size, moments) + ' ' + lookWords(typed, sw)));
+        holdWords(r, sw, size, moments, worst) + ' ' + lookWords(typed, sw)));
       continue;
     }
-    const offs = moments.map((m) => ({ m, off: offMiddle(m) }));
+    // A window that moves is judged for placing where it rests: under way the subject is between two places, and where
+    // the window is the full frame the clip is shown as it was framed. A cut counts at every moment (above).
+    const placed = w.moves ? moments.filter((m) => !fullFrame(windowBox(w, m.view.frame)) && !w.moves?.some((mv) => m.view.frame > mv.from && m.view.frame < mv.to)) : moments;
+    if (!placed.length) continue;
+    const offs = placed.map((m) => ({ m, off: offMiddle(m) }));
     const far = offs.reduce((a, b) => (Math.max(Math.abs(b.off[0]), Math.abs(b.off[1])) > Math.max(Math.abs(a.off[0]), Math.abs(a.off[1])) ? b : a));
     const [dx, dy] = far.off;
     if (Math.abs(dx) > OFF_MIDDLE || Math.abs(dy) > OFF_MIDDLE) {
       const where = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'low' : 'high');
       add(JSON.stringify(['off', subjectKey, where]), sw, (tail) => warning(sw.at + '.subject', sw.who + tail + ' shows its subject, ' + s.what + ', whole but far ' + (where === 'low' || where === 'high' ? where : 'to the ' + where) + ' ' + shown + ': at ' + secondsList([far.m.view.frame], fps) + ' its middle is at ' + pct(0.5 + dx) + ' of the window\'s width and ' + pct(0.5 + dy) + ' of its height.',
-        'Unless it is placed there by design, centre it. ' + holdWords(r, sw, size, moments) + ' ' + lookWords(typed, sw)));
+        'Unless it is placed there by design, centre it. ' + holdWords(r, sw, size, placed, far.m) + ' ' + lookWords(typed, sw)));
       continue;
     }
-    const tiny = moments.find(isTiny);
+    const tiny = placed.find(isTiny);
     if (tiny) add(JSON.stringify(['tiny', subjectKey]), sw, (tail) => warning(sw.at + '.subject', sw.who + tail + ' shows its subject, ' + s.what + ', tiny ' + shown + ': at ' + secondsList([tiny.view.frame], fps) + ' it is ' + pct(tiny.subject[2] / (tiny.view.kept?.[2] ?? 1)) + ' of the window\'s width and ' + pct(tiny.subject[3] / (tiny.view.kept?.[3] ?? 1)) + ' of its height.',
       'Show less of the ' + what + ' round it: a box of other proportions with "fit": "cover" and "focus" on it, a larger box, or a clip framed closer. ' + lookWords(typed, sw)));
   }

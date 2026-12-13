@@ -6,7 +6,8 @@
  */
 import { segmentOfShot } from '../timeline/shot-segment';
 import { warning } from '../project/check-common';
-import type { Box, Problem, Project } from '../types';
+import type { Box, Problem, Project, WindowMove } from '../types';
+import { mainBox } from '../presets/window';
 import type { ReadingFacts, ShotReadingFacts } from './findings';
 
 /** The reading's main picture covering this share of the frame or more must have a picture of the new subject in the re-make. */
@@ -103,9 +104,15 @@ const madeOf = (p: Parts, scenes: ReadonlyMap<string, string>): Made => {
   return { ...(box ? { box } : {}), known: !unsized, stills: !helper && noClip && (onlyStills || shown.any) };
 };
 
+/** The box of a fill's item: where its window rests longest when it moves (presets/window.ts), else its box. */
+export const writtenBox = (i: Record<string, unknown>): Box => {
+  const moves = Array.isArray(i.moves) ? i.moves.filter((m): m is WindowMove => isObject(m) && Array.isArray(m.box) && m.box.length === 4 && typeof m.from === 'number' && typeof m.to === 'number') : undefined;
+  return mainBox(i.box as Box, moves);
+};
+
 const fillParts = (s: Record<string, unknown>): Parts => {
   const items = (Array.isArray(s.items) ? s.items : []).filter(isObject).flatMap((i) =>
-    Array.isArray(i.box) && i.box.length === 4 ? [{ box: i.box as Box, still: 'image' in i }] : []);
+    Array.isArray(i.box) && i.box.length === 4 ? [{ box: writtenBox(i), still: 'image' in i }] : []);
   const base: Parts['base'] = typeof s.scene === 'string' ? { scene: s.scene } : 'keep' in s ? 'unknown' : 'footage' in s || 'picture' in s ? 'full' : 'none';
   return { base, items, stillBase: 'picture' in s };
 };
@@ -113,7 +120,7 @@ const fillParts = (s: Record<string, unknown>): Parts => {
 const projectParts = (project: Project, k: number): Parts | undefined => {
   const seg = project.segments[segmentOfShot(project, k)];
   if (!seg) return undefined;
-  const items = project.tracks.flatMap((t) => ((t.type === 'video' || t.type === 'image') && t.during.segment === seg.id ? [{ box: t.box, still: t.type === 'image' }] : []));
+  const items = project.tracks.flatMap((t) => ((t.type === 'video' || t.type === 'image') && t.during.segment === seg.id ? [{ box: mainBox(t.box, t.moves, (t.during.to ?? seg.frames ?? 0) - Math.max(0, t.during.from ?? 0) || undefined), still: t.type === 'image' }] : []));
   const b = seg.base;
   return { base: 'scene' in b ? { scene: b.scene } : 'material' in b ? 'full' : 'none', items };
 };

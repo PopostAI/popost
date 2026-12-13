@@ -14,6 +14,8 @@ import type { Box, FootageInfo, Project, Resolved } from '../types';
 import { timelineWindows } from '../project/check-window';
 import { unplacedWindow, type SubjectWindow } from '../project/check-subject';
 import { stateOf, type PictureUnit } from './units';
+import { windowBox } from '../timeline/clock';
+import { moveFrames } from '../presets/window';
 
 /** Moments looked at per window at most: start, middle, end and a few where it moves. */
 const MOST = 8;
@@ -26,13 +28,13 @@ export interface WindowReview {
   unplaced: string[];
 }
 
-/** Where a window lies on the canvas at frame n: the opening measured nearest it, or the item's box, or the whole canvas. */
+/** Where a window lies on the canvas at frame n: the opening measured nearest it, or the item's box on that frame, or the whole canvas. */
 const boxAt = (sw: SubjectWindow, n: number): Box => {
   if (sw.opening) {
     const near = sw.opening.at.filter((a) => a.box).sort((a, b) => Math.abs(a.frame - n) - Math.abs(b.frame - n))[0];
     return near?.box ?? sw.opening.declared ?? [0, 0, 1, 1];
   }
-  return sw.window.segment === undefined ? sw.window.box : [0, 0, 1, 1];
+  return sw.window.segment === undefined ? windowBox(sw.window, n) : [0, 0, 1, 1];
 };
 
 /** The frames of a run of windows where something moves: the subject's keys, an opening that moved since the moment before. */
@@ -49,7 +51,8 @@ const movesOf = (r: Resolved, run: readonly SubjectWindow[]): number[] => run.fl
     const b = at[i - 1]?.box, c = a.box;
     return i > 0 && b && c && c.some((v, j) => Math.abs(v - (b[j] ?? v)) > MOVES) ? [a.frame] : [];
   });
-  return [...keys, ...opening];
+  // A window that moves is looked at before, during and after each move.
+  return [...keys, ...opening, ...moveFrames(w, w.start, w.end)];
 });
 
 /** At most `most` of these frames, spread over them, the first and last kept. */

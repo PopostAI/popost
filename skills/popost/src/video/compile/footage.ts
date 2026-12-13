@@ -13,6 +13,7 @@ import type { FootageFacts, FootageInfo, Project, Resolved, ResolvedFootage } fr
 import { heavyJobs, mapLimit } from '../host';
 import { isOutside } from '../project/check';
 import { cameraPeak } from '../timeline/frame';
+import { restBoxes } from '../presets/window';
 import { usedFrames, usedSequences } from '../timeline/footage';
 import { EXTRACT_VERSION, INTERPOLATE_VERSION, extractFrames, interpolateFrames, readFootage, type FootageColour } from '../media/footage';
 import { FOOTAGE_CACHE, markUsed, sweepFrames } from '../cache/frames';
@@ -77,7 +78,8 @@ export const extractSize = (r: Resolved, id: string, src: Pick<FootageFacts, 'wi
   const need = (w: number, h: number, fit: 'cover' | 'contain'): number => (fit === 'cover' ? Math.max(w / src.width, h / src.height) : Math.min(w / src.width, h / src.height));
   const factors = [
     ...r.segments.flatMap((s, k) => (s.base.kind === 'video' && s.base.play.material === id ? [need(W, H, s.base.fit) * cameraPeak(r, k)] : [])),
-    ...r.items.flatMap((it) => (it.play?.material === id ? [need(it.box[2] * W, it.box[3] * H, it.fit ?? 'contain')] : [])),
+    // A window that moves is as large as the largest box it rests in (presets/window.ts).
+    ...r.items.flatMap((it) => (it.play?.material === id ? restBoxes(it).map((b) => need(b[2] * W, b[3] * H, it.fit ?? 'contain')) : [])),
   ];
   const f = Math.min(1, Math.max(0, ...factors));
   return { width: Math.max(2, Math.round(src.width * f)), height: Math.max(2, Math.round(src.height * f)) };

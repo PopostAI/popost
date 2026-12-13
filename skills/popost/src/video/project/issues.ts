@@ -133,6 +133,7 @@ export interface KeyTable {
   transition: string[];
   camera: string[];
   move: string[];
+  windowMove: string[];
   gradient: string[];
   stop: string[];
   base: { material: string[]; color: string[]; scene: string[] };
@@ -227,6 +228,7 @@ const trackKeys = (tr: unknown, at: string, t: KeyTable): Problem[] => {
     ...fillKeys(tr.color, join(at, 'color'), t),
     ...cueKeys(tr.cues, join(at, 'cues'), t),
     ...subjectKeys(tr.subject, join(at, 'subject'), t),
+    ...(tr.type === 'image' || tr.type === 'video' ? list(tr.moves).flatMap((m, i) => extra(m, t.windowMove, at + '.moves[' + i + ']')) : []),
   ];
 };
 

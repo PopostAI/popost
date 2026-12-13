@@ -9,6 +9,7 @@ import type { Runtime } from '../../runtime';
 import type { FootageInfo, Problem, Project, Resolved } from '../types';
 import { probe } from '../media/ffmpeg';
 import { coverCut, windowsOf, type Window } from '../timeline/clock';
+import { restBoxes } from '../presets/window';
 import { warning } from './check-common';
 import { openingProblems, opens, overlayOpenings, type SegmentOpening } from './check-opening';
 import { subjectProblems, subjectWindows, unplacedWindow, type SubjectWindow } from './check-subject';
@@ -99,7 +100,7 @@ export const windowProblems = async (rt: Runtime, root: string, typed: string, p
   const groups = new Map<string, Window[]>();
   for (const { window: w } of windows) {
     if (w.fit !== 'cover' || bySubject.has(w.id) || (w.segment !== undefined && opens(openings.get(w.segment)))) continue;
-    const same = JSON.stringify([w.src, w.box, w.focus ?? null]);
+    const same = JSON.stringify([w.src, w.box, w.focus ?? null, w.moves ?? null]);
     groups.set(same, [...(groups.get(same) ?? []), w]);
   }
   const skip = new Set(windows.flatMap((sw) => (sw.window.segment !== undefined && bySubject.has(sw.window.id) ? [sw.window.segment] : [])));
@@ -108,8 +109,10 @@ export const windowProblems = async (rt: Runtime, root: string, typed: string, p
     if (!w) continue;
     const size = sizes.get(w.segment ?? -1) ?? windows.find((sw) => sw.window.id === w.id)?.size;
     if (!size) continue;
-    const W = w.box[2] * r.canvas.width, H = w.box[3] * r.canvas.height;
-    const cut = coverCut(size.width, size.height, W, H, w.focus);
+    // A window that moves is held at the box that keeps least of its picture, of those it rests in.
+    const least = restBoxes(w).map((b) => { const bw = b[2] * r.canvas.width, bh = b[3] * r.canvas.height; return { bw, bh, cut: coverCut(size.width, size.height, bw, bh, w.focus) }; })
+      .reduce((a, b) => (Math.min(...b.cut.kept) < Math.min(...a.cut.kept) ? b : a));
+    const W = least.bw, H = least.bh, cut = least.cut;
     const wide = cut.kept[0] < cut.kept[1];
     const kept = Math.min(cut.kept[0], cut.kept[1]);
     if (1 - kept <= WINDOW_CUT) continue;

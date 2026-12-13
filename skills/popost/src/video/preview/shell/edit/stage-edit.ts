@@ -8,6 +8,7 @@ import { mountInlineEdit } from './inline';
 import type { Store, View } from '../app';
 import { h, placeBox } from '../dom';
 import { slotFrame, visibleSlots } from '../studio/scene-selection';
+import { boxAt } from '../../../presets/window';
 import { itemsAt } from '../model';
 import type { EditActions } from './controller';
 import { boxOf, boxPath, roundBox, targetOf, type Target } from './source';
@@ -101,7 +102,8 @@ const hitAt = (frameBox: HTMLElement, v: View, x: number, y: number): string | u
   const rect = frameBox.getBoundingClientRect();
   const fx = (x - rect.left) / rect.width;
   const fy = (y - rect.top) / rect.height;
-  return [...itemsAt(r, v.frame)].reverse().find((it) => fx >= it.box[0] && fx <= it.box[0] + it.box[2] && fy >= it.box[1] && fy <= it.box[1] + it.box[3])?.id;
+  // A window that moves is hit where it is on this frame.
+  return [...itemsAt(r, v.frame)].reverse().find((it) => { const b = boxAt(it, v.frame); return fx >= b[0] && fx <= b[0] + b[2] && fy >= b[1] && fy <= b[1] + b[3]; })?.id;
 };
 
 interface Ui { layer: HTMLElement; sel: HTMLElement; readout: HTMLElement }

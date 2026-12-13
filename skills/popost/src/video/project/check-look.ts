@@ -67,7 +67,8 @@ const loopProblems = (t: VisualTrack, at: string): Problem[] => {
 };
 
 const maskProblems = (t: ImageTrack | VideoTrack, at: string): Problem[] =>
-  t.mask !== undefined && t.radius !== undefined
+  // With moves the radius is what a later move falls back to when it takes the mask off.
+  t.mask !== undefined && t.radius !== undefined && !t.moves?.length
     ? [warning(at + '.radius', '"' + t.id + '" has a mask, which already sets its outline, so "radius" is ignored.', 'Remove "radius", or remove "mask" to keep rounded corners.')]
     : [];
 

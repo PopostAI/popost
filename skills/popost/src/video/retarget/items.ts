@@ -6,9 +6,9 @@
  * moves and stretches with the shot when time is re-flowed to speech.
  */
 import { RESAMPLES } from '../types';
-import type { Box, Focus, MotionSpec, Problem, Resample, Subject, Track } from '../types';
+import type { Box, Focus, MotionSpec, Problem, Resample, Subject, Track, WindowMove } from '../types';
 import { slowProblems } from '../project/check-footage';
-import { MotionSchema, SubjectSchema } from '../project/schema';
+import { MotionSchema, SubjectSchema, WindowMoveSchema } from '../project/schema';
 
 interface ItemTiming {
   /** Visible interval as fractions of this shot, so a spoken fill can change its length. */
@@ -20,14 +20,15 @@ interface ItemTiming {
 /**
  * fit: 'cover' fills the box and crops (default), 'contain' shows it whole. focus: which part of the picture the box
  * keeps (types.ts Focus). radius: a fraction of the box's smaller side. in: the clip's first frame. resample: how a
- * clip of another frame rate than the canvas's gets its frames (types.ts FootageSpec).
+ * clip of another frame rate than the canvas's gets its frames (types.ts FootageSpec). moves: the window changes place,
+ * size and outline while it is on screen (types.ts WindowMove), its frames counted from the item's first frame.
  */
 export type ShotItem = ItemTiming & (
-  | { video: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; in?: number; speed?: number; audio?: false | number; resample?: Resample; subject?: Subject }
-  | { image: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject });
+  | { video: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; in?: number; speed?: number; audio?: false | number; resample?: Resample; subject?: Subject; moves?: WindowMove[] }
+  | { image: string; box: Box; fit?: 'cover' | 'contain'; focus?: Focus; radius?: number; mask?: 'ellipse'; subject?: Subject; moves?: WindowMove[] });
 
 const EXAMPLE = '{ "video": "assets/app.mp4", "box": [0.6, 0.1, 0.2531, 0.8], "fit": "cover", "radius": 0.07, "in": 0 }';
-const KEYS = ['video', 'image', 'box', 'fit', 'focus', 'radius', 'mask', 'in', 'speed', 'audio', 'resample', 'span', 'enter', 'exit', 'subject'];
+const KEYS = ['video', 'image', 'box', 'fit', 'focus', 'radius', 'mask', 'in', 'speed', 'audio', 'resample', 'span', 'enter', 'exit', 'subject', 'moves'];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const err = (at: string, message: string, fix: string): Problem => ({ level: 'error', at, message, fix });
 
@@ -56,6 +57,20 @@ export const viewValueProblems = (v: Record<string, unknown>, at: string, clip: 
     ? [err(at + '.resample', '"resample" is "nearest" (each frame shows the source frame nearest its time) or "interpolate" (in-between frames made by motion interpolation); it is ' + JSON.stringify(v.resample) + '.', 'Write "resample": "interpolate", or remove it.')] : []),
 ];
 
+const MOVES_EXAMPLE = 'Write "moves": [{ "from": 0, "to": 12, "box": [0.85, 0.04, 0.14, 0.25], "mask": "ellipse" }]: on frames 0 to 12 of the item the window goes from its "box" to this one and becomes round; the picture is fitted to the box of every frame.';
+
+/** The moves of a fill's item, as video.json takes them (types.ts WindowMove), counted from the item's first frame. */
+const moveProblems = (v: unknown, at: string): Problem[] => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || !v.length) return [err(at, '"moves" is a list of moves of the window: each { "from", "to" (frames of the item), "box" (where it is at "to"), "radius"?, "mask"?, "ease"? }.', MOVES_EXAMPLE)];
+  return v.flatMap((m, i): Problem[] => {
+    const got = WindowMoveSchema.strict().safeParse(m);
+    if (!got.success) return [err(at + '[' + i + ']', 'This move of the window is not one: ' + got.error.issues.map((p) => (p.path.length ? p.path.join('.') + ': ' : '') + p.message).join('; ') + '.', MOVES_EXAMPLE)];
+    if (got.data.segment !== undefined) return [err(at + '[' + i + '].segment', 'A move of a fill\'s item counts its frames from the item\'s first frame; an item of a fill stays in its shot.', 'Remove "segment".')];
+    return [];
+  });
+};
+
 /** One item's shape: a file, a box inside the canvas, and values the engine takes. */
 const itemProblems = (item: unknown, at: string): Problem[] => {
   if (!isObject(item)) return [err(at, 'An item is an object with "video" or "image" and a "box".', 'Write ' + EXAMPLE + '.')];
@@ -78,6 +93,7 @@ const itemProblems = (item: unknown, at: string): Problem[] => {
   else if ('video' in item) out.push(...slowProblems(item as { speed?: number }, at, 'The clip of this item'));
   if (item.span !== undefined && !(Array.isArray(item.span) && item.span.length === 2 && item.span.every((v) => typeof v === 'number' && Number.isFinite(v)) && item.span[0] >= 0 && item.span[0] < item.span[1] && item.span[1] <= 1))
     out.push(err(at + '.span', '"span" is [start, end] as fractions of this shot, with 0 <= start < end <= 1.', 'Write "span": [0.15, 1] to enter fifteen percent into the shot and stay to its end.'));
+  out.push(...moveProblems(item.moves, at + '.moves'));
   for (const key of ['enter', 'exit'] as const) if (item[key] !== undefined) {
     const got = MotionSchema.strict().safeParse(item[key]);
     if (!got.success) out.push(err(at + '.' + key, 'The item motion is invalid: ' + got.error.issues.map((p) => p.path.join('.') + ': ' + p.message).join('; '), 'Use a native motion, such as { "preset": "fade", "frames": 9 }.'));
@@ -106,7 +122,7 @@ export const itemSpan = (frames: number, span?: [number, number]): [number, numb
 export const itemTracks = (segment: string, items: readonly ShotItem[], use: (file: string, kind: 'video' | 'image') => string, frames = 1, spans?: ReadonlyMap<number, [number, number]>): Track[] =>
   items.map((item, j): Track => {
     const { file, kind } = itemFile(item);
-    const look = { box: item.box, fit: item.fit ?? 'cover', ...(item.focus ? { focus: item.focus } : {}), ...(item.radius ? { radius: item.radius } : {}), ...(item.mask ? { mask: item.mask } : {}), ...(item.subject ? { subject: item.subject } : {}) };
+    const look = { box: item.box, fit: item.fit ?? 'cover', ...(item.focus ? { focus: item.focus } : {}), ...(item.radius ? { radius: item.radius } : {}), ...(item.mask ? { mask: item.mask } : {}), ...(item.subject ? { subject: item.subject } : {}), ...(item.moves?.length ? { moves: item.moves } : {}) };
     const id = segment + '-' + kind + '-' + (j + 1);
     const override = spans?.get(j);
     const [from, to] = override ?? itemSpan(frames, item.span);
