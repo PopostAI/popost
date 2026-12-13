@@ -5,7 +5,9 @@
  * end of the last line the reference says in it (the receipt numbers the lines by their beats), and the last one at
  * the end of what the clip says; a segment no line ends in keeps the reference's length and the clip plays on through
  * it ("in": "continue"). A shot whose whole length a speaking window fills (an item that plays the shot through) lasts
- * as long as the window speaks. Shots without speech keep the reference's rhythm.
+ * as long as the window speaks. One take may be played by several of these (a full-frame shot for one line, a window
+ * for the next): each then plays the lines the reference says in its shots and no more ("from", "until"), so that no
+ * word is heard twice and nobody cuts the take into files. Shots without speech keep the reference's rhythm.
  *
  * The lengths are worked out by the same settling the build does (timeline/follow.ts) on what the clips say
  * (project/said.ts), so the project as filled and as built agree frame for frame; when a clip is measured again or
@@ -62,7 +64,7 @@ const blocksOf = (run: ShotRun, blockOf: readonly number[]): number[] => [...new
 const shotsOf = (b: number, blockOf: readonly number[]): number[] => blockOf.flatMap((x, k) => (x === b ? [k] : []));
 
 /** How each segment of a run follows its clip: to the end of the last line the reference says in it, the last to the end. */
-const runFollows = (o: SpeechLengthInput, run: ShotRun, said: SaidClip, lastOfClip: boolean): Map<number, Follow> => {
+const runFollows = (o: SpeechLengthInput, run: ShotRun, said: SaidClip, lastOfClip: boolean, played = 0): Map<number, Follow> => {
   const blocks = blocksOf(run, o.blockOf);
   const spanOf = (b: number): [number, number] => {
     const ks = shotsOf(b, o.blockOf);
@@ -81,15 +83,48 @@ const runFollows = (o: SpeechLengthInput, run: ShotRun, said: SaidClip, lastOfCl
     if (b !== undefined) until.set(b, Math.max(until.get(b) ?? 0, j + 1));
   });
   const out = new Map<number, Follow>();
-  let reached = 0;
+  // played: the lines of the clip that shots before this run play (a window); the run starts at the line after them.
+  let reached = played;
   blocks.forEach((b, i) => {
-    const last = i === blocks.length - 1, u = Math.max(reached, until.get(b) ?? 0);
+    const last = i === blocks.length - 1, u = Math.max(reached, until.get(b) ?? 0), from = i === 0 && played > 0 ? { from: played + 1 } : {};
     // The last segment of the clip's last run plays what is left to say; when nothing is, it keeps its length.
-    if (last && lastOfClip) { if (reached < said.lines.length) out.set(b, {}); }
-    else if (u > reached) out.set(b, { until: u });
+    if (last && lastOfClip) { if (reached < said.lines.length) out.set(b, from); }
+    else if (u > reached) out.set(b, { ...from, until: u });
     reached = u;
   });
   return out;
+};
+
+/** The lines of a clip a group of following segments plays up to (a count): all of them when one follows to the end. */
+const reachOf = (follow: ReadonlyMap<number, Follow>, said: SaidClip, before: number): number =>
+  [...follow.values()].reduce((n, f) => Math.max(n, f.until ?? said.lines.length), before);
+
+/** The last line (a count) the reference says in shot k, of a clip's lines by their beats; 0 when it says none there. */
+const saidInShot = (o: SpeechLengthInput, k: number, said: SaidClip): number => {
+  const a = o.refStarts[k] ?? 0, e = o.refStarts[k + 1] ?? o.refTotal;
+  return said.lines.reduce((n, _l, j) => {
+    const beat = beatOf(said, j), b = beat === undefined ? undefined : o.beats[beat];
+    const mid = b ? (b.start + b.end) / 2 : undefined;
+    return mid !== undefined && mid >= a && mid < e ? j + 1 : n;
+  }, 0);
+};
+
+/**
+ * How the shot a speaking window fills follows its clip. The only use of the clip follows it whole, from where the
+ * window starts it. When other shots play the same take, the window plays its own lines: from the line after those
+ * played before it, until the last line the reference says in its shot, or to the end when it is the last use.
+ * Undefined: nothing can be said (the plan gave the window a frame to start at, or no line is the shot's), and the
+ * shot keeps the reference's length.
+ */
+const windowFollow = (o: SpeechLengthInput, w: { k: number; j: number; file: string }, played: number, later: boolean): Follow | undefined => {
+  const clip = 'shot-' + two(w.k + 1) + '-video-' + (w.j + 1), said = o.said?.[w.file] as SaidClip;
+  const item = rec((rec(o.shots[w.k]).items as unknown[])[w.j]);
+  if (played === 0 && !later) return { clip };
+  if (typeof item.in === 'number') return later ? undefined : { clip };
+  if (played >= said.lines.length) return undefined;
+  const until = Math.max(played, saidInShot(o, w.k, said)), from = played > 0 ? { from: played + 1 } : {};
+  if (!later) return { clip, ...from };
+  return until > played ? { clip, ...from, until } : undefined;
 };
 
 /** A shot the speaking window of an item fills from its first frame to its last: the item's index. */
@@ -113,17 +148,33 @@ interface Group { file: string; follow: Map<number, Follow>; continues: number[]
 const groupsOf = (o: SpeechLengthInput): Group[] => {
   const out: Group[] = [];
   const runs = soundingRuns(o.shots, o.beds ?? []).filter((r) => o.said?.[r.file]?.lines.length && o.footage?.[r.file]);
-  for (const run of runs) {
-    const from = o.ins[run.first] ?? 0;
-    const lastOfClip = !runs.some((r) => r !== run && r.file === run.file && (o.ins[r.first] ?? 0) > from);
-    const follow = runFollows(o, run, o.said?.[run.file] as SaidClip, lastOfClip);
-    if (follow.size) out.push({ file: run.file, follow, continues: blocksOf(run, o.blockOf).slice(1) });
-  }
-  o.shots.forEach((_s, k) => {
-    if (o.blockOf[k] !== k || out.some((g) => g.follow.has(k)) || shotsOf(k, o.blockOf).length > 1 || underBed(o, k)) return;
+  const windows = o.shots.flatMap((_s, k) => {
+    if (o.blockOf[k] !== k || shotsOf(k, o.blockOf).length > 1 || underBed(o, k)) return [];
     const item = speakingItem(o, k);
-    if (item) out.push({ file: item.file, follow: new Map([[k, { clip: 'shot-' + two(k + 1) + '-video-' + (item.j + 1) }]]), continues: [], item: { k, j: item.j } });
+    return item && !runs.some((r) => r.file === item.file && k >= r.first && k <= r.last) ? [{ k, ...item }] : [];
   });
+  // In the order of the shots: what each use of a clip plays depends on the lines the uses before it played.
+  const uses = [...runs.map((run) => ({ at: run.first, run })), ...windows.map((w) => ({ at: w.k, w }))].sort((a, b) => a.at - b.at);
+  const played = new Map<string, number>();
+  for (const use of uses) {
+    const file = 'run' in use ? use.run.file : use.w.file, said = o.said?.[file] as SaidClip, before = played.get(file) ?? 0;
+    const laterWindow = windows.some((w) => w.file === file && w.k > use.at);
+    if ('run' in use) {
+      const run = use.run, from = o.ins[run.first] ?? 0;
+      const lastOfClip = !laterWindow && !runs.some((r) => r !== run && r.file === run.file && (o.ins[r.first] ?? 0) > from);
+      // A run after a window of its clip starts at the line after the window's, unless the plan says where it starts.
+      const follow = runFollows(o, run, said, lastOfClip, rec(o.shots[run.first]).in === undefined ? before : 0);
+      if (follow.size) out.push({ file, follow, continues: blocksOf(run, o.blockOf).slice(1) });
+      played.set(file, reachOf(follow, said, before));
+      continue;
+    }
+    const w = use.w;
+    if (out.some((g) => g.follow.has(w.k))) continue;
+    const follow = windowFollow(o, w, before, laterWindow || runs.some((r) => r.file === file && r.first > w.k));
+    if (!follow) continue;
+    out.push({ file, follow: new Map([[w.k, follow]]), continues: [], item: { k: w.k, j: w.j } });
+    played.set(file, reachOf(new Map([[w.k, follow]]), said, before));
+  }
   return out;
 };
 

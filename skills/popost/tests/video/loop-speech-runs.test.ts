@@ -164,6 +164,25 @@ describe('lengths that follow a clip\'s speech in a fill', () => {
     // The window plays the clip from its start: to 3.75 s and 0.2 s of air.
     expect(r.lengths).toEqual([29, 119, 102]);
   });
+
+  it('gives each use of one take its own lines: a full-frame shot for the first line, a window for the next', () => {
+    // Shot 1 shows the take full frame and the reference says line 1 in it; shot 2 shows other pictures with the take in a window, and says line 2.
+    const r = follow({ shots: [{ footage: CLIP }, { scene: 'scenes/s.html', items: [{ video: CLIP, box: [0.6, 0.1, 0.3, 0.4] }] }, { color: '#101014' }], captions: ['one', 'two', 'three'] });
+    expect(errors(r.problems)).toEqual([]);
+    // Not to the end of the clip in shot 1 and from its start again in the window: the words of line 2 would be heard twice.
+    expect(r.project?.segments.map((s) => [s.id, s.frames, s.follow])).toEqual([['shot-01', undefined, { until: 1 }], ['shot-02', undefined, { clip: 'shot-02-video-1', from: 2 }], ['shot-03', 102, undefined]]);
+    // Shot 1: line 1 to 1.4 s and 0.2 s of air, 48 frames. The window starts 0.12 s before line 2 (1.68 s: frame 41 of
+    // the clip, 1.708 s) and lasts to 3.75 s and the air: 67 frames.
+    expect(r.lengths).toEqual([48, 67, 102]);
+    const info = { width: 72, height: 128, fps: 24, frames: 96, hasAudio: true };
+    const video = (r.project?.materials ?? []).find((m) => m.file === CLIP)?.id as string;
+    const settled = settleProject(r.project as Project, { footage: { [video]: info }, said: { [video]: said } });
+    expect([settled.problems, settled.project.segments.map((s) => s.frames)]).toEqual([[], r.lengths]);
+    expect(settled.project.tracks.find((t) => t.id === 'shot-02-video-1')).toMatchObject({ in: 41 });
+    // A plan that says where the window starts keeps its frame, and the full-frame shot still ends at its own line.
+    const own = follow({ shots: [{ footage: CLIP }, { scene: 'scenes/s.html', items: [{ video: CLIP, in: 43, box: [0.6, 0.1, 0.3, 0.4] }] }, { color: '#101014' }], captions: ['one', 'two', 'three'] });
+    expect(own.project?.segments.map((s) => s.follow)).toEqual([{ until: 1 }, { clip: 'shot-02-video-1' }, undefined]);
+  });
 });
 
 const at = (...parts: string[]): string => path.join(rt.dir, ...parts);

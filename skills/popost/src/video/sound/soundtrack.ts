@@ -142,10 +142,10 @@ const extraFinding = (script: ProjectScript, scriptTokens: readonly string[], ow
   if (where >= 0) {
     const line = script.lines[owner[where] as number] as ScriptLine;
     return { ...base, kind: 'repeat', level: 'error', message: 'At ' + s2(a, fps) + ' of the video "' + words + '" is heard again' + during + ' (to ' + s2(b, fps) + '): the script says it once, in the line "' + line.text + '" at ' + s2(line.start, fps) + '.',
-      fix: 'Two uses play the same words of a take, or a use plays on into lines another use says. End the use at its own last line ("follow": { "until": n }) and start the next where the first stops ("in": "continue"); mute a window that only shows the clip ("audio": false). ' + NO_TOOLS + AGAIN };
+      fix: 'Two uses play the same words of a take, or a use plays on into lines another use says. End the use at its own last line ("follow": { "until": n }) and start the next at its own first line ("follow": { "from": n }, or "in": "continue" right after it); mute a window that only shows the clip ("audio": false). ' + NO_TOOLS + AGAIN };
   }
   if (holder) return { ...base, kind: 'extra', level: 'error', message: 'At ' + s2(a, fps) + ' of the video "' + words + '" is heard (to ' + s2(b, fps) + ') and no line of the script has it: ' + named(holder) + ' says more than its lines.',
-    fix: 'End the use before those words or start it after them, at a pause (a length that follows its line: "follow": { "until": n }). When the words belong to the script, the clip\'s speech receipt lacks a line: make the clip with all its lines rather than editing the receipt. ' + NO_TOOLS + AGAIN };
+    fix: 'End the use before those words or start it after them, at a pause (a length that follows its lines: "follow": { "from": a, "until": b }). When the words belong to the script, the clip\'s speech receipt lacks a line: make the clip with all its lines rather than editing the receipt. ' + NO_TOOLS + AGAIN };
   return { ...base, kind: 'extra', level: 'warning', message: 'At ' + s2(a, fps) + ' of the video the transcriber hears "' + words + '" (to ' + s2(b, fps) + ')' + during + ', and no line of the script has it.',
     fix: 'Listen at that time. Sung words of the music, a sound effect or a recogniser\'s slip need nothing; speech that should not be there is removed at its source (a clip whose own sound plays: "audio": false).' };
 };
