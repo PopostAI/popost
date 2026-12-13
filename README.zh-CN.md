@@ -6,7 +6,7 @@
 
 <p align="center">支持全球 10+ 主流社媒，包括 Instagram（ins）、TikTok、YouTube、X、Threads、LinkedIn、Reddit、Lemon8、小红书、抖音、微信、微博、B站、快手等平台</p>
 
-<p align="center">粘贴链接，一键做<strong>同款百万爆款视频和图文</strong></p>
+<p align="center">粘贴社媒链接，<strong>复刻任何爆款视频和图文</strong></p>
 
 <p align="center"><strong>Higgsfield、Canva 与剪映的开源最佳平替</strong><br>200+ 爆款模板开箱即用</p>
 
@@ -28,6 +28,11 @@
 </p>
 
 <p align="center"><em>⭐ 点个 <a href="https://github.com/PopostAI/popost"><strong>Star</strong></a>，让更多人发现 Popost，一起把社媒创作变得更简单。</em></p>
+
+<table width="100%">
+<tr><th width="50%">千万博主秋芝</th><th width="50%">粘贴抖音链接做同款</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.webp" width="1000" alt="千万博主秋芝"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.webp" width="1000" alt="粘贴抖音链接做同款"></a></td></tr>
+</table>
 
 <table width="100%">
 <tr>
@@ -53,10 +58,6 @@ Popost 是社媒内容复刻与创作 Skill，支持包括 **Codex、Claude Code
 **Post to code**，任何帖子都是代码元素。我们希望社媒视频和图文创作可以像写文档一样简单。
 
 <table class="readme-overview-table" width="100%"><tr><td width="33%" valign="top"><strong><sub>视频做同款</sub></strong><br><sub>换主角、商品或主题，参考原片的画风、结构、节奏与动效。</sub></td><td width="34%" valign="top"><strong><sub>图文做同款</sub></strong><br><sub>换成自己的文案与素材，文字、图片和版式还能继续修改。</sub></td><td width="33%" valign="top"><strong><sub>灵感随手存</sub></strong><br><sub>把受支持平台的帖子链接收进「我的灵感」，下次接着创作。</sub></td></tr></table>
-
-<!-- homepage-demo:start -->
-<p align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-550b8395c939.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/homepage-three-tabs-ebd8886eb167.gif" width="100%" alt="官网演示：复刻视频、复刻图文、收藏灵感"></a><br><sub>官网演示：复刻视频、复刻图文、收藏灵感</sub></p>
-<!-- homepage-demo:end -->
 
 <a id="quick-start"></a>
 
@@ -105,9 +106,41 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 ## 真实案例
 
-[品牌创意广告](#case-18) · [产品宣传片](#case-22) · [Motion 动效](#case-14) · [数字人口播](#case-17) · [动漫](#case-24) · [知识讲解](#case-04)
+[数字人口播](#case-t02) · [品牌创意广告](#case-18) · [产品宣传片](#case-s03) · [Motion 动效](#case-s05) · [带货视频](#case-08) · [动漫](#case-24) · [知识讲解](#case-04)
 
-下面是六种视频复刻案例。每组都附参考、复刻成片和一句改编要求。左右动图为开场节选，点击可看完整视频。打开视频编辑器即可播放并修改案例副本，改动只保存在当前浏览器标签页。
+下面是七种视频复刻案例。每组都附参考、复刻成片和一句改编要求。左右动图为开场节选，点击可看完整视频。打开视频编辑器即可播放并修改案例副本，改动只保存在当前浏览器标签页。
+
+<a id="case-t02"></a>
+
+### 数字人口播 · 复刻秋芝2046：开源免费 Popost 奶爸级教程
+
+**抖音原帖参考** · 60.00s
+
+<!-- video-case:t02 -->
+<table width="100%">
+<tr><th width="50%">参考：秋芝2046</th><th width="50%">Popost：开源免费 Popost 奶爸级教程</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.webp" width="1000" alt="参考：秋芝2046"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.webp" width="1000" alt="Popost：开源免费 Popost 奶爸级教程"></a></td></tr>
+</table>
+
+> 用popost复刻这个视频，一样的钩子、画面和风格。女生换成一个男生，开头一样的钩子和风格、画面，主题是在介绍popost这个产品，开源免费展示popost的功能，复刻任何爆款社媒内容。在你的AI Agent里用社媒链接生成ins、tiktok、youtube、X、小红书、抖音等同款百万爆款，粘贴社媒链接就可以，支持视频、图文类型，post to code，任何帖子都可以继续修改编辑，无需重新生成。相关的素材从popost github仓库和官网获取。视频模型用popost的happywan模型去生成。
+
+[原帖与作者](https://www.douyin.com/video/7640385127511641382) · [完整参考视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-reference.mp4) · [完整复刻视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t02-remake.mp4)
+
+<a id="case-t01"></a>
+
+### 数字人口播 · 复刻Tim：画面里哪些是 AI 做的？
+
+**本地参考视频复刻** · 42.17s
+
+<!-- video-case:t01 -->
+<table align="center" width="67%">
+<tr><th width="50%">参考：Tim 原片</th><th width="50%">Popost：画面里哪些是 AI 做的？</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-reference.webp" width="320" alt="参考：Tim 原片"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-remake.webp" width="320" alt="Popost：画面里哪些是 AI 做的？"></a></td></tr>
+</table>
+
+> 复刻这个视频，同款钩子、画面和风格，完全保持一致的复刻逻辑。主题也是在讲哪些是AI做的，然后会消失这种好玩的点。这些场景和内容跟原视频保持一致，出镜人物给我换成女生，人物质感风格保持跟原视频一样的活人感。然后课程换成是这些AI视频都可以用popost来做，popost复刻任何爆款社媒内容，在你的AI Agent里用社媒链接生成ins、tiktok、youtube、X、小红书、抖音等同款百万爆款。粘贴社媒链接就可以，支持视频、图文类型，post to code，任何帖子都可以继续修改编辑，无需重新生成。视频模型用popost的happywan模型去生成。
+
+[完整参考视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-reference.mp4) · [完整复刻视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-t01-remake.mp4)
 
 <a id="case-18"></a>
 
@@ -125,53 +158,53 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 [原帖与作者](https://x.com/DiscussingFilm/status/2122428691758108871) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-reference-4c8cf384f770.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-18-remake-296c77c3cde1.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-18/zh.html)
 
-<a id="case-22"></a>
+<a id="case-s03"></a>
 
-### 产品宣传片 · Grok Bot → Popost
+### 产品宣传片 · Popost：从爆款案例墙到可编辑新作
 
-**原帖 5,628.5 万次 X 帖文浏览** · 79.10s
+**原帖 533.6 万次 X 帖文浏览** · 56.46s
 
-<!-- video-case:22 -->
+<!-- video-case:s03 -->
 <table width="100%">
-<tr><th width="50%">参考：Grok Bot 宣传片</th><th width="50%">Popost：社媒内容复刻</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-e78159553174.webp" width="1000" alt="参考：Grok Bot 宣传片"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-da6d707a4a28.webp" width="1000" alt="Popost：社媒内容复刻"></a></td></tr>
+<tr><th width="50%">参考：Claude 原片</th><th width="50%">Popost：从爆款案例墙到可编辑新作</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-reference.webp" width="1000" alt="参考：Claude 原片"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-remake.webp" width="1000" alt="Popost：从爆款案例墙到可编辑新作"></a></td></tr>
 </table>
 
-> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把Grok Bot换成Popost，三个同事分别丢来Instagram、TikTok和X链接，AI Agent把它们做出同款爆款。
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把产品换成 Popost。体现出：全球首个同时支持视频和图文类型复刻的项目，真正的爆款社媒复刻，开源免费。任何社媒帖子链接（ins、tiktok、youtube、X、reddit、小红书、抖音、微信等全球10+主流媒体），一键复刻社媒爆款视频和图文，做同款百万爆款。任何视频和图文都是html代码：生成之后没法编辑的时代一去不复返了，任何分镜、字体都可以持续编辑，视频还可以下载导出到剪映等继续编辑。素材从popost.ai官网和github获取，对话、字幕和画面文案使用英文，成片时长与原片一致。
 
-[原帖与作者](https://x.com/bot/status/2120582957782200586) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-reference-faa72c145d4b.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-22-remake-b4339f308ab5.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-22/zh.html)
+[原帖与作者](https://x.com/claudeai/status/2130738235211129256) · [完整参考视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-reference.mp4) · [完整复刻视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s03-remake.mp4)
 
-<a id="case-14"></a>
+<a id="case-s05"></a>
 
-### Motion 动效 · Kinetic Type → “我只看五分钟”
+### Motion 动效 · 李白：42 岁奉诏入京，诗名从此传开
 
-**原帖 16.6 万次 X 帖文浏览** · 43.60s
+**原帖 17.2 万次抖音点赞** · 158.83s
 
-<!-- video-case:14 -->
+<!-- video-case:s05 -->
+<table width="100%">
+<tr><th width="50%">参考：抖音原片</th><th width="50%">Popost：李白：42 岁奉诏入京，诗名从此传开</th></tr>
+<tr><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-reference.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-reference.webp" width="1000" alt="参考：抖音原片"></a></td><td width="50%" align="center"><a href="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-remake.mp4"><img src="https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-remake.webp" width="1000" alt="Popost：李白：42 岁奉诏入京，诗名从此传开"></a></td></tr>
+</table>
+
+> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把这个人物介绍换成李白，叙事逻辑跟原片一样，但是李白的介绍。口播、字幕和画面文案如有，使用中文；成片时长与原片一致。
+
+[原帖与作者](https://www.douyin.com/video/7698566047506517258) · [完整参考视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-reference.mp4) · [完整复刻视频](https://github.com/PopostAI/popost/releases/download/readme-media-20261214/case-s05-remake.mp4)
+
+<a id="case-08"></a>
+
+### 带货视频 · 咖啡店反应：从容主角与惊讶路人
+
+**原帖 1,394.4 万次 TikTok 视频播放** · 10.04s
+
+<!-- video-case:08 -->
 <table align="center" width="67%">
-<tr><th width="50%">参考：竖屏 Kinetic Type</th><th width="50%">Popost：“我只看五分钟”</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-6e2708098f8f.webp" width="320" alt="参考：竖屏 Kinetic Type"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-3895a4d81334.webp" width="320" alt="Popost：“我只看五分钟”"></a></td></tr>
+<tr><th width="50%">参考：时髦奶奶</th><th width="50%">Popost：大胆穿搭的爷爷</th></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-11f34d0c6d48.webp" width="320" alt="参考：时髦奶奶"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-1e7b350b692e.webp" width="320" alt="Popost：大胆穿搭的爷爷"></a></td></tr>
 </table>
 
-> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把文案换成“我只看五分钟”：五分钟变成五小时，时钟转成黑眼圈，最后只剩一句“明天一定早睡”。文案是英文。
+> 给我复刻这个视频：https://www.tiktok.com/@grannyspills/video/7701040240282111245，把前面的时髦奶奶换成一个穿搭大胆的外国白人爷爷。他在咖啡店里淡定地整理衣服和手袋，身后两个人都看呆了。保留原视频的动作、路人反应和镜头节奏，还是那种主角很从容、旁边人很震惊的感觉。
 
-[原帖与作者](https://x.com/ChrisGPT/status/2119998815856218494) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-reference-8615036ae278.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-14-remake-6271077c7d47.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-14/zh.html)
-
-<a id="case-17"></a>
-
-### 数字人口播 · AI 女生分身 → 还没起床的健身教练
-
-**原帖 3.2 万次 X 帖文浏览** · 17.80s
-
-<!-- video-case:17 -->
-<table align="center" width="67%">
-<tr><th width="50%">参考：AI 分身自述</th><th width="50%">Popost：美国男生健身教练</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a82bf2789b82.webp" width="320" alt="参考：AI 分身自述"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4"><img src="https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-b3616b3cbee2.webp" width="320" alt="Popost：美国男生健身教练"></a></td></tr>
-</table>
-
-> 用popost复刻做同款爆款，参考原视频的风格、结构、钩子，我的内容是：把女生换成美国男生健身教练，让他说“脸是我的，声音也是我的，但今天催你起床的我，还没起床”。
-
-[原帖与作者](https://x.com/UchegbuPeaceM/status/2116098525318574097) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-reference-a8397cf69426.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-17-remake-f2c703c525bd.mp4) · [打开视频编辑器](https://static.popost.ai/readme/video-studio-20261203-067aaf3db1da/case-17/zh.html)
+[原帖与作者](https://www.tiktok.com/@grannyspills/video/7701040240282111245) · [完整参考视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-reference-e04e339b568f.mp4) · [完整复刻视频](https://static.popost.ai/readme/video-showcase-20261129/case-08-remake-42fd10d887a7.mp4)
 
 <a id="case-24"></a>
 
