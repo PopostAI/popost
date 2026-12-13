@@ -35,6 +35,12 @@ export const builtInGenerator = (rt: Runtime): boolean => {
   return args.some((word, i) => word === 'video' && args[i + 1] === 'generate');
 };
 
+/** The clip lengths of a model's entry: a range ({ min, max }) or the list of lengths it makes. */
+const secondsOf = (v: unknown): { seconds?: { least?: number; longest: number } } => {
+  const all = (Array.isArray(v) ? v : isRecord(v) ? [v.min, v.max] : []).filter((n): n is number => typeof n === 'number' && n > 0);
+  return all.length ? { seconds: { least: Math.min(...all), longest: Math.max(...all) } } : {};
+};
+
 /** Read the Popost model limits, or the exact-frame capability declared for an external adapter. */
 export const referenceLimits = async (rt: Runtime): Promise<{ limits?: ReferenceLimits; unread?: string }> => {
   if (!toolCommand(rt, 'POPOST_GEN_CMD')) return { unread: 'no generator is configured' };
@@ -50,7 +56,7 @@ export const referenceLimits = async (rt: Runtime): Promise<{ limits?: Reference
     const model = (data.models as unknown[]).find((m): m is Record<string, unknown> => isRecord(m) && m.id === wanted);
     if (!model) return { unread: 'the list of video models does not have ' + (wanted ?? 'a default model') };
     const max = model.maxReferenceImages;
-    return { limits: { model: String(model.id), ...(typeof max === 'number' && max >= 0 ? { maxReferenceImages: max } : {}), ...(typeof model.frames === 'boolean' ? { frames: model.frames } : {}) } };
+    return { limits: { model: String(model.id), ...secondsOf(model.seconds), ...(typeof max === 'number' && max >= 0 ? { maxReferenceImages: max } : {}), ...(typeof model.frames === 'boolean' ? { frames: model.frames } : {}) } };
   } catch {
     // The reason may name the account or the address: it is not repeated here.
     return { unread: 'the list of video models could not be read; popost video generate --models says why' };

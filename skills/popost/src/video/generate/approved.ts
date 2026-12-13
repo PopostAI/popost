@@ -101,8 +101,8 @@ const writeClipRecord = async (rt: Runtime, project: string, record: ClipRecord)
  * the model and resolution of the environment: another prompt, length, aspect, reference, model or resolution is
  * another request. A request without those two fields hashes as it always did.
  */
-export const requestHash = (rt: Runtime, request: { readonly note?: unknown; readonly sitting?: unknown }): string =>
-  sha256(JSON.stringify({ request: { ...request, note: undefined, sitting: undefined }, model: rt.env.POPOST_VIDEO_MODEL?.trim() || null, resolution: rt.env.POPOST_VIDEO_RESOLUTION?.trim() || null }));
+export const requestHash = (rt: Runtime, request: { readonly note?: unknown; readonly sitting?: unknown; readonly ownTake?: unknown }): string =>
+  sha256(JSON.stringify({ request: { ...request, note: undefined, sitting: undefined, ownTake: undefined }, model: rt.env.POPOST_VIDEO_MODEL?.trim() || null, resolution: rt.env.POPOST_VIDEO_RESOLUTION?.trim() || null }));
 
 /** The first confirmed materials run of a project that asks for clips makes its list the plan; later runs leave it. */
 export const startPlan = async (rt: Runtime, project: string, planned: readonly PlannedClip[]): Promise<void> => {

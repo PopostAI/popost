@@ -37,6 +37,7 @@ import { confirmationOf, inferredHash, PRODUCT_FILE, readProductSheet } from '..
 import { builtInGenerator, referenceLimits } from './product';
 import { lengthAskedOf, recordLengthAsked } from '../project/length-asked';
 import { promptAdvice } from '../generate/prompt-advice';
+import { takeFindings } from './takes';
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
 
@@ -237,11 +238,18 @@ export const materials = command(
     if (args.flag('check')) {
       const wrong = await checkRequests(rt, requests, dir, {selectedIdentity:!!(args.string('character')||args.string('anchor-image')), frames: frameSupport, ...(times ? { times } : {}), clipMusic: await clipMusicExceptions(rt, dir)});
       const product = Array.isArray(requests) ? await productRequestProblems(rt, requests, dir, { loaded: sheet, castPictures: await castPictureCount(rt, dir), hint: true, ...limits }) : [];
-      const stops = wrong.length + errorsIn(product);
+      const apart = await takeFindings(rt, requests, dir, times);
+      const stops = wrong.length + errorsIn(product) + errorsIn(apart);
       // Advice on how the list is cut into calls is a warning: the list can be made as it is.
       const budgets = await speechBudgets(rt, requests, dir, times);
-      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, ...(budgets.length ? { speechBudget: budgets } : {}), problems: [...wrong, ...product, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)] });
+      printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, ...(budgets.length ? { speechBudget: budgets } : {}), problems: [...wrong, ...product, ...apart, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)] });
       return stops ? 2 : 0;
+    }
+    // One take per run of shots in which the same person talks on: a list that orders them apart is refused before anything is sent.
+    const apart = await takeFindings(rt, requests, dir, times);
+    if (errorsIn(apart)) {
+      printJson(rt, { ok: false, problems: apart });
+      return 2;
     }
     const [image, character, off] = [args.string('anchor-image'), args.string('character'), args.flag('no-anchor')];
     if ([image !== undefined, character !== undefined, off].filter(Boolean).length > 1) throw new VideoCommandError('Give one of --anchor-image, --character and --no-anchor: a video has one anchor picture, or none.');
@@ -303,7 +311,7 @@ export const materials = command(
       // Held: the first clip of their sitting just came in, to be looked at before they are paid for (generate/sitting.ts).
       ...(held.length ? { held: held.map((m) => ({ file: m.file, sitting: m.sitting, after: m.waitsFor, ...(m.look ? { look: m.look } : {}) })), ...(agree ? {} : { next: heldNext(held) + (r.materials.some((m) => m.pending || m.queued) ? ' ' + pendingNext(internal) : '') }) } : {}),
       credits: r.credits, chargedCredits: r.chargedCredits, ...(r.refundedCredits ? { refundedCredits: r.refundedCredits } : {}), ...(r.anchor ? { anchor: r.anchor } : {}), ...(r.toConfirm ? { toConfirm: r.toConfirm } : {}), ...(agree ?? {}),
-      generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)],
+      generation, materials: r.materials, ...(r.notes?.length ? { notes: r.notes } : {}), ...(r.clipMusic?.length ? { clipMusic: r.clipMusic } : {}), problems: [...r.problems, ...apart, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests)],
     });
     return agree ? CONFIRM_EXIT : errorsIn(r.problems) ? 2 : 0;
   },

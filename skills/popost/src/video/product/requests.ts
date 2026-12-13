@@ -24,7 +24,7 @@ import type { Problem } from '../types';
 import { confirmationOf, confirmLine, productBlock, PRODUCT_FILE, type LoadedSheet, type Product, type ProductSheet } from './sheet';
 
 /** What the model of the clips takes, when the generator says (popost video generate --models). */
-export interface ReferenceLimits { model?: string; maxReferenceImages?: number; frames?: boolean }
+export interface ReferenceLimits { model?: string; maxReferenceImages?: number; frames?: boolean; /** The clip lengths the model makes, in seconds. */ seconds?: { least?: number; longest: number } }
 
 /** The fields of a material request the product rules read. */
 export interface ProductRequest {

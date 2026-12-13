@@ -43,6 +43,7 @@ import { castImages, personPrompt, readCast } from './cast';
 import { finalizeSpeech, isVisibleSpeech, speakersOf, speechAudio, speechPrompt, type SentSpeech, type VisibleSpeech } from './speech';
 import { coverageProblems, dialogueProblems, isDialogue, noMusic, timedDialogue, type BeatTimes } from './dialogue';
 import { speechBudget, speechBudgetProblems, type MeasuredPace, type SpeechRate } from './speech-budget';
+import { LIST_LONGEST } from './takes';
 import { measuredPaces } from './speech-pace';
 import { referenceBudget } from './reference-budget';
 import { readLengthAsked, referenceSeconds } from '../project/length-asked';
@@ -238,6 +239,11 @@ export interface MaterialRequest extends GenerateRequest {
    * as the anchor is: declaring it later neither disowns a clip already made nor makes an agreed clip unplanned.
    */
   sitting?: SittingDeclaration;
+  /**
+   * Why this speaking clip stays a call of its own where it could go on in the take of its neighbours (takes.ts): each
+   * shot another outfit or place, say. Kept out of the clip's signature and request hash, as the sitting is.
+   */
+  ownTake?: string;
 }
 
 /** What a clip that was not sent waits for, and why: the anchor's frame, the clip it starts from, a voice, its sitting's first clip or frame. */
@@ -394,7 +400,7 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     const audio = speechAudio(r.speech);
     if (r.speech?.mode === 'lip-sync' && (!audio || !toolCommand(rt, 'POPOST_LIPSYNC_CMD'))) out.push(error(at + '.speech', 'Replacement dialogue needs a final audio file and a real lip-sync tool.', 'Configure POPOST_LIPSYNC_CMD, or keep native speech and its original audio.'));
     if(r.speech?.mode==='lip-sync'&&audio){const seconds=durations.get(audio);if(!found.has(audio)||!Number.isFinite(seconds))out.push(error(at+'.speech.audio','The final voice is missing or unreadable.','Generate/import the final audio before requesting the visible performance.'));else if(r.seconds===undefined||r.seconds<(seconds??0))out.push(error(at+'.seconds','The performance must be at least as long as the final voice.','Set seconds to at least '+Math.ceil(seconds??0)+'; do not stretch mouth motion independently.'));}
-    if (r.seconds !== undefined && !(Number.isInteger(r.seconds) && r.seconds >= 1 && r.seconds <= 30)) out.push(error(at + '.seconds', '"seconds" is a whole number from 1 to 30; it is ' + JSON.stringify(r.seconds) + '.', 'Write "seconds": 5.'));
+    if (r.seconds !== undefined && !(Number.isInteger(r.seconds) && r.seconds >= 1 && r.seconds <= LIST_LONGEST)) out.push(error(at + '.seconds', '"seconds" is a whole number from 1 to ' + LIST_LONGEST + '; it is ' + JSON.stringify(r.seconds) + '.', 'Write "seconds": 5.'));
     if (r.anchor !== undefined && typeof r.anchor !== 'boolean') out.push(error(at + '.anchor', '"anchor" is false for a clip that shares nothing with the others; it is ' + JSON.stringify(r.anchor) + '.', 'Write "anchor": false, or remove it.'));
     if (r.aspect !== undefined && !(typeof r.aspect === 'string' && ASPECT.test(r.aspect))) out.push(error(at + '.aspect', '"aspect" is a ratio such as "16:9", "9:16" or "1:1", or "adaptive"; it is ' + JSON.stringify(r.aspect) + '.', 'Write "aspect": "16:9".', ['16:9', '9:16', '1:1', 'adaptive']));
     out.push(...frameProblems(r, at, found, clips));
@@ -658,7 +664,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     const hashed = (paths: readonly (string | undefined)[]) => Promise.all(paths.filter((p): p is string => typeof p === 'string').map(async p => [p, await rt.fs.readFile(rt.path.resolve(o.dir,p)).then(sha256,()=>null)] as const));
     const dependenciesOf = (r: MaterialRequest) => hashed([...LISTS.flatMap(k=>r[k]??[]),r.firstFrame,r.lastFrame,r.continues,speechAudio(r.speech)]);
     // The role of the sound is kept in the clip's mode receipt, not in its signature: naming it later does not disown a clip.
-    const signed = ({ sound: _sound, clipMusic: _music, sitting: _sitting, ...r }: MaterialRequest): MaterialRequest => r;
+    const signed = ({ sound: _sound, clipMusic: _music, sitting: _sitting, ownTake: _own, ...r }: MaterialRequest): MaterialRequest => r;
     const rest = { ...(sent && 'lines' in sent ? { lines: sent.lines } : {}), ...(separateMusic ? { separateMusic: true as const } : {}) };
     const signatures = materialSignatures({ request: signed(asked), voiceHash: voice?.sha256, dependencies: await dependenciesOf(asked), ...rest },
       cast?.legacyInstructions?.map(instruction => ({ ...signed(asked), prompt: original.prompt + ' ' + instruction + (ids.length ? VOICE_NAMED(ids, (withCast.audios?.length ?? 0) + 1) : '') })) ?? []);

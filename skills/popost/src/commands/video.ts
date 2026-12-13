@@ -27,11 +27,12 @@ import { measureGroup, readCommands, readGroups } from '../video/commands/read';
 import { sourceCommands } from '../video/commands/source';
 import { replicationCommands } from '../video/commands/replication';
 import { speechCheck } from '../video/commands/speech-check';
+import { takeCommands } from '../video/commands/takes';
 import type { Commands } from '../video/commands/shared';
 import { runSubcommand, type Subcommand } from '../workflow/subcommands';
 
 const PROG = 'popost video';
-const COMMANDS: Commands = { ...mediaCommands, ...cleanCommands, ...makeCommands, ...readCommands, ...loopCommands, ...generateCommands, ...sourceCommands, ...clipCommands, ...speechCommands, 'speech-check': speechCheck };
+const COMMANDS: Commands = { ...mediaCommands, ...cleanCommands, ...makeCommands, ...readCommands, ...loopCommands, ...generateCommands, ...sourceCommands, ...clipCommands, ...speechCommands, ...takeCommands, 'speech-check': speechCheck };
 const GROUPS: Readonly<Record<string, Commands>> = { ...makeGroups, ...readGroups, ...loopGroups, elements: elementsCommands, cast: castCommands, product: productCommands, sitting: sittingCommands, inputs: inputsCommands, voice: voiceProfileCommands, music: musicCommands, upscale: upscaleCommands, sfx: sfxCommands, 'speech-kind': speechKindCommands, replication: replicationCommands };
 
 /** The groups appear in the command list (help, usage errors) as commands that take a command of their own. */

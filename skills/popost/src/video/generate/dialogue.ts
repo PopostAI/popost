@@ -16,7 +16,15 @@ import type { Problem } from '../types';
 /** One line of a request: who says what, in which beat of the template (or, without beats, from when to when in the clip). */
 export interface SpeechLine { speaker: string; text: string; beat?: number; at?: number; to?: number; offscreen?: boolean }
 /** Native speech with timed lines: the model speaks them, lips and voice made together. */
-export interface DialogueSpeech { mode: 'native'; language: string; lines: SpeechLine[]; shot?: number; /** A delivery the user asked for (speech-budget.ts): "slow", or characters a second, with their words in paceAsked. */ pace?: 'slow' | number; paceAsked?: string }
+export interface DialogueSpeech {
+  mode: 'native'; language: string; lines: SpeechLine[]; shot?: number;
+  /**
+   * "line": the clip starts with its first line (a short lead before its beat), not with the shot that beat is in: a
+   * take that begins in the middle of a shot, where a longer run of speech was cut for the model's longest clip.
+   */
+  start?: 'line';
+  /** A delivery the user asked for (speech-budget.ts): "slow", or characters a second, with their words in paceAsked. */ pace?: 'slow' | number; paceAsked?: string;
+}
 /** A line with its slot in the clip, in seconds from the clip's first frame. */
 export interface TimedLine { speaker: string; text: string; at: number; to: number; beat?: number; offscreen?: true }
 export interface TimedDialogue { mode: 'native'; language: string; lines: TimedLine[] }
@@ -135,6 +143,7 @@ export const clipZero = (s: DialogueSpeech, times: BeatTimes | undefined): numbe
   if (!times || shot === undefined) return undefined;
   const start = times.shots[shot] ?? 0;
   const first = s.lines.flatMap((l) => (l && Number.isInteger(l.beat) && times.beats[l.beat as number] ? [times.beats[l.beat as number]] : []))[0];
+  if (s.start === 'line' && first) return Math.max(Math.min(start, first.start), first.start - Math.round(ESTIMATE.lead * times.fps));
   return first && first.start < start && (start - first.start) * 2 < first.end - first.start ? first.start : start;
 };
 
@@ -177,6 +186,8 @@ export const dialogueProblems = (s: DialogueSpeech, o: { at: string; cast: reado
   const free = isFreeForm(s, times);
   if (s.shot !== undefined && !(times && Number.isInteger(s.shot) && s.shot >= 1 && s.shot <= times.shots.length))
     out.push(error(at + '.shot', '"shot" is the shot of the template the clip starts at, from 1' + (times ? ' to ' + times.shots.length : ' (it needs the template: --template <dir>)') + '; it is ' + JSON.stringify(s.shot) + '.', 'Write the number of the shot this clip fills first, or remove "shot": the clip then starts with the shot its first line\'s beat begins in.'));
+  if (s.start !== undefined && s.start !== 'line')
+    out.push(error(at + '.start', '"start" is "line" for a clip that begins with its first line in the middle of a shot; it is ' + JSON.stringify(s.start) + '.', 'Write "start": "line", or remove it: the clip then starts with the shot its first line\'s beat begins in.', ['line']));
   s.lines.forEach((l, i) => {
     const where = at + '.lines[' + i + ']';
     if (!l || typeof l !== 'object' || typeof l.text !== 'string' || !l.text.trim() || typeof l.speaker !== 'string' || !l.speaker.trim()) {
