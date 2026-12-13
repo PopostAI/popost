@@ -113,7 +113,7 @@ promising a fixed tariff or a subscription entitlement.
   interrupted run and refunds. If usage is unavailable, retain receipts and uncertain reservations; missing usage
   or a timeout is not evidence of no charge. The clip record is not a server-wide budget.
 - Every paid command (`transcript`, `describe`, `readback`, `plan --voice`, `template fill --speak`, `retarget --speak`,
-  `voice speak`, `music make`, `materials`, `generate`) keeps `--confirm --max-credits N`, with a finite allocation
+  `voice speak`, `music make`, `upscale make`, `materials`, `generate`) keeps `--confirm --max-credits N`, with a finite allocation
   that fits the commission after actual charges and pending reservations. For parallel work, reserve the batch
   once and give each command a non-overlapping allowance; do not hand every process the same remaining budget.
   `transcript`, `describe` and `voice create` also need `--project P` for their task attribution.
@@ -297,6 +297,32 @@ popost video music make --project project --prompt "<genre, mood, tempo, instrum
   speech, and away altogether under a clip with music of its own. A video that became a little longer or shorter
   after the track was made keeps it.
 - `popost usage` lists the track under the video's task as an item of kind `music`, with its `seconds`.
+
+## A higher delivery resolution
+
+With a connected account, a finished video can be raised to 720p, 1080p or 2k on popost.ai: the picture is rebuilt
+with more detail, not only made larger. It is the way to deliver at 1080p a video whose clips were generated at 480p
+or 720p, which costs far less than generating the clips at the higher resolution. It is one more paid command of the
+money rule, priced by the video's length (in units of 10 s, rounded up) and the target; the quote is the price.
+
+- Offer it with its quote when the user asks for a higher resolution than the project renders at, or when the cost
+  overview of step 1 names a delivery resolution above that of the clips. Never run it unasked: it is a purchase.
+- It is the last step: run it on the video the user has accepted (or on the final render when they agreed to it
+  beforehand). A change to the video after it means a new render and a new purchase.
+- The target must be above the video's own resolution (`--to` is refused otherwise, nothing charged). The source is
+  an MP4 of at most 5 minutes and 500 MB.
+- The result has the same length and sound and at most 30 frames a second. Its short side is the target (720, 1080
+  or 1440 pixels); the answer gives `width` and `height`. A `note` says when its shape is a little off the video's:
+  look at it then. Look at a few frames of the result in any case (faces, small text, the product) before the
+  delivery, and deliver the video as rendered beside it.
+- It takes several minutes for a minute of video. `--no-wait` returns at once; the same command again picks the
+  result up, never charged twice. A job that fails is refunded.
+- When the service is not available (`"available": false` on the quote), say so once and deliver the video as it is.
+
+```bash
+popost video upscale quote --video project/out/video.mp4 --to 1080p      # free
+popost video upscale make --video project/out/video.mp4 --to 1080p --out project/out/video-1080p.mp4 --confirm --max-credits <left>
+```
 
 ## Sound effects
 
@@ -687,6 +713,8 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `describe`: `while decoding frames for the sheets`, `Error initializing filters`, `Cannot allocate memory` on a longer reference | Earlier video test builds made a deeply nested FFmpeg selection expression. Update to a build with balanced frame selection, rebuild the matching CLI, and retry the same reference. This error alone does not prove missing dependencies or insufficient physical memory. |
 | `music make`: `problems` at `--prompt` (the description was refused) | Not charged. Describe the music by genre, mood, tempo and instruments, without names or lyrics, or take `suggestion`; run it again. |
 | `music make`: `popost.ai could not make the music` | Not charged (refunded). Run the same command again later; when it keeps failing, deliver without music and say so. |
+| `upscale make`: `problems` at `--to` (the target is not above the video) | Not charged. Ask for a higher target, or deliver the video as it is when it is already at the highest. |
+| `upscale make`: `popost.ai could not raise the resolution of this video` | Not charged (refunded). Run the same command again later; when it keeps failing, deliver the video as rendered and say so. |
 | `template check`: `The fill has N shots; the template has M` | One entry per shot, in order; `template show` lists them. |
 | `template check` / `fill`: a line over its limit or budget | Shorten the line; `fix` gives a shorter version. Do not raise `--pace`. |
 | `template fill`: `Speaking the captions needs a speaker` | No speaker: run it without `--speak --keep-length --fit-tempo`. |

@@ -48,13 +48,13 @@ keep their previous behavior; an approved repair uses a separate project and doe
   `displayMissing`, and a changed prompt asks for its version again). The same for a script in another language than
   the user writes. Without `--lang` nothing changes: English sentences, one text.
 - Money: apply one commission authorization, with a budget for this video or an allocation inside an authorized batch.
-  Popost voice-over, transcription, generated clips/pictures and music are paid when used; quotes are read-only.
+  Popost voice-over, transcription, generated clips/pictures, music and a higher delivery resolution are paid when used; quotes are read-only.
   Cover any necessary paid reference analysis before it runs, within existing authorization or a separately agreed
   analysis stage. After reading the reference, refine the remaining production estimate and any covered repair allowance;
   obtain a new decision only for work, accounts or costs outside the agreement. Every paid call is booked under the project's task, and `popost usage --dir project --budget <agreed>` prints
   what popost.ai counts as spent so far (refunds included, also clips paid by a run that stopped) and `budget.left`,
   what is left. Before each paid command (`transcript`, `describe`, `plan --voice`, `template fill --speak`,
-  `retarget --speak`, `readback`, `voice speak`, `music make`, `materials`, `generate`), run it and pass a finite
+  `retarget --speak`, `readback`, `voice speak`, `music make`, `upscale make`, `materials`, `generate`), run it and pass a finite
   `--confirm --max-credits <left>` allocation, reserving parallel work under the shared policy. The
   `chargedCredits` each command prints is a quick check, not the count. Exit code 3 with `confirm` blocks the named
   operation without charging it; other items of a batch may already have been submitted or paid, so reconcile them.

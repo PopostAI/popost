@@ -1,6 +1,6 @@
 /**
  * --confirm --max-credits N of the `popost video` commands that may pay popost.ai (transcript, describe, readback,
- * retarget --speak, template fill --speak, plan --voice, voice speak, music make; materials and generate for clips and pictures),
+ * retarget --speak, template fill --speak, plan --voice, voice speak, music make, upscale make; materials and generate for clips and pictures),
  * as images are paid: the price first (free quotes), then the user's agreement, then the work within N. N is what is
  * left of the one budget the user agreed to for the whole video; every paid command prints chargedCredits.
  */

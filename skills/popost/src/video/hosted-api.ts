@@ -26,12 +26,18 @@
  *   POST /sound-analyses/quote      { seconds } -> { credits } (free)
  *   POST /sound-analyses/{id}/run   { maxCredits } -> the analysis (answers when it is done, up to about 95 s)
  *   GET  /sound-analyses/{id}       { id, state, seconds, chargedCredits, failure, result }; free
+ *   POST /video-enhancements          { operationKey, sizeBytes, resolution: '720p' | '1080p' | '2k' } -> { id, uploadUrl | null, state }
+ *   POST /video-enhancements/quote    { seconds, resolution } -> { credits } (free)
+ *   POST /video-enhancements/{id}/run { maxCredits } -> the job, `running` (charged once per job; it answers in seconds)
+ *   GET  /video-enhancements/{id}     { id, state: 'pending' | 'running' | 'ready' | 'failed', resolution, seconds,
+ *                                     chargedCredits, videoUrl | null, width, height, failure }; free. videoUrl is a signed
+ *                                     address of an MP4, valid about an hour; a failed job is refunded in full
  *   GET  /me                        { credits: { balance } }: the balance a price is held against; free
  * Refusals: INVALID_REQUEST (bad or incomplete audio), CREDIT_LIMIT_EXCEEDED (price above maxCredits), UPSTREAM_ERROR
  * (a failed job), RATE_LIMITED (with Retry-After), CONTENT_REJECTED (a music prompt that names an artist or a song,
  * quotes lyrics or asks for harm).
  *
- * The bytes go to the signed uploadUrl with PUT and Content-Type audio/wav, without the platform's headers.
+ * The bytes go to the signed uploadUrl with PUT and Content-Type audio/wav (video/mp4 for a video), without the platform's headers.
  *
  * The three requests that charge (POST /music, /transcriptions/{id}/run, /sound-analyses/{id}/run) are idempotent on
  * what they send: the operation key of the music job, the id of a job that is charged once. An unknown outcome (a dropped
@@ -290,3 +296,51 @@ export const runSoundAnalysis = (rt: Runtime, id: string, maxCredits: number, hi
 /** An analysis as it is now; reading it never charges. */
 export const readSoundAnalysis = async (rt: Runtime, id: string): Promise<SoundAnalysis> =>
   soundAnalysisOf(await platform(rt).request('GET', '/sound-analyses/' + encodeURIComponent(id)));
+
+// ---------- video super-resolution ----------
+
+export type UpscaleResolution = '720p' | '1080p' | '2k';
+
+export interface VideoEnhancement {
+  id: string; state: string; resolution: string; seconds: number; chargedCredits: number; videoUrl: string | null;
+  /** The size of the result as shown, when the platform could read it. */
+  width: number | null; height: number | null;
+  failure: string | null;
+}
+
+const enhancementOf = (data: unknown): VideoEnhancement => {
+  if (!isRecord(data) || typeof data.id !== 'string' || !data.id || typeof data.state !== 'string') throw new Error('Invalid super-resolution response.');
+  if (data.state === 'ready' && (typeof data.videoUrl !== 'string' || !isCount(data.chargedCredits))) throw new Error('Invalid super-resolution response.');
+  const side = (v: unknown): number | null => (isCount(v) && v > 0 ? v : null);
+  return {
+    id: data.id, state: data.state, resolution: typeof data.resolution === 'string' ? data.resolution : '', seconds: isTime(data.seconds) ? data.seconds : 0,
+    chargedCredits: isCount(data.chargedCredits) ? data.chargedCredits : 0, videoUrl: typeof data.videoUrl === 'string' && data.videoUrl ? data.videoUrl : null,
+    width: side(data.width), height: side(data.height), failure: typeof data.failure === 'string' && data.failure ? data.failure : null,
+  };
+};
+
+/** Reserves a super-resolution job for a video of sizeBytes. uploadUrl null: the job of this operation key has run already. */
+export const startVideoEnhancement = async (rt: Runtime, o: { operationKey: string; sizeBytes: number; resolution: UpscaleResolution }): Promise<{ id: string; uploadUrl: string | null; state: string }> => {
+  const data = await platform(rt).request('POST', '/video-enhancements', { body: { operationKey: o.operationKey, sizeBytes: o.sizeBytes, resolution: o.resolution } });
+  if (!isRecord(data) || typeof data.id !== 'string' || !data.id) throw new Error('Invalid super-resolution response.');
+  return { id: data.id, uploadUrl: typeof data.uploadUrl === 'string' ? data.uploadUrl : null, state: typeof data.state === 'string' ? data.state : '' };
+};
+
+/** Credits the super-resolution of this many seconds of video to a resolution costs. Free. */
+export const quoteVideoEnhancement = async (rt: Runtime, seconds: number, resolution: UpscaleResolution): Promise<number> => {
+  const data = await platform(rt).request('POST', '/video-enhancements/quote', { body: { seconds, resolution } });
+  if (!isRecord(data) || !isCount(data.credits)) throw new Error('Invalid super-resolution quote.');
+  return data.credits;
+};
+
+/** Runs an uploaded job, charging at most maxCredits (once per job); it answers `running`. An unknown outcome is asked again (paidPost), then throws AmbiguousSubmitError. */
+export const runVideoEnhancement = (rt: Runtime, id: string, maxCredits: number, hint: string): Promise<VideoEnhancement> =>
+  paidPost(rt, '/video-enhancements/' + encodeURIComponent(id) + '/run', { maxCredits }, hint, enhancementOf);
+
+/** A super-resolution job as it is now; reading it never charges. */
+export const readVideoEnhancement = async (rt: Runtime, id: string): Promise<VideoEnhancement> =>
+  enhancementOf(await platform(rt).request('GET', '/video-enhancements/' + encodeURIComponent(id)));
+
+/** Uploads an MP4 to the signed address of a super-resolution job. */
+export const uploadMp4 = (rt: Runtime, url: string, bytes: Uint8Array, what: string): Promise<void> =>
+  platform(rt, 900).putSigned(url, bytes, 'video/mp4', what, 'run the same command again');

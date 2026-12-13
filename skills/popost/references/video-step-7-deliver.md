@@ -177,3 +177,7 @@ it, and under "Not recovered" every entry of `compare`'s
 `notRecovered` (the reading's list and what you added to `elements.json`): what was not recovered and what the video
 does instead. Never leave an entry out because the result looks fine: the user decides whether the assumption holds. Say what the video's sound is (the voice-over, people who speak in clips, the user's file, the clips' own sound, or none) and whose voice the narration has (the clips' voice cloned, with the personal voice it made on the account; the voice the user gave; or a fallback voice and why, as `template fill`'s notes say), its effects (how many, from the catalogue or the reference's own sounds; none, and why: the reading heard none), the reference's speech kind and what followed from it (a voice-over the user asked for is quoted with their words; `unknown`: not transcribed, so no voice-over), and that the user
 can add or swap music in the Studio or when they post. Say the Studio is open only after it has actually loaded.
+
+A higher delivery resolution (1080p or 2k from a video rendered lower) is a paid last step on the accepted video,
+only when the user asked for it or agreed to its quote: `popost video upscale make` (video-tools.md, "A higher
+delivery resolution"). Deliver its result with the video as rendered beside it.
