@@ -44,6 +44,8 @@ import { finalizeSpeech, isVisibleSpeech, speakersOf, speechAudio, speechPrompt,
 import { coverageProblems, dialogueProblems, isDialogue, noMusic, timedDialogue, type BeatTimes } from './dialogue';
 import { speechBudget, speechBudgetProblems, type MeasuredPace, type SpeechRate } from './speech-budget';
 import { measuredPaces } from './speech-pace';
+import { referenceBudget } from './reference-budget';
+import { readLengthAsked, referenceSeconds } from '../project/length-asked';
 import { pl, readProjectLang, withPromptLang, type PromptPolicy } from '../prompt-lang';
 import { readClipRecord } from './approved';
 import { readVoices, voiceProfile, type VoiceProfile } from '../voice/profile';
@@ -411,7 +413,26 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
   // With the template: every beat the reference said on camera is said by exactly one clip (dialogue.ts).
   const whole = policy.times ? coverageProblems(requests.filter((r): r is Partial<MaterialRequest> => r !== null && typeof r === 'object'), policy.times, policy.covered) : [];
   // Sittings (sitting.ts): each declaration and each sitting as a whole, then a role in several files that none declares.
-  return [...each, ...sittingProblems(requests, found, new Set(clips.keys())), ...silenceProblems(requests, made), ...whole];
+  // The speaking clips together against the reference, or the length the user asked for (reference-budget.ts).
+  const length = each.length ? [] : (await lengthBudget(rt, requests, dir, policy.times, made)).problems.filter((p) => p.level === 'error');
+  return [...each, ...sittingProblems(requests, found, new Set(clips.keys())), ...silenceProblems(requests, made), ...whole, ...length];
+};
+
+/** The list's speaking clips against the reference the project was made from; made: the files of the list that exist. */
+const lengthBudget = async (rt: Runtime, requests: readonly unknown[], dir: string, times: BeatTimes | undefined, made: ReadonlySet<string>) =>
+  referenceBudget(requests, { made, ...(times ? { times } : {}), referenceSeconds: await referenceSeconds(rt, dir), asked: await readLengthAsked(rt, dir) });
+
+/**
+ * What a list is told about its lengths without being refused: a speaking clip that is made already and was ordered
+ * longer than its lines need, and what the reference budget only warns of. Shown by materials beside its problems.
+ */
+export const lengthAdvice = async (rt: Runtime, requests: unknown, dir: string, times?: BeatTimes): Promise<Problem[]> => {
+  if (!Array.isArray(requests)) return [];
+  const made = new Set<string>();
+  for (const r of requests as Partial<MaterialRequest>[]) if (r && typeof r.file === 'string' && (await rt.fs.stat(rt.path.resolve(dir, r.file))) !== null) made.add(r.file);
+  const paces = await measuredPaces(rt, dir);
+  const long = requests.flatMap((r: Partial<MaterialRequest> | null, i) => (r && typeof r.file === 'string' && made.has(r.file) ? speechBudgetProblems(r, { at: '[' + i + ']', measured: paces, made: true, ...(times ? { times } : {}) }).filter((p) => p.level === 'warning') : []));
+  return [...long, ...(await lengthBudget(rt, requests, dir, times, made)).problems.filter((p) => p.level === 'warning')];
 };
 
 /** What the lines of one speaking clip of a list need against what it is ordered for (speech-budget.ts), for whoever reads a check. */

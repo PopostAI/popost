@@ -453,6 +453,13 @@ the platform's free quotes (the reference pictures of a clip are uploaded for it
   clip of the shot most of it is said in: give that clip the beat (and `"shot"`); a first line may begin before its
   clip's shot by less than half of its beat, and the clip then starts with it. Do not let a clip run on into the
   next clip's time to finish a line.
+- The clips together are held to the reference before anything is paid: each speaking clip has the reference's time
+  from where it starts to where the next speaking clip starts (or to the end of the shot its last line ends in), and a
+  list ordered for over 10% more than that in all is refused, with the clips that take most and the seconds to take
+  off each. Fewer, longer clips played across their shots (`"in": "continue"`) lose fewer seconds to rounding, leads
+  and tails than one clip a shot. A list without beats in a project made from a reference is held to the reference's
+  whole length. Only when the user asked for a video of another length: `--length-seconds N --length-asked "<the
+  user's words>"` (on `materials` or `template fill`; kept in `production/length-asked.json`).
 - The clip's receipt (`<file>.speech.json`) keeps the lines, the language and the times; the mix keeps such a clip at
   full level. A project with a registered voice still speaks natively: the voice is passed as the timbre reference
   when it is registered `--mode native-reference` and the clip is made from references, else the clip has the
