@@ -2,20 +2,38 @@ import type { Store, View } from '../app';
 import type { Resolved, ResolvedAudio } from '../../../types';
 import { fileUrl } from './ui';
 import { duckAt } from '../../../timeline/mix';
+import { createBuffers, type BufferState } from './audio-buffers';
 
 /**
- * The project's sound in the Studio: one audio element per sound of the timeline, made only near the playhead. A
- * project of dozens of sounds (a clip's own sound is its whole video file) loaded every file at once when it opened,
- * and the tab froze; now a sound's element is made when the playhead is inside its place or about to enter it, and let
- * go again when the playhead is far away. Its URL is asked of fileUrl when it is made, never kept from the opening: a
- * host may hand out links that last minutes.
+ * The project's sound in the Studio: one voice per sound of the timeline, made only near the playhead. A project of
+ * dozens of sounds (a clip's own sound is its whole video file) loaded every file at once when it opened, and the tab
+ * froze; now a sound's voice is made when the playhead is inside its place or about to enter it, and let go again
+ * when the playhead is far away.
+ *
+ * A voice is one of two kinds:
+ * - decoded (the usual one): the file is decoded once (audio-buffers.ts) and played from memory on the audio clock,
+ *   started at the exact place the frame asks for. Nothing is sought while it plays; it is started again only when
+ *   the playhead jumps (more than DRIFT_SECONDS between what is heard and the frame).
+ * - element: an audio element kept near the frame clock by setting its position. Used where decoding does not fit:
+ *   a sound at another speed (an element changes tempo and keeps pitch, as the render does; a decoded sound would
+ *   change pitch), a file too large to decode, one the browser cannot decode. Its URL is asked of fileUrl when it is
+ *   made, never kept from the opening: a host may hand out links that last minutes. A seek that takes long leaves the
+ *   element behind the clock again, so after one it is given SEEK_REST_MS before the next while playing.
  */
 /** An element is made this long before its sound starts, so that it has loaded when the playhead gets there. */
 const LEAD_SECONDS = 2;
 /** It is let go this far before its start or after its end, so a playhead going to and fro does not make it again and again. */
 const KEEP_SECONDS = 4;
 
-interface Voice { audio: HTMLAudioElement; gain: GainNode; source: MediaElementAudioSourceNode }
+/** More than this between what is heard and what the frame asks for: the playhead jumped, the voice follows. */
+const DRIFT_SECONDS = 0.2;
+/** While playing, an element is not sought again sooner than this after a seek. */
+const SEEK_REST_MS = 1000;
+
+interface ElementVoice { kind: 'element'; audio: HTMLAudioElement; gain: GainNode; source: MediaElementAudioSourceNode; sought: number }
+/** node: the running source; at: the place in the file (seconds) it was at when the audio clock read 'clock'. */
+interface DecodedVoice { kind: 'decoded'; gain: GainNode; node?: AudioBufferSourceNode; at?: { clock: number; place: number } }
+type Voice = ElementVoice | DecodedVoice;
 
 const keyOf = (a: ResolvedAudio): string => a.id + '\n' + a.src;
 const fromSeconds = (a: ResolvedAudio): number => (a.from ? a.from.frame / a.from.fps : 0);
@@ -34,59 +52,123 @@ const wantAt = (a: ResolvedAudio, r: Resolved, frame: number, seconds: number | 
   return frame >= a.start - KEEP_SECONDS * fps && frame < end + KEEP_SECONDS * fps ? 'keep' : 'drop';
 };
 
+const silence = (voice: DecodedVoice): void => {
+  const node = voice.node;
+  voice.node = undefined; voice.at = undefined;
+  if (!node) return;
+  node.onended = null;
+  try { node.stop(); } catch { /* never started */ }
+  node.disconnect();
+};
+
 const release = (voice: Voice): void => {
+  if (voice.kind === 'decoded') { silence(voice); voice.gain.disconnect(); return; }
   // preload none first: a host that resolves the link later must not start loading an element that is gone.
   voice.audio.pause(); voice.audio.preload = 'none'; voice.audio.removeAttribute('src'); voice.audio.load();
   voice.source.disconnect(); voice.gain.disconnect();
 };
 
+/** The level of a sound at the frame, as the render mixes it: a sound that gives way to speech is lowered on its spans (timeline/mix.ts). */
+const levelAt = (a: ResolvedAudio, v: View): number => (v.muted ? 0 : 10 ** ((a.gain - duckAt(a.duck, v.frame)) / 20));
+const insideAt = (a: ResolvedAudio, frame: number): boolean => frame >= a.start && (a.end === undefined || frame < a.end);
+/** The place in its file (seconds) a sound is at on this frame. */
+const placeAt = (a: ResolvedAudio, frame: number, fps: number): number => Math.max(0, ((frame - a.start) / fps) * (a.speed ?? 1) + fromSeconds(a));
+
+/** Whether a sound is played decoded at this preview speed: only at its own speed, and only a file that could be decoded. */
+export const decodedFits = (a: ResolvedAudio, previewSpeed: number, state: BufferState | undefined): boolean =>
+  previewSpeed * (a.speed ?? 1) === 1 && state !== 'failed';
+
+/** One decoded sound at the frame: heard from the frame's place in the file while the playhead is inside it and playing. */
+const playDecoded = (voice: DecodedVoice, a: ResolvedAudio, v: View, r: Resolved, buffer: AudioBuffer, context: AudioContext): void => {
+  voice.gain.gain.value = levelAt(a, v);
+  const place = placeAt(a, v.frame, r.canvas.fps);
+  // A file shorter than its place has been heard to its end: it is not struck again.
+  const heard = v.playing && !v.muted && insideAt(a, v.frame) && place < buffer.duration - 0.02 && context.state === 'running';
+  if (!heard) { silence(voice); return; }
+  if (voice.node && voice.at && Math.abs(voice.at.place + (context.currentTime - voice.at.clock) - place) <= DRIFT_SECONDS) return;
+  silence(voice);
+  const node = context.createBufferSource();
+  node.buffer = buffer; node.connect(voice.gain);
+  node.onended = () => { if (voice.node === node) { voice.node = undefined; voice.at = undefined; node.disconnect(); } };
+  node.start(0, place);
+  voice.node = node; voice.at = { clock: context.currentTime, place };
+};
+
 /** One sound's element at the frame: its level, its place in its file, playing or not, as the render mixes it. */
-const play = (voice: Voice, a: ResolvedAudio, v: View, r: Resolved): void => {
+const playElement = (voice: ElementVoice, a: ResolvedAudio, v: View, r: Resolved): void => {
   const audio = voice.audio;
-  // The layers of the mix as the render makes them: a sound that gives way to speech is lowered on its spans (timeline/mix.ts).
-  voice.gain.gain.value = v.muted ? 0 : 10 ** ((a.gain - duckAt(a.duck, v.frame)) / 20);
+  voice.gain.gain.value = levelAt(a, v);
   audio.playbackRate = v.speed * (a.speed ?? 1);
   // Not loaded yet: its length is unknown, so where it ends is too; loadedmetadata brings it back here.
   if (audio.readyState < HTMLMediaElement.HAVE_METADATA) return;
-  const inside = v.frame >= a.start && (a.end === undefined || v.frame < a.end);
-  const time = Math.max(0, (v.frame / r.canvas.fps - a.start / r.canvas.fps) * (a.speed ?? 1) + fromSeconds(a));
+  const inside = insideAt(a, v.frame);
+  const time = placeAt(a, v.frame, r.canvas.fps);
   // A file shorter than its place has been heard to its end: seeking there ends it, and play() on an ended sound starts it
   // again from its first sample, so a short effect was struck again and again for as long as its place lasted.
   const over = Number.isFinite(audio.duration) && time >= audio.duration - 0.02;
-  if (inside && !over && !audio.seeking && Math.abs(audio.currentTime - time) > 0.2) audio.currentTime = time;
+  const rested = !v.playing || audio.paused || performance.now() - voice.sought >= SEEK_REST_MS;
+  const seek = (to: number): void => { audio.currentTime = to; voice.sought = performance.now(); };
+  if (inside && !over && !audio.seeking && rested && Math.abs(audio.currentTime - time) > DRIFT_SECONDS) seek(time);
   // Before its place it waits on its first sample, so that it starts on time.
-  else if (v.frame < a.start && !audio.seeking && Math.abs(audio.currentTime - fromSeconds(a)) > 0.2) audio.currentTime = fromSeconds(a);
+  else if (v.frame < a.start && !audio.seeking && Math.abs(audio.currentTime - fromSeconds(a)) > DRIFT_SECONDS) seek(fromSeconds(a));
   // Past its end it is left to finish by itself (a late start still plays its tail), never started again.
   if (v.playing && inside && !v.muted) { if (!over && audio.paused) void audio.play().catch(() => undefined); }
   else audio.pause();
 };
 
 export const mountProjectAudio = (store: Store): void => {
-  const voices = new Map<string, Voice>();
-  /** The length of each file in seconds, learnt from an element and kept after it goes. */
+  const voices = new Map<string, { voice: Voice; src: string }>();
+  /** The length of each file in seconds, learnt from an element or a decoded file and kept after it goes. */
   const lengths = new Map<string, number>();
   let context: AudioContext | undefined;
-  const make = (a: ResolvedAudio): Voice => {
-    context ??= new AudioContext();
+  let resuming = false;
+  const theContext = (): AudioContext => (context ??= new AudioContext());
+  const buffers = createBuffers(theContext, (file) => [...voices.values()].some((held) => held.src === file), () => sync());
+  const makeElement = (a: ResolvedAudio): ElementVoice => {
     const audio = new Audio(); audio.crossOrigin = 'anonymous'; audio.preload = 'auto';
     audio.addEventListener('loadedmetadata', () => { if (Number.isFinite(audio.duration)) lengths.set(a.src, audio.duration); sync(); });
     audio.src = fileUrl(a.src);
-    const gain = context.createGain(), source = context.createMediaElementSource(audio);
-    source.connect(gain).connect(context.destination);
-    return { audio, gain, source };
+    const gain = theContext().createGain(), source = theContext().createMediaElementSource(audio);
+    source.connect(gain).connect(theContext().destination);
+    return { kind: 'element', audio, gain, source, sought: 0 };
+  };
+  const makeDecoded = (a: ResolvedAudio): DecodedVoice => {
+    buffers.want(a.src);
+    const gain = theContext().createGain();
+    gain.connect(theContext().destination);
+    return { kind: 'decoded', gain };
   };
   const sync = (): void => {
     const v = store.get(); const r = v.state?.resolved;
     const wanted = new Map((r?.audio ?? []).map(a => [keyOf(a), a] as const));
-    for (const [key, voice] of voices) {
+    buffers.keepOnly(new Set([...wanted.values()].map(a => a.src)));
+    for (const [key, held] of voices) {
       const a = wanted.get(key);
-      if (!a || !r || wantAt(a, r, v.frame, lengths.get(a.src)) === 'drop') { release(voice); voices.delete(key); }
+      const kind = a && decodedFits(a, v.speed, buffers.stateOf(a.src)) ? 'decoded' : 'element';
+      // A voice of the other kind (the preview speed changed, the file would not decode) is made again as the right one.
+      if (!a || !r || held.voice.kind !== kind || wantAt(a, r, v.frame, lengths.get(a.src)) === 'drop') { release(held.voice); voices.delete(key); }
     }
     if (!r) return;
-    for (const [key, a] of wanted) if (!voices.has(key) && wantAt(a, r, v.frame, lengths.get(a.src)) === 'make') voices.set(key, make(a));
-    if (v.playing && context?.state === 'suspended') void context.resume().catch(() => undefined);
-    for (const [key, voice] of voices) { const a = wanted.get(key); if (a) play(voice, a, v, r); }
+    for (const [key, a] of wanted) {
+      if (voices.has(key) || wantAt(a, r, v.frame, lengths.get(a.src)) !== 'make') continue;
+      voices.set(key, { src: a.src, voice: decodedFits(a, v.speed, buffers.stateOf(a.src)) ? makeDecoded(a) : makeElement(a) });
+    }
+    // Decoded sound starts on the audio clock, so it waits for the context to run; sync comes back when it does.
+    if (v.playing && context && context.state !== 'running' && !resuming) {
+      resuming = true;
+      void context.resume().then(() => { resuming = false; if (context?.state === 'running') sync(); }, () => { resuming = false; });
+    }
+    for (const [key, { voice }] of voices) {
+      const a = wanted.get(key);
+      if (!a) continue;
+      if (voice.kind === 'element') { playElement(voice, a, v, r); continue; }
+      buffers.want(a.src);
+      const state = buffers.stateOf(a.src);
+      if (typeof state !== 'object') continue;
+      lengths.set(a.src, state.duration);
+      playDecoded(voice, a, v, r, state, theContext());
+    }
   };
   store.subscribe((v, prev) => { if (v.state !== prev.state || v.frame !== prev.frame || v.playing !== prev.playing || v.muted !== prev.muted || v.speed !== prev.speed) sync(); });
-  window.addEventListener('pagehide', () => { voices.forEach(release); voices.clear(); void context?.close(); });
+  window.addEventListener('pagehide', () => { voices.forEach(({ voice }) => release(voice)); voices.clear(); buffers.clear(); void context?.close(); });
 };

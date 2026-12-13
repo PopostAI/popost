@@ -1,8 +1,9 @@
 /**
- * The Studio loads media where the playhead is, not all at once when a project opens: an audio element for a sound
- * near the playhead only (and none for a clip whose sound is off), a waveform for a sound bar in view only, from the
- * server, never by downloading a video in the page; the pictures of the shown segments before the first frame and the
- * others afterwards. Playback is unchanged: every sound starts once, on its frame, a short effect too.
+ * The Studio loads media where the playhead is, not all at once when a project opens: the sound of a file near the
+ * playhead only (and none for a clip whose sound is off), a waveform for a sound bar in view only, from the server,
+ * never by downloading a video for it; the pictures of the shown segments before the first frame and the others
+ * afterwards. A sound at its own speed is decoded and started once, on its frame and at its place in the file, a short
+ * effect too, and is not started again while it plays; at another preview speed an audio element plays it.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { chromium, type Page } from 'playwright-core';
@@ -10,6 +11,7 @@ import { createDiskRuntime } from '../../src/testing/disk';
 import { findChromium } from '../../src/render/browser';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { startPreview } from '../../src/video/preview/index';
+import { decodedFits } from '../../src/video/preview/shell/studio/audio';
 import { wavOf } from '../../src/video/sound/pcm';
 import { resolve } from '../../src/video/timeline/resolve';
 import type { FootageFacts, Project } from '../../src/video/types';
@@ -22,12 +24,27 @@ const chrome = findChromium(process.env), ffmpeg = await hasFfmpeg(rt);
 const tone = (seconds: number, level: number, rate = 8000): Uint8Array => wavOf(Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => (i % 2 ? level : -level)), rate);
 const thumbnails = (page: Page) => page.route('**/api/thumbnail?*', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
 
-/** Every audio element the Studio makes: the file it loads and the frame of the playhead then, and its playing events. */
+/**
+ * What the Studio's player does: every project file it fetches or loads into an audio element with the frame of the
+ * playhead then (__loads), every decoded sound it starts as [seconds of the file, frame, place in the file] (__starts),
+ * and the audio elements it makes with their playing events.
+ */
 const LISTEN = `(() => {
   if (window !== window.top) return;
-  window.__loads = []; window.__playing = []; window.__elements = [];
+  window.__loads = []; window.__playing = []; window.__elements = []; window.__starts = [];
   const frame = () => Number(document.querySelector('#slider')?.value ?? -1);
   const file = (a) => decodeURIComponent((a.currentSrc || a.src).split('/project/')[1] ?? '');
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const name = decodeURIComponent(String(typeof input === 'string' ? input : input.url).split('/project/')[1] ?? '');
+    if (name) window.__loads.push([name, frame()]);
+    return nativeFetch(input, init);
+  };
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, offset, ...rest) {
+    window.__starts.push([this.buffer ? this.buffer.duration : -1, frame(), offset ?? 0]);
+    return start.call(this, when, offset, ...rest);
+  };
   window.Audio = new Proxy(window.Audio, { construct(t, args, nt) {
     const a = Reflect.construct(t, args, nt); window.__elements.push(a);
     a.addEventListener('loadstart', () => { if (file(a)) window.__loads.push([file(a), frame()]); });
@@ -79,8 +96,22 @@ const soundsDir = (): Promise<string> => made ??= (async () => {
   return dir;
 })();
 
+describe('which sounds the Studio plays decoded', () => {
+  const sound = { id: 's', src: 'assets/s.wav', start: 0, gain: 0 };
+  it('a sound at its own speed, unless its file could not be decoded', () => {
+    expect(decodedFits(sound, 1, undefined)).toBe(true);
+    expect(decodedFits(sound, 1, 'loading')).toBe(true);
+    expect(decodedFits(sound, 1, 'failed')).toBe(false);
+  });
+  it('not a sound at another speed: an element keeps its pitch, as the render does', () => {
+    expect(decodedFits(sound, 0.5, undefined)).toBe(false);
+    expect(decodedFits({ ...sound, speed: 2 }, 1, undefined)).toBe(false);
+    expect(decodedFits({ ...sound, speed: 2 }, 0.5, undefined)).toBe(true);
+  });
+});
+
 describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', () => {
-  it('makes audio elements and waveforms only where they are needed, and plays every sound once on its frame', async () => {
+  it('loads sounds and waveforms only where they are needed, and starts every sound once on its frame', async () => {
     const server = await startPreview(rt, { projectDir: await soundsDir(), edit: true, cloud: false });
     const browser = await chromium.launch({ executablePath: chrome!, headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
     try {
@@ -95,7 +126,7 @@ describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', 
       await page.waitForTimeout(1500);
       // At frame 0 only the music is near: the effect at 3.2 s, the clip at 6 s and the rest come later.
       expect(await page.evaluate(() => (window as unknown as { __loads: [string, number][] }).__loads)).toEqual([['assets/music.wav', 0]]);
-      // Waveforms for the bars in view only, each from the server; the page fetches no video and no sound itself.
+      // Waveforms for the bars in view only, each from the server.
       const bars = await page.evaluate(() => {
         const box = document.querySelector('#timeline')!.getBoundingClientRect();
         const all = Array.from(document.querySelectorAll<HTMLElement>('#lanes .blk.audio'));
@@ -111,25 +142,31 @@ describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', 
       await page.waitForFunction(() => Array.from(document.querySelectorAll('#lanes .blk.audio')).at(-1)?.classList.contains('wave-ready'));
       await page.locator('#play').click();
       await page.waitForFunction(() => Number(document.querySelector<HTMLInputElement>('#slider')?.value) >= 449, null, { timeout: 30_000 });
-      const playing = await page.evaluate(() => (window as unknown as { __playing: [string, number][] }).__playing);
-      const starts = (file: string): number[] => playing.filter(([f]) => f === file).map(([, n]) => n);
-      expect(starts('assets/music.wav')).toHaveLength(1);
-      expect(starts('assets/short.wav')).toHaveLength(1);
-      expect(starts('assets/short.wav')[0]).toBeGreaterThanOrEqual(96);
-      expect(starts('assets/short.wav')[0]).toBeLessThanOrEqual(100);
-      expect(starts('assets/late.wav')).toHaveLength(1);
-      expect(starts('assets/late.wav')[0]).toBeLessThanOrEqual(334);
-      expect(starts('assets/clip.mp4')).toHaveLength(1);
-      expect(starts('assets/clip.mp4')[0]).toBeLessThanOrEqual(184);
+      const started = await page.evaluate(() => (window as unknown as { __starts: [number, number, number][] }).__starts);
+      /** The starts of the decoded sound whose file is this long (the files of the project differ in length). */
+      const starts = (seconds: number, slack = 0.02): [number, number, number][] => started.filter(([d]) => Math.abs(d - seconds) <= slack);
+      // Each sound is started once and never again while it plays: nothing is sought on the way.
+      expect(starts(15)).toHaveLength(1);
+      expect(starts(15)[0]![2]).toBeLessThan(0.2);
+      expect(starts(0.25)).toHaveLength(1);
+      expect(starts(0.25)[0]![1]).toBeGreaterThanOrEqual(96);
+      expect(starts(0.25)[0]![1]).toBeLessThanOrEqual(100);
+      expect(starts(0.3)).toHaveLength(1);
+      expect(starts(0.3)[0]![1]).toBeLessThanOrEqual(334);
+      // The clip's own sound: its video file, decoded; started where the frame is in the file.
+      const clip = starts(4, 0.15);
+      expect(clip).toHaveLength(1);
+      expect(clip[0]![1]).toBeLessThanOrEqual(184);
+      expect(Math.abs(clip[0]![2] - (clip[0]![1] - 180) / 30)).toBeLessThan(0.05);
+      expect(starts(0.2)).toHaveLength(10);
       const loads = await page.evaluate(() => (window as unknown as { __loads: [string, number][] }).__loads);
-      // The late effect's element was made shortly before its sound (2 s), not when the project opened.
+      // The late effect was fetched shortly before its sound (2 s), not when the project opened; every file once.
       expect(loads.find(([f]) => f === 'assets/late.wav')?.[1]).toBeGreaterThanOrEqual(330 - 60 - 6);
-      // Far behind the playhead the short effect's element is let go; nothing is ever made for the clip without sound.
-      const live = await page.evaluate(() => (window as unknown as { __elements: HTMLAudioElement[] }).__elements.filter((a) => a.getAttribute('src')).map((a) => decodeURIComponent(a.src.split('/project/')[1] ?? '')));
-      expect(live).not.toContain('assets/short.wav');
+      expect(new Set(loads.map(([f]) => f)).size).toBe(loads.length);
+      // Nothing is ever fetched for the clip without sound, and at its own speed no sound needs an audio element.
       expect(loads.some(([f]) => f === 'assets/quiet.mp4')).toBe(false);
       expect(peaks()).not.toContain('assets/quiet.mp4');
-      expect(requests.filter((r) => r.type === 'fetch' && r.url.includes('/project/'))).toEqual([]);
+      expect(await page.evaluate(() => (window as unknown as { __elements: unknown[] }).__elements.length)).toBe(0);
       expect(errors).toEqual([]);
     } finally { await browser.close(); await server.close(); }
   });

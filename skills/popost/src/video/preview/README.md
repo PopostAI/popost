@@ -36,8 +36,11 @@ The command prints one JSON line with the URL and runs until it is stopped (Ctrl
 - A project with errors shows the list of problems on the stage (location, message, allowed values, fix).
 - Interface in English or Chinese (button in the header; the default follows the browser's language).
 - Light and dark themes from the system setting; works from 1280x720 up.
-- Media load where the playhead is, not all at once: a sound's audio element is made when the playhead is inside its
-  place or within 2 s of it and let go 4 s away from it (`shell/studio/audio.ts`); a waveform is made for a sound bar
+- Media load where the playhead is, not all at once: a sound's voice is made when the playhead is inside its
+  place or within 2 s of it and let go 4 s away from it (`shell/studio/audio.ts`). A sound at its own speed is
+  fetched once, decoded and played from memory on the audio clock, started at the exact place of the frame and never
+  sought while it plays (`shell/studio/audio-buffers.ts`: files up to 48 MB, 192 MB of decoded sound kept); a sound
+  at another speed, a larger file or one the browser cannot decode plays through an audio element. A waveform is made for a sound bar
   once it is scrolled into view, two at a time, from `/api/peaks`, and a host without that route gets one only for
   sound files under 3 MB, which the page decodes itself (`shell/studio/waves.ts`); the page decodes the images of the
   shown segments and their neighbours before the first frame and the rest when the browser is idle (`page/main.ts`);

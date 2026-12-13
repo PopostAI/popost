@@ -6,6 +6,7 @@
  * peaks.ts). Where the server has no such route (a host that serves the Studio without it), the page decodes a sound
  * itself only when it is a small sound file; a video's sound is then drawn without a waveform.
  */
+import { capped } from './audio-buffers';
 import { fileUrl } from './ui';
 
 /** Waveforms made at once. */
@@ -24,21 +25,6 @@ const fromServer = async (file: string): Promise<number[] | undefined> => {
   if (!response?.ok) return undefined;
   const body = await response.json().catch(() => undefined) as { peaks?: unknown } | undefined;
   return Array.isArray(body?.peaks) ? body.peaks.map(Number) : undefined;
-};
-
-/** The bytes of a response, or undefined (and the download stopped) once they pass the limit. */
-const capped = async (response: Response, stop: AbortController, limit: number): Promise<ArrayBuffer | undefined> => {
-  if (Number(response.headers.get('content-length') ?? 0) > limit || !response.body) { stop.abort(); return undefined; }
-  const reader = response.body.getReader(), parts: Uint8Array[] = [];
-  let size = 0;
-  for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    size += next.value.length;
-    if (size > limit) { stop.abort(); return undefined; }
-    parts.push(next.value);
-  }
-  const bytes = new Uint8Array(size);
-  parts.reduce((at, part) => { bytes.set(part, at); return at + part.length; }, 0);
-  return bytes.buffer;
 };
 
 /** The peaks of the first channel, as the server measures them: the largest |sample| of each 1/500 of the file. */
