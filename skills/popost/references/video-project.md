@@ -41,7 +41,7 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   it lasts from where the clip starts in it to the end of what the clip says, and a `tail` of air (frames, default
   0.2 s), never into the next line and never past the clip. `"follow": { "until": 2 }` ends it after the clip's 2nd
   line (the order of its `<clip>.speech.json`), `"follow": { "clip": "<video track id>" }` follows a window placed in
-  the segment. A footage base that writes `"in": "continue"` plays the clip of the segment before on from where it
+  the segment, or one that runs on through it from an earlier segment (`"through"`), from where its clip has got to. A footage base that writes `"in": "continue"` plays the clip of the segment before on from where it
   stopped, so a clip over several segments, each to the end of one of its lines, cuts at the clip's own pauses. The
   times are the words heard in the clip (`popost video speech-check`), else the slots its lines were asked for; the
   build turns them into frames, so every command sees a plain length. The length of a speaking shot comes from the
@@ -85,15 +85,49 @@ it runs, so make hand edits last, after the fill is final, and keep a copy of th
   by kind, `direction`, `mode` (`push`, `cover`, `reveal`), `via` (`black`, `white`), `side`, `strength`. A
   transition overlaps the cut; it never changes the length of the video.
 - **Track**: something laid over the segments. `text`, `image`, `shape` and `video` tracks are items with a
-  `box` that stays where it is (only `enter`, `exit` and `loop` move it), a `during`, and optionally `enter` / `exit` (`preset`: `none`, `fade`, `pop`, `scale-in`, `slide`,
+  `box` that stays where it is (only `enter`, `exit` and `loop` move it; an `image` or `video` item's `moves` change
+  the box itself, below), a `during`, and optionally `enter` / `exit` (`preset`: `none`, `fade`, `pop`, `scale-in`, `slide`,
   `wipe`, `type`, `blur`), a `loop` (`pulse`, `float`, `sway`, `blink`, `spin`), `rotate`, `opacity`,
   `border`, `shadow`, `z`. A text's `style` is a name (`headline`, `subtitle`, `label`, `caption`) or an object
   (`size` as a fraction of the canvas height, `weight`, `color`, `align`, `stroke`, `background`, `spans`, ...).
   A `caption` track holds `cues`, each a `text` with its own `during`. An `audio` track plays a material, with
   `gain` in dB, and `gaps`, `[[from, to], ...]` in seconds of the video, on which it is silent (the music breaks of
   the reference, `video-sound.md`).
+- **A window that moves**: footage or a picture whose window changes place, size or outline while it plays (full-frame
+  footage that shrinks into a rounded rectangle and becomes a round bubble in a corner, a bubble that grows into a
+  large window, a window that travels across the page) is **one `video` (or `image`) item with `moves`**, over a scene
+  that draws the designed page:
+
+  ```json
+  { "id": "host", "type": "video", "material": "host", "fit": "cover", "focus": [0.52, 0.34],
+    "during": { "segment": "shot-02", "through": "shot-04" },
+    "box": [0, 0, 1, 1], "border": { "color": "#ffffff", "width": 0.004 },
+    "subject": { "what": "the host, head and shoulders", "person": true, "box": [0.36, 0.08, 0.32, 0.62] },
+    "moves": [ { "from": 0, "to": 14, "box": [0.848, 0.039, 0.144, 0.256], "mask": "ellipse" },
+               { "segment": "shot-03", "from": -12, "to": 0, "box": [0.035, 0.12, 0.33, 0.75], "radius": 0.05 },
+               { "segment": "shot-04", "from": 0, "to": 12, "box": [0.02, 0.69, 0.144, 0.256], "mask": "ellipse" } ] }
+  ```
+
+  The item starts in its own `box`, `radius` and `mask` (`[0, 0, 1, 1]` with no radius is the full frame). Each move
+  takes it, on frames `from` to `to`, to a new `box` and outline, eased (`ease`: `in-out` by default, `linear`,
+  `in`, `out`); between moves it rests where the last one left it. Frames count from the item's first frame, or
+  from the first frame of the `segment` a move names (then they may be negative: `-12` to `0` ends on the cut).
+  What a move leaves out stays: a move with only `box` keeps a circle a circle; `"radius"` alone ends as a rounded
+  rectangle, `"mask": "ellipse"` as an ellipse (a circle when the box is square on screen: equal pixels, not equal
+  fractions), `"mask": "none"` takes the mask off. On every frame the picture is fitted to the box of that frame
+  (`fit`, `focus`), so a person scaled into a small circle is the whole person, small: write a `focus` on the face
+  and a `subject`, and `check` holds the person to the window before, during and after every move. `border` and
+  `shadow` give the window its ring and its shadow and travel with it (the full frame wears no ring: the border grows
+  on as the window leaves the full frame and thins away as it returns to it); `z` puts text or shapes above it. The clip
+  plays on by its own clock whatever the box does: `in`, `speed`, its sound and lengths that follow its speech are
+  the same with or without moves. `popost video frame <project> --item host --out window.jpg` shows the window cut
+  out where it is at each moment. **Never** build this as full-frame footage under an overlay with a hole that moves,
+  with camera shifts to slide the person under the hole: nothing scales the footage into the hole, so a small hole
+  shows a close-up of a part of the face. `check` refuses that, and names the item to write instead. In `fill.json`
+  the item goes in the shot's `items` with the same `moves` (frames from the item's first frame).
 - **During**: when an item is on screen. `{ "segment": "shot-02", "from": 4, "to": 60 }` counts frames from the start
-  of that segment (`to` may run past its end). `{ "phrase": "every word on time", "lead": 4, "hold": 10 }` puts it on
+  of that segment (`to` may run past its end). `{ "segment": "shot-02", "through": "shot-04" }` keeps it on screen to
+  the end of a later segment, whatever the lengths between (one clip that plays on while the shots change under it). `{ "phrase": "every word on time", "lead": 4, "hold": 10 }` puts it on
   the words of a voice that has a words file, so it moves with the voice. `{ "beat": 7 }` puts it on the line a clip
   says with that beat (the number its speech receipt gives the line), and `{ "line": 2, "of": "<segment or video
   track id>" }` on a line of the clip that plays there, both with `lead` / `hold`: placed where the line is heard, so
