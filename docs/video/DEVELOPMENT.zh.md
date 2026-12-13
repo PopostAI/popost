@@ -133,6 +133,7 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 - 只有参考视频有旁白，或用户亲口要求（`--voice-asked`，记在工程里），才配旁白：`src/video/template/speech-rules.ts`。fill 的 `"sound"` 以及由参考视频生成的工程里每条音轨，都必须有来源记录：`src/video/music/provenance.ts`、`src/video/project/check-sound.ts`。
 - 生成片段里出镜说话的人：`speech.lines` 写明语言和每句对应的 beat，时间由程序从模板取，并由程序把对白段写进提示词（`src/video/generate/dialogue.ts`）。
 - 一个片段跨填充的几个镜头：`"in": "continue"` 从上一镜停下的地方接着放，按片段自己的帧率、在任何重排之后计算（`src/video/retarget/runs.ts` 的 `sourceStarts`）。有台词的片段要完整地被听到：播放并发声它的那几个镜头至少持续到最后一个字说完（用 `speech-check` 实测的时间，没有就用请求的时段；由 `src/video/retarget/clips.ts` 读取），不够长时在配音重排之上再用一个映射把它们拉长（`speechHolds`、`stretchMap`）；切点落在字中间、有字听不到或被放两遍的填充会被拒绝。
+- 时长跟着台词和参考视频走，付费前先算：说话片段的 `seconds` 不能比台词需要的多（`src/video/generate/speech-budget.ts`：每种语言一个默认语速，本工程里同一说话人已测得的语速会替换它，`speech-pace.ts`；用户要求慢速时写 `speech.pace` 和 `paceAsked`）；说话片段合计不能比参考视频给这些台词的时间多 10% 以上（`generate/reference-budget.ts`）；成片比参考视频长或短 10% 以上是错误（`project/check-length.ts`，`check`、`preflight`、`render`）。只有用户亲口要求的时长能改变这个标准（`--length-seconds` 加 `--length-asked`，`project/length-asked.ts`），时间映射表不能。提示词和参考读取里的两类提醒（图层式移动应合成而不是生成、片段里不要画进窗口和字幕）在 `generate/prompt-advice.ts`，只是警告。
 - 混音按已知时间分层，不做电平检测（`src/video/timeline/mix.ts`）：`resolve` 给需要避让语音的声音一个 `duck`（区间、分贝、过渡），渲染时写成 ffmpeg 的 volume 表达式（`render/encode.ts` 的 `duckFilter`），Studio 逐帧应用，草稿导出则直接烘进音频文件。
 
 用户的商品（带货视频里商品必须和用户给的图是同一件）：
