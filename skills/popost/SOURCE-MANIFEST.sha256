@@ -2292,7 +2292,7 @@ d20889322f4b0e98ba0e6db57ddf17c0423059a90b7d5229da8e69ac6f9273cc  tests/video/ma
 1ad1ab0d774ee73a8c1a9945be4d7d6e9fc278136a667310c9a3bf5b70e29428  tests/video/make-timeline.test.ts
 e73c5823b4eecf9082cdf0722b23d91de30cfe6ab7499073710bda15a0e0f235  tests/video/make-transition-sides.test.ts
 f5aa4018e4d73f4216eab8bdbffcfe3117e99c311213e20e9fdc572c1dd8d9cd  tests/video/make-video.test.ts
-a3707994065dfd9caed902c12e10db117a50cb287caa4d69f927dc81ba1a9401  tests/video/make-window-moves.test.ts
+c745789494a91fa8453091f146761d7dd09982bda69c5d94a68ba467109139f6  tests/video/make-window-moves.test.ts
 50ae7c1e1454e1fb4daacf89009e86f19e315fe5a566497d01421b5631007bca  tests/video/make-words-render.test.ts
 19e4c44aa7726ab74658bd884fe4c6b14d5d5a6abb722801d10d6f3cbe51a39c  tests/video/make-words.test.ts
 b7de74632ea0ba3de036a55fefbdeba8838f0f1b1cd4510741b51220969e0a2c  tests/video/measure-cache.test.ts

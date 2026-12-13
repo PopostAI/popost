@@ -254,17 +254,14 @@ describe.skipIf(!ready)('a window that moves: rendered frames (Chrome + ffmpeg)'
     const item = host();
     const renderer = await openRenderer(rt, dir);
     try {
-      const rows: string[] = [];
       for (const n of [0, 6, 9, 12, 15, 18, 40, 52, 54, 56, 58, 60, 99]) {
         const img = await decodePng(await renderer.frame(n));
         const want = boxAt(item, n), got = measured(img);
-        rows.push(n + ': want ' + r3(want).join(' ') + ' got ' + r3(got.box).join(' ') + ' split ' + Math.round(got.split * 1000) / 1000);
         // Within a pixel and a half of the canvas on each side (antialiasing at a fractional edge).
         want.forEach((v, i) => expect(Math.abs((got.box[i] as number) - v) * (i % 2 ? H : W), 'frame ' + n + ' box[' + i + ']').toBeLessThanOrEqual(1.5));
         // Cover with the default focus: the middle of the clip, where red turns blue, is the middle of the box of that frame.
         expect(Math.abs(got.split - (want[0] + want[2] / 2)) * W, 'frame ' + n + ' middle of the clip').toBeLessThanOrEqual(1.5);
       }
-      console.log(rows.join('\n'));
       // The bubble is round: its box's corner shows the ground, its middle the clip.
       const bubble = await decodePng(await renderer.frame(30));
       expect(isNear(pixelAt(bubble, BUBBLE[0] * W + 2, BUBBLE[1] * H + 2), [0, 0, 0])).toBe(true);
