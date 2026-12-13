@@ -194,8 +194,12 @@ describe.skipIf(!ffmpeg)('template fill with a speaking clip over two shots (ffm
     expect(project.segments.map((s) => [s.frames, s.follow, 'in' in s.base ? s.base.in : undefined])).toEqual([[undefined, {}, undefined], [102, undefined, undefined]]);
     // The lines the clip says are placed by their beats; the build puts them where they are heard.
     expect(project.tracks.find((t) => t.type === 'caption')).toMatchObject({ cues: [{ during: { beat: 0 } }, { during: { beat: 1 } }, { during: { segment: 'shot-03' } }] });
+    // The clip speaks for 3.75 s in a 1.6 s shot of a 3 s reference: everything else holds, and the video is held to
+    // the reference's length (project/check-length.ts) until the user's own length is recorded.
     const checked = await cli('check', 'project');
-    expect([checked, (rt.json() as { problems: Problem[] }).problems.filter((p) => p.level === 'error')]).toEqual([0, []]);
+    expect([checked, (rt.json() as { problems: Problem[] }).problems.filter((p) => p.level === 'error').map((p) => p.at)]).toEqual([2, ['(length)']]);
+    await put('project/production/length-asked.json', { version: 1, seconds: 221 / 30, asked: 'as long as the lines take' });
+    expect([await cli('check', 'project'), (rt.json() as { problems: Problem[] }).problems.filter((p) => p.level === 'error')]).toEqual([0, []]);
     expect(rt.json()).toMatchObject({ frames: 221 });
     // The template's structure follows the lengthened shots.
     const structure = JSON.parse(await rt.fs.readText(at('project', 'reference.measure.json'))) as Measure;

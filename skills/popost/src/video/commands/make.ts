@@ -36,6 +36,8 @@ import { sceneExample } from './example';
 import { REPLICATION_FILE } from '../replication/contract';
 import { preRenderProblems } from '../replication/production';
 import { speechGate, type SpeechGate } from '../sound/speech-gate';
+import { finishedLengthProblems, type TimelineLength } from '../project/check-length';
+import { readLengthAsked, referenceSeconds } from '../project/length-asked';
 import { sittingProblemsBeforeDelivery, sittingStatus } from '../generate/sitting-review';
 
 const PROJECT = { name: 'project-dir', help: 'the directory that holds video.json' } as const;
@@ -63,7 +65,16 @@ const projectProblems = async (rt: Runtime, dir: string, page: Awaited<ReturnTyp
   // Clips whose rate makes them stutter where they move, and windows that crop much of their picture: both read the files.
   const paced = page.project && page.resolved && page.facts ? await cadenceProblems(rt, root, page.project, page.resolved, page.facts) : [];
   const windows = page.project && page.resolved && page.facts ? await windowProblems(rt, root, dir, page.project, page.resolved, page.facts, { browser }) : [];
-  return [...page.problems, ...measured, ...sizes, ...reading, ...unused, ...paced, ...windows];
+  return [...page.problems, ...measured, ...sizes, ...reading, ...unused, ...paced, ...windows, ...(page.resolved ? await lengthProblems(rt, root, page.resolved) : [])];
+};
+
+/** The length of a project made from a reference against the reference's, or the length the user asked for (project/check-length.ts). */
+const lengthProblems = async (rt: Runtime, root: string, timeline: TimelineLength): Promise<Problem[]> => {
+  const facts = await readFacts(rt, root);
+  return finishedLengthProblems({
+    timeline, asked: await readLengthAsked(rt, root), referenceSeconds: await referenceSeconds(rt, root),
+    ...(facts ? { shots: { fps: facts.canvas.fps, shots: facts.shots.map((s) => ({ index: s.index, segment: s.segment, frames: s.frames })) } } : {}),
+  });
 };
 
 /**
@@ -209,7 +220,10 @@ const render = command(
     // Where the film is, for the save: a draft is never delivered, so it is not the project's film.
     if (!draft) await noteFilm(rt, userPath(rt, projectDir), out).catch(() => undefined);
     const cloud = cloudArg === 'off' ? undefined : await syncVideoProject(rt, projectDir, currentLang());
-    const problems = [...r.problems, ...(gate.problem ? [gate.problem] : [])];
+    // The finished length against the reference's (project/check-length.ts): said with the render, which is then not the video to deliver.
+    // The render knows its length, not its shots: popost video check names the shots that add most.
+    const length = await lengthProblems(rt, userPath(rt, projectDir), { canvas: { fps: r.fps }, frames: r.frames, segments: [] });
+    const problems = [...r.problems, ...(gate.problem ? [gate.problem] : []), ...length];
     // What is left before delivery: the shots and transitions no look showed yet (render/seen.ts), after the compare.
     const left = delivery?.left.length ? ' ' + delivery.left.join(' ') : '';
     printJson(rt, { ok: true, out, frames: r.frames, width: r.width, height: r.height, fps: r.fps, seconds: Number((r.ms / 1000).toFixed(1)), msPerFrame: Math.round(r.ms / r.frames), pages: r.pages, reused: r.reused, ...(r.chunks ? { chunks: r.chunks } : {}), ...(r.framesFreedBytes ? { framesFreedBytes: r.framesFreedBytes } : {}), ...review,
@@ -217,7 +231,7 @@ const render = command(
       ...speechFields(gate),
       ...(problems.length ? { problems } : {}),
       ...(cloud ? { cloud } : {}),
-      ...(delivery ? { review: delivery.review, deliverable: delivery.deliverable } : {}),
+      ...(delivery ? { review: delivery.review, deliverable: delivery.deliverable && !length.length } : length.length ? { deliverable: false } : {}),
       ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out + left } : {}),
       ...(draft ? { draft: true, deliverable: false, next: 'This is a draft: ' + draft.length + ' speaking clip' + (draft.length === 1 ? ' has' : 's have') + ' no measured speech, so it is never delivered. Run popost video speech-check ' + projectDir + ', fill or check again, then render again without --draft.' } : {}),
     });

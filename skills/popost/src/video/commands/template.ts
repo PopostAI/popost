@@ -30,6 +30,7 @@ import { FACTS_FILE } from '../template/facts';
 import { generatedNarrationProblems, fillPackage, STRUCTURE_FILE } from '../template/fill';
 import { narrationPlan } from '../voice/narration';
 import { RETIMING_FILE } from '../replication/retiming';
+import { lengthAskedOf, recordLengthAsked } from '../project/length-asked';
 import { fillReplicationProblems } from '../replication/production';
 import { loadTemplate, saveTemplate } from '../template/save';
 import { splitLongShots } from '../template/split';
@@ -246,6 +247,8 @@ const fill = command(
       FIT_TEMPO,
       PACE,
       VOICE_ASKED,
+      { flag: '--length-seconds', kind: 'number', metavar: 'N', help: 'only when the user asked for a video of another length than the reference: that length in seconds, with --length-asked; kept in the project, and check, preflight and render hold the video to it instead of the reference\'s length' },
+      { flag: '--length-asked', metavar: 'WORDS', help: 'the user\'s own words that asked for that length' },
       ...CREDIT_OPTIONS,
     ],
   },
@@ -253,6 +256,8 @@ const fill = command(
     const pkg = await loadTemplate(rt, userPath(rt, args.req('template-dir')));
     const asWritten = await readFill(rt, args.req('fill'));
     const outDir = userPath(rt, args.req('out'));
+    const lengthAsked = lengthAskedOf(args.number('length-seconds'), args.string('length-asked'));
+    if (lengthAsked.error) throw new VideoCommandError(lengthAsked.error);
     const assets = args.string('assets');
     const assetsDir = assets === undefined ? undefined : userPath(rt, assets);
     const speak = args.flag('speak');
@@ -282,6 +287,7 @@ const fill = command(
     const wantsVoice = voiceWanted(plan, { speak }).length > 0;
     const askedFor = voiceAsked && wantsVoice && pkg.template.speech && !pkg.template.speech.kinds.includes('narration') ? voiceAsked : undefined;
     if (askedFor) await recordVoiceAsked(rt, outDir, askedFor);
+    if (lengthAsked.length) await recordLengthAsked(rt, outDir, lengthAsked.length);
     const written = ['video.json', STRUCTURE_FILE, FACTS_FILE, ...(await rt.fs.stat(rt.path.join(outDir, RETIMING_FILE)) ? [RETIMING_FILE] : []), ...(r.spoken ? [VOICE_FILE, WORDS_FILE, 'assets/voice/'] : []), ...(askedFor ? ['voice-asked.json'] : [])];
     printJson(rt, {
       ok: true, dir: outDir, project: rt.path.join(outDir, 'video.json'), written,

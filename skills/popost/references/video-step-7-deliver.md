@@ -27,6 +27,15 @@ at before then takes `--draft`; it prints `deliverable: false`, and `compare` an
 deliver it. When nothing here can measure speech, `render` warns instead and prints `speechTiming: "asked-slots"`:
 write in the delivery notes that the captions and the cuts follow the asked slots of those clips.
 
+**A re-make is as long as its reference.** `check`, `preflight` and `render` hold a project made from a reference
+to the reference's length (without the end card or platform mark the template left out): more than 10% longer or
+shorter is an error that names the shots adding or losing most, and `render` then prints `deliverable: false`. Fix
+the shots it names: start a speaking clip where its first word is and end its shot after its last, so that no
+silence before, between or after the lines is shown; shorten a line said longer than its beat. Only a length the
+user asked for changes what the video is held to (`template fill … --length-seconds N --length-asked "<the user's
+words>"`); a timing table, a mapping of the reference's clock or a note of yours does not. A video that cannot reach
+the length is not delivered as finished: tell the user the length and why.
+
 **The product check comes before any other review** when the user supplied a product
 ([video-product.md](video-product.md), "The product check"). None of `compare`, `replication check` or a valid
 materials list looks at it. Build the sheet of the finished video at the opening, middle and end of every shot that
