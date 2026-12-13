@@ -31,6 +31,8 @@ import { generatedNarrationProblems, fillPackage, STRUCTURE_FILE } from '../temp
 import { narrationPlan } from '../voice/narration';
 import { RETIMING_FILE } from '../replication/retiming';
 import { lengthAskedOf, recordLengthAsked } from '../project/length-asked';
+import { layerMoveFillProblems } from '../generate/prompt-advice';
+import { materialReceiptFile } from '../generate/provenance';
 import { fillReplicationProblems } from '../replication/production';
 import { loadTemplate, saveTemplate } from '../template/save';
 import { splitLongShots } from '../template/split';
@@ -288,11 +290,16 @@ const fill = command(
     const askedFor = voiceAsked && wantsVoice && pkg.template.speech && !pkg.template.speech.kinds.includes('narration') ? voiceAsked : undefined;
     if (askedFor) await recordVoiceAsked(rt, outDir, askedFor);
     if (lengthAsked.length) await recordLengthAsked(rt, outDir, lengthAsked.length);
+    // A reference shot read as a layer move, filled with a generated clip (a file with a materials receipt): a warning.
+    const footage = plan.shots.map((s) => ('footage' in s && typeof s.footage === 'string' ? s.footage : undefined));
+    const generated = new Set<string>();
+    for (const f of new Set(footage)) if (f && await rt.fs.stat(materialReceiptFile(rt.path.resolve(assetsDir ?? outDir, f)))) generated.add(f);
+    const layerMoves = layerMoveFillProblems(pkg.template.shots.map((s) => s.elements), footage, (f) => generated.has(f));
     const written = ['video.json', STRUCTURE_FILE, FACTS_FILE, ...(await rt.fs.stat(rt.path.join(outDir, RETIMING_FILE)) ? [RETIMING_FILE] : []), ...(r.spoken ? [VOICE_FILE, WORDS_FILE, 'assets/voice/'] : []), ...(askedFor ? ['voice-asked.json'] : [])];
     printJson(rt, {
       ok: true, dir: outDir, project: rt.path.join(outDir, 'video.json'), written,
       segments: r.project.segments.length, tracks: r.project.tracks.length, frames: r.project.segments.reduce((n, s, k) => n + (s.frames ?? r.lengths?.[k] ?? 0), 0),
-      ...(r.spoken ? { spoken: r.spoken } : {}), problems: r.problems,
+      ...(r.spoken ? { spoken: r.spoken } : {}), problems: [...r.problems, ...layerMoves],
       notes: [...r.notes, ...(r.spoken ? voiced.notes : []), ...(askedFor ? ['The reference has no narration; the voice-over is there because the user asked for it ("' + askedFor + '"). Say so in the delivery notes.'] : [])],
       chargedCredits: wallet?.spent ?? 0,
       // A fill writes video.json anew: the effects sfx place laid are gone, and the reference's effects ask for them.
