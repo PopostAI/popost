@@ -23,6 +23,7 @@ import { FfmpegError, probe } from '../media/ffmpeg';
 import { transcriptionPrice } from '../speech/hosted';
 import { commandTranscriber, NO_TRANSCRIBER, TRANSCRIBER_HINT, transcriberKind, type Transcriber } from '../speech/index';
 import { keptMeasurement, MATCH_FLOOR, measureClipSpeech, retryPassing, silentClipProblems, speakingClips, speechMatchProblems, type MeasuredSpeech } from '../sound/speech-check';
+import { verdictText, wordsVerdict, type WordsVerdict } from '../sound/words-verdict';
 import type { Problem } from '../types';
 import { OBSERVED_SPEECH, recordHeardSpeech } from '../replication/speech-observed';
 import type { PriceItem, Wallet } from '../wallet';
@@ -37,9 +38,25 @@ const inProject = (rt: Runtime, dir: string, given: string): string => {
   return rel;
 };
 
+/**
+ * The words finding of a clip as the program computes it (sound/words-verdict.ts): the heard words against the script
+ * of its receipt. Undefined for a clip that says nothing or has no script.
+ */
+const computed = async (rt: Runtime, dir: string, file: string, m: MeasuredSpeech): Promise<WordsVerdict | undefined> => {
+  const text = await rt.fs.readText(rt.path.resolve(dir, file) + '.speech.json').then((t) => (JSON.parse(t) as { text?: unknown } | null)?.text, () => undefined);
+  return typeof text === 'string' && text.trim() && !m.silent ? wordsVerdict(text, m.words) : undefined;
+};
+
+/** Words the script does not have, or said twice: in the file, and in the video when a use plays them. */
+const besidesProblems = (file: string, v: WordsVerdict | undefined): Problem[] =>
+  v && (v.extra.length || v.twice.length)
+    ? [{ level: 'warning', at: file, message: 'words-not-the-script: ' + file + ' is ' + verdictText({ ...v, share: 1 }) + '. Its words finding is "failed" as the program computes it, whatever a review declares.',
+      fix: 'A use that plays those seconds of the clip says them in the video: end each use at its own line ("follow": { "until": n }) or start it at its line ("follow": { "from": n }), video-project.md. Words of another line at an end mean the file was cut from a longer take past a pause: use the whole take; a speaking clip is never cut with another tool. popost video speech-check <project> --final <render> and the strict review refuse a video in which they are heard.' }]
+    : [];
+
 /** What a clip's line of the report says: its share of the script and what was missing or extra. */
-const entry = (file: string, m: MeasuredSpeech, kept: boolean) => ({
-  file, share: m.match.share, matched: m.match.matched, script: m.match.script, heard: m.match.heard,
+const entry = (file: string, m: MeasuredSpeech, kept: boolean, v?: WordsVerdict) => ({
+  file, ...(v ? { words: v.verdict } : {}), share: m.match.share, matched: m.match.matched, script: m.match.script, heard: m.match.heard,
   ...(m.match.repeated?.length ? { repeated: m.match.repeated } : {}), ...(m.match.said?.length ? { said: m.match.said } : {}),
   ...(m.match.missing.length ? { missing: m.match.missing } : {}), ...(m.match.extra.length ? { extra: m.match.extra } : {}),
   spans: m.spans, ...(m.lines ? { lines: m.lines } : {}), ...(m.silent ? { silent: true } : {}), ...(kept ? { kept: true } : {}),
@@ -99,8 +116,9 @@ const hearAll = async (rt: Runtime, dir: string, files: readonly string[], kept:
       return { clips, problems, failed: { file: f, error } };
     }
     if (!m) { problems.push({ level: 'warning', at: f, message: f + ' has no script to say (no speech receipt with its text).', fix: 'Leave it out: only a clip made with "speech" is checked.' }); continue; }
-    clips.push(entry(f, m, kept.has(f)));
-    problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)), ...await observed(rt, dir, f, m));
+    const v = await computed(rt, dir, f, m);
+    clips.push(entry(f, m, kept.has(f), v));
+    problems.push(...(m.silent ? silentClipProblems(f) : speechMatchProblems(f, m.match)), ...besidesProblems(f, v), ...await observed(rt, dir, f, m));
   }
   return { clips, problems };
 };

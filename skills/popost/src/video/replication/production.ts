@@ -105,7 +105,12 @@ export const outputAudioProblems = async (rt: Runtime, dir: string, c: Replicati
   for (const file of used) if (await rt.fs.stat(rt.path.join(dir, file) + '.speech.json')) native.add(file);
   for (const file of native) {
     const clock = Object.values(resolved.footage ?? {}).find(f => f.src === file);
-    problems.push(...(await readObservedSpeech(rt, dir, file, { required: true, final: true, ...(clock ? { clock } : {}) })).problems);
+    // The parts of the clip the video plays with its sound (seconds of the clip): the words finding is computed on them.
+    const played = resolved.audio.filter(a => a.src === file).map((a): [number, number] => {
+      const from = a.from ? a.from.frame / a.from.fps : 0;
+      return [from, from + ((Math.min(a.end ?? resolved.frames, resolved.frames) - a.start) / resolved.canvas.fps) * (a.speed ?? 1)];
+    });
+    problems.push(...(await readObservedSpeech(rt, dir, file, { required: true, final: true, played, ...(clock ? { clock } : {}) })).problems);
   }
   problems.push(...checkReplicationAudio(c, uses, { complete: true }));
   return problems;
