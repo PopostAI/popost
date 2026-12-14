@@ -1,6 +1,8 @@
 import {describe,expect,it} from 'vitest';
 import {createTestRuntime} from '../../src/testing/memory';
 import {resolve} from '../../src/video/timeline/resolve';
+import {namedFiles} from '../../src/video/project/check';
+import {parseProject} from '../../src/video/project/schema';
 import type {PreviewState} from '../../src/video/preview/protocol';
 import type {Project} from '../../src/video/types';
 import {createVideoCloud,projectFiles} from '../../src/video/preview/cloud';
@@ -13,6 +15,20 @@ describe('video cloud serialization',()=>{
   const rt=createTestRuntime({files:{'/work/P/assets/actor.mp4':'video','/work/P/scenes/a.html':'<link href="look.css"><img src="../assets/card.png"><script src="clock.js"></script>','/work/P/scenes/look.css':'body{background:url(../assets/bg.png)}','/work/P/scenes/clock.js':'/* scene */','/work/P/assets/card.png':'picture','/work/P/assets/bg.png':'background','/work/P/credentials.json':'private','/work/P/.studio/notes.json':'private'}});
   const files=await projectFiles(rt,'/work/P',{materials:[{file:'assets/actor.mp4'}],segments:[{base:{scene:'scenes/a.html'}}]});
   expect(files.map(f=>f.path)).toEqual(['assets/actor.mp4','assets/bg.png','assets/card.png','scenes/a.html','scenes/clock.js','scenes/look.css']);
+ });
+ it('collects overlay scenes and the speech receipts of clips, which the check and the page read',async()=>{
+  const rt=createTestRuntime({files:{'/work/P/assets/host.mp4':'video','/work/P/assets/host.mp4.speech.json':'{"text":"hi"}','/work/P/assets/broll.mp4':'video','/work/P/scenes/ov-01.html':'<link href="../css/look.css">','/work/P/css/look.css':'h1{}','/work/P/assets/host.mp4.generation.json':'local receipt'}});
+  const source={materials:[{id:'host',kind:'video',file:'assets/host.mp4'},{id:'broll',kind:'video',file:'assets/broll.mp4'}],segments:[{base:{material:'host',overlay:{scene:'scenes/ov-01.html'}}},{base:{material:'broll'}}]};
+  const files=await projectFiles(rt,'/work/P',source);
+  expect(files.map(f=>f.path)).toEqual(['assets/broll.mp4','assets/host.mp4','assets/host.mp4.speech.json','css/look.css','scenes/ov-01.html']);
+ });
+ it('sends every file the engine check names for a project',async()=>{
+  const source={version:1,canvas:{width:1080,height:1920,fps:30},materials:[{id:'host',kind:'video',file:'assets/host.mp4'},{id:'vo',kind:'audio',file:'assets/vo.mp3',words:'assets/vo.words.json'}],segments:[{id:'a',frames:30,base:{material:'host',overlay:{scene:'scenes/ov.html'}}},{id:'b',frames:30,base:{scene:'scenes/b.html'}}],tracks:[]};
+  const parsed=parseProject(source).project!;
+  const named=namedFiles(parsed);
+  const rt=createTestRuntime({files:Object.fromEntries([...named.files,...named.scenes].map(f=>['/work/P/'+f,'x']))});
+  const sent=new Set((await projectFiles(rt,'/work/P',source)).map(f=>f.path));
+  expect([...named.files,...named.scenes].filter(f=>!sent.has(f))).toEqual([]);
  });
  it('refuses a scene dependency that escapes the project folder',async()=>{
   const rt=createTestRuntime({files:{'/work/P/a.html':'<img src="../private.png">','/work/private.png':'private'}});
