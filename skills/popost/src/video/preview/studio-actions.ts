@@ -1,7 +1,7 @@
 import type { Runtime } from '../../runtime';
 import type { Editor } from './edit/editor';
 import type { PreviewState } from './protocol';
-import { readVersion, saveComment, saveVersion } from './studio-data';
+import { deleteVersion, readVersion, saveComment, saveVersion } from './studio-data';
 import { exportNativeDraft } from '../draft/native';
 import { openNativeDraft } from '../draft/lifecycle';
 import { detectDraftApplication, readTarget } from '../draft/targets';
@@ -25,6 +25,7 @@ export const studioAction = async (rt: Runtime, dir: string, editor: Editor, sta
     if (!result.ok) throw new Error(result.problems[0]?.message);
     return result;
   }
+  if (path === '/api/studio/version-delete') return deleteVersion(rt, dir, String(body.id));
   if (path === '/api/studio/comment') return saveComment(rt, dir, body, state.resolved?.frames ?? 0);
   if (path === '/api/studio/import') {
     const ext = rt.path.extname(String(body.name ?? '')).toLowerCase(); const kind = TYPES[ext];
