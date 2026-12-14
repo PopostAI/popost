@@ -28,7 +28,7 @@ const boot = (): void => {
   overlays: { boxes: false, events: false, safe: false }, connected: true, pageError: null, edit: NO_EDIT });
  // The player is mounted after the transport that the actions drive; play asks it then.
  const sound: { player?: ProjectAudio } = {};
- const actions = createActions(store, () => sound.player?.ready()); const edit = createEditActions(store, actions);
+ const actions = createActions(store, { ready: (pressed) => sound.player?.ready(pressed), behind: () => sound.player?.behind() ?? false }); const edit = createEditActions(store, actions);
  const app = document.getElementById('app') ?? document.body;
  const top = h('header', { class: 'studio-topbar' });
  const stage = h('div', { class: 'stage-area', id: 'stage' });

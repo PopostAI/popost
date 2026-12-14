@@ -20,7 +20,7 @@ export interface View {
   playing: boolean;
   /** Playback speed: one of SPEEDS. */
   speed: number;
-  /** Play was pressed and waits for the sound under the playhead to arrive (the Studio's player). */
+  /** Playing, but the frames wait for the sound under the playhead to arrive (the Studio's player). */
   waiting?: boolean;
   lang: Lang;
   /** What was clicked; null = show what is under the playhead. */
@@ -88,8 +88,11 @@ export interface Actions {
 
 export const SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
 
-/** Asked when play is pressed: a promise to wait for before the frames advance, or undefined to start at once. */
-export type PlayGate = () => Promise<void> | undefined;
+/**
+ * What the frames wait for (the Studio's sound). ready: a promise to wait for before the frames advance, or undefined
+ * to go on at once; pressed: asked by a press of play. behind: asked on every frame while playing: whether to wait now.
+ */
+export interface PlayGate { ready(pressed: boolean): Promise<void> | undefined; behind(): boolean }
 
 const framesOf = (v: View): number => (v.state ? timelineFrames(v.state) : 0);
 const fpsOf = (v: View): number => (v.state ? timelineFps(v.state) : 30);
@@ -102,13 +105,17 @@ const playback = (store: Store, gate?: PlayGate): Playback => {
   let raf = 0;
   /** Counts presses of play and pause, so a wait that was paused away does not start playing when it ends. */
   let press = 0;
+  // now: the time of the frame being drawn, which can be a moment before an anchor set inside it (a jump): never a step back.
   const tick = (now: number): void => {
     const v = store.get();
     if (!v.playing) return;
     const last = Math.max(0, framesOf(v) - 1);
-    const n = Math.min(last, anchor.frame + Math.floor(((now - anchor.time) / 1000) * fpsOf(v) * v.speed));
+    const n = Math.min(last, anchor.frame + Math.floor((Math.max(0, now - anchor.time) / 1000) * fpsOf(v) * v.speed));
     if (n >= last) return store.set({ frame: last, playing: false });
     if (n !== v.frame) store.set({ frame: n });
+    // The sound under the playhead has not arrived (a jump, a sound the playhead ran into): the frames wait for it.
+    const wait = gate?.behind() ? gate.ready(false) : undefined;
+    if (wait) return hold(wait);
     raf = requestAnimationFrame(tick);
   };
   const reanchor = (): void => { anchor = { frame: store.get().frame, time: performance.now() }; };
@@ -116,6 +123,12 @@ const playback = (store: Store, gate?: PlayGate): Playback => {
     reanchor();
     store.set({ playing: true, waiting: false });
     raf = requestAnimationFrame(tick);
+  };
+  /** Stops the frames until the wait is over; a pause or another wait in between cancels the start. */
+  const hold = (wait: Promise<void>): void => {
+    const mine = ++press;
+    store.set({ playing: false, waiting: true });
+    void wait.then(() => { if (mine === press) start(); });
   };
   return {
     reanchor,
@@ -128,11 +141,9 @@ const playback = (store: Store, gate?: PlayGate): Playback => {
       const v = store.get();
       if (framesOf(v) < 2 || v.waiting) return;
       if (v.frame >= framesOf(v) - 1) store.set({ frame: 0 });
-      const wait = gate?.();
+      const wait = gate?.ready(true);
       if (!wait) return start();
-      const mine = ++press;
-      store.set({ waiting: true });
-      void wait.then(() => { if (mine === press) start(); });
+      hold(wait);
     },
   };
 };

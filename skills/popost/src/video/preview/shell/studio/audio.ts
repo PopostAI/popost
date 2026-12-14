@@ -10,10 +10,16 @@ import { createBuffers, pieceOf, type BufferState, type Decoded, type Piece } fr
  * froze; now a sound's voice is made when the playhead is inside its place or about to enter it, and let go again
  * when the playhead is far away.
  *
- * A voice two seconds ahead is not enough for the sound itself to arrive, and a clip then played silent until it had.
- * So the sounds that start within AHEAD_SECONDS are fetched and decoded ahead (a few at a time, the nearest first),
- * and pressing play where the sound under the playhead has not arrived waits for it (ready(), at most HOLD_MS). Of a
- * clip's video file only the sound of the seconds the timeline uses is read (pieceFor, audio-buffers.ts).
+ * The picture never plays ahead of its sound. A sound that has not arrived used to leave the picture playing silent
+ * until it had, which reads as broken. Three things keep that from happening:
+ * - A sound is read in pieces of WINDOW_SECONDS of its file (pieceFor), whatever its length: the piece under the
+ *   playhead is a fraction of a megabyte, where a clip's video file or a long track in WAV is tens of megabytes
+ *   (audio-buffers.ts). The piece after it is asked for as soon as the playhead is in one, and is started on the
+ *   audio clock at the sample the one before ends on, so the pieces are heard as one sound.
+ * - The sounds that start within AHEAD_SECONDS have their first piece fetched and decoded ahead (a few at a time, the
+ *   nearest first); a jump stops the downloads the playhead has left, so the piece it needs now has the connection.
+ * - Where the piece under the playhead is still not there, the frames wait for it: at play, after a jump and when the
+ *   playhead runs into it (ready() and behind(), at most HOLD_MS, after which that piece is not waited for again).
  *
  * A voice is one of two kinds:
  * - decoded (the usual one): the sound is decoded once (audio-buffers.ts) and played from memory on the audio clock,
@@ -32,8 +38,13 @@ const KEEP_SECONDS = 4;
 
 /** The files of the sounds starting within this long after the playhead are fetched and decoded ahead. */
 export const AHEAD_SECONDS = 20;
-/** Pressing play waits at most this long for the sound under the playhead. */
-export const HOLD_MS = 4000;
+/** The frames wait at most this long for the sound under the playhead. */
+export const HOLD_MS = 10000;
+/**
+ * A sound is read and decoded in pieces of this many seconds of its file. Short, so that little has to arrive before the
+ * frames go on after a jump: 3 s of a WAV file at 48 kHz in stereo is 0.6 MB.
+ */
+export const WINDOW_SECONDS = 3;
 
 /** More than this between what is heard and what the frame asks for: the playhead jumped, the voice follows. */
 const DRIFT_SECONDS = 0.2;
@@ -41,8 +52,11 @@ const DRIFT_SECONDS = 0.2;
 const SEEK_REST_MS = 1000;
 
 interface ElementVoice { kind: 'element'; audio: HTMLAudioElement; gain: GainNode; source: MediaElementAudioSourceNode; sought: number }
-/** node: the running source; at: the place in the file (seconds) it was at when the audio clock read 'clock'. */
-interface DecodedVoice { kind: 'decoded'; gain: GainNode; node?: AudioBufferSourceNode; at?: { clock: number; place: number } }
+/**
+ * nodes: the sources that run or are set to start, one per piece. at: the place in the file (seconds) the sound was at
+ * when the audio clock read 'clock'. until: the place up to which sources are set; Infinity for a whole file.
+ */
+interface DecodedVoice { kind: 'decoded'; gain: GainNode; nodes: AudioBufferSourceNode[]; at?: { clock: number; place: number }; until: number }
 type Voice = ElementVoice | DecodedVoice;
 
 const keyOf = (a: ResolvedAudio): string => a.id + '\n' + a.src;
@@ -66,12 +80,27 @@ const wantAt = (a: ResolvedAudio, r: Resolved, frame: number, seconds: number | 
 };
 
 const silence = (voice: DecodedVoice): void => {
-  const node = voice.node;
-  voice.node = undefined; voice.at = undefined;
-  if (!node) return;
-  node.onended = null;
-  try { node.stop(); } catch { /* never started */ }
-  node.disconnect();
+  const nodes = voice.nodes;
+  voice.nodes = []; voice.at = undefined; voice.until = 0;
+  for (const node of nodes) {
+    node.onended = null;
+    try { node.stop(); } catch { /* never started */ }
+    node.disconnect();
+  }
+};
+
+/**
+ * Sets a source on a decoded piece so that `place` of the file is heard at `when` on the audio clock, up to the place
+ * `end`. A piece that begins after that place (a track that starts later than its file) begins that much later.
+ */
+const strike = (voice: DecodedVoice, context: AudioContext, decoded: Decoded, when: number, place: number, end: number): void => {
+  const from = Math.max(place, decoded.offset);
+  if (from >= end) return;
+  const node = context.createBufferSource();
+  node.buffer = decoded.buffer; node.connect(voice.gain);
+  node.onended = () => { const i = voice.nodes.indexOf(node); if (i >= 0) voice.nodes.splice(i, 1); node.disconnect(); };
+  if (Number.isFinite(end)) node.start(when + (from - place), from - decoded.offset, end - from); else node.start(when + (from - place), from - decoded.offset);
+  voice.nodes.push(node);
 };
 
 const release = (voice: Voice): void => {
@@ -91,28 +120,58 @@ const placeAt = (a: ResolvedAudio, frame: number, fps: number): number => Math.m
 export const decodedFits = (a: ResolvedAudio, previewSpeed: number, state: BufferState | undefined): boolean =>
   previewSpeed * (a.speed ?? 1) === 1 && state !== 'failed';
 
-/** What a sound needs of its file: the seconds of a clip's video file that its place on the timeline uses, or a whole sound file. */
-export const pieceFor = (a: ResolvedAudio, r: Resolved): Piece => {
+/** The seconds of its file a sound uses on the timeline. */
+const spanOf = (a: ResolvedAudio, r: Resolved): { from: number; to: number } => {
   const from = fromSeconds(a);
-  return pieceOf(a.src, from, from + (((a.end ?? r.frames) - a.start) / r.canvas.fps) * (a.speed ?? 1));
+  return { from, to: from + (((a.end ?? r.frames) - a.start) / r.canvas.fps) * (a.speed ?? 1) };
 };
 
-/** One decoded sound at the frame: heard from the frame's place in the file while the playhead is inside it and playing. */
-const playDecoded = (voice: DecodedVoice, a: ResolvedAudio, v: View, r: Resolved, decoded: Decoded, context: AudioContext): void => {
+/**
+ * The piece of a sound that holds this place of its file (its first piece without one): the seconds the timeline uses
+ * of the file, cut every WINDOW_SECONDS from where they begin. A file that is not read in parts is one piece.
+ */
+export const pieceFor = (a: ResolvedAudio, r: Resolved, place = fromSeconds(a)): Piece => {
+  const { from, to } = spanOf(a, r);
+  const last = Math.max(0, Math.ceil((to - from) / WINDOW_SECONDS - 1e-6) - 1);
+  const k = Math.max(0, Math.min(last, Math.floor((place - from) / WINDOW_SECONDS + 1e-6)));
+  return pieceOf(a.src, from + k * WINDOW_SECONDS, Math.min(to, from + (k + 1) * WINDOW_SECONDS));
+};
+
+/** The piece after this one in the same sound, if there is one. */
+const pieceAfter = (a: ResolvedAudio, r: Resolved, piece: Piece): Piece | undefined => {
+  if (!piece.part) return undefined;
+  const next = pieceFor(a, r, piece.part.to + 0.001);
+  return next.part && next.part.from >= piece.part.to - 0.001 ? next : undefined;
+};
+
+/** Whether this place of the file is in the decoded piece and before the end of the file's sound. */
+const holds = (decoded: Decoded, place: number): boolean =>
+  place < decoded.length - 0.02 && Math.max(0, place - decoded.offset) < decoded.buffer.duration - 0.02;
+
+/**
+ * One decoded sound at the frame: heard from the frame's place in the file while the playhead is inside it and playing.
+ * Nothing is started again while what is heard follows the frames; the piece after the one that plays is set to start
+ * on the audio clock where that one ends, as soon as it is decoded.
+ */
+const playDecoded = (voice: DecodedVoice, a: ResolvedAudio, v: View, r: Resolved, stateOf: (piece: Piece) => BufferState | undefined, context: AudioContext): void => {
   voice.gain.gain.value = levelAt(a, v);
-  const place = placeAt(a, v.frame, r.canvas.fps), buffer = decoded.buffer;
-  // Where that place is in what was decoded: the whole file, or the part of it the timeline uses.
-  const local = Math.max(0, place - decoded.offset);
-  // A file shorter than its place has been heard to its end: it is not struck again.
-  const heard = v.playing && !v.muted && insideAt(a, v.frame) && place < decoded.length - 0.02 && local < buffer.duration - 0.02 && context.state === 'running';
-  if (!heard) { silence(voice); return; }
-  if (voice.node && voice.at && Math.abs(voice.at.place + (context.currentTime - voice.at.clock) - place) <= DRIFT_SECONDS) return;
-  silence(voice);
-  const node = context.createBufferSource();
-  node.buffer = buffer; node.connect(voice.gain);
-  node.onended = () => { if (voice.node === node) { voice.node = undefined; voice.at = undefined; node.disconnect(); } };
-  node.start(0, local);
-  voice.node = node; voice.at = { clock: context.currentTime, place };
+  const place = placeAt(a, v.frame, r.canvas.fps), now = context.currentTime;
+  if (!(v.playing && !v.muted && insideAt(a, v.frame) && context.state === 'running')) { silence(voice); return; }
+  const follows = voice.at !== undefined && place < voice.until && Math.abs(voice.at.place + (now - voice.at.clock) - place) <= DRIFT_SECONDS;
+  if (!follows) {
+    silence(voice);
+    const piece = pieceFor(a, r, place), decoded = stateOf(piece);
+    // A file shorter than its place has been heard to its end: it is not struck again.
+    if (typeof decoded !== 'object' || !holds(decoded, place)) return;
+    const end = piece.part ? piece.part.to : Infinity;
+    strike(voice, context, decoded, now, place, end);
+    voice.at = { clock: now, place }; voice.until = end;
+  }
+  if (!voice.at || !Number.isFinite(voice.until)) return;
+  const next = pieceFor(a, r, voice.until + 0.001), decoded = stateOf(next);
+  if (!next.part || next.part.from < voice.until - 0.001 || typeof decoded !== 'object' || !holds(decoded, voice.until)) return;
+  strike(voice, context, decoded, voice.at.clock + (voice.until - voice.at.place), voice.until, next.part.to);
+  voice.until = next.part.to;
 };
 
 /** One sound's element at the frame: its level, its place in its file, playing or not, as the render mixes it. */
@@ -142,19 +201,28 @@ export const aheadOf = (audio: readonly ResolvedAudio[], frame: number, fps: num
   audio.filter(a => a.start > frame && a.start <= frame + AHEAD_SECONDS * fps && decodedFits(a, previewSpeed, stateOf(a))).sort((a, b) => b.start - a.start);
 
 export interface ProjectAudio {
-  /** Called when play is pressed: undefined when the sound under the playhead is ready, else a promise that settles when it is (or after HOLD_MS). */
-  ready(): Promise<void> | undefined;
+  /**
+   * Undefined when the sound under the playhead is ready, else a promise that settles when it is (or after HOLD_MS).
+   * pressed: play was pressed, so sound may start from here on, and what was given up on is waited for again.
+   */
+  ready(pressed: boolean): Promise<void> | undefined;
+  /** Whether a sound under the playhead has not arrived: the frames should wait. */
+  behind(): boolean;
 }
 
 export const mountProjectAudio = (store: Store): ProjectAudio => {
-  /** piece: the key of what the voice plays (audio-buffers.ts), by which its decoded sound is held. */
-  const voices = new Map<string, { voice: Voice; piece: string }>();
+  /** span: the seconds of its file the voice's sound uses, by which a changed sound is told. keys: the pieces it plays or is about to. */
+  const voices = new Map<string, { voice: Voice; span: string; keys: Set<string> }>();
   /** The length of each file in seconds, learnt from an element or a decoded file and kept after it goes. */
   const lengths = new Map<string, number>();
+  /** The files whose sound the frames waited HOLD_MS for in vain: not waited for again until play is pressed. */
+  const gaveUp = new Set<string>();
+  /** Counts the waits, so that one a newer wait has replaced ends without a say. */
+  let waits = 0;
   let context: AudioContext | undefined;
   let resuming = false;
   const theContext = (): AudioContext => (context ??= new AudioContext());
-  const buffers = createBuffers(theContext, (piece) => [...voices.values()].some((held) => held.piece === piece), () => sync());
+  const buffers = createBuffers(theContext, (key) => [...voices.values()].some((held) => held.keys.has(key)), () => sync());
   const makeElement = (a: ResolvedAudio): ElementVoice => {
     const audio = new Audio(); audio.crossOrigin = 'anonymous'; audio.preload = 'auto';
     audio.addEventListener('loadedmetadata', () => { if (Number.isFinite(audio.duration)) lengths.set(a.src, audio.duration); sync(); });
@@ -163,63 +231,84 @@ export const mountProjectAudio = (store: Store): ProjectAudio => {
     source.connect(gain).connect(theContext().destination);
     return { kind: 'element', audio, gain, source, sought: 0 };
   };
-  const makeDecoded = (piece: Piece): DecodedVoice => {
-    buffers.want(piece);
+  const makeDecoded = (): DecodedVoice => {
     const gain = theContext().createGain();
     gain.connect(theContext().destination);
-    return { kind: 'decoded', gain };
+    return { kind: 'decoded', gain, nodes: [], until: 0 };
   };
+  const spanKey = (a: ResolvedAudio, r: Resolved): string => { const { from, to } = spanOf(a, r); return a.src + '\n' + from.toFixed(3) + '\n' + to.toFixed(3); };
+  /** The piece of a sound under the playhead (its first one while the playhead is before it). */
+  const pieceAt = (a: ResolvedAudio, v: View, r: Resolved): Piece => pieceFor(a, r, placeAt(a, v.frame, r.canvas.fps));
   const sync = (): void => {
     const v = store.get(); const r = v.state?.resolved;
     const wanted = new Map((r?.audio ?? []).map(a => [keyOf(a), a] as const));
-    const stateOf = (a: ResolvedAudio): BufferState | undefined => (r ? buffers.stateOf(pieceFor(a, r).key) : undefined);
-    buffers.keepOnly(new Set(r ? [...wanted.values()].map(a => pieceFor(a, r).key) : []));
+    const stateOf = (a: ResolvedAudio): BufferState | undefined => (r ? buffers.stateOf(pieceAt(a, v, r)) : undefined);
+    buffers.keepOnly(new Set([...wanted.values()].map(a => a.src)));
     for (const [key, held] of voices) {
       const a = wanted.get(key);
       const kind = a && decodedFits(a, v.speed, stateOf(a)) ? 'decoded' : 'element';
       // A voice of the other kind (the preview speed changed, the file would not decode) is made again as the right one.
-      if (!a || !r || held.piece !== pieceFor(a, r).key || held.voice.kind !== kind || wantAt(a, r, v.frame, lengths.get(a.src), v.speed) === 'drop') { release(held.voice); voices.delete(key); }
+      if (!a || !r || held.span !== spanKey(a, r) || held.voice.kind !== kind || wantAt(a, r, v.frame, lengths.get(a.src), v.speed) === 'drop') { release(held.voice); voices.delete(key); }
     }
     if (!r) return;
+    /** Every piece asked for in this look: the downloads of all others are stopped. */
+    const near = new Set<string>();
     // The farthest first, so the nearest is the one asked for last and is the last to be dropped for room.
-    for (const a of aheadOf(r.audio ?? [], v.frame, r.canvas.fps, v.speed, stateOf)) buffers.want(pieceFor(a, r), a.start - v.frame, true);
+    for (const a of aheadOf(r.audio ?? [], v.frame, r.canvas.fps, v.speed, stateOf)) near.add(buffers.want(pieceFor(a, r), a.start - v.frame, true));
     for (const [key, a] of wanted) {
       if (voices.has(key) || wantAt(a, r, v.frame, lengths.get(a.src), v.speed) !== 'make') continue;
-      voices.set(key, { piece: pieceFor(a, r).key, voice: decodedFits(a, v.speed, stateOf(a)) ? makeDecoded(pieceFor(a, r)) : makeElement(a) });
+      voices.set(key, { span: spanKey(a, r), keys: new Set(), voice: decodedFits(a, v.speed, stateOf(a)) ? makeDecoded() : makeElement(a) });
     }
     // Decoded sound starts on the audio clock, so it waits for the context to run; sync comes back when it does.
     if (v.playing && context && context.state !== 'running' && !resuming) {
       resuming = true;
       void context.resume().then(() => { resuming = false; if (context?.state === 'running') sync(); }, () => { resuming = false; });
     }
-    for (const [key, { voice }] of voices) {
-      const a = wanted.get(key);
+    for (const [key, held] of voices) {
+      const a = wanted.get(key), voice = held.voice;
       if (!a) continue;
       if (voice.kind === 'element') { playElement(voice, a, v, r); continue; }
-      buffers.want(pieceFor(a, r));
-      const state = stateOf(a);
-      if (typeof state !== 'object') continue;
-      lengths.set(a.src, state.length);
-      playDecoded(voice, a, v, r, state, theContext());
+      // The piece under the playhead now, and the one after it behind everything that is needed now.
+      const piece = pieceAt(a, v, r), after = pieceAfter(a, r, piece);
+      held.keys = new Set([buffers.want(piece), ...(after ? [buffers.want(after, 1)] : [])]);
+      held.keys.forEach((k) => near.add(k));
+      const state = buffers.stateOf(piece);
+      if (typeof state === 'object') lengths.set(a.src, state.length);
+      playDecoded(voice, a, v, r, buffers.stateOf, theContext());
     }
+    buffers.focus(near);
   };
   store.subscribe((v, prev) => { if (v.state !== prev.state || v.frame !== prev.frame || v.playing !== prev.playing || v.muted !== prev.muted || v.speed !== prev.speed) sync(); });
   window.addEventListener('pagehide', () => { voices.forEach(({ voice }) => release(voice)); voices.clear(); buffers.clear(); void context?.close(); });
-  /** The decoded sounds under the playhead whose files have not arrived. */
-  const awaited = (): ResolvedAudio[] => {
+  /** The pieces under the playhead of decoded sounds that have not arrived. */
+  const awaited = (): Piece[] => {
     const v = store.get(), r = v.state?.resolved;
     if (!r || v.muted) return [];
-    return (r.audio ?? []).filter(a => insideAt(a, v.frame) && v.frame < heardEnd(a, r, lengths.get(a.src)) && decodedFits(a, v.speed, buffers.stateOf(pieceFor(a, r).key)) && typeof buffers.stateOf(pieceFor(a, r).key) !== 'object');
+    return (r.audio ?? []).filter(a => insideAt(a, v.frame) && v.frame < heardEnd(a, r, lengths.get(a.src)))
+      .map(a => ({ a, piece: pieceAt(a, v, r) }))
+      .filter(({ a, piece }) => decodedFits(a, v.speed, buffers.stateOf(piece)) && typeof buffers.stateOf(piece) !== 'object' && !gaveUp.has(piece.file))
+      .map(({ piece }) => piece);
   };
   return {
-    ready: () => {
-      // Inside the press itself: a browser lets sound start only from the user's own action.
-      if (store.get().state?.resolved?.audio?.length) void theContext().resume().catch(() => undefined);
+    behind: () => awaited().length > 0,
+    ready: (pressed) => {
+      if (pressed) {
+        gaveUp.clear();
+        // Inside the press itself: a browser lets sound start only from the user's own action.
+        if (store.get().state?.resolved?.audio?.length) void theContext().resume().catch(() => undefined);
+      }
       sync();
       if (!awaited().length) return undefined;
       return new Promise<void>((done) => {
-        const until = performance.now() + HOLD_MS;
-        const look = (): void => { if (!awaited().length || performance.now() >= until) done(); else setTimeout(look, 50); };
+        const until = performance.now() + HOLD_MS, mine = ++waits;
+        const look = (): void => {
+          // A newer wait (pause, then play) has taken over: this one ends, and what is given up on is that one's to say.
+          if (mine !== waits) { done(); return; }
+          const late = awaited();
+          if (late.length && performance.now() < until) { setTimeout(look, 50); return; }
+          late.forEach((piece) => gaveUp.add(piece.file));
+          done();
+        };
         look();
       });
     },

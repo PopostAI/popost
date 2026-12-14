@@ -6,18 +6,29 @@
  *
  * Answers undefined for what it does not read, and the caller then fetches the whole file as before: sound that is not
  * AAC, a fragmented file, an index it cannot follow, sound in more pieces than is worth asking for one by one.
+ *
+ * The index is read once for a file (mp4Index) and serves every part of it: a long sound is read in parts as the
+ * playhead moves (audio.ts), and each of them asks for its own frames only.
  */
 
 /** Reads `length` bytes of the file from `offset`; fewer where the file ends. */
 export type ReadRange = (offset: number, length: number) => Promise<Uint8Array>;
 
 export interface PartSound {
-  /** The AAC frames of the part, each with an ADTS header. */
-  adts: Uint8Array;
-  /** Where the first frame is in the file's sound, in seconds. */
+  /** A sound file of the part, as a browser decodes it (here: its AAC frames, each with an ADTS header). Empty where the file has no sound there. */
+  bytes: Uint8Array;
+  /** Where its first sample is in the file's sound, in seconds. */
   start: number;
   /** The length of the file's whole sound, in seconds. */
   length: number;
+}
+
+/** What was read of a file once, by which any part of its sound is then found: the reads of a part are its sound only. */
+export interface SoundIndex {
+  /** The length of the file's whole sound, in seconds. */
+  length: number;
+  /** The sound between `from` and `to` (seconds of the file), or undefined where the file has to be fetched whole. */
+  part(read: ReadRange, from: number, to: number): Promise<PartSound | undefined>;
 }
 
 /** The first read: the file's first boxes, enough to see where the index is. */
@@ -37,6 +48,8 @@ const READS = 600;
 const READS_AT_ONCE = 24;
 /** Sound read before the part's first second, so that the decoder is running when the part starts. */
 const LEAD_SECONDS = 0.1;
+/** And after its last: a decoder that changes the rate smears the last samples it has, and they must not be the ones heard at a join. */
+const TAIL_SECONDS = 0.05;
 
 interface Box { type: string; start: number; end: number }
 
@@ -79,7 +92,8 @@ const readIndex = async (read: ReadRange): Promise<Uint8Array | undefined> => {
 };
 
 interface Config { profile: number; rate: number; channels: number }
-interface Track { timescale: number; duration: number; config: Config; stbl: Box }
+/** shift: what the track's own time is ahead of the file's (seconds): the encoder's lead-in that the edit list cuts off, less a late start. */
+interface Track { timescale: number; duration: number; config: Config; stbl: Box; shift: number }
 
 /** The AAC settings of a sample entry: what an ADTS header repeats on every frame. */
 const aacConfig = (b: Uint8Array, entry: Box): Config | undefined => {
@@ -115,10 +129,32 @@ const aacConfig = (b: Uint8Array, entry: Box): Config | undefined => {
   return { profile, rate, channels };
 };
 
+/**
+ * How far the track's own time is ahead of the time of the file (seconds), from its edit list. An AAC track begins
+ * with a lead-in of the encoder (a frame or two) that the list cuts off; without it every sound would be heard that
+ * much late against the picture. A track that starts after the file does has an empty edit first.
+ */
+const shiftOf = (b: Uint8Array, trak: Box, timescale: number, movieScale: number): number => {
+  const edts = child(b, trak, 'edts'), elst = edts && child(b, edts, 'elst');
+  if (!elst || !movieScale) return 0;
+  const long = b[elst.start] === 1, each = long ? 20 : 12;
+  let late = 0;
+  for (let n = 0, count = u32(b, elst.start + 4); n < count && elst.start + 8 + (n + 1) * each <= elst.end; n++) {
+    const at = elst.start + 8 + n * each;
+    const length = long ? u64(b, at) : u32(b, at);
+    const empty = long ? u32(b, at + 8) === 0xffffffff && u32(b, at + 12) === 0xffffffff : u32(b, at + 4) === 0xffffffff;
+    if (empty) { late += length / movieScale; continue; }
+    return (long ? u64(b, at + 8) : u32(b, at + 4)) / timescale - late;
+  }
+  return -late;
+};
+
 /** The first sound track of the index that is AAC. */
 const soundTrack = (b: Uint8Array): Track | undefined => {
   const moov: Box = { type: 'moov', start: u32(b, 0) === 1 ? 16 : 8, end: b.length };
   if (child(b, moov, 'mvex')) return undefined;
+  const mvhd = child(b, moov, 'mvhd');
+  const movieScale = mvhd ? u32(b, mvhd.start + (b[mvhd.start] === 1 ? 20 : 12)) : 0;
   for (const trak of boxes(b, moov.start, moov.end).filter((x) => x.type === 'trak')) {
     const mdia = child(b, trak, 'mdia'), hdlr = mdia && child(b, mdia, 'hdlr'), mdhd = mdia && child(b, mdia, 'mdhd');
     if (!mdia || !hdlr || !mdhd || typeAt(b, hdlr.start + 8) !== 'soun') continue;
@@ -130,7 +166,7 @@ const soundTrack = (b: Uint8Array): Track | undefined => {
     if (!config) continue;
     const long = b[mdhd.start] === 1;
     const timescale = u32(b, mdhd.start + (long ? 20 : 12)), duration = long ? u64(b, mdhd.start + 24) : u32(b, mdhd.start + 16);
-    if (timescale > 0) return { timescale, duration, config, stbl };
+    if (timescale > 0) return { timescale, duration, config, stbl, shift: shiftOf(b, trak, timescale, movieScale) };
   }
   return undefined;
 };
@@ -191,13 +227,14 @@ const adtsHeader = (config: Config, size: number): Uint8Array => {
     ((config.channels & 3) << 6) | (length >> 11), (length >> 3) & 0xff, ((length & 7) << 5) | 0x1f, 0xfc);
 };
 
-/** The sound of the file between `from` and `to` (seconds of the file), or undefined where this reader does not apply. */
-export const mp4Sound = async (read: ReadRange, from: number, to: number): Promise<PartSound | undefined> => {
-  const index = await readIndex(read);
-  const track = index && soundTrack(index);
-  if (!index || !track) return undefined;
-  const samples = samplesIn(index, track.stbl, Math.max(0, from - LEAD_SECONDS) * track.timescale, Math.max(from, to) * track.timescale);
-  if (!samples || samples.length === 0) return undefined;
+/** The part of a track between `from` and `to` (seconds of the file). */
+const partOf = async (index: Uint8Array, track: Track, read: ReadRange, from: number, to: number): Promise<PartSound | undefined> => {
+  // The file's time to the track's own and back: the track's is ahead by its shift.
+  const length = track.duration / track.timescale - track.shift;
+  const samples = samplesIn(index, track.stbl, Math.max(0, from + track.shift - LEAD_SECONDS) * track.timescale, Math.max(0, Math.max(from, to) + track.shift + TAIL_SECONDS) * track.timescale);
+  if (!samples) return undefined;
+  // Past the end of the file's sound: nothing to read, and nothing to fetch the file for.
+  if (samples.length === 0) return { bytes: new Uint8Array(0), start: from, length };
   const spans = spansOf(samples);
   if (spans.length > READS || spans.reduce((sum, s) => sum + s.end - s.offset, 0) > SOUND_BYTES) return undefined;
   // Each sample's bytes, as its span arrives.
@@ -220,5 +257,16 @@ export const mp4Sound = async (read: ReadRange, from: number, to: number): Promi
     adts.set(frame, at + 7);
     at += s.size + 7;
   }
-  return { adts, start: ordered[0]!.time / track.timescale, length: track.duration / track.timescale };
+  return { bytes: adts, start: ordered[0]!.time / track.timescale - track.shift, length };
 };
+
+/** The index of an MP4 or MOV file with AAC sound, or undefined where this reader does not apply. */
+export const mp4Index = async (read: ReadRange): Promise<SoundIndex | undefined> => {
+  const index = await readIndex(read);
+  const track = index && soundTrack(index);
+  if (!index || !track) return undefined;
+  return { length: track.duration / track.timescale - track.shift, part: (partRead, from, to) => partOf(index, track, partRead, from, to) };
+};
+
+/** The sound of the file between `from` and `to` (seconds of the file), or undefined where this reader does not apply. */
+export const mp4Sound = async (read: ReadRange, from: number, to: number): Promise<PartSound | undefined> => (await mp4Index(read))?.part(read, from, to);
