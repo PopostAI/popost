@@ -22,7 +22,7 @@ import { HEARD_TEMPO, overrunNotes } from './pace';
 import { unmark } from './marks';
 import { fitTempo, speedUp } from './tempo';
 import { pausesOf } from './pauses';
-import { endsClause, flowOf, lengthCap, lengthTempo, lineSpans, piecesOf, punctuates, spreadWords, takesOf, type Span, type Take, type TakePiece } from './takes';
+import { endsClause, flowOf, lengthCap, lengthTempo, lineSpans, piecesOf, punctuates, sentencesOf, spreadWords, takesOf, type Sentences, type Span, type Take, type TakePiece } from './takes';
 import type { RetargetTiming } from './index';
 import type { SpokenWord } from '../speech/types';
 import { voiceWords, type VoiceWords } from './words';
@@ -76,10 +76,22 @@ export interface SpeakOptions {
  */
 export const spokenLinesOf = (plan: RetargetPlan, dialogue: readonly number[] = []): string[] => (plan.captions ?? []).map((l, i) => (dialogue.includes(i) ? '' : spokenForm(unmark(l).text, plan.say)));
 
+/** The sentences of a plan's "narration" over the lines the voice says; undefined without one. Throws what keeps them from fitting. */
+export const narrationOf = (plan: RetargetPlan, spoken: readonly string[]): Sentences | undefined => {
+  const narration = (plan.narration ?? []).filter((t) => t.trim());
+  if (!narration.length) return undefined;
+  const fit = sentencesOf(spoken, narration);
+  if ('problem' in fit) throw new Error(fit.problem);
+  return fit;
+};
+
+/** The takes a plan is spoken in: by its narration's sentences when it has them, else by its caption lines. */
+const takesOfPlan = (plan: RetargetPlan, spoken: readonly string[]): Take[] => takesOf(spoken, narrationOf(plan, spoken));
+
 /** What speaking a plan costs with popost.ai (free quotes): nothing when a speaker of the user's own speaks its voice. */
 export const spokenPrice = (rt: Runtime, plan: RetargetPlan, dialogue: readonly number[] = []): Promise<PriceItem[]> =>
   // popost.ai times its words, so it speaks the narration in takes (takes.ts): one price a take.
-  speaksHosted(rt, plan.voice) ? speechPrice(rt, takesOf(spokenLinesOf(plan, dialogue)).map((t) => t.text), plan.voice, plan.speed ?? 1) : Promise.resolve([]);
+  speaksHosted(rt, plan.voice) ? speechPrice(rt, takesOfPlan(plan, spokenLinesOf(plan, dialogue)).map((t) => t.text), plan.voice, plan.speed ?? 1) : Promise.resolve([]);
 
 /**
  * A take as spoken: its clip, the words in it (seconds from its first sound), where its lines are, where the speaker
@@ -175,12 +187,14 @@ const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarge
   const still = retarget({ ...o.input, spoken: { frames: spoken.map(() => 0) } });
   if (!still.timing) return { result: still, lines: [], notes };
   const ref = still.timing;
-  const takes = takesOf(spoken);
+  const sentences = narrationOf(plan, spoken);
+  const takes = takesOf(spoken, sentences);
   const clips = await speakLines(rt, { lines: takes.map((t) => t.text), dir: rt.path.join(o.outDir, 'assets', 'voice'), speaker: o.speaker, fps, name: 'take', ...(plan.voice ? { voice: plan.voice } : {}), ...(plan.speed ? { speed: plan.speed } : {}) });
   const said: SpokenTake[] = [];
   // In a narration that punctuates its lines, a line without punctuation runs on into the next: no take is cut after it.
+  // With the narration's sentences, a line that does not end its sentence runs on, whatever its own punctuation.
   const joins = punctuates(spoken);
-  const runsOn = (i: number): boolean => joins && !endsClause(spoken[i] ?? '');
+  const runsOn = (i: number): boolean => (sentences ? sentences.ends[i] === false : joins && !endsClause(spoken[i] ?? ''));
   let own = true;
   for (const [k, take] of takes.entries()) {
     const clip = clips[k] as VoiceLine, lines = take.lines.map((i) => spoken[i] ?? '');
@@ -225,6 +239,7 @@ export const speakRetarget = async (rt: Runtime, o: SpeakOptions): Promise<Spoke
   // A speaker that times its words reads the narration in takes; one that does not says each line on its own.
   if (o.speaker.timed?.(plan.voice) && spokenLinesOf(plan, o.input.dialogue).some((l) => l.trim())) return speakInTakes(rt, o);
   const notes: string[] = [];
+  if (plan.narration?.some((t) => t.trim())) notes.push('"narration" is read only by a speaker that times its words (popost.ai): this speaker says each caption line on its own.');
   const fps = targetFps(measure.source.fps, o.input.fps);
   // What is said and timed is the line without its marks (marks.ts); retarget draws the marks.
   const captions = (plan.captions ?? []).map((l) => unmark(l).text);

@@ -14,7 +14,7 @@ import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { reflow, type RetargetPlan } from '../../src/video/retarget/index';
 import { speakRetarget, spokenPrice } from '../../src/video/retarget/speak';
 import { quietRuns } from '../../src/video/retarget/pauses';
-import { flowOf, lineSpans, pauseBetween, piecesOf, punctuates, takesOf, takeText, TAKE_MAX } from '../../src/video/retarget/takes';
+import { flowOf, lengthCap, lineSpans, pauseBetween, piecesOf, punctuates, sentencesOf, takesOf, takeText, TAKE_MAX } from '../../src/video/retarget/takes';
 import { decodeMono } from '../../src/video/sound/pcm';
 import type { TextTrack } from '../../src/video/text/types';
 import type { Measure } from '../../src/video/types';
@@ -37,15 +37,41 @@ describe('takes of a narration', () => {
     expect(takesOf(['比如把面霜换成牙膏，', '沙虫换成', '巨龙。']).map((t) => t.text)).toEqual(['比如把面霜换成牙膏，沙虫换成巨龙。']);
   });
 
+  it('reads the sentences of a narration, whatever the captions that draw them', () => {
+    const lines = ['先给你的', 'Codex 装上', 'Popost', '', '打开一个', '新对话'];
+    const s = sentencesOf(lines, ['先给你的 Codex 装上 Popost。', '打开一个新对话。']);
+    if ('problem' in s) throw new Error(s.problem);
+    expect([s.first, s.last, s.ends]).toEqual([[0, 0, 0, -1, 1, 1], [0, 0, 0, -1, 1, 1], [false, false, true, true, false, true]]);
+    expect(takesOf(lines, s).map((t) => [t.lines, t.text])).toEqual([[[0, 1, 2], '先给你的 Codex 装上 Popost。'], [[4, 5], '打开一个新对话。']]);
+    // Other words, words left over, and a beat the voice skips inside a sentence are refused, with the place.
+    expect(sentencesOf(['打开一个', '新对话'], ['打开一个新窗口。'])).toEqual({ problem: expect.stringContaining('captions[1] has "对" where narration[0] has "窗"') });
+    expect(sentencesOf(['打开一个'], ['打开一个新对话。'])).toEqual({ problem: expect.stringContaining('narration[0] goes on with "新" after the last line') });
+    expect(sentencesOf(['打开一个', '', '新对话'], ['打开一个新对话。'])).toEqual({ problem: expect.stringContaining('captions[1] is not said by the voice, in the middle of a sentence') });
+  });
+
+  it('never speeds a reading up more than --fit-tempo allows, also below the default', () => {
+    expect([lengthCap(), lengthCap(1.12), lengthCap(1.5), lengthCap(1)]).toEqual([1.25, 1.12, 1.5, 1]);
+  });
+
   it('finds the pauses of a sound, and the one between two lines', () => {
     const rate = 16000, pcm = new Float32Array(rate * 2);
     const tone = (from: number, to: number): void => { for (let i = Math.round(from * rate); i < Math.round(to * rate); i++) pcm[i] = 0.3 * Math.sin((2 * Math.PI * 330 * i) / rate); };
     tone(0, 0.5); tone(0.7, 1.2); tone(1.23, 2);
     // 0.5..0.7 is a pause; 1.20..1.23 is too short to be one.
     expect(quietRuns(pcm, rate)).toEqual([{ start: 0.5, end: 0.7 }]);
+    // A long take at a rate whose frames are not whole hundredths of a second: a pause a minute in is where it is.
+    const long = new Float32Array(22050 * 62).fill(0.3);
+    long.fill(0, 22050 * 60, Math.round(22050 * 60.3));
+    const [late] = quietRuns(long, 22050);
+    expect(Math.abs((late?.start ?? 0) - 60)).toBeLessThan(0.015);
+    expect(Math.abs((late?.end ?? 0) - 60.3)).toBeLessThan(0.015);
     // Word times that run 0.1 s late: the pause is still the one found, and the cut is its middle.
     expect(pauseBetween([{ start: 0.5, end: 0.7 }], { start: 0.1, end: 0.8 }, { start: 0.8, end: 1.3 })).toBe(0.6);
     expect(pauseBetween([{ start: 0.5, end: 0.7 }], { start: 1.3, end: 1.9 }, { start: 1.9, end: 2.4 })).toBeUndefined();
+    // Word times that run 0.25 s early: the pause after the clause (1.05..1.4) is found, not the short gap before it.
+    expect(pauseBetween([{ start: 0.6, end: 0.66 }, { start: 1.05, end: 1.4 }], { start: 0, end: 0.8 }, { start: 0.82, end: 1.6 })).toBe(1.225);
+    // A pause inside a short next line is not the one between the lines.
+    expect(pauseBetween([{ start: 1.12, end: 1.5 }], { start: 0, end: 0.8 }, { start: 0.8, end: 1.0 })).toBeUndefined();
   });
 
   it('cuts a held beat in the pause that is heard, and not where the voice reads on', () => {
@@ -55,6 +81,8 @@ describe('takes of a narration', () => {
     const ref = { starts: [0, 60, 150], slots: [60, 90, 60] };
     const pauses = [{ start: 0.5, end: 0.7 }];
     expect(piecesOf(take, spans, ref, 30, true, false, { pauses }).map((p) => [p.lines, p.from])).toEqual([[[0], 0], [[1, 2], 0.6]]);
+    // Where the speaker left no pause nothing is cut, also for a hold of the reference: no cut by word times alone.
+    expect(piecesOf(take, spans, { starts: [0, 60, 250], slots: [60, 90, 60] }, 30, false, true, { pauses }).map((p) => p.lines)).toEqual([[0, 1, 2]]);
     // A line that runs on into the next is not cut off it, pause or not.
     expect(piecesOf(take, spans, ref, 30, true, false, { pauses, runsOn: (i) => i === 0 })).toEqual([{ lines: [0, 1, 2], from: 0 }]);
   });
@@ -208,6 +236,18 @@ describe.skipIf(!ffmpeg)('a narration spoken in takes (ffmpeg)', () => {
     expect((starts[1] ?? 0) - (starts[0] ?? 0)).toBe(15);
   });
 
+  it('reads a narration by its sentences: the captions break the picture, not the voice', async () => {
+    const drawn: RetargetPlan = { ...plan, captions: ['甲乙', '丙丁', '戊己', '', '庚辛'], narration: ['甲乙丙丁。', '戊己。', '庚辛。'] };
+    const { r, said } = await run('narration', { hold: true, plan: drawn });
+    expect(said).toEqual(['甲乙丙丁。戊己。', '庚辛。']);
+    // No cut inside the first sentence, one where it ends.
+    expect(r.notes[0]).not.toContain('after captions[0]');
+    expect(r.notes[0]).toContain('after captions[1]');
+    const starts = r.result.timing?.starts ?? [];
+    expect((starts[1] ?? 0) - (starts[0] ?? 0)).toBe(15);
+    await expect(run('narration-off', { plan: { ...drawn, narration: ['甲乙丙。'] } })).rejects.toThrow(/"narration" must read the same words/);
+  });
+
   it('keeps the reference\'s length: a narration a little too long is sped up as a whole, just enough', async () => {
     const { r, said } = await run('fit', { each: 1 });
     expect(said).toEqual(['甲乙，丙丁，戊己', '庚辛']);
@@ -227,6 +267,8 @@ describe.skipIf(!ffmpeg)('a narration spoken in takes (ffmpeg)', () => {
     expect(long.r.lines[0]?.frames).toBe(Math.round((3 / 1.25) * 30));
     const more = await run('more', { each: 1.5, fitTempo: 1.5 });
     expect(more.r.notes.find((n) => n.startsWith('The narration gave'))).toContain('sped up 1.5');
+    const less = await run('less', { each: 1.5, fitTempo: 1.12 });
+    expect(less.r.notes.find((n) => n.startsWith('The narration gave'))).toContain('sped up 1.12 (pitch kept)');
     const never = await run('never', { each: 1, fitTempo: 1 });
     expect(never.r.notes.some((n) => n.startsWith('The narration gave'))).toBe(false);
     expect(never.r.result.timing?.total).toBeGreaterThan(300);

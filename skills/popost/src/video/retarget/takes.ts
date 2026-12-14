@@ -17,12 +17,13 @@ import type { SpokenTime } from '../voice/index';
 export const TAKE_MAX = 1000;
 /**
  * The most a narration in takes is sped up as a whole, by default, to keep the reference's length (pitch kept): the
- * way a narrator reads a little faster to fit the cut. --fit-tempo may allow more (at most 1.5); --fit-tempo 1: never.
+ * way a narrator reads a little faster to fit the cut. --fit-tempo sets another cap (at most 1.5), also a lower one:
+ * the reading is never sped up more than it allows; --fit-tempo 1: never.
  */
 export const LENGTH_TEMPO = 1.25;
 
-/** The cap of the length fit: max(--fit-tempo, LENGTH_TEMPO), or 1 when --fit-tempo 1 forbids any change of tempo. */
-export const lengthCap = (fitTempo?: number): number => (fitTempo === 1 ? 1 : Math.max(fitTempo ?? 1, LENGTH_TEMPO));
+/** The cap of the length fit: --fit-tempo when given (1 forbids any change of tempo), else LENGTH_TEMPO. */
+export const lengthCap = (fitTempo?: number): number => (fitTempo && fitTempo >= 1 ? fitTempo : LENGTH_TEMPO);
 
 /**
  * The one tempo that brings the narrated video within `target` frames: 1 when it fits as spoken, the least that fits
@@ -74,18 +75,58 @@ export const takeText = (lines: readonly string[], runOn = false): string =>
     return text + (text && !WIDE.test(text) ? ' ' : '') + said;
   }, '');
 
-/** The takes of the lines the voice says, by beat ('' : the voice says nothing there). */
-export const takesOf = (lines: readonly string[]): Take[] => {
+/**
+ * The narration as the voice reads it, apart from the captions that draw it ("narration" of a fill): whole sentences
+ * with their own punctuation, the same words as the caption lines the voice says, in order. The captions then only
+ * say where the picture breaks the text; the voice reads the sentences. first[i] / last[i]: the sentences the first
+ * and the last word of line i lie in (-1: the voice does not say the line); ends[i]: line i ends with its sentence.
+ */
+export interface Sentences { texts: readonly string[]; first: number[]; last: number[]; ends: boolean[] }
+
+/** The sentences of a narration laid over the lines the voice says, or what keeps them from fitting (problem). */
+export const sentencesOf = (lines: readonly string[], narration: readonly string[]): Sentences | { problem: string } => {
+  const words = narration.flatMap((text, s) => tokenize(text).map((w, k, all) => ({ w, s, end: k === all.length - 1 })));
+  const first: number[] = [], last: number[] = [], ends: boolean[] = [];
+  let at = 0;
+  for (const [i, line] of lines.entries()) {
+    const said = tokenize(line);
+    if (!said.length) { first.push(-1); last.push(-1); ends.push(true); continue; }
+    for (const [k, w] of said.entries()) {
+      const have = words[at + k];
+      if (have?.w !== w) return { problem: '"narration" must read the same words as the caption lines the voice says, in order: captions[' + i + '] has "' + w + '" where ' + (have ? 'narration[' + have.s + '] has "' + have.w + '"' : 'the narration has ended') + '. Change the punctuation and the sentence breaks only.' };
+    }
+    const a = words[at] as { s: number }, b = words[at + said.length - 1] as { s: number; end: boolean };
+    first.push(a.s); last.push(b.s); ends.push(b.end);
+    at += said.length;
+  }
+  const left = words[at];
+  if (left) return { problem: '"narration" must read the same words as the caption lines the voice says: narration[' + left.s + '] goes on with "' + left.w + '" after the last line.' };
+  const cut = lines.findIndex((line, i) => !line.trim() && i > 0 && ends[i - 1] === false && lines.slice(0, i).some((l) => l.trim()));
+  if (cut >= 0) return { problem: 'captions[' + cut + '] is not said by the voice, in the middle of a sentence of "narration": end the sentence before it.' };
+  return { texts: narration.map((t) => t.trim()), first, last, ends };
+};
+
+/** The sentences a run of lines reads, joined as a text is: wide scripts without a space. */
+const sentencesText = (run: readonly number[], s: Sentences): string =>
+  s.texts.slice(s.first[run[0] as number], (s.last[run[run.length - 1] as number] as number) + 1).reduce((text, t) => text + (text && !WIDE.test(text) ? ' ' : '') + t, '');
+
+/**
+ * The takes of the lines the voice says, by beat ('' : the voice says nothing there). With the narration's sentences
+ * a take reads them as written and ends only where a sentence does.
+ */
+export const takesOf = (lines: readonly string[], sentences?: Sentences): Take[] => {
   const takes: Take[] = [];
   const runOn = punctuates(lines);
+  const textOf = (run: readonly number[]): string => (sentences ? sentencesText(run, sentences) : takeText(run.map((k) => lines[k] ?? ''), runOn));
   let run: number[] = [];
   const close = (): void => {
-    if (run.length) takes.push({ lines: run, text: takeText(run.map((k) => lines[k] ?? ''), runOn) });
+    if (run.length) takes.push({ lines: run, text: textOf(run) });
     run = [];
   };
   lines.forEach((line, i) => {
     if (!line.trim()) return close();
-    if (run.length && takeText([...run, i].map((k) => lines[k] ?? ''), runOn).length > TAKE_MAX) close();
+    const whole = !sentences || sentences.ends[run[run.length - 1] as number] !== false;
+    if (run.length && whole && textOf([...run, i]).length > TAKE_MAX) close();
     run.push(i);
   });
   close();
@@ -128,16 +169,26 @@ export interface TakePiece { lines: number[]; from: number; to?: number; why?: s
 /** What the sound of a take says of its cuts: where the speaker paused (seconds), and the lines that run on into the next. */
 export interface TakeSound { pauses?: readonly Span[]; runsOn?: (line: number) => boolean }
 
-/** How far before the end of a line and after the start of the next its pause is looked for (word times are that loose). */
-const PAUSE_BEFORE_SECONDS = 0.3, PAUSE_AFTER_SECONDS = 0.15;
+/**
+ * How far around the place the word times give a pause between two lines is looked for (seconds): a speaker's word
+ * times run early or late by a few tenths of a second. Never more than most of the line on that side, so that a pause
+ * inside a short line is not taken for the one between the lines.
+ */
+const PAUSE_REACH_SECONDS = 0.4, PAUSE_REACH_LEAST = 0.15, PAUSE_REACH_OF_LINE = 0.6;
 
-/** The middle of the pause the speaker left between two lines: the one that lies most between them. undefined: none. */
+/**
+ * The middle of the pause the speaker left between two lines: the longest one around the place their word times give
+ * (the pause after a clause is longer than a gap between two words), the nearest of two as long. undefined: none.
+ */
 export const pauseBetween = (pauses: readonly Span[], a: Span, b: Span): number | undefined => {
-  const lo = Math.max(a.start, a.end - PAUSE_BEFORE_SECONDS), hi = Math.min(b.end, b.start + PAUSE_AFTER_SECONDS);
-  let best: Span | undefined, most = 0;
+  const reach = (line: Span): number => Math.min(PAUSE_REACH_SECONDS, Math.max(PAUSE_REACH_LEAST, (line.end - line.start) * PAUSE_REACH_OF_LINE));
+  const lo = a.end - reach(a), hi = b.start + reach(b), mid = (a.end + b.start) / 2;
+  let best: Span | undefined;
   for (const p of pauses) {
-    const inside = Math.min(p.end, hi) - Math.max(p.start, lo);
-    if (inside > most) { best = p; most = inside; }
+    if (p.end <= lo || p.start >= hi) continue;
+    const longer = !best || p.end - p.start > best.end - best.start + 1e-9;
+    const nearer = best && Math.abs(p.end - p.start - (best.end - best.start)) <= 1e-9 && Math.abs((p.start + p.end) / 2 - mid) < Math.abs((best.start + best.end) / 2 - mid);
+    if (longer || nearer) best = p;
   }
   return best ? Math.round(((best.start + best.end) / 2) * 1000) / 1000 : undefined;
 };
@@ -146,8 +197,8 @@ export const pauseBetween = (pauses: readonly Span[], a: Span, b: Span): number 
  * A take stays whole unless keepPauses preserves a reference hold longer than HELD_GAP_SECONDS, or hold keeps a
  * beat longer than the voice needs. Then it is cut in the pause between the two lines: in the middle of the pause
  * heard there when the take's pauses are known (sound.pauses), else between the two lines' word times. A held beat
- * is not cut where its line runs on into the next (sound.runsOn), nor where the speaker left no pause: the voice
- * reads on and the beat follows it. A reference hold is always kept.
+ * is not cut where its line runs on into the next (sound.runsOn). When the pauses are known, nothing is cut where the
+ * speaker left none: a cut by word times alone falls inside a word, and a hold given up is the lesser fault.
  */
 export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps: number, hold: boolean, keepPauses = false, sound: TakeSound = {}): TakePiece[] => {
   const pieces: TakePiece[] = [];
@@ -157,9 +208,10 @@ export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps
     const sa = spans[j - 1] as Span, sb = spans[j] as Span;
     const gap = (ref.starts[b] ?? 0) - ((ref.starts[a] ?? 0) + (ref.slots[a] ?? 0));
     const held = (ref.starts[b] ?? 0) - (ref.starts[a] ?? 0) > (sb.start - sa.start) * fps;
-    const silent = (keepPauses || hold) && gap > HELD_GAP_SECONDS * fps;
     const paused = sound.pauses ? pauseBetween(sound.pauses, sa, sb) : undefined;
-    const keeps = hold && held && !sound.runsOn?.(a) && (!sound.pauses || paused !== undefined);
+    const heard = !sound.pauses || paused !== undefined;
+    const silent = (keepPauses || hold) && gap > HELD_GAP_SECONDS * fps && heard;
+    const keeps = hold && held && !sound.runsOn?.(a) && heard;
     const why = silent ? 'the reference holds the picture ' + (gap / fps).toFixed(1) + ' s before the next line' : keeps ? 'the beat keeps its reference length (--keep-length)' : undefined;
     if (!why) { lines.push(b); continue; }
     const cut = Math.max(from, paused ?? Math.round(((sa.end + sb.start) / 2) * 1000) / 1000);

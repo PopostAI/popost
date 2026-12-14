@@ -57,9 +57,10 @@ export const voiceProblems = (speech: SpeechFacts | undefined, wants: readonly s
 };
 
 /** Where a fill and a command's options ask for a voice. */
-export const voiceWanted = (fill: Pick<RetargetPlan, 'voice' | 'say'>, o: { speak?: boolean; voice?: boolean } = {}): string[] => [
+export const voiceWanted = (fill: Pick<RetargetPlan, 'voice' | 'say' | 'narration'>, o: { speak?: boolean; voice?: boolean } = {}): string[] => [
   ...(typeof fill.voice === 'string' && fill.voice.trim() ? ['"voice"'] : []),
   ...(Array.isArray(fill.say) && fill.say.length ? ['"say"'] : []),
+  ...(Array.isArray(fill.narration) && fill.narration.length ? ['"narration"'] : []),
   ...(o.speak ? ['--speak'] : []),
   ...(o.voice ? ['--voice'] : []),
 ];

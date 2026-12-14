@@ -25,13 +25,15 @@ export const quietRuns = (pcm: Float32Array, rate: number): Span[] => {
     return 20 * Math.log10(Math.sqrt(sum / size) + 1e-6);
   });
   const level = [...db].sort((a, b) => a - b)[Math.min(count - 1, Math.floor(count * 0.95))] as number;
+  // A frame is a whole number of samples, so not quite FRAME_SECONDS at every rate: times are counted in samples.
+  const at = (frame: number): number => Math.round(((frame * size) / rate) * 1000) / 1000;
   const runs: Span[] = [];
   let from = -1;
   for (let k = 0; k <= count; k++) {
     const quiet = k < count && (db[k] as number) < level - QUIET_BELOW_DB;
     if (quiet && from < 0) from = k;
     if (!quiet && from >= 0) {
-      if ((k - from) * FRAME_SECONDS >= MIN_PAUSE_SECONDS - 1e-9) runs.push({ start: Math.round(from * FRAME_SECONDS * 1000) / 1000, end: Math.round(k * FRAME_SECONDS * 1000) / 1000 });
+      if (at(k) - at(from) >= MIN_PAUSE_SECONDS - 1e-3) runs.push({ start: at(from), end: at(k) });
       from = -1;
     }
   }

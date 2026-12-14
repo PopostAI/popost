@@ -91,6 +91,12 @@ export interface RetargetPlan {
   beds?: SoundBed[];
   /** Words that are spoken differently from how they are written: a brand name, an abbreviation. */
   say?: { text: string; as: string }[];
+  /**
+   * What the voice reads, apart from the captions that draw it: whole sentences with their own punctuation, the same
+   * words as the caption lines the voice says (in their spoken form), in order. The captions then only break the
+   * text for the picture; the voice reads on over their breaks and pauses where a sentence says so (takes.ts).
+   */
+  narration?: string[];
   /** The voice to speak the captions with (what the configured speaker understands), and its speed (1 is normal). */
   voice?: string;
   speed?: number;
