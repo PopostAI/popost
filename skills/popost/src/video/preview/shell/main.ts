@@ -13,7 +13,7 @@ import { mountPanel } from './panel';
 import { mountStage } from './stage';
 import { mountTransport } from './transport';
 import { mountWorkspace, mountTimelineTools, resizeHandle } from './studio/workspace';
-import { mountProjectAudio } from './studio/audio';
+import { mountProjectAudio, type ProjectAudio } from './studio/audio';
 import { initialCompare } from './studio/compare';
 import { bootReadonly } from './readonly';
 
@@ -26,7 +26,9 @@ const boot = (): void => {
  if (savedLayout && /^[-a-z0-9:;. %px]+$/i.test(savedLayout)) document.documentElement.style.cssText = savedLayout;
  const store = createStore({ state: null, frame: 0, playing: false, speed: 1, lang, pinned: null, compare: false, muted: false, timeline: { layers: false, snapping: true },
   overlays: { boxes: false, events: false, safe: false }, connected: true, pageError: null, edit: NO_EDIT });
- const actions = createActions(store); const edit = createEditActions(store, actions);
+ // The player is mounted after the transport that the actions drive; play asks it then.
+ const sound: { player?: ProjectAudio } = {};
+ const actions = createActions(store, () => sound.player?.ready()); const edit = createEditActions(store, actions);
  const app = document.getElementById('app') ?? document.body;
  const top = h('header', { class: 'studio-topbar' });
  const stage = h('div', { class: 'stage-area', id: 'stage' });
@@ -40,8 +42,8 @@ const boot = (): void => {
  app.append(top, main, timelineWrap, footer, h('div', { id: 'studio-message', attrs: { role: 'status' } }));
  mountWorkspace(main, store, actions, edit); mountTimelineTools(timelineTools, store, edit);
  resizeHandle(main, 'left'); resizeHandle(main, 'right'); resizeHandle(timelineWrap, 'timeline');
- const stageParts = mountStage(stage, store, actions);
- mountTransport(transport, store, actions); mountLanes(timeline, store, actions); mountPanel(panel, store, actions, edit); mountProjectAudio(store);
+ const stageParts = mountStage(stage, store, actions, (file, shownNow) => sound.player?.shared(file, shownNow));
+ mountTransport(transport, store, actions); mountLanes(timeline, store, actions); mountPanel(panel, store, actions, edit); sound.player = mountProjectAudio(store);
  const events = new EventSource('/api/events'); let editing = false;
  const refresh = async (): Promise<void> => {
   try {

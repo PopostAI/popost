@@ -10,6 +10,11 @@ import { createBuffers, type BufferState } from './audio-buffers';
  * froze; now a sound's voice is made when the playhead is inside its place or about to enter it, and let go again
  * when the playhead is far away.
  *
+ * A voice two seconds ahead is not enough for the file itself: a clip of a few megabytes takes longer than that to
+ * arrive on an ordinary connection, and the clip then played silent until it had. So the files of the sounds that
+ * start within AHEAD_SECONDS are fetched and decoded ahead (a few at a time, the nearest first), and pressing play
+ * where the sound under the playhead has not arrived waits for it (ready(), at most HOLD_MS).
+ *
  * A voice is one of two kinds:
  * - decoded (the usual one): the file is decoded once (audio-buffers.ts) and played from memory on the audio clock,
  *   started at the exact place the frame asks for. Nothing is sought while it plays; it is started again only when
@@ -24,6 +29,11 @@ import { createBuffers, type BufferState } from './audio-buffers';
 const LEAD_SECONDS = 2;
 /** It is let go this far before its start or after its end, so a playhead going to and fro does not make it again and again. */
 const KEEP_SECONDS = 4;
+
+/** The files of the sounds starting within this long after the playhead are fetched and decoded ahead. */
+export const AHEAD_SECONDS = 20;
+/** Pressing play waits at most this long for the sound under the playhead. */
+export const HOLD_MS = 4000;
 
 /** More than this between what is heard and what the frame asks for: the playhead jumped, the voice follows. */
 const DRIFT_SECONDS = 0.2;
@@ -45,10 +55,13 @@ const heardEnd = (a: ResolvedAudio, r: Resolved, seconds: number | undefined): n
   return Math.min(end, a.start + Math.ceil(((seconds - fromSeconds(a)) / (a.speed ?? 1)) * r.canvas.fps));
 };
 
-/** What the element of a sound should do at this frame: be made (or kept), be kept if it is there, or go. */
-const wantAt = (a: ResolvedAudio, r: Resolved, frame: number, seconds: number | undefined): 'make' | 'keep' | 'drop' => {
+/**
+ * What the voice of a sound should do at this frame: be made (or kept), be kept if it is there, or go. A faster
+ * preview reaches the sound sooner, so its voice is made as much earlier.
+ */
+const wantAt = (a: ResolvedAudio, r: Resolved, frame: number, seconds: number | undefined, previewSpeed = 1): 'make' | 'keep' | 'drop' => {
   const fps = r.canvas.fps, end = heardEnd(a, r, seconds);
-  if (frame >= a.start - LEAD_SECONDS * fps && frame < end) return 'make';
+  if (frame >= a.start - LEAD_SECONDS * fps * Math.max(1, previewSpeed) && frame < end) return 'make';
   return frame >= a.start - KEEP_SECONDS * fps && frame < end + KEEP_SECONDS * fps ? 'keep' : 'drop';
 };
 
@@ -116,7 +129,22 @@ const playElement = (voice: ElementVoice, a: ResolvedAudio, v: View, r: Resolved
   else audio.pause();
 };
 
-export const mountProjectAudio = (store: Store): void => {
+/** The sounds whose files are fetched ahead at this frame, the farthest first: decoded ones that start within AHEAD_SECONDS. */
+export const aheadOf = (audio: readonly ResolvedAudio[], frame: number, fps: number, previewSpeed: number, stateOf: (file: string) => BufferState | undefined): ResolvedAudio[] =>
+  audio.filter(a => a.start > frame && a.start <= frame + AHEAD_SECONDS * fps && decodedFits(a, previewSpeed, stateOf(a.src))).sort((a, b) => b.start - a.start);
+
+export interface ProjectAudio {
+  /** Called when play is pressed: undefined when the sound under the playhead is ready, else a promise that settles when it is (or after HOLD_MS). */
+  ready(): Promise<void> | undefined;
+  /**
+   * The bytes of a clip's video file, for its picture, where the player fetches that file anyway for the clip's own
+   * sound: one download serves both. undefined: the picture loads the file itself (a clip without sound here, or one
+   * shown now whose bytes have not arrived, which paints sooner from its own stream).
+   */
+  shared(file: string, shownNow: boolean): Promise<Blob | undefined> | undefined;
+}
+
+export const mountProjectAudio = (store: Store): ProjectAudio => {
   const voices = new Map<string, { voice: Voice; src: string }>();
   /** The length of each file in seconds, learnt from an element or a decoded file and kept after it goes. */
   const lengths = new Map<string, number>();
@@ -146,11 +174,13 @@ export const mountProjectAudio = (store: Store): void => {
       const a = wanted.get(key);
       const kind = a && decodedFits(a, v.speed, buffers.stateOf(a.src)) ? 'decoded' : 'element';
       // A voice of the other kind (the preview speed changed, the file would not decode) is made again as the right one.
-      if (!a || !r || held.voice.kind !== kind || wantAt(a, r, v.frame, lengths.get(a.src)) === 'drop') { release(held.voice); voices.delete(key); }
+      if (!a || !r || held.voice.kind !== kind || wantAt(a, r, v.frame, lengths.get(a.src), v.speed) === 'drop') { release(held.voice); voices.delete(key); }
     }
     if (!r) return;
+    // The farthest first, so the nearest is the one asked for last and is the last to be dropped for room.
+    for (const a of aheadOf(r.audio ?? [], v.frame, r.canvas.fps, v.speed, buffers.stateOf)) buffers.want(a.src, a.start - v.frame, true);
     for (const [key, a] of wanted) {
-      if (voices.has(key) || wantAt(a, r, v.frame, lengths.get(a.src)) !== 'make') continue;
+      if (voices.has(key) || wantAt(a, r, v.frame, lengths.get(a.src), v.speed) !== 'make') continue;
       voices.set(key, { src: a.src, voice: decodedFits(a, v.speed, buffers.stateOf(a.src)) ? makeDecoded(a) : makeElement(a) });
     }
     // Decoded sound starts on the audio clock, so it waits for the context to run; sync comes back when it does.
@@ -171,4 +201,29 @@ export const mountProjectAudio = (store: Store): void => {
   };
   store.subscribe((v, prev) => { if (v.state !== prev.state || v.frame !== prev.frame || v.playing !== prev.playing || v.muted !== prev.muted || v.speed !== prev.speed) sync(); });
   window.addEventListener('pagehide', () => { voices.forEach(({ voice }) => release(voice)); voices.clear(); buffers.clear(); void context?.close(); });
+  /** The decoded sounds under the playhead whose files have not arrived. */
+  const awaited = (): ResolvedAudio[] => {
+    const v = store.get(), r = v.state?.resolved;
+    if (!r || v.muted) return [];
+    return (r.audio ?? []).filter(a => insideAt(a, v.frame) && v.frame < heardEnd(a, r, lengths.get(a.src)) && decodedFits(a, v.speed, buffers.stateOf(a.src)) && typeof buffers.stateOf(a.src) !== 'object');
+  };
+  return {
+    shared: (file, shownNow) => {
+      const v = store.get();
+      const a = (v.state?.resolved?.audio ?? []).find(s => s.src === file && decodedFits(s, v.speed, buffers.stateOf(file)));
+      if (!a || (shownNow && !buffers.arrived(file))) return undefined;
+      return buffers.bytes(file, Math.max(0, a.start - v.frame));
+    },
+    ready: () => {
+      // Inside the press itself: a browser lets sound start only from the user's own action.
+      if (store.get().state?.resolved?.audio?.length) void theContext().resume().catch(() => undefined);
+      sync();
+      if (!awaited().length) return undefined;
+      return new Promise<void>((done) => {
+        const until = performance.now() + HOLD_MS;
+        const look = (): void => { if (!awaited().length || performance.now() >= until) done(); else setTimeout(look, 50); };
+        look();
+      });
+    },
+  };
 };
