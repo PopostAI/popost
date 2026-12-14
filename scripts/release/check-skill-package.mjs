@@ -57,6 +57,8 @@ const cliVersion = /VERSION = '([^']+)'/.exec(readFileSync(path.join(packageDir,
 const skillVersion = /^\s*version:\s*"?([^"\n]+)"?\s*$/m.exec(readFileSync(path.join(packageDir, 'SKILL.md'), 'utf8').split('\n---')[0])?.[1];
 if (pkg.version !== cliVersion) fail(`package.json version ${pkg.version} differs from src/version.ts ${cliVersion}`);
 if (pkg.version !== skillVersion) fail(`package.json version ${pkg.version} differs from SKILL.md metadata.version ${skillVersion}`);
+const pluginVersion = readJson(path.join(repoRoot, 'plugin.json')).version;
+if (pkg.version !== pluginVersion) fail(`package.json version ${pkg.version} differs from the repository plugin.json version ${pluginVersion}`);
 if (pkg.bin?.popost !== 'dist/cli.js') fail('package.json bin.popost must be dist/cli.js');
 if (pack.size > MAX_BYTES) fail(`tarball is ${humanSize(pack.size)}, more than ${humanSize(MAX_BYTES)}`);
 

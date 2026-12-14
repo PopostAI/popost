@@ -22,8 +22,11 @@ it depends on the npm package for the executable: publish to npm first.
 2. The legal items in `TODO.md` section 3 are done, and the repository is public (fresh repository, squashed history).
 3. The default branch (GitHub setting) contains `skills/popost/SKILL.md` with a valid `name` and `description` and no
    `metadata.internal: true`: the skills CLI clones the default branch and looks in `skills/`.
-4. The version is the same in `skills/popost/package.json`, `skills/popost/src/version.ts` and the `metadata.version` of
-   `skills/popost/SKILL.md` (`npm run release:check` fails when they differ). The server refuses clients older than its
+4. The version is the same in `skills/popost/package.json`, `skills/popost/src/version.ts`, the `metadata.version` of
+   `skills/popost/SKILL.md` and the repository's `plugin.json` (`npm run release:check` fails when they differ).
+   `plugin.json` is the Agent Plugins manifest that plugin catalogs read; it is outside the npm package and nothing
+   else in the Skill reads it. A catalog listing is pinned to a release tag (`v<version>`): tag the release commit on
+   `main`, then ask the catalog to move to the new tag. The server refuses clients older than its
    configured minimum, so tell the popost.ai side before raising `VERSION`.
 
 ## Check what will ship (any time, nothing is published)
