@@ -132,8 +132,8 @@ describe('the sound of a part of a video file', () => {
   });
   it.skipIf(!ffmpeg)('reads only the index and the AAC frames of those seconds, wherever the index is, and nothing of a file without AAC', async () => {
     const dir = rt.path.join(rt.cwd, 'part-sound'); await rt.fs.mkdir(dir);
-    const make = (name: string, more: string[]): Promise<unknown> => runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=360x640:rate=30:duration=8', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=8',
-      '-c:v', 'libx264', '-b:v', '2M', '-pix_fmt', 'yuv420p', ...more, rt.path.join(dir, name)]);
+    const make = (name: string, more: string[]): Promise<unknown> => runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=180x320:rate=30:duration=8', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=8',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '600k', '-pix_fmt', 'yuv420p', ...more, rt.path.join(dir, name)]);
     await make('end.mp4', ['-c:a', 'aac', '-ar', '44100']);
     await make('front.mp4', ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-movflags', '+faststart']);
     await make('other.mov', ['-c:a', 'pcm_s16le']);
