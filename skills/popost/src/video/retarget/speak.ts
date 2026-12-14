@@ -18,7 +18,7 @@ import { mixLines, mixPieces, speakLines, speaksHosted, type Speaker, type Spoke
 import type { PriceItem } from '../wallet';
 import { targetFps } from './fps';
 import { retarget, spokenForm, type RetargetInput, type RetargetOutput, type RetargetPlan } from './index';
-import { overrunNotes } from './pace';
+import { HEARD_TEMPO, overrunNotes } from './pace';
 import { unmark } from './marks';
 import { fitTempo, speedUp } from './tempo';
 import { pausesOf } from './pauses';
@@ -136,7 +136,8 @@ const fitLength = async (rt: Runtime, said: SpokenTake[], ref: RetargetTiming, f
   }
   const after = total(tempo), over = after - ref.total;
   notes.push('The narration gave ' + s(natural) + ' against the reference\'s ' + s(ref.total) + ': every take sped up ' + tempo.toFixed(2) + ' (pitch kept), so the video is ' + s(after) + '.' +
-    (over > 0 ? ' That is the most (' + cap + '); it is still ' + s(over) + ' longer: shorten the lines by about ' + Math.round((over / after) * 100) + '% of their words, or allow more with --fit-tempo (at most 1.5).' : ''));
+    (over > 0 ? ' That is the most (' + cap + '); it is still ' + s(over) + ' longer: shorten the lines by about ' + Math.round((over / after) * 100) + '% of their words, or allow more with --fit-tempo (at most 1.5).' : '') +
+    (tempo > HEARD_TEMPO ? ' A reading sped up more than ' + HEARD_TEMPO + ' sounds hurried: for a natural pace shorten the lines by about ' + Math.round((1 - HEARD_TEMPO / tempo) * 100) + '% of their words and speak them again.' : ''));
   return atTempo(faster, tempo, ref, fps, o);
 };
 

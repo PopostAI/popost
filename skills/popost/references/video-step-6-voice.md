@@ -37,7 +37,9 @@ stays continuous by default. Add `--keep-pauses` to retain long silent reference
 also cuts it wherever a beat must wait for its reference duration. When the reading is longer than the reference,
 every take is sped up by one tempo, the pitch kept, until the video is as long as the reference: at most 1.25 times,
 or the `--fit-tempo` given when it is higher (at most 1.5; `--fit-tempo 1` never). The note gives the tempo and, when
-the lines are still too long, by how much to shorten them; a reading shorter than the reference makes a shorter video. A take already spoken in the same words, voice and speed is taken from this machine,
+the lines are still too long, by how much to shorten them (above 1.12 the reading sounds hurried and the note says
+by how much to shorten the lines for a natural pace: size the words to the time first, speed is the last resort;
+a fill without `--speak` warns of a narration too long as a whole before anything is paid); a reading shorter than the reference makes a shorter video. A take already spoken in the same words, voice and speed is taken from this machine,
 neither sent nor paid again; a changed line speaks its take again. Its `notes` say how many takes there were and
 where one was cut. `--keep-length` keeps each beat at least as long as in the reference (the take is then cut
 where the reference waits longer than the voice: in a pause the speaker really left, after a line that ends a
