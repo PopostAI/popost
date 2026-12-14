@@ -32,7 +32,8 @@
 
 <table align="center" width="67%">
 <tr><th width="50%">千万博主Tim</th><th width="50%">复刻Tim：画面里哪些是 AI 做的？</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=reference&amp;lang=zh"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-reference.webp" width="320" alt="千万博主Tim"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=remake&amp;lang=zh"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-Popost-30s.webp" width="320" alt="复刻Tim：画面里哪些是 AI 做的？"></a></td></tr>
+<tr><td colspan="2" align="center"><a href="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/compare.html?lang=zh"><img src="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/T01-synchronized.webp" width="640" alt="Tim 原片与 Popost 复刻：同步播放完整视频"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=reference&amp;lang=zh">单独播放原片</a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=remake&amp;lang=zh">单独播放复刻</a></td></tr>
 </table>
 
 <table width="100%">
@@ -121,7 +122,7 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 
 [数字人口播](#case-t02) · [品牌创意广告](#case-18) · [产品宣传片](#case-s03) · [Motion 动效](#case-s05) · [带货视频](#case-08) · [动漫](#case-24) · [知识讲解](#case-04)
 
-下面是七种视频复刻案例。每组都附参考、复刻成片和一句改编要求。点击任一侧动图，即可在播放器中高清观看完整视频，并切换全屏。打开视频编辑器即可播放并修改案例副本，改动只保存在当前浏览器标签页。
+下面是七种视频复刻案例。每组都附参考、复刻成片和一句改编要求。点击动图，即可在播放器中高清观看完整视频，并切换全屏。打开视频编辑器即可播放并修改案例副本，改动只保存在当前浏览器标签页。
 
 <a id="case-t02"></a>
 
@@ -148,12 +149,14 @@ Popost 本身免费使用。你本地使用的 Agent 和模型服务各有自己
 <!-- video-case:t01 -->
 <table align="center" width="67%">
 <tr><th width="50%">千万博主Tim</th><th width="50%">复刻Tim：画面里哪些是 AI 做的？</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=reference&amp;lang=zh"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-reference.webp" width="320" alt="千万博主Tim"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=remake&amp;lang=zh"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-Popost-30s.webp" width="320" alt="复刻Tim：画面里哪些是 AI 做的？"></a></td></tr>
+<tr><td colspan="2" align="center"><a href="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/compare.html?lang=zh"><img src="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/T01-synchronized.webp" width="640" alt="Tim 原片与 Popost 复刻：同步播放完整视频"></a></td></tr>
 </table>
 
 > 复刻这个视频，同款钩子、画面和风格，完全保持一致的复刻逻辑。主题也是在讲哪些是AI做的，然后会消失这种好玩的点。这些场景和内容跟原视频保持一致，出镜人物给我换成女生，人物质感风格保持跟原视频一样的活人感。然后课程换成是这些AI视频都可以用popost来做，popost复刻任何爆款社媒内容，在你的AI Agent里用社媒链接生成ins、tiktok、youtube、X、小红书、抖音等同款百万爆款。粘贴社媒链接就可以，支持视频、图文类型，post to code，任何帖子都可以继续修改编辑，无需重新生成。视频模型用popost的happywan模型去生成。只需要复刻前30秒。
 
-[高清播放原片](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=reference&lang=zh) · [高清播放复刻](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=remake&lang=zh)
+原片和复刻从头同步播放。30 秒复刻结束后停在最后一帧，等 47.03 秒原片播完再一起重播。
+
+[高清同步对比](https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/compare.html?lang=zh) · [高清播放原片](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=reference&lang=zh) · [高清播放复刻](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=remake&lang=zh)
 
 <a id="case-18"></a>
 

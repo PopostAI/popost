@@ -32,7 +32,8 @@
 
 <table align="center" width="67%">
 <tr><th width="50%">10M-Follower Creator Tim</th><th width="50%">Remaking Tim: Which parts of this shot are AI?</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=reference&amp;lang=en"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-reference.webp" width="320" alt="10M-Follower Creator Tim"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=remake&amp;lang=en"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-Popost-30s.webp" width="320" alt="Remaking Tim: Which parts of this shot are AI?"></a></td></tr>
+<tr><td colspan="2" align="center"><a href="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/compare.html?lang=en"><img src="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/T01-synchronized.webp" width="640" alt="Tim original and Popost remake: synchronized full-length preview"></a></td></tr>
+<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=reference&amp;lang=en">Watch original separately</a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=remake&amp;lang=en">Watch remake separately</a></td></tr>
 </table>
 
 <table width="100%">
@@ -121,7 +122,7 @@ See the [Skill instructions](./skills/popost/SKILL.md) or use the [web app](http
 
 [AI presenters](#case-t02) · [Creative ads](#case-18) · [Product promos](#case-s03) · [Motion design](#case-s05) · [Shoppable videos](#case-08) · [Animation](#case-24) · [Explainers](#case-04)
 
-These seven video remake categories each include the reference, the Popost remake, and an adaptation brief. Click either animated preview to open the full-resolution video in a player with fullscreen controls. Open the video editor to play and edit a copy of the project in your browser tab.
+These seven video remake categories each include the reference, the Popost remake, and an adaptation brief. Click an animated preview to open the full-resolution video in a player with fullscreen controls. Open the video editor to play and edit a copy of the project in your browser tab.
 
 <a id="case-t02"></a>
 
@@ -148,12 +149,14 @@ These seven video remake categories each include the reference, the Popost remak
 <!-- video-case:t01 -->
 <table align="center" width="67%">
 <tr><th width="50%">10M-Follower Creator Tim</th><th width="50%">Remaking Tim: Which parts of this shot are AI?</th></tr>
-<tr><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=reference&amp;lang=en"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-reference.webp" width="320" alt="10M-Follower Creator Tim"></a></td><td width="50%" align="center"><a href="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&amp;take=remake&amp;lang=en"><img src="https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/media/T01-Popost-30s.webp" width="320" alt="Remaking Tim: Which parts of this shot are AI?"></a></td></tr>
+<tr><td colspan="2" align="center"><a href="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/compare.html?lang=en"><img src="https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/T01-synchronized.webp" width="640" alt="Tim original and Popost remake: synchronized full-length preview"></a></td></tr>
 </table>
 
 > Remake this video with the same hook, shots, style, and remake logic. Keep the playful reveal where the AI-generated elements disappear. Preserve the scenes and beats, replace the on-camera presenter with a woman, and keep the natural, lifelike look of the original. Replace the course pitch with a demonstration that these AI videos can be made with Popost. Show how to paste an Instagram, TikTok, YouTube, X, Xiaohongshu, Douyin, or other social link into an AI agent to remake a viral video or image post. With Post to Code, you can continue editing any post without regenerating it. Generate with Popost’s HappyWan video model. Remake only the first 30 seconds.
 
-[Watch reference in HD](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=reference&lang=en) · [Watch remake in HD](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=remake&lang=en)
+Both sides start together. The remake holds on its last frame at 30 seconds, and both restart after the 47.03-second original ends.
+
+[Watch the synchronized comparison](https://static.popost.ai/readme/tim-synchronized-20261215-5a69682f73d6/compare.html?lang=en) · [Watch reference in HD](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=reference&lang=en) · [Watch remake in HD](https://static.popost.ai/readme/video-showcase-20261215-7f925408ab32/watch.html?case=t01&take=remake&lang=en)
 
 <a id="case-18"></a>
 
