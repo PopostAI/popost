@@ -51,11 +51,26 @@ const PARTED = /\.(mp4|m4v|mov)$/i;
 export const pieceOf = (file: string, from: number, to: number): Piece =>
   PARTED.test(file) && to > from ? { key: file + '\n' + from.toFixed(2) + '\n' + to.toFixed(2), file, part: { from, to } } : { key: file, file };
 
-/** Reads spans of a file with ranged requests; an answer that is not the span asked for (a server without ranges) is an error. */
-export const rangeReader = (file: string, signal: AbortSignal): ReadRange => async (offset, length) => {
-  const response = await fetch(fileUrl(file), { signal, headers: { Range: 'bytes=' + offset + '-' + (offset + length - 1) } });
-  if (response.status !== 206) throw new Error('No ranges: ' + response.status);
-  return new Uint8Array(await response.arrayBuffer());
+/**
+ * Reads spans of a file with ranged requests; an answer that is not the span asked for (a server without ranges) is an
+ * error. A host may answer the file's address with a redirect to a link it has just made for the storage that holds
+ * the file. The hundreds of small reads of one clip would each wait for such a link, so the address the first read
+ * ended at is used for the following ones, and asked for again only when it stops answering (such a link lasts
+ * minutes).
+ */
+export const rangeReader = (file: string, signal: AbortSignal): ReadRange => {
+  let direct: string | undefined;
+  const ask = (url: string, offset: number, length: number): Promise<Response> =>
+    fetch(url, { signal, headers: { Range: 'bytes=' + offset + '-' + (offset + length - 1) } });
+  return async (offset, length) => {
+    let response = direct ? await ask(direct, offset, length).catch(() => undefined) : undefined;
+    if (response?.status !== 206) {
+      response = await ask(fileUrl(file), offset, length);
+      direct = response.redirected && response.status === 206 ? response.url : undefined;
+    }
+    if (response.status !== 206) throw new Error('No ranges: ' + response.status);
+    return new Uint8Array(await response.arrayBuffer());
+  };
 };
 
 /** The bytes of a response, or undefined (and the download stopped) once they pass the limit. */
