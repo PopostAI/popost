@@ -37,12 +37,13 @@ The command prints one JSON line with the URL and runs until it is stopped (Ctrl
 - Interface in English or Chinese (button in the header; the default follows the browser's language).
 - Light and dark themes from the system setting; works from 1280x720 up.
 - Media load where the playhead is, not all at once: a sound's voice is made when the playhead is inside its
-  place or within 2 s of it and let go 4 s away from it (`shell/studio/audio.ts`). The files of the sounds that start
-  within 20 s after the playhead are fetched and decoded ahead, three at a time and the nearest first, so a clip of a
-  few megabytes has arrived when the playhead reaches it; pressing play where the sound under the playhead has not
-  arrived waits for it (4 s at most, a spinner on the play button). A clip with its own sound is one video file: the
-  picture of a clip prepared ahead plays from the bytes fetched for its sound (a blob URL, `shell/footage.ts`), so the
-  file is downloaded once, not twice; a clip shown now whose bytes have not arrived streams its file itself. A sound at its own speed is
+  place or within 2 s of it and let go 4 s away from it (`shell/studio/audio.ts`). The sounds that start within 20 s
+  after the playhead are fetched and decoded ahead, the nearest first (what is needed now alone, then two at a time);
+  pressing play where the sound under the playhead has not arrived waits for it (4 s at most, a spinner on the play
+  button). A clip with its own sound is one video file of many megabytes, mostly picture: only the sound of the
+  seconds the timeline uses is read from an MP4 or MOV, with ranged requests that follow the file's index, and put
+  together as an AAC stream the browser decodes (`shell/studio/mp4-sound.ts`); sound that is not AAC, a fragmented
+  file or a server without ranges falls back to fetching the file whole. A sound at its own speed is
   fetched once, decoded and played from memory on the audio clock, started at the exact place of the frame and never
   sought while it plays (`shell/studio/audio-buffers.ts`: files up to 48 MB, 192 MB of decoded sound kept); a sound
   at another speed, a larger file or one the browser cannot decode plays through an audio element. A waveform is made for a sound bar
