@@ -136,11 +136,18 @@ export const speakLines = async (rt: Runtime, o: { lines: string[]; dir: string;
 /** A stretch of a clip laid on the track: seconds from .. to of file (to: its end), heard from second at of the track. */
 export interface VoicePiece { file: string; from: number; to?: number; at: number }
 
+/** A piece cut out of a clip fades in and out over this long (seconds): a cut, even in a pause, never clicks. */
+const CUT_FADE_SECONDS = 0.008;
+
 /** Lays pieces of clips on one track of `seconds`. Writes AAC (or WAV, by the extension of out). */
 export const mixPieces = async (rt: Runtime, o: { pieces: readonly VoicePiece[]; seconds: number; out: string }): Promise<void> => {
   if (!o.pieces.length) throw new Error('There is no spoken line to mix.');
   await rt.fs.mkdir(rt.path.dirname(o.out));
-  const cut = (p: VoicePiece): string => (p.from > 0 || p.to !== undefined ? 'atrim=start=' + p.from.toFixed(6) + (p.to === undefined ? '' : ':end=' + p.to.toFixed(6)) + ',asetpts=PTS-STARTPTS,' : '');
+  const fades = (p: VoicePiece): string => {
+    const fade = p.to === undefined ? CUT_FADE_SECONDS : Math.min(CUT_FADE_SECONDS, Math.max(0, p.to - p.from) / 2);
+    return (p.from > 0 ? 'afade=t=in:st=0:d=' + fade.toFixed(6) + ',' : '') + (p.to === undefined ? '' : 'afade=t=out:st=' + Math.max(0, p.to - p.from - fade).toFixed(6) + ':d=' + fade.toFixed(6) + ',');
+  };
+  const cut = (p: VoicePiece): string => (p.from > 0 || p.to !== undefined ? 'atrim=start=' + p.from.toFixed(6) + (p.to === undefined ? '' : ':end=' + p.to.toFixed(6)) + ',asetpts=PTS-STARTPTS,' + fades(p) : '');
   const chains = o.pieces.map((p, i) => '[' + i + ':a]' + cut(p) + 'aresample=48000,adelay=delays=' + Math.round(p.at * 48000) + 'S:all=1[a' + i + ']');
   const mix = o.pieces.map((_p, i) => '[a' + i + ']').join('') + (o.pieces.length > 1 ? 'amix=inputs=' + o.pieces.length + ':normalize=0:dropout_transition=0,' : '') +
     'aresample=async=1:first_pts=0,apad=whole_dur=' + o.seconds.toFixed(6) + ',atrim=end=' + o.seconds.toFixed(6) + '[out]';

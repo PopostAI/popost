@@ -1,8 +1,9 @@
 /**
  * The voice-over in takes (retarget/takes.ts): the narration's consecutive lines are spoken in one call, the lines are
  * found in it by the speaker's word times, and the picture follows the voice. A take is cut only between two lines
- * when a reference hold is requested, or --keep-length keeps a beat. A fake speaker that times its words writes
- * tones of known lengths; the parts that cut and mix audio need ffmpeg.
+ * when a reference hold is requested, or --keep-length keeps a beat, and then in a pause the speaker really left. A
+ * fake speaker that times its words writes tones of known lengths, silent at its commas; the parts that cut and mix
+ * audio need ffmpeg.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,7 +13,9 @@ import { createTestRuntime } from '../../src/testing/memory';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { reflow, type RetargetPlan } from '../../src/video/retarget/index';
 import { speakRetarget, spokenPrice } from '../../src/video/retarget/speak';
-import { flowOf, lineSpans, piecesOf, takesOf, takeText, TAKE_MAX } from '../../src/video/retarget/takes';
+import { quietRuns } from '../../src/video/retarget/pauses';
+import { flowOf, lineSpans, pauseBetween, piecesOf, punctuates, takesOf, takeText, TAKE_MAX } from '../../src/video/retarget/takes';
+import { decodeMono } from '../../src/video/sound/pcm';
 import type { TextTrack } from '../../src/video/text/types';
 import type { Measure } from '../../src/video/types';
 import type { Speaker } from '../../src/video/voice/index';
@@ -23,6 +26,37 @@ describe('takes of a narration', () => {
     expect(takeText(['先说结论', '再说原因'])).toBe('先说结论，再说原因');
     expect(takeText(['好！', '走'])).toBe('好！走');
     expect(takeText(['Hello', 'world.'])).toBe('Hello, world.');
+  });
+
+  it('reads on over a caption broken inside a phrase when the narration punctuates its lines', () => {
+    expect(punctuates(['比如把面霜换成牙膏，', '沙虫换成', '巨龙。'])).toBe(true);
+    expect(punctuates(['先说结论', '再说原因'])).toBe(false);
+    expect(punctuates(['先说结论', '再说原因', '最后总结。'])).toBe(false);
+    expect(takeText(['打开一个', '新对话。'], true)).toBe('打开一个新对话。');
+    expect(takeText(['open a', 'new chat.'], true)).toBe('open a new chat.');
+    expect(takesOf(['比如把面霜换成牙膏，', '沙虫换成', '巨龙。']).map((t) => t.text)).toEqual(['比如把面霜换成牙膏，沙虫换成巨龙。']);
+  });
+
+  it('finds the pauses of a sound, and the one between two lines', () => {
+    const rate = 16000, pcm = new Float32Array(rate * 2);
+    const tone = (from: number, to: number): void => { for (let i = Math.round(from * rate); i < Math.round(to * rate); i++) pcm[i] = 0.3 * Math.sin((2 * Math.PI * 330 * i) / rate); };
+    tone(0, 0.5); tone(0.7, 1.2); tone(1.23, 2);
+    // 0.5..0.7 is a pause; 1.20..1.23 is too short to be one.
+    expect(quietRuns(pcm, rate)).toEqual([{ start: 0.5, end: 0.7 }]);
+    // Word times that run 0.1 s late: the pause is still the one found, and the cut is its middle.
+    expect(pauseBetween([{ start: 0.5, end: 0.7 }], { start: 0.1, end: 0.8 }, { start: 0.8, end: 1.3 })).toBe(0.6);
+    expect(pauseBetween([{ start: 0.5, end: 0.7 }], { start: 1.3, end: 1.9 }, { start: 1.9, end: 2.4 })).toBeUndefined();
+  });
+
+  it('cuts a held beat in the pause that is heard, and not where the voice reads on', () => {
+    const take = { lines: [0, 1, 2], text: '' };
+    // The speaker's word times hide the pause after line 0 (0.5..0.7 in the sound) and there is none after line 1.
+    const spans = [{ start: 0, end: 0.8 }, { start: 0.8, end: 1.3 }, { start: 1.3, end: 1.8 }];
+    const ref = { starts: [0, 60, 150], slots: [60, 90, 60] };
+    const pauses = [{ start: 0.5, end: 0.7 }];
+    expect(piecesOf(take, spans, ref, 30, true, false, { pauses }).map((p) => [p.lines, p.from])).toEqual([[[0], 0], [[1, 2], 0.6]]);
+    // A line that runs on into the next is not cut off it, pause or not.
+    expect(piecesOf(take, spans, ref, 30, true, false, { pauses, runsOn: (i) => i === 0 })).toEqual([{ lines: [0, 1, 2], from: 0 }]);
   });
 
   it('ends a take where the voice says nothing, and before it grows past its length', () => {
@@ -80,27 +114,41 @@ const cue = (text: string, start: number, end: number) =>
 const text: TextTrack = { step: 6, sampled: 50, cues: [cue('先说结论再说原因', 0, 60), cue('这个方法真的很有用', 60, 150), cue('第三句话也很重要', 150, 210), cue('第四句话', 215, 270), cue('关注我', 270, 300)] };
 const plan: RetargetPlan = { shots: [{ color: '#1d3557' }, { color: '#f4a261' }], captions: ['甲乙', '丙丁', '戊己', '', '庚辛'] };
 
-/** A speaker that times its words: each character `each` seconds, a pause of 0.3 s at a comma. */
-const timedSpeaker = (each: number, said: string[]): Speaker => ({
+/**
+ * A speaker that times its words: each character `each` seconds of tone, a pause of 0.3 s of silence at a comma or a
+ * full stop inside the line. late: its word times after a pause run that many seconds late and hide the pause (the
+ * word before ends where the next begins), the way a hosted voice times its words.
+ */
+const timedSpeaker = (each: number, said: string[], late = 0): Speaker => ({
   timed: () => true,
   speak: async (line, out) => {
     said.push(line);
     const words: { text: string; start: number; end: number }[] = [];
-    let t = 0;
-    for (const ch of line) {
-      if (ch === '，') { t += 0.3; continue; }
-      words.push({ text: ch, start: t, end: t + each });
-      t += each;
+    const tones: [number, number][] = [];
+    let t = 0, shift = 0;
+    for (const ch of line.replace(/。$/, '')) {
+      if (ch === '，' || ch === '。') {
+        t += 0.3; shift = late;
+        const before = words[words.length - 1];
+        if (late && before) before.end = t + late;
+        continue;
+      }
+      words.push({ text: ch, start: t + shift, end: t + each });
+      const run = tones[tones.length - 1];
+      if (run && Math.abs(run[1] - t) < 1e-9) run[1] = t + each;
+      else tones.push([t, t + each]);
+      t += each; shift = 0;
     }
-    await runFfmpegOk(rt, ['-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=' + t.toFixed(3), '-ac', '1', out]);
+    const gate = tones.map(([a, b]) => 'between(t\\,' + a.toFixed(3) + '\\,' + b.toFixed(3) + ')').join('+');
+    await runFfmpegOk(rt, ['-y', '-f', 'lavfi', '-i', 'aevalsrc=exprs=0.5*sin(2*PI*330*t)*(' + gate + '):d=' + t.toFixed(3) + ':s=48000', '-ac', '1', out]);
     await writeFile(out + '.words.json', JSON.stringify({ words }));
   },
 });
 
 describe.skipIf(!ffmpeg)('a narration spoken in takes (ffmpeg)', () => {
-  const run = async (name: string, o: { each?: number; hold?: boolean; fitTempo?: number } = {}) => {
+  const run = async (name: string, o: { each?: number; hold?: boolean; fitTempo?: number; late?: number; plan?: RetargetPlan } = {}) => {
     const said: string[] = [];
-    const r = await speakRetarget(rt, { input: { measure, text, plan }, outDir: path.join(rt.dir, name), speaker: timedSpeaker(o.each ?? 0.25, said), ...(o.hold ? { hold: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) });
+    const r = await speakRetarget(rt, { input: { measure, text, plan: o.plan ?? plan }, outDir: path.join(rt.dir, name), speaker: timedSpeaker(o.each ?? 0.25, said, o.late), ...(o.hold ? { hold: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) });
     return { r, said };
   };
 
@@ -125,6 +173,39 @@ describe.skipIf(!ffmpeg)('a narration spoken in takes (ffmpeg)', () => {
     expect(r.notes[0]).toContain('A take is cut after captions[0] (the beat keeps its reference length (--keep-length)); after captions[1]');
     const words = JSON.parse(await readFile(path.join(rt.dir, 'hold', 'assets', 'voice.words.json'), 'utf8')) as { tokens: { text: string; start: number }[] };
     expect(words.tokens.filter((t) => t.text === '丙' || t.text === '戊').map((t) => t.start)).toEqual([60, 150]);
+  });
+
+  /** The lengths (seconds) of the stretches of sound in a project's mixed voice. */
+  const bursts = async (name: string): Promise<number[]> => {
+    const rate = 16000, pcm = await decodeMono(rt, path.join(rt.dir, name, 'assets', 'voice.m4a'), rate);
+    const out: number[] = [];
+    let from = -1;
+    for (let k = 0; k * 160 < pcm.length; k++) {
+      const loud = pcm.slice(k * 160, (k + 1) * 160).some((x) => Math.abs(x) > 0.05);
+      if (loud && from < 0) from = k;
+      if (!loud && from >= 0) { out.push((k - from) / 100); from = -1; }
+    }
+    return from >= 0 ? [...out, (pcm.length / 160 - from) / 100] : out;
+  };
+
+  it('cuts in the pause that is heard when the word times run late: no word is heard in two parts', async () => {
+    const { r } = await run('late', { hold: true, late: 0.1 });
+    expect(r.notes[0]).toContain('A take is cut after captions[0]');
+    // Three lines of 0.5 s and the last take: each heard whole, none begun before its cut and said again after it.
+    const heard = await bursts('late');
+    expect(heard.length).toBe(4);
+    expect(Math.min(...heard)).toBeGreaterThan(0.4);
+  });
+
+  it('with --keep-length does not hold a beat inside a phrase: the voice reads on to the end of the clause', async () => {
+    const phrase: RetargetPlan = { ...plan, captions: ['甲乙', '丙丁。', '戊己。', '', '庚辛。'] };
+    const { r, said } = await run('phrase', { hold: true, plan: phrase });
+    expect(said).toEqual(['甲乙丙丁。戊己。', '庚辛。']);
+    expect(r.notes[0]).not.toContain('after captions[0]');
+    expect(r.notes[0]).toContain('after captions[1]');
+    // Line 1 follows line 0 at once (0.5 s, 15 frames), not at its reference beat (frame 60).
+    const starts = r.result.timing?.starts ?? [];
+    expect((starts[1] ?? 0) - (starts[0] ?? 0)).toBe(15);
   });
 
   it('keeps the reference\'s length: a narration a little too long is sped up as a whole, just enough', async () => {

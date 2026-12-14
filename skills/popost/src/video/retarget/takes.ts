@@ -3,9 +3,11 @@
  * call (a take, up to TAKE_MAX characters), the speaker's word times say where each line begins in it, and the picture
  * follows the voice: a caption beat lasts from its line's first word to the next line's, and the shots move with the
  * beats (retarget's re-flow, spoken.next). One call costs less than one a line and keeps the reading's own rhythm and
- * intonation. A take is cut only between two lines, in the pause the speaker left there: where the reference holds the
- * picture for more than a second between them (a shot without words), or where --keep-length keeps a beat longer than
- * the voice needs. A beat the voice does not say (a person of a clip says it) ends a take. speak.ts lays the takes.
+ * intonation. A take is cut only between two lines, in a pause the speaker really left there (pauses.ts): where the
+ * reference holds the picture for more than a second between them (a shot without words), or where --keep-length keeps
+ * a beat longer than the voice needs and the line ends a clause. A caption broken inside a phrase is a line break of
+ * the picture, not a pause of the voice: the voice reads on over it, and no take is cut there. A beat the voice does
+ * not say (a person of a clip says it) ends a take. speak.ts lays the takes.
  */
 import { alignScript, tokenize } from '../align/index';
 import type { SpokenWord } from '../speech/types';
@@ -48,25 +50,42 @@ export interface Span { start: number; end: number }
 const ENDS = /[。！？!?…；;，,、：:.]$/u;
 const WIDE = /[\u{3000}-\u{30ff}\u{3400}-\u{9fff}\u{ac00}-\u{d7af}\u{ff00}-\u{ffef}]$/u;
 
-/** The text of a take: its lines in order; a line without punctuation of its own at its end gets a light pause after it. */
-export const takeText = (lines: readonly string[]): string =>
+/** A line that ends a clause: it carries punctuation of its own at its end. */
+export const endsClause = (line: string): boolean => ENDS.test(line.trim());
+
+/**
+ * A narration punctuates its lines when at least half of the lines it says end with punctuation. A line without any
+ * then runs on into the next ("打开一个" / "新对话。": one phrase drawn on two captions). In a narration written
+ * without punctuation (bare caption lines) every line is a clause of its own.
+ */
+export const punctuates = (lines: readonly string[]): boolean => {
+  const said = lines.filter((l) => l.trim());
+  return said.length > 0 && said.filter(endsClause).length * 2 >= said.length;
+};
+
+/**
+ * The text of a take: its lines in order. A line without punctuation of its own at its end gets a light pause after
+ * it, unless the narration punctuates its lines (runOn): the line then continues into the next without one.
+ */
+export const takeText = (lines: readonly string[], runOn = false): string =>
   lines.reduce((text, raw, j) => {
     const line = raw.trim();
-    const said = j === lines.length - 1 || ENDS.test(line) ? line : line + (WIDE.test(line) ? '，' : ',');
+    const said = j === lines.length - 1 || ENDS.test(line) || runOn ? line : line + (WIDE.test(line) ? '，' : ',');
     return text + (text && !WIDE.test(text) ? ' ' : '') + said;
   }, '');
 
 /** The takes of the lines the voice says, by beat ('' : the voice says nothing there). */
 export const takesOf = (lines: readonly string[]): Take[] => {
   const takes: Take[] = [];
+  const runOn = punctuates(lines);
   let run: number[] = [];
   const close = (): void => {
-    if (run.length) takes.push({ lines: run, text: takeText(run.map((k) => lines[k] ?? '')) });
+    if (run.length) takes.push({ lines: run, text: takeText(run.map((k) => lines[k] ?? ''), runOn) });
     run = [];
   };
   lines.forEach((line, i) => {
     if (!line.trim()) return close();
-    if (run.length && takeText([...run, i].map((k) => lines[k] ?? '')).length > TAKE_MAX) close();
+    if (run.length && takeText([...run, i].map((k) => lines[k] ?? ''), runOn).length > TAKE_MAX) close();
     run.push(i);
   });
   close();
@@ -106,11 +125,31 @@ export interface BeatClock { starts: readonly number[]; slots: readonly number[]
 /** A stretch of a take laid where its first line's beat begins: its lines, and the seconds of the take it holds. */
 export interface TakePiece { lines: number[]; from: number; to?: number; why?: string }
 
+/** What the sound of a take says of its cuts: where the speaker paused (seconds), and the lines that run on into the next. */
+export interface TakeSound { pauses?: readonly Span[]; runsOn?: (line: number) => boolean }
+
+/** How far before the end of a line and after the start of the next its pause is looked for (word times are that loose). */
+const PAUSE_BEFORE_SECONDS = 0.3, PAUSE_AFTER_SECONDS = 0.15;
+
+/** The middle of the pause the speaker left between two lines: the one that lies most between them. undefined: none. */
+export const pauseBetween = (pauses: readonly Span[], a: Span, b: Span): number | undefined => {
+  const lo = Math.max(a.start, a.end - PAUSE_BEFORE_SECONDS), hi = Math.min(b.end, b.start + PAUSE_AFTER_SECONDS);
+  let best: Span | undefined, most = 0;
+  for (const p of pauses) {
+    const inside = Math.min(p.end, hi) - Math.max(p.start, lo);
+    if (inside > most) { best = p; most = inside; }
+  }
+  return best ? Math.round(((best.start + best.end) / 2) * 1000) / 1000 : undefined;
+};
+
 /**
  * A take stays whole unless keepPauses preserves a reference hold longer than HELD_GAP_SECONDS, or hold keeps a
- * beat longer than the voice needs. Then cut in the middle of the pause between the two lines.
+ * beat longer than the voice needs. Then it is cut in the pause between the two lines: in the middle of the pause
+ * heard there when the take's pauses are known (sound.pauses), else between the two lines' word times. A held beat
+ * is not cut where its line runs on into the next (sound.runsOn), nor where the speaker left no pause: the voice
+ * reads on and the beat follows it. A reference hold is always kept.
  */
-export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps: number, hold: boolean, keepPauses = false): TakePiece[] => {
+export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps: number, hold: boolean, keepPauses = false, sound: TakeSound = {}): TakePiece[] => {
   const pieces: TakePiece[] = [];
   let lines = [take.lines[0] as number], from = 0;
   for (let j = 1; j < take.lines.length; j++) {
@@ -118,9 +157,12 @@ export const piecesOf = (take: Take, spans: readonly Span[], ref: BeatClock, fps
     const sa = spans[j - 1] as Span, sb = spans[j] as Span;
     const gap = (ref.starts[b] ?? 0) - ((ref.starts[a] ?? 0) + (ref.slots[a] ?? 0));
     const held = (ref.starts[b] ?? 0) - (ref.starts[a] ?? 0) > (sb.start - sa.start) * fps;
-    const why = (keepPauses || hold) && gap > HELD_GAP_SECONDS * fps ? 'the reference holds the picture ' + (gap / fps).toFixed(1) + ' s before the next line' : hold && held ? 'the beat keeps its reference length (--keep-length)' : undefined;
+    const silent = (keepPauses || hold) && gap > HELD_GAP_SECONDS * fps;
+    const paused = sound.pauses ? pauseBetween(sound.pauses, sa, sb) : undefined;
+    const keeps = hold && held && !sound.runsOn?.(a) && (!sound.pauses || paused !== undefined);
+    const why = silent ? 'the reference holds the picture ' + (gap / fps).toFixed(1) + ' s before the next line' : keeps ? 'the beat keeps its reference length (--keep-length)' : undefined;
     if (!why) { lines.push(b); continue; }
-    const cut = Math.round(((sa.end + sb.start) / 2) * 1000) / 1000;
+    const cut = Math.max(from, paused ?? Math.round(((sa.end + sb.start) / 2) * 1000) / 1000);
     pieces.push({ lines, from, to: cut, why });
     lines = [b];
     from = cut;

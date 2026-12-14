@@ -21,7 +21,8 @@ import { retarget, spokenForm, type RetargetInput, type RetargetOutput, type Ret
 import { overrunNotes } from './pace';
 import { unmark } from './marks';
 import { fitTempo, speedUp } from './tempo';
-import { flowOf, lengthCap, lengthTempo, lineSpans, piecesOf, spreadWords, takesOf, type Span, type Take, type TakePiece } from './takes';
+import { pausesOf } from './pauses';
+import { endsClause, flowOf, lengthCap, lengthTempo, lineSpans, piecesOf, punctuates, spreadWords, takesOf, type Span, type Take, type TakePiece } from './takes';
 import type { RetargetTiming } from './index';
 import type { SpokenWord } from '../speech/types';
 import { voiceWords, type VoiceWords } from './words';
@@ -80,8 +81,11 @@ export const spokenPrice = (rt: Runtime, plan: RetargetPlan, dialogue: readonly 
   // popost.ai times its words, so it speaks the narration in takes (takes.ts): one price a take.
   speaksHosted(rt, plan.voice) ? speechPrice(rt, takesOf(spokenLinesOf(plan, dialogue)).map((t) => t.text), plan.voice, plan.speed ?? 1) : Promise.resolve([]);
 
-/** A take as spoken: its clip, the words in it (seconds from its first sound), where its lines are, and how it is cut. */
-interface SpokenTake { take: Take; clip: VoiceLine; words: SpokenTime[]; spans: Span[]; pieces: TakePiece[] }
+/**
+ * A take as spoken: its clip, the words in it (seconds from its first sound), where its lines are, where the speaker
+ * paused (pauses.ts; on the clock of spans: the take as first spoken), the lines that run on, and how it is cut.
+ */
+interface SpokenTake { take: Take; clip: VoiceLine; words: SpokenTime[]; spans: Span[]; pauses: Span[]; runsOn: (line: number) => boolean; pieces: TakePiece[] }
 
 /** The words of a take: the speaker's, else what a transcriber hears in it, else spread over it (with a note). */
 const takeWords = async (rt: Runtime, o: SpeakOptions, clip: VoiceLine, lines: string[], fps: number, notes: string[]): Promise<{ words: SpokenTime[]; own: boolean }> => {
@@ -95,8 +99,9 @@ const takeWords = async (rt: Runtime, o: SpeakOptions, clip: VoiceLine, lines: s
 /** The takes at a tempo, as the re-flow sees them: their lines' places t times sooner, cut again where the reference holds. */
 const atTempo = (said: readonly SpokenTake[], t: number, ref: RetargetTiming, fps: number, o: SpeakOptions): SpokenTake[] =>
   said.map((s) => {
-    const spans = t === 1 ? s.spans : s.spans.map((x) => ({ start: x.start / t, end: x.end / t }));
-    return { ...s, spans, pieces: piecesOf(s.take, spans, ref, fps, o.hold === true, o.keepPauses === true) };
+    const at = (xs: readonly Span[]): Span[] => (t === 1 ? [...xs] : xs.map((x) => ({ start: x.start / t, end: x.end / t })));
+    const spans = at(s.spans);
+    return { ...s, spans, pieces: piecesOf(s.take, spans, ref, fps, o.hold === true, o.keepPauses === true, { pauses: at(s.pauses), runsOn: s.runsOn }) };
   });
 
 /** What the re-flow needs from the takes (takes.ts, flowOf). */
@@ -125,7 +130,9 @@ const fitLength = async (rt: Runtime, said: SpokenTake[], ref: RetargetTiming, f
   const faster: SpokenTake[] = [];
   for (const t of said) {
     const clip = await speedUp(rt, { ...t.clip, words: t.words }, tempo, fps);
-    faster.push({ ...t, clip, words: clip.words ?? t.words.map((w) => ({ ...w, start: w.start / tempo, end: w.end / tempo })) });
+    // The pauses are heard again in the faster clip, and kept on the clock of the spans (atTempo brings both to the clip's).
+    const pauses = clip.file ? (await pausesOf(rt, clip.file)).map((x) => ({ start: x.start * tempo, end: x.end * tempo })) : t.pauses;
+    faster.push({ ...t, clip, pauses, words: clip.words ?? t.words.map((w) => ({ ...w, start: w.start / tempo, end: w.end / tempo })) });
   }
   const after = total(tempo), over = after - ref.total;
   notes.push('The narration gave ' + s(natural) + ' against the reference\'s ' + s(ref.total) + ': every take sped up ' + tempo.toFixed(2) + ' (pitch kept), so the video is ' + s(after) + '.' +
@@ -170,6 +177,9 @@ const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarge
   const takes = takesOf(spoken);
   const clips = await speakLines(rt, { lines: takes.map((t) => t.text), dir: rt.path.join(o.outDir, 'assets', 'voice'), speaker: o.speaker, fps, name: 'take', ...(plan.voice ? { voice: plan.voice } : {}), ...(plan.speed ? { speed: plan.speed } : {}) });
   const said: SpokenTake[] = [];
+  // In a narration that punctuates its lines, a line without punctuation runs on into the next: no take is cut after it.
+  const joins = punctuates(spoken);
+  const runsOn = (i: number): boolean => joins && !endsClause(spoken[i] ?? '');
   let own = true;
   for (const [k, take] of takes.entries()) {
     const clip = clips[k] as VoiceLine, lines = take.lines.map((i) => spoken[i] ?? '');
@@ -178,7 +188,8 @@ const speakInTakes = async (rt: Runtime, o: SpeakOptions): Promise<SpokenRetarge
     own = own && got.own;
     const { spans, matched } = lineSpans(lines, words);
     if (matched < 0.6) notes.push('Only ' + Math.round(matched * 100) + '% of the words of the take of captions[' + take.lines[0] + '..' + take.lines[take.lines.length - 1] + '] were said as written: its lines are placed by the words around them.');
-    said.push({ take, clip, words, spans, pieces: piecesOf(take, spans, ref, fps, o.hold === true, o.keepPauses === true) });
+    const pauses = clip.file ? await pausesOf(rt, clip.file) : [];
+    said.push({ take, clip, words, spans, pauses, runsOn, pieces: piecesOf(take, spans, ref, fps, o.hold === true, o.keepPauses === true, { pauses, runsOn }) });
   }
   const lengthNotes: string[] = [];
   const fitted = await fitLength(rt, said, ref, fps, o, lengthNotes);
