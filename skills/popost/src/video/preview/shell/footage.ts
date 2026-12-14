@@ -1,11 +1,15 @@
 import type { Resolved, ResolvedPlay } from '../../types';
 import { sourceFrame } from '../../timeline/footage';
 
-interface Clip { img: HTMLImageElement; play: ResolvedPlay; video?: HTMLVideoElement; active: boolean; time?: number; playing?: boolean }
+interface Clip { img: HTMLImageElement; play: ResolvedPlay; video?: HTMLVideoElement; active: boolean; time?: number; playing?: boolean; blobUrl?: string }
+
+/** The bytes of a project file that the shell fetches anyway (studio/audio.ts), or undefined to load it from its URL. */
+export type SharedFile = (file: string, shownNow: boolean) => Promise<Blob | undefined> | undefined;
 
 /** Native decoding belongs to the interactive preview; export still uses deterministic extracted frames. */
 /** onFailed(file): a native-only source (no frame pictures to fall back on) could not be loaded or decoded. */
-export const nativeFootage = (doc: Document, r: Resolved, onFailed: (file: string) => void = () => undefined) => {
+export const nativeFootage = (doc: Document, r: Resolved, onFailed: (file: string) => void = () => undefined, shared?: SharedFile) => {
+  const nameOf = (src: string): string => src.replace(/^project\//, '').split('/').map(decodeURIComponent).join('/');
   const clips: Clip[] = [];
   const add = (selector: string, play: ResolvedPlay): void => {
     const img = doc.querySelector<HTMLImageElement>(selector + ' > img');
@@ -25,7 +29,16 @@ export const nativeFootage = (doc: Document, r: Resolved, onFailed: (file: strin
     video.addEventListener('loadedmetadata', () => {
       if (video.paused && video.isConnected) video.currentTime = clip.time ?? time;
     }, { once: true });
-    video.src = source.src.startsWith('project/') ? '/' + source.src : '/project/' + source.src.split('/').map(encodeURIComponent).join('/');
+    const url = source.src.startsWith('project/') ? '/' + source.src : '/project/' + source.src.split('/').map(encodeURIComponent).join('/');
+    // A clip prepared ahead whose file the shell fetches for its sound plays from those bytes: one download, not two.
+    const bytes = shared?.(source.src.startsWith('project/') ? nameOf(source.src) : source.src, parent.style.display !== 'none');
+    if (!bytes) video.src = url;
+    else void bytes.then((blob) => {
+      if (clip.video !== video) return;
+      const view = doc.defaultView;
+      if (!blob || !view) { video.src = url; return; }
+      clip.blobUrl = view.URL.createObjectURL(blob); video.src = clip.blobUrl;
+    }, () => { if (clip.video === video) video.src = url; });
     const reveal = (): void => {
       if (!clip.active || !video.isConnected || parent.style.display === 'none') return;
       video.style.cssText = clip.img.style.cssText + ';position:absolute;inset:0;pointer-events:none;';
@@ -33,7 +46,11 @@ export const nativeFootage = (doc: Document, r: Resolved, onFailed: (file: strin
     };
     video.addEventListener('loadeddata', reveal);
     // Without frame pictures this element is the layer's only picture: a failure must be said, not shown as black.
-    video.addEventListener('error', () => { if (source.dir === undefined && video.isConnected) onFailed(source.src.replace(/^project\//, '').split('/').map(decodeURIComponent).join('/')); });
+    video.addEventListener('error', () => {
+      // The shared bytes would not play (a browser that wants the stream itself): the file is loaded from its URL instead.
+      if (clip.blobUrl && clip.video === video) { doc.defaultView?.URL.revokeObjectURL(clip.blobUrl); clip.blobUrl = undefined; video.src = url; return; }
+      if (source.dir === undefined && video.isConnected) onFailed(nameOf(source.src));
+    });
     video.addEventListener('seeked', () => {
       if (!clip.playing && clip.active && clip.time !== undefined && Math.abs(video.currentTime - clip.time) > .5 / source.fps) {
         video.currentTime = clip.time;
@@ -47,6 +64,7 @@ export const nativeFootage = (doc: Document, r: Resolved, onFailed: (file: strin
   const release = (clip: Clip): void => {
     clip.video?.pause(); clip.video?.removeAttribute('src'); clip.video?.load(); clip.video?.remove();
     clip.video = undefined; clip.active = false; clip.img.style.visibility = '';
+    if (clip.blobUrl) { doc.defaultView?.URL.revokeObjectURL(clip.blobUrl); clip.blobUrl = undefined; }
   };
   const sync = (frame: number, playing: boolean, speed: number): void => {
     // Bound decoder and network use: visible layers plus the next two clips, including their in-point seeks.

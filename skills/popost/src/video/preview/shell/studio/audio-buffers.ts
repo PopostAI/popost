@@ -5,14 +5,17 @@
  * element behind the clock again, it is sought again, and the sound comes out in repeated, broken pieces (Safari, with
  * a clip's own sound, which is its whole video file).
  *
- * - want(file, near) asks for a file; stateOf(file) says where it is. At most LOADS_AT_ONCE files download at a time,
- *   the one nearest the playhead first (near: how far its sound is, 0 for one being heard), so a sound about to be
- *   heard is not behind a dozen that come later. A file larger than FILE_BYTES, one the browser cannot decode and one
+ * - want(file, near) asks for a file; stateOf(file) says where it is. The one nearest the playhead downloads first
+ *   (near: how far its sound is, 0 for one needed now): at most LOADS_AT_ONCE needed now at a time, and AHEAD_AT_ONCE
+ *   of the later ones, which wait while one needed now is on its way, so that it has the whole connection. A file larger than FILE_BYTES, one the browser cannot decode and one
  *   that cannot be fetched are 'failed': the player uses an element for them.
  * - Decoded sound is large (stereo at 48 kHz: 23 MB a minute), so at most KEEP_BYTES of it stay; the ones the player
  *   asked for longest ago go first, never one it holds (held(file)). A file asked for ahead of its sound (ahead: true)
  *   is not fetched when its decoded size, known from an earlier load, no longer fits: it would be dropped at once and
  *   fetched again on every look.
+ * - The bytes of a file are kept beside its decoded sound (bytes(file)): a clip with its own sound is one video file,
+ *   and the picture of the clip plays from these bytes instead of downloading the file a second time (footage.ts).
+ *   Two downloads of every clip were more than a slow connection carries while the video plays.
  * - The URL is asked of fileUrl at the download, never kept: a host may hand out links that last minutes.
  */
 import { fileUrl } from './ui';
@@ -21,12 +24,20 @@ import { fileUrl } from './ui';
 export const FILE_BYTES = 48 * 1024 * 1024;
 /** Decoded sound kept at once. */
 export const KEEP_BYTES = 192 * 1024 * 1024;
-/** Files downloading at once. */
+/** Files downloading at once: those needed now (near 0). */
 export const LOADS_AT_ONCE = 3;
+/** Files downloading at once ahead of their sound, and none while one needed now is on its way: they would share its connection. */
+export const AHEAD_AT_ONCE = 2;
+
+/** The type of a file by its ending, where the answer did not name one. */
+const TYPES: Readonly<Record<string, string>> = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
 
 export type BufferState = AudioBuffer | 'loading' | 'failed';
 
-interface Entry { state: BufferState; used: number; near: number; started: boolean }
+interface Entry { state: BufferState; used: number; near: number; started: boolean; blob?: Blob; waiting: ((blob: Blob | undefined) => void)[] }
+
+/** What a file was fetched as: its bytes for the picture, its decoded sound (undefined where it could not be decoded). */
+interface Loaded { blob: Blob; buffer: AudioBuffer | undefined }
 
 const bytesOf = (buffer: AudioBuffer): number => buffer.length * buffer.numberOfChannels * 4;
 
@@ -55,38 +66,48 @@ export const createBuffers = (context: () => AudioContext, held: (file: string) 
   const sizes = new Map<string, number>();
   let clock = 0, running = 0, pumping = false;
 
-  const decodedBytes = (): number => [...entries.values()].reduce((sum, e) => sum + (typeof e.state === 'object' ? bytesOf(e.state) : 0), 0);
+  const kept = (e: Entry): number => (typeof e.state === 'object' ? bytesOf(e.state) : 0) + (e.blob?.size ?? 0);
+  const decodedBytes = (): number => [...entries.values()].reduce((sum, e) => sum + kept(e), 0);
 
   const trim = (): void => {
-    const decoded = [...entries].filter((e): e is [string, Entry & { state: AudioBuffer }] => typeof e[1].state === 'object');
-    let total = decoded.reduce((sum, [, e]) => sum + bytesOf(e.state), 0);
-    for (const [file, e] of decoded.sort((a, b) => a[1].used - b[1].used)) {
+    const loaded = [...entries].filter(([, e]) => e.state !== 'loading');
+    let total = loaded.reduce((sum, [, e]) => sum + kept(e), 0);
+    for (const [file, e] of loaded.sort((a, b) => a[1].used - b[1].used)) {
       if (total <= KEEP_BYTES) return;
-      if (held(file)) continue;
-      total -= bytesOf(e.state); entries.delete(file);
+      if (held(file) || kept(e) === 0) continue;
+      total -= kept(e); entries.delete(file);
     }
   };
 
-  const load = async (file: string): Promise<AudioBuffer | undefined> => {
+  const load = async (file: string): Promise<Loaded | undefined> => {
     const stop = new AbortController();
     const response = await fetch(fileUrl(file), { signal: stop.signal });
     const bytes = response.ok ? await capped(response, stop, FILE_BYTES) : undefined;
-    return bytes ? context().decodeAudioData(bytes) : undefined;
+    if (!bytes) return undefined;
+    // Before decoding, which takes the bytes away. The type lets a video element play them.
+    const type = response.headers.get('content-type') ?? '';
+    const blob = new Blob([bytes], { type: /^(video|audio)\//.test(type) ? type : TYPES[file.split('.').pop()?.toLowerCase() ?? ''] ?? type });
+    return { blob, buffer: await context().decodeAudioData(bytes).catch(() => undefined) };
   };
 
-  /** Starts the waiting files nearest the playhead, up to LOADS_AT_ONCE at a time. */
+  /** Starts the waiting files, the nearest first: the ones needed now, then the later ones once those have arrived. */
   const pump = (): void => {
-    while (running < LOADS_AT_ONCE) {
+    for (;;) {
       const next = [...entries].filter(([, e]) => !e.started).sort((a, b) => a[1].near - b[1].near)[0];
       if (!next) return;
       const [file, entry] = next;
+      const urgent = [...entries.values()].some((e) => e.started && e.state === 'loading' && e.near === 0);
+      if (running >= (entry.near === 0 ? LOADS_AT_ONCE : urgent ? 0 : AHEAD_AT_ONCE)) return;
       entry.started = true; running++;
-      void load(file).catch(() => undefined).then((buffer) => {
+      void load(file).catch(() => undefined).then((loaded) => {
         running--;
+        const buffer = loaded?.buffer;
+        entry.state = buffer && buffer.length > 0 ? buffer : 'failed';
+        entry.blob = loaded?.blob;
+        entry.waiting.splice(0).forEach((tell) => tell(entry.blob));
         // Dropped while it loaded (the project changed): nothing to keep.
         if (entries.get(file) === entry) {
-          entry.state = buffer && buffer.length > 0 ? buffer : 'failed';
-          if (typeof entry.state === 'object') sizes.set(file, bytesOf(entry.state));
+          sizes.set(file, kept(entry));
           trim(); changed();
         }
         pump();
@@ -98,13 +119,23 @@ export const createBuffers = (context: () => AudioContext, held: (file: string) 
     const known = entries.get(file);
     if (known) { known.used = ++clock; known.near = near; return; }
     if (ahead && decodedBytes() + (sizes.get(file) ?? 0) > KEEP_BYTES) return;
-    entries.set(file, { state: 'loading', used: ++clock, near, started: false });
+    entries.set(file, { state: 'loading', used: ++clock, near, started: false, waiting: [] });
     // After the caller's look is over: it asks for several files in one go, and the nearest of them all starts first.
     if (!pumping) { pumping = true; queueMicrotask(() => { pumping = false; pump(); }); }
   };
 
+  /** The bytes of a file once it has arrived; undefined for one that could not be fetched or is too large. */
+  const bytes = (file: string, near = 0): Promise<Blob | undefined> => {
+    want(file, near);
+    const entry = entries.get(file);
+    if (!entry || entry.state !== 'loading') return Promise.resolve(entry?.blob);
+    return new Promise((tell) => { entry.waiting.push(tell); });
+  };
+
   return {
-    want,
+    want, bytes,
+    /** Whether the bytes of a file are here now. */
+    arrived: (file: string): boolean => Boolean(entries.get(file)?.blob),
     stateOf: (file: string): BufferState | undefined => entries.get(file)?.state,
     /** Forgets the files that are not among these (a failed one is tried again if it comes back). */
     keepOnly: (files: ReadonlySet<string>): void => { for (const file of entries.keys()) if (!files.has(file)) entries.delete(file); },

@@ -136,6 +136,12 @@ export const aheadOf = (audio: readonly ResolvedAudio[], frame: number, fps: num
 export interface ProjectAudio {
   /** Called when play is pressed: undefined when the sound under the playhead is ready, else a promise that settles when it is (or after HOLD_MS). */
   ready(): Promise<void> | undefined;
+  /**
+   * The bytes of a clip's video file, for its picture, where the player fetches that file anyway for the clip's own
+   * sound: one download serves both. undefined: the picture loads the file itself (a clip without sound here, or one
+   * shown now whose bytes have not arrived, which paints sooner from its own stream).
+   */
+  shared(file: string, shownNow: boolean): Promise<Blob | undefined> | undefined;
 }
 
 export const mountProjectAudio = (store: Store): ProjectAudio => {
@@ -202,6 +208,12 @@ export const mountProjectAudio = (store: Store): ProjectAudio => {
     return (r.audio ?? []).filter(a => insideAt(a, v.frame) && v.frame < heardEnd(a, r, lengths.get(a.src)) && decodedFits(a, v.speed, buffers.stateOf(a.src)) && typeof buffers.stateOf(a.src) !== 'object');
   };
   return {
+    shared: (file, shownNow) => {
+      const v = store.get();
+      const a = (v.state?.resolved?.audio ?? []).find(s => s.src === file && decodedFits(s, v.speed, buffers.stateOf(file)));
+      if (!a || (shownNow && !buffers.arrived(file))) return undefined;
+      return buffers.bytes(file, Math.max(0, a.start - v.frame));
+    },
     ready: () => {
       // Inside the press itself: a browser lets sound start only from the user's own action.
       if (store.get().state?.resolved?.audio?.length) void theContext().resume().catch(() => undefined);

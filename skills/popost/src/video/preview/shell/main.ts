@@ -42,7 +42,7 @@ const boot = (): void => {
  app.append(top, main, timelineWrap, footer, h('div', { id: 'studio-message', attrs: { role: 'status' } }));
  mountWorkspace(main, store, actions, edit); mountTimelineTools(timelineTools, store, edit);
  resizeHandle(main, 'left'); resizeHandle(main, 'right'); resizeHandle(timelineWrap, 'timeline');
- const stageParts = mountStage(stage, store, actions);
+ const stageParts = mountStage(stage, store, actions, (file, shownNow) => sound.player?.shared(file, shownNow));
  mountTransport(transport, store, actions); mountLanes(timeline, store, actions); mountPanel(panel, store, actions, edit); sound.player = mountProjectAudio(store);
  const events = new EventSource('/api/events'); let editing = false;
  const refresh = async (): Promise<void> => {

@@ -40,7 +40,9 @@ The command prints one JSON line with the URL and runs until it is stopped (Ctrl
   place or within 2 s of it and let go 4 s away from it (`shell/studio/audio.ts`). The files of the sounds that start
   within 20 s after the playhead are fetched and decoded ahead, three at a time and the nearest first, so a clip of a
   few megabytes has arrived when the playhead reaches it; pressing play where the sound under the playhead has not
-  arrived waits for it (4 s at most, a spinner on the play button). A sound at its own speed is
+  arrived waits for it (4 s at most, a spinner on the play button). A clip with its own sound is one video file: the
+  picture of a clip prepared ahead plays from the bytes fetched for its sound (a blob URL, `shell/footage.ts`), so the
+  file is downloaded once, not twice; a clip shown now whose bytes have not arrived streams its file itself. A sound at its own speed is
   fetched once, decoded and played from memory on the audio clock, started at the exact place of the frame and never
   sought while it plays (`shell/studio/audio-buffers.ts`: files up to 48 MB, 192 MB of decoded sound kept); a sound
   at another speed, a larger file or one the browser cannot decode plays through an audio element. A waveform is made for a sound bar

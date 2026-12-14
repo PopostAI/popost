@@ -5,7 +5,8 @@
  * afterwards. A sound at its own speed is decoded and started once, on its frame and at its place in the file, a short
  * effect too, and is not started again while it plays; at another preview speed an audio element plays it. The files
  * of the sounds that start within 20 s are fetched ahead, a few at a time and the nearest first, so a clip's sound is
- * there when the playhead reaches it; pressing play where the sound has not arrived waits for it.
+ * there when the playhead reaches it; pressing play where the sound has not arrived waits for it. A clip with its own
+ * sound is downloaded once: its picture plays from the bytes fetched for the sound.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { chromium, type Page } from 'playwright-core';
@@ -175,12 +176,14 @@ describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', 
       await page.waitForSelector('body[data-ready="1"][data-applied="0"]');
       await page.waitForSelector('#lanes .blk.audio.wave-ready');
       await page.waitForTimeout(1500);
-      // At frame 0 the music is heard and asked for first; what starts within 20 s follows, the nearest first and three
-      // at a time; the effect at 38 s is not asked for.
+      // At frame 0 the music is heard and asked for first; what starts within 20 s follows, the nearest first
+      // (while the music is on its way nothing else downloads); the effect at 38 s is not asked for.
       const opening = await page.evaluate(() => (window as unknown as { __loads: [string, number][] }).__loads);
       expect(opening.slice(0, 4).map(([f]) => f)).toEqual(['assets/music.wav', 'assets/short.wav', 'assets/clip.mp4', 'assets/late.wav']);
       expect(opening.every(([, frame]) => frame === 0)).toBe(true);
       expect(opening.some(([f]) => f === 'assets/far.wav')).toBe(false);
+      // The picture of the clip with sound, prepared ahead, plays from the bytes fetched for its sound.
+      await page.waitForFunction(() => { const v = document.querySelector<HTMLIFrameElement>('#page')?.contentDocument?.querySelector<HTMLVideoElement>('video[data-preview-video="clip"]'); return Boolean(v && v.currentSrc.startsWith('blob:') && v.readyState >= 2 && !v.error); });
       // Waveforms for the bars in view only, each from the server.
       const bars = await page.evaluate(() => {
         const box = document.querySelector('#timeline')!.getBoundingClientRect();
@@ -219,6 +222,8 @@ describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', 
       expect(loads.find(([f]) => f === 'assets/late.wav')?.[1]).toBeLessThan(330);
       expect(loads.some(([f]) => f === 'assets/far.wav')).toBe(false);
       expect(new Set(loads.map(([f]) => f)).size).toBe(loads.length);
+      // The clip with sound was downloaded once, by the player; its picture made no request of its own.
+      expect(requests.filter((r) => r.url.includes('/project/assets/clip.mp4')).map((r) => r.type)).toEqual(['fetch']);
       // Nothing is ever fetched for the clip without sound, and at its own speed no sound needs an audio element.
       expect(loads.some(([f]) => f === 'assets/quiet.mp4')).toBe(false);
       expect(peaks()).not.toContain('assets/quiet.mp4');
@@ -295,7 +300,8 @@ describe.skipIf(!chrome || !ffmpeg)('the Studio loads media near the playhead', 
       // The last bar is the clip's; the effect bars above it get their waveforms once in view.
       await page.waitForFunction(() => Array.from(document.querySelectorAll<HTMLElement>('#lanes .blk.audio')).filter((b) => b.dataset.wave?.endsWith('.wav')).at(-1)?.classList.contains('wave-ready'));
       expect(fetched.length).toBeGreaterThan(early);
-      expect(fetched.every((f) => f.endsWith('.wav'))).toBe(true);
+      // Besides the sound files, the clip: once, fetched by the player for the clip's picture and sound, not for a waveform.
+      expect(fetched.filter((f) => !f.endsWith('.wav'))).toEqual(['assets/clip.mp4']);
       // The clip's own sound has a bar but no waveform: its video file is not downloaded for one.
       const clip = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#lanes .blk.audio')).filter((b) => b.dataset.wave === 'assets/clip.mp4').map((b) => b.classList.contains('wave-ready')));
       expect(clip).toEqual([false]);
