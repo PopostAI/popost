@@ -36,11 +36,20 @@ line's first word to the next line's: the shots move with their beats and the vi
 stays continuous by default. Add `--keep-pauses` to retain long silent reference holds between lines; `--keep-length`
 also cuts it wherever a beat must wait for its reference duration. When the reading is longer than the reference,
 every take is sped up by one tempo, the pitch kept, until the video is as long as the reference: at most 1.25 times,
-or the `--fit-tempo` given when it is higher (at most 1.5; `--fit-tempo 1` never). The note gives the tempo and, when
-the lines are still too long, by how much to shorten them; a reading shorter than the reference makes a shorter video. A take already spoken in the same words, voice and speed is taken from this machine,
+or at most the `--fit-tempo` given, higher or lower (at most 1.5; `--fit-tempo 1` never; 1.12 is hardly heard). The note gives the tempo and, when
+the lines are still too long, by how much to shorten them (above 1.12 the reading sounds hurried and the note says
+by how much to shorten the lines for a natural pace: size the words to the time first, speed is the last resort;
+a fill without `--speak` warns of a narration too long as a whole before anything is paid); a reading shorter than the reference makes a shorter video. A take already spoken in the same words, voice and speed is taken from this machine,
 neither sent nor paid again; a changed line speaks its take again. Its `notes` say how many takes there were and
 where one was cut. `--keep-length` keeps each beat at least as long as in the reference (the take is then cut
-wherever the reference waits longer than the voice); leave it out unless the cuts must keep the reference's rhythm.
+where the reference waits longer than the voice: in a pause the speaker really left, after a line that ends a
+clause); leave it out unless the cuts must keep the reference's rhythm. A caption line that breaks a phrase carries
+no punctuation at its end ("打开一个" / "新对话。"): the voice reads on over it without a pause and is never cut there.
+Better, give the fill what the voice reads apart from what the captions draw: `"narration": ["先给你的 Codex 装上
+Popost，打开一个新对话。", …]`, whole sentences with their own punctuation, the same words as the caption lines the
+voice says (in their spoken form), in order. The voice then reads the sentences, pauses where their punctuation says
+and is cut only where one ends; the caption lines only break the text for the picture. Other words than the captions'
+are refused with the place.
 A speaker of your own (`POPOST_TTS_CMD`) that writes no word times speaks each line on its own, and each beat is
 re-flowed to its line. How a caption line comes on screen is measured (`text.json`, `captionLook.reveal`; REFERENCE.md and TEMPLATE.md say it): a source whose lines appear whole at once gets whole lines, and `template check` warns about a `"captionReveal": "words"` it did not have; a source whose lines build word by word gets that by default with a voice. Only where nothing was measured and the reading says the words appear one by one, add `"captionReveal": "words"` to the fill (`template check` warns when it is missing). From now on run `template fill` only with these options, or the voice is dropped.
 

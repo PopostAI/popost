@@ -17,7 +17,7 @@ import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
 import { targetFps } from './fps';
 import { footageAudioProblems, itemContinueProblems, itemSpan, itemTracks, shotItemProblems, viewValueProblems, type ShotItem } from './items';
-import { paceWarnings, type Pace } from './pace';
+import { narrationWarning, paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
 import { continueProblems, holdNotes, saidBeats, sourceStarts, speechHolds, stretchMap, type ClipSpeech, type FootageClock } from './runs';
 import { shotBlocks, type ShotSpan } from './blocks';
@@ -91,6 +91,12 @@ export interface RetargetPlan {
   beds?: SoundBed[];
   /** Words that are spoken differently from how they are written: a brand name, an abbreviation. */
   say?: { text: string; as: string }[];
+  /**
+   * What the voice reads, apart from the captions that draw it: whole sentences with their own punctuation, the same
+   * words as the caption lines the voice says (in their spoken form), in order. The captions then only break the
+   * text for the picture; the voice reads on over their breaks and pauses where a sentence says so (takes.ts).
+   */
+  narration?: string[];
   /** The voice to speak the captions with (what the configured speaker understands), and its speed (1 is normal). */
   voice?: string;
   speed?: number;
@@ -454,7 +460,7 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
   const refTotal = toFrames(m.source.frames);
   const beats = read.beats.map((b) => ({ start: toFrames(b.start), end: Math.min(toFrames(b.end), refTotal), shown: b.shown }));
   const slots = beats.map((b) => b.end - b.start);
-  if (!input.spoken) problems.push(...paceWarnings(plan.captions ?? [], slots, fps, input.pace ?? paceOf(input.transcript)));
+  if (!input.spoken) problems.push(...paceWarnings(plan.captions ?? [], slots, fps, input.pace ?? paceOf(input.transcript)), ...narrationWarning(plan.captions ?? [], slots, fps, input.pace ?? paceOf(input.transcript)));
   const refShotStarts = m.shots.map((s) => toFrames(s.start));
   const nativeFiles = new Set<string>([...(input.nativeClips ?? []), ...Object.keys(input.clipSpeech ?? {})]);
   const cleared = input.spoken && nativeFiles.size

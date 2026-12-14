@@ -212,10 +212,13 @@ beat lasts from its line's first word to the next line's and each shot moves wit
 continuous unless `--keep-pauses` preserves a long silent reference hold or `--keep-length` holds a beat.
 Another speaker (`POPOST_TTS_CMD`)
 says each line on its own and every beat is re-flowed to its line, the pauses between beats kept. `--keep-length`
-keeps a beat at least as long as in the reference (a take is cut wherever the reference waits longer than the
-voice). A reading in takes that is longer than the reference is sped up as a whole, one tempo for every take and the
-pitch kept, until the video is as long as the reference: at most 1.25 times, or `--fit-tempo T` when T is higher (1 to
-1.5; `--fit-tempo 1` never). A line said on its own is sped up when it would run over its beat, at most T times (1.12
+keeps a beat at least as long as in the reference (a take is cut where the reference waits longer than the voice,
+in a pause the speaker really left, and only after a line that ends a clause). End a caption line with its
+punctuation where the voice may pause; a line without any, in a narration that punctuates its lines, is a line break
+of the picture inside a phrase ("打开一个" / "新对话。"): the voice reads on over it and its beat follows the voice. A reading in takes that is longer than the reference is sped up as a whole, one tempo for every take and the
+pitch kept, until the video is as long as the reference: at most 1.25 times, or at most `--fit-tempo T` when it is given, higher or
+lower (1 to 1.5; `--fit-tempo 1` never). `"narration"` in the fill gives what the voice reads apart from the caption
+lines: whole sentences, the same words in order (`video-step-6-voice.md`). A line said on its own is sped up when it would run over its beat, at most T times (1.12
 is hardly heard); only the rest re-flows, and a note says what was done. With `--pace P`, `--fit-tempo T` lets each line hold T times as many characters. A line far shorter than
 the reference's text of its beat is a warning: it is usually a cut that no longer says anything whole. A refused fill
 prints `problems` and `repair` (the same list as one message).

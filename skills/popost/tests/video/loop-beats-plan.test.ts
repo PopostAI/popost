@@ -6,7 +6,7 @@ import { describeReference } from '../../src/video/describe/index';
 import { createDiskRuntime } from '../../src/testing/disk';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { retarget, type RetargetPlan } from '../../src/video/retarget/index';
-import { overrunNotes, paceWarnings } from '../../src/video/retarget/pace';
+import { narrationWarning, overrunNotes, paceWarnings } from '../../src/video/retarget/pace';
 import type { SpokenWord, Transcript } from '../../src/video/speech/types';
 import { fillTemplate, loadTemplate, saveTemplate, type TemplatePackage } from '../../src/video/template/index';
 import type { TextCue, TextTrack } from '../../src/video/text/types';
@@ -134,6 +134,17 @@ describe('what the voice did to the time', () => {
     const pace = { charactersPerSecond: 4, language: 'zh' };
     expect(paceWarnings(['这一行有点长但是还可以', 'An English line that is far longer than four characters a second'], [60, 60], 30, pace).map((p) => p.at)).toEqual(['captions[0]']);
     expect(paceWarnings(['短句'], [60], 30, pace)).toEqual([]);
+  });
+
+  it('warns of a narration that is too long as a whole, though no line of it is', () => {
+    const pace = { charactersPerSecond: 4, language: 'zh' };
+    // Two beats of 2 s: the reference said about 16 characters; 20 pass line by line (10 <= 1.25 x 8) and not as a whole.
+    const lines = ['一二三四五六七八九十', '一二三四五六七八九十'];
+    expect(paceWarnings(lines, [60, 60], 30, pace)).toEqual([]);
+    const [warning] = narrationWarning(lines, [60, 60], 30, pace);
+    expect(warning?.message).toBe('The narration has 20 characters; the reference said about 16 in the same beats (4.0 s). Spoken, it is sped up to fit (heard above 1.12 times) or the video runs longer.');
+    expect(warning?.fix).toBe('Shorten the lines by about 20% of their characters before speaking them.');
+    expect(narrationWarning(['一二三四五六七八', '一二三四五六七八'], [60, 60], 30, pace)).toEqual([]);
   });
 
   it.skipIf(!ffmpeg)('says after speaking which line ran long and what it did to the length', async () => {

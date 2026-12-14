@@ -88,7 +88,7 @@ export const slotsOf = (tpl: Template, capacity: Capacity | undefined, o: { text
     ...(o.card ? { card: o.card } : {}),
     ...(tpl.bar ? { bar: barSlot(tpl, o.bar) } : {}),
     voice: {
-      optional: true, keys: ['voice', 'speed', 'say'],
+      optional: true, keys: ['voice', 'speed', 'say', 'narration'],
       note: 'A voice belongs to a fill only when the source had narration (TEMPLATE.md says its speech kind). With speech (template fill --speak) every line is spoken and its beat takes the spoken length (a beat with shown: false is spoken and not drawn; a beat with speech: "on-camera" is never spoken by the voice: the person of a generated clip says it); the pauses between beats stay and every shot moves with the beat it falls in. Shots then get longer or shorter, so give footage some room.',
       ...(pace ? { pace } : {}),
     },

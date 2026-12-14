@@ -45,6 +45,36 @@ export const paceWarnings = (lines: string[], slots: number[], fps: number, pace
   });
 };
 
+/** A whole reading sped up more than this is heard as hurried. */
+export const HEARD_TEMPO = 1.12;
+
+/** A narration with more than this many times the characters the reference said in its beats is reported as a whole. */
+export const NARRATION_OVERRUN = 1.1;
+
+/**
+ * The narration as a whole against the reference's pace, before anything is spoken: lines that each pass paceWarnings
+ * can still add up to a reading longer than the reference, which is then sped up (heard above HEARD_TEMPO) or makes
+ * the video longer. Sizing the words to the time is the fix that keeps a natural pace; one warning says by how much.
+ */
+export const narrationWarning = (lines: string[], slots: number[], fps: number, pace: Pace | undefined): Problem[] => {
+  if (!pace || pace.charactersPerSecond <= 0) return [];
+  const cjkSpeech = CJK_LANGUAGES.includes(pace.language.toLowerCase().split(/[-_]/)[0] ?? '');
+  let chars = 0, frames = 0;
+  lines.forEach((line, i) => {
+    const c = spokenChars(line);
+    if (!c.length || !slots[i] || (c.filter((x) => CJK.test(x)).length * 2 >= c.length) !== cjkSpeech) return;
+    chars += c.length;
+    frames += slots[i] as number;
+  });
+  const said = Math.round((pace.charactersPerSecond * frames) / fps);
+  if (!said || chars <= NARRATION_OVERRUN * said) return [];
+  return [{
+    level: 'warning', at: 'captions',
+    message: 'The narration has ' + chars + ' characters; the reference said about ' + said + ' in the same beats (' + (frames / fps).toFixed(1) + ' s). Spoken, it is sped up to fit (heard above ' + HEARD_TEMPO + ' times) or the video runs longer.',
+    fix: 'Shorten the lines by about ' + pct(1 - said / chars) + ' of their characters before speaking them.',
+  }];
+};
+
 export interface Overrun {
   /** The lines as written, their beats' frames and the frames each was spoken in (0: not spoken). */
   lines: string[];
