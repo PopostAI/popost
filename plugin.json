@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "popost",
+  "version": "4.6.25",
+  "description": "Remake social media videos and image carousels from a reference post link (TikTok, Instagram, YouTube, X, Xiaohongshu and more) with your own assets, and keep an editable project you can export to MP4, a CapCut draft or slide images.",
+  "author": {
+    "name": "PopostAI",
+    "url": "https://github.com/PopostAI"
+  },
+  "homepage": "https://popost.ai",
+  "repository": "https://github.com/PopostAI/popost",
+  "license": "LicenseRef-Popost",
+  "keywords": [
+    "social-media",
+    "video-remake",
+    "carousel",
+    "content-creation",
+    "video-editing",
+    "image-generation",
+    "tiktok",
+    "instagram",
+    "xiaohongshu"
+  ]
+}
