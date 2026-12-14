@@ -1,7 +1,7 @@
 import { commandSyncs, deliverToCloud, type CloudDelivery } from '../../cloud/deliver';
 import { CloudError } from '../../cloud/errors';
 import { staleFileIndexes } from '../../cloud/push';
-import { CloudService, type CloudProjectAdapter } from '../../cloud/service';
+import { CloudService, type CloudProjectAdapter, type CloudStatus } from '../../cloud/service';
 import type { CloudRecord } from '../../cloud/state';
 import { sha256 } from '../../core/util';
 import { PopostClient, isTimeout } from '../../providers/api';
@@ -41,7 +41,7 @@ const filmFile=async(rt:Runtime,dir:string):Promise<File|undefined>=>{
 };
 const MAX_FILE=250*1024*1024;
 /** The platform takes this many files in one project; stills are left out before a project is refused for them. */
-const MAX_FILES=300;
+const MAX_FILES=500;
 /**
  * How long one request of a sync may take before it is given up: a minute, plus a second for every MB it carries (the
  * upload of a file) or refers to (the sync of the project, which the platform checks file by file), fifteen minutes at
@@ -50,9 +50,25 @@ const MAX_FILES=300;
 export interface CloudLimits { baseMs: number; perMbMs: number; capMs: number }
 export const CLOUD_LIMITS: CloudLimits = { baseMs: 60_000, perMbMs: 1000, capMs: 15 * 60_000 };
 export const cloudTimeoutMs = (bytes: number, limits: CloudLimits = CLOUD_LIMITS): number => Math.min(limits.capMs, limits.baseMs + Math.ceil(Math.max(0, bytes) / 1048576) * limits.perMbMs);
+const named=(v:unknown):v is string=>typeof v==='string'&&v!=='';
+/** What video.json names itself, read leniently: every material's file and words, every segment's scene and overlay (project/check.ts, namedFiles). */
+const namedBySource=(source:unknown):string[]=>[
+ ...rows(object(source).materials).flatMap(m=>[m.file,m.words].filter(named)),
+ ...rows(object(source).segments).flatMap(s=>{const base=object(s.base);return [base.scene,object(base.overlay).scene].filter(named);}),
+];
+/**
+ * The speech receipt beside a clip (`<clip>.speech.json`): what was measured of the speech in it. The check and the page
+ * time a clip's beats by it (compile/words.ts), so a project whose segments or captions follow speech needs it wherever
+ * it is opened. A clip without one is sent without one.
+ */
+const speechReceipts=async(rt:Runtime,dir:string,source:unknown):Promise<string[]>=>{
+ const clips=rows(object(source).materials).filter(m=>m.kind==='video'&&named(m.file)).map(m=>String(m.file)+'.speech.json');
+ const found=await Promise.all(clips.map(async file=>{const absolute=await resolveInside(rt,dir,file);return absolute&&(await rt.fs.stat(absolute))?.isFile?[file]:[];}));
+ return found.flat();
+};
 /** Only dependencies named by video.json and its scene documents are uploaded. Cache, logs and credentials stay local. */
 export const projectFiles = async (rt: Runtime, dir: string, source: unknown): Promise<File[]> => {
- const pending=[...rows(object(source).materials).flatMap(m=>[m.file,m.words].filter((v):v is string=>typeof v==='string')),...rows(object(source).segments).flatMap(s=>typeof object(s.base).scene==='string'?[String(object(s.base).scene)]:[])];
+ const pending=[...namedBySource(source),...await speechReceipts(rt,dir,source)];
  const reference=await savedReference(rt,dir);
  if(reference)pending.push(REFERENCE_INFO,rt.path.relative(dir,reference));
  const seen=new Set<string>(), files:File[]=[];
@@ -135,5 +151,14 @@ export const createVideoCloud = (base: Runtime, dir: string, state: ()=>Promise<
 export const syncVideoProject = async (rt: Runtime, projectDir: string, lang: 'zh' | 'en', limits: CloudLimits = CLOUD_LIMITS): Promise<CloudDelivery | undefined> => {
  if(!commandSyncs(rt))return undefined;
  const dir=rt.path.resolve(rt.cwd,projectDir);const loader=createLoader(rt,{projectDir:dir,edit:true});
- return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state,true,limits),lang);
+ return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state,true,limits),lang,dir);
+};
+/**
+ * `popost cloud push --dir <video project>`: sync it once now, the way `render` does, and with `force` over a web copy
+ * edited since the last sync (DECK_CONFLICT otherwise). The caller prints the status; never opens anything.
+ */
+export const pushVideoProject = async (rt: Runtime, projectDir: string, options: { force: boolean; lang?: 'zh' | 'en' }): Promise<CloudStatus> => {
+ const dir=rt.path.resolve(rt.cwd,projectDir);const loader=createLoader(rt,{projectDir:dir,edit:true});
+ const service=createVideoCloud(rt,dir,async()=>(await loader.load()).state);
+ try{return await service.push({force:options.force,...(options.lang?{lang:options.lang}:{})});}finally{service.dispose();}
 };

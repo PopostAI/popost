@@ -88,7 +88,7 @@ export const isOutside = (file: string): boolean => {
 };
 
 /** Every file of the project video.json names and the check looks for: material and words files, and scenes. */
-const namedFiles = (project: Project): { files: string[]; scenes: string[] } => ({
+export const namedFiles = (project: Project): { files: string[]; scenes: string[] } => ({
   files: project.materials.flatMap((m) => [m.file, m.words].filter((f): f is string => typeof f === 'string' && f !== '' && !isOutside(f))),
   scenes: project.segments.flatMap((s) => [
     ...('scene' in s.base ? [s.base.scene] : []),

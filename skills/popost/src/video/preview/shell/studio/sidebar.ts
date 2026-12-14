@@ -136,11 +136,21 @@ export const checksPanel = (ctx: Sidebar): HTMLElement => {
  root.append(text, button(copy(store, 'comment'), () => { if (text.value.trim()) void mutate(store, '/api/studio/comment', { text: text.value, frame: store.get().frame }).then(ctx.refresh); }), button(copy(store, 'copyNote'), () => { void navigator.clipboard.writeText(timecode(store.get().frame, v.state?.resolved?.canvas.fps ?? 30) + ' · ' + (current(ctx)?.id ?? '') + '\n' + text.value); }), note(copy(store, 'reviewOnly')));
  return root;
 };
+/** Deletes a saved version on a second click within a few seconds: the first only asks, in place (no dialog, which an embedding page may block). */
+const deleteButton = (ctx: Sidebar, id: string): HTMLButtonElement => {
+ const { store } = ctx; let armed: ReturnType<typeof setTimeout> | undefined;
+ const el = button(copy(store, 'deleteVersion'), () => {
+  if (!armed) { el.textContent = copy(store, 'deleteVersionConfirm'); el.classList.add('danger'); armed = setTimeout(() => { armed = undefined; el.textContent = copy(store, 'deleteVersion'); el.classList.remove('danger'); }, 4000); return; }
+  clearTimeout(armed); armed = undefined; el.disabled = true;
+  void mutate(store, '/api/studio/version-delete', { id }).then(ctx.refresh);
+ });
+ return el;
+};
 export const versionsPanel = (ctx: Sidebar): HTMLElement => {
  const { store } = ctx; const root = h('div', { class: 'studio-side-body' }, [title(copy(store, 'versions'))]);
  const name = input('', copy(store, 'versionName')); name.placeholder = copy(store, 'versionName');
  root.append(name, button(copy(store, 'saveVersion'), () => { void mutate(store, '/api/studio/version', { name: name.value || copy(store, 'newVersion') }).then(ctx.refresh); }, 'primary'), note(copy(store, 'versionSnapshot')));
- for (const ver of ctx.meta.versions) root.append(h('article', { class: 'studio-review-card' }, [h('strong', { text: ver.name }), note(new Date(ver.created).toLocaleString()), ...(ver.hash === ctx.meta.hash ? [note(copy(store, 'current'))] : [button(copy(store, 'restore'), () => { void mutate(store, '/api/studio/restore', { id: ver.id, base: store.get().state?.source }).then(ctx.refresh); })])]));
+ for (const ver of ctx.meta.versions) root.append(h('article', { class: 'studio-review-card' }, [h('strong', { text: ver.name }), note(new Date(ver.created).toLocaleString()), ...(ver.hash === ctx.meta.hash ? [note(copy(store, 'current'))] : [button(copy(store, 'restore'), () => { void mutate(store, '/api/studio/restore', { id: ver.id, base: store.get().state?.source }).then(ctx.refresh); })]), deleteButton(ctx, ver.id)]));
  if (!ctx.meta.versions.length) root.append(note(copy(store, 'noVersions')));
  return root;
 };

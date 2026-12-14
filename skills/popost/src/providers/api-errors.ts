@@ -79,8 +79,8 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
     }
     case 'DECK_CONFLICT':
       return msg(
-        `The cloud copy was changed on the website after the last sync (cloud version ${num(d.currentVersion)}) and was not overwritten; choose "Open" in the editor to see it, or, to overwrite it, sync again with --force`,
-        `云端作品在上次同步后被网页端修改过（云端版本 ${num(d.currentVersion)}），未覆盖；在编辑器里选择“打开”查看，或确认覆盖后加 --force 重新同步`,
+        `The cloud copy was changed on the website after the last sync (cloud version ${num(d.currentVersion)}) and was not overwritten; choose "Open" in the editor to see it. Overwriting replaces the web edits: ask the user first, and sync again with --force only if they choose this version`,
+        `云端作品在上次同步后被网页端修改过（云端版本 ${num(d.currentVersion)}），未覆盖；在编辑器里选择“打开”查看。覆盖会替换网页端的修改：先问用户，用户选择保留本地版本时才加 --force 重新同步`,
       );
     case 'CLOUD_SYNC_OFF':
       return cloudSyncOffText(DEFAULT_KEY_PAGE);

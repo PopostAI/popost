@@ -55,9 +55,24 @@ export const saveVersion = async (rt: Runtime, dir: string, source: unknown, nam
   await writeAtomic(rt, rt.path.join(folder, 'versions.json'), [value, ...versions]);
   return value;
 };
+const VERSION_ID = /^[\w-]{8,80}$/;
 export const readVersion = async (rt: Runtime, dir: string, id: string): Promise<unknown> => {
-  if (!/^[\w-]{8,80}$/.test(id)) throw new Error('Invalid version ID.');
+  if (!VERSION_ID.test(id)) throw new Error('Invalid version ID.');
   return JSON.parse(await rt.fs.readText(rt.path.join(dir, '.studio', 'versions', id + '.json')));
+};
+/**
+ * Removes a saved version: its entry in the list and its snapshot. The draft is not touched, nor any other version. A
+ * project synced to an account holds a limited number of files and every version is one of them, so this is also how a
+ * full project makes room.
+ */
+export const deleteVersion = async (rt: Runtime, dir: string, id: string): Promise<void> => {
+  if (!VERSION_ID.test(id)) throw new Error('Invalid version ID.');
+  const folder = rt.path.join(dir, '.studio');
+  const versions = await read<StudioVersion[]>(rt, rt.path.join(folder, 'versions.json'), []);
+  if (!versions.some((v) => v.id === id)) throw new Error('This version was already deleted.');
+  await writeAtomic(rt, rt.path.join(folder, 'versions.json'), versions.filter((v) => v.id !== id));
+  const snapshot = rt.path.join(folder, 'versions', id + '.json');
+  if (await rt.fs.stat(snapshot)) await rt.fs.rm(snapshot);
 };
 export const saveComment = async (rt: Runtime, dir: string, input: Record<string, unknown>, frames: number): Promise<void> => {
   const folder = rt.path.join(dir, '.studio'); await rt.fs.mkdir(folder);

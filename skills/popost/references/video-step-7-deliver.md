@@ -156,10 +156,15 @@ frame late). Effects are not in `compare`'s scores.
 With a connected account (API Key or device connection) whose cloud-sync switch is on, `render` also syncs the
 project (video.json and the files it names) to the user's popost.ai projects once the MP4 is written, whether or not
 the Studio is open: `cloud` in its output is `{"state":"saved","webUrl":…}`, `{"state":"failed","error":…}` (the MP4
-stands; deliver it and say what failed) or `{"state":"paused","manageUrl":…}` (the user turned cloud sync off on
-popost.ai, Connections & API Key: nothing was sent; say so once, with the address). Without an account there is no
-`cloud` field and nothing is sent. `--cloud off` renders without syncing; use it only when the user asked for no cloud
-saving.
+stands; deliver it and say what failed), `{"state":"paused","manageUrl":…}` (the user turned cloud sync off on
+popost.ai, Connections & API Key: nothing was sent; say so once, with the address) or
+`{"state":"conflict","webUrl":…,"next":…}` (the project was edited on popost.ai since its last sync: the web copy was
+kept and this version was not sent). A conflict is the user's choice, never yours: say that the web copy has edits, give
+`webUrl`, and ask whether to replace those edits with this version. Only after they choose this version, run the
+command `next` names (`popost cloud push --dir <project> --force`); otherwise leave both as they are. Without an
+account there is no `cloud` field and nothing is sent. `--cloud off` renders without syncing; use it only when the user
+asked for no cloud saving. `popost cloud push --dir <project>` syncs a video project once without rendering it again
+(for example after `popost update`, when the web copy is missing files).
 
 Open the editable Studio with the existing preview editor (selection, timeline operations and cloud saving: [video-editing.md](video-editing.md)):
 
