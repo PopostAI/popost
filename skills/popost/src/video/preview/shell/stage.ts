@@ -10,7 +10,7 @@ import { h, placeBox } from './dom';
 import { t } from './i18n';
 import { boxAt } from '../../presets/window';
 import { eventLabel, eventsAt, itemsAt, safeArea, segmentAt, timelineFps } from './model';
-import { nativeFootage, type SharedFile } from './footage';
+import { nativeFootage } from './footage';
 
 interface Viewer { root: HTMLElement; caption: HTMLElement; note: HTMLElement; box: HTMLElement; overlay: HTMLElement }
 
@@ -127,7 +127,7 @@ interface PageDriver { load(generation: number): void; apply(): void; loaded(): 
  * Loads /page into the iframe, waits for prepare(), and applies the shell's frame. body data-ready / data-applied tell
  * tests; data-applied is set once the frame's video pictures are decoded (settle), so it names a frame that is shown.
  */
-const pageDriver = (iframe: HTMLIFrameElement, store: Store, shared?: SharedFile): PageDriver => {
+const pageDriver = (iframe: HTMLIFrameElement, store: Store): PageDriver => {
   let page: PopostVideoPage | undefined;
   let generation = -1;
   let token = 0;
@@ -171,7 +171,7 @@ const pageDriver = (iframe: HTMLIFrameElement, store: Store, shared?: SharedFile
       page = p;
       const resolved = store.get().state?.resolved;
       if (error !== store.get().pageError) store.set({ pageError: error });
-      if (resolved && iframe.contentDocument) footage = nativeFootage(iframe.contentDocument, resolved, file => { if (mine === token) store.set({ pageError: file }); }, shared);
+      if (resolved && iframe.contentDocument) footage = nativeFootage(iframe.contentDocument, resolved, file => { if (mine === token) store.set({ pageError: file }); });
       apply();
       document.body.dataset.ready = '1';
       document.dispatchEvent(new Event('studio:page-ready'));
@@ -198,14 +198,14 @@ const videoSource = (v: View): string => {
 /** The parts edit mode draws on: the box of the render's picture and the page in it. */
 export interface StageParts { frameBox: HTMLElement; iframe: HTMLIFrameElement }
 
-export const mountStage = (root: HTMLElement, store: Store, actions: Actions, shared?: SharedFile): StageParts => {
+export const mountStage = (root: HTMLElement, store: Store, actions: Actions): StageParts => {
   const iframe = h('iframe', { id: 'page', attrs: { title: 'page', tabindex: '-1' } });
   const scaler = h('div', { class: 'scaler' }, [iframe]);
   const video = h('video', { id: 'reference-video', attrs: { preload: 'auto', playsinline: '', tabindex: '-1' } });
   video.muted = true;
   const p: Parts = { root, render: viewer('render-view', scaler), reference: viewer('reference-view', video), iframe, scaler, video };
   root.append(p.render.root);
-  const driver = pageDriver(iframe, store, shared);
+  const driver = pageDriver(iframe, store);
   new ResizeObserver(() => fit(p, store.get())).observe(root);
   video.addEventListener('loadedmetadata', () => {
     fit(p, store.get());
