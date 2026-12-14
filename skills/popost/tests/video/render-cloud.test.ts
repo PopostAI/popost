@@ -144,6 +144,26 @@ describe.skipIf(!ffmpeg)('the video project syncs without the Studio', () => {
     expect(broken.platform.syncs).toHaveLength(0);
   });
 
+  it('a web copy edited since the last sync is kept: the answer says to ask the user, and cloud push --force overwrites it', async () => {
+    const { rt, platform } = await scene();
+    expect(await syncVideoProject(rt, 'P', 'zh')).toMatchObject({ state: 'saved' });
+    await writeFile(path.join(rt.dir, 'P', 'video.json'), JSON.stringify({ ...VIDEO, segments: [{ id: 'a', frames: 24, base: { color: '#102040' } }] }));
+    platform.syncReply = () => Response.json({ success: false, data: null, error: { code: 'DECK_CONFLICT', message: 'edited on the web', details: { currentVersion: 3 } } }, { status: 409 });
+    const kept = await syncVideoProject(rt, 'P', 'zh');
+    expect(kept).toMatchObject({ state: 'conflict', webUrl: WEB });
+    expect(kept?.state === 'conflict' ? kept.next : '').toMatch(/Ask the user[\s\S]*popost cloud push --dir ".*P" --force/);
+    // without --force the command refuses the same way
+    const refused = await runCli(rt, ['cloud', 'push', '--dir', 'P']);
+    expect(refused.code).toBe(2);
+    expect(JSON.parse(refused.stdout)).toMatchObject({ ok: false, code: 'DECK_CONFLICT', webUrl: WEB, next: expect.stringContaining('Ask the user') });
+    // the user chose this version
+    platform.syncReply = null;
+    const forced = await runCli(rt, ['cloud', 'push', '--dir', 'P', '--force']);
+    expect(forced.code).toBe(0);
+    expect(JSON.parse(forced.stdout)).toMatchObject({ ok: true, webUrl: WEB });
+    expect(platform.syncs.at(-1)).toMatchObject({ force: true });
+  });
+
   it('a request allows a minute plus a second per MB, fifteen minutes at most', () => {
     expect(cloudTimeoutMs(0)).toBe(60_000);
     expect(cloudTimeoutMs(1)).toBe(61_000);

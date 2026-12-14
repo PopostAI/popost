@@ -75,7 +75,7 @@ const prepareRender = async (project: Project, args: ParsedArgs): Promise<Record
  * `{state: 'paused'}` (the switch is off); `undefined` without an account, and under a host with its own editor.
  */
 const syncDelivered = async (rt: Runtime, project: Project) =>
-  !commandSyncs(rt) ? undefined : deliverToCloud(new CloudService(rt, () => project.root), project.manifest.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+  !commandSyncs(rt) ? undefined : deliverToCloud(new CloudService(rt, () => project.root), project.manifest.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en', project.root);
 
 /**
  * A command that renders: the project loads first (a bad project is a crash, exit 1), then any failure is `{ok:false}` / 2.

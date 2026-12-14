@@ -93,7 +93,7 @@ describe('export --final syncs the image post', () => {
     edited.document = edited.document.replace('</div>', '<p>local edit</p></div>');
     const conflict = await final(edited);
     expect(conflict.code).toBe(0);
-    expect(conflict.data.cloud).toMatchObject({ state: 'failed', error: { code: 'DECK_CONFLICT' } });
+    expect(conflict.data.cloud).toMatchObject({ state: 'conflict', next: expect.stringContaining('Ask the user') });
     expect(syncs(edited).every((call) => call.json!.force !== true)).toBe(true);
   });
 

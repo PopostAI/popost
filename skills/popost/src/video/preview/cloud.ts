@@ -1,7 +1,7 @@
 import { commandSyncs, deliverToCloud, type CloudDelivery } from '../../cloud/deliver';
 import { CloudError } from '../../cloud/errors';
 import { staleFileIndexes } from '../../cloud/push';
-import { CloudService, type CloudProjectAdapter } from '../../cloud/service';
+import { CloudService, type CloudProjectAdapter, type CloudStatus } from '../../cloud/service';
 import type { CloudRecord } from '../../cloud/state';
 import { sha256 } from '../../core/util';
 import { PopostClient, isTimeout } from '../../providers/api';
@@ -151,5 +151,14 @@ export const createVideoCloud = (base: Runtime, dir: string, state: ()=>Promise<
 export const syncVideoProject = async (rt: Runtime, projectDir: string, lang: 'zh' | 'en', limits: CloudLimits = CLOUD_LIMITS): Promise<CloudDelivery | undefined> => {
  if(!commandSyncs(rt))return undefined;
  const dir=rt.path.resolve(rt.cwd,projectDir);const loader=createLoader(rt,{projectDir:dir,edit:true});
- return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state,true,limits),lang);
+ return deliverToCloud(createVideoCloud(rt,dir,async()=>(await loader.load()).state,true,limits),lang,dir);
+};
+/**
+ * `popost cloud push --dir <video project>`: sync it once now, the way `render` does, and with `force` over a web copy
+ * edited since the last sync (DECK_CONFLICT otherwise). The caller prints the status; never opens anything.
+ */
+export const pushVideoProject = async (rt: Runtime, projectDir: string, options: { force: boolean; lang?: 'zh' | 'en' }): Promise<CloudStatus> => {
+ const dir=rt.path.resolve(rt.cwd,projectDir);const loader=createLoader(rt,{projectDir:dir,edit:true});
+ const service=createVideoCloud(rt,dir,async()=>(await loader.load()).state);
+ try{return await service.push({force:options.force,...(options.lang?{lang:options.lang}:{})});}finally{service.dispose();}
 };
