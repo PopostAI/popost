@@ -1,5 +1,5 @@
 /**
- * Transport: first / -10 / -1 / play / +1 / +10 / last, a frame slider, frame number and time, speed, a box to jump
+ * Transport: first / -10 / -1 / play / +1 / +10 / last, a frame slider, frame number and time, speed (0.25x to 2x), a box to jump
  * to a frame, and the keyboard (Space, Left / Right, Shift+Left / Shift+Right, Home / End).
  */
 import { SPEEDS, type Actions, type Store, type View } from './app';
@@ -98,9 +98,12 @@ const update = (c: Controls, v: View, prev: View | undefined): void => {
   c.frameNo.textContent = String(v.frame);
   c.frameOf.textContent = ' / ' + Math.max(0, frames - 1);
   c.time.textContent = formatTime(v.frame, fps) + ' / ' + formatTime(frames, fps);
-  if (prev && v.playing === prev.playing && v.lang === prev.lang) return;
-  c.playIcon.replaceChildren(icon(v.playing ? 'pause' : 'play'));
-  c.buttons.forEach((b) => { b.el.title = t(v.lang, b.el === c.play ? (v.playing ? 'pause' : 'play') : b.title); });
+  if (prev && v.playing === prev.playing && v.waiting === prev.waiting && v.lang === prev.lang) return;
+  // Waiting for the sound: the button already stops it, and shows a spinner in place of its icon.
+  const going = v.playing || Boolean(v.waiting);
+  c.playIcon.replaceChildren(icon(going ? 'pause' : 'play'));
+  c.play.classList.toggle('waiting', Boolean(v.waiting));
+  c.buttons.forEach((b) => { b.el.title = t(v.lang, b.el === c.play ? (v.waiting ? 'loadingSound' : going ? 'pause' : 'play') : b.title); });
   c.frameLabel.textContent = t(v.lang, 'frame') + ' ';
   c.speedLabel.textContent = t(v.lang, 'speed') + ' ';
   c.jump.placeholder = t(v.lang, 'jump');
@@ -129,7 +132,7 @@ export const mountTransport = (root: HTMLElement, store: Store, actions: Actions
   const c = build(root, actions);
   update(c, store.get(), undefined);
   store.subscribe((v, prev) => {
-    if (v.frame !== prev.frame || v.state !== prev.state || v.playing !== prev.playing || v.lang !== prev.lang) update(c, v, prev);
+    if (v.frame !== prev.frame || v.state !== prev.state || v.playing !== prev.playing || v.waiting !== prev.waiting || v.lang !== prev.lang) update(c, v, prev);
   });
   document.addEventListener('keydown', (e) => keyboard(e, actions));
 };

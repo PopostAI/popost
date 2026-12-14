@@ -18,8 +18,10 @@ export interface View {
   state: PreviewState | null;
   frame: number;
   playing: boolean;
-  /** Playback speed: 0.25, 0.5 or 1. */
+  /** Playback speed: one of SPEEDS. */
   speed: number;
+  /** Play was pressed and waits for the sound under the playhead to arrive (the Studio's player). */
+  waiting?: boolean;
   lang: Lang;
   /** What was clicked; null = show what is under the playhead. */
   pinned: Selection | null;
@@ -84,7 +86,10 @@ export interface Actions {
   setLang(lang: Lang): void;
 }
 
-export const SPEEDS = [0.25, 0.5, 1] as const;
+export const SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
+
+/** Asked when play is pressed: a promise to wait for before the frames advance, or undefined to start at once. */
+export type PlayGate = () => Promise<void> | undefined;
 
 const framesOf = (v: View): number => (v.state ? timelineFrames(v.state) : 0);
 const fpsOf = (v: View): number => (v.state ? timelineFps(v.state) : 30);
@@ -92,9 +97,11 @@ const fpsOf = (v: View): number => (v.state ? timelineFps(v.state) : 30);
 interface Playback { play(): void; pause(): void; reanchor(): void }
 
 /** Advances the frame by wall-clock time while playing, from an anchor that every seek and speed change re-sets. */
-const playback = (store: Store): Playback => {
+const playback = (store: Store, gate?: PlayGate): Playback => {
   let anchor = { frame: 0, time: 0 };
   let raf = 0;
+  /** Counts presses of play and pause, so a wait that was paused away does not start playing when it ends. */
+  let press = 0;
   const tick = (now: number): void => {
     const v = store.get();
     if (!v.playing) return;
@@ -105,25 +112,33 @@ const playback = (store: Store): Playback => {
     raf = requestAnimationFrame(tick);
   };
   const reanchor = (): void => { anchor = { frame: store.get().frame, time: performance.now() }; };
+  const start = (): void => {
+    reanchor();
+    store.set({ playing: true, waiting: false });
+    raf = requestAnimationFrame(tick);
+  };
   return {
     reanchor,
     pause: () => {
-      cancelAnimationFrame(raf);
-      if (store.get().playing) store.set({ playing: false });
+      cancelAnimationFrame(raf); press++;
+      const v = store.get();
+      if (v.playing || v.waiting) store.set({ playing: false, waiting: false });
     },
     play: () => {
       const v = store.get();
-      if (framesOf(v) < 2) return;
+      if (framesOf(v) < 2 || v.waiting) return;
       if (v.frame >= framesOf(v) - 1) store.set({ frame: 0 });
-      reanchor();
-      store.set({ playing: true });
-      raf = requestAnimationFrame(tick);
+      const wait = gate?.();
+      if (!wait) return start();
+      const mine = ++press;
+      store.set({ waiting: true });
+      void wait.then(() => { if (mine === press) start(); });
     },
   };
 };
 
-export const createActions = (store: Store): Actions => {
-  const p = playback(store);
+export const createActions = (store: Store, gate?: PlayGate): Actions => {
+  const p = playback(store, gate);
   const seek = (n: number): void => {
     store.set({ frame: clampFrame(n, framesOf(store.get())) });
     p.reanchor();
@@ -131,7 +146,7 @@ export const createActions = (store: Store): Actions => {
   return {
     seek,
     step: (delta) => seek(store.get().frame + delta),
-    togglePlay: () => (store.get().playing ? p.pause() : p.play()),
+    togglePlay: () => (store.get().playing || store.get().waiting ? p.pause() : p.play()),
     pause: p.pause,
     setSpeed: (speed) => {
       store.set({ speed });

@@ -45,6 +45,7 @@ header .status.offline{color:var(--err)}
 .transport{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface);flex:0 0 auto;min-width:0;white-space:nowrap}
 .tbtn{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--fg);font:inherit;cursor:pointer;flex:0 0 auto}
 .tbtn:hover{border-color:var(--muted)}
+.tbtn.waiting{position:relative}.tbtn.waiting .icon{visibility:hidden}.tbtn.waiting::after{content:"";position:absolute;width:11px;height:11px;border:2px solid var(--muted);border-top-color:transparent;border-radius:50%;animation:tbtn-turn .8s linear infinite}@keyframes tbtn-turn{to{transform:rotate(360deg)}}
 .tbtn:focus-visible,.chip:focus-visible,.link:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .icon{display:inline-flex}
 .slider-wrap{flex:1 1 120px;min-width:80px;display:flex}
