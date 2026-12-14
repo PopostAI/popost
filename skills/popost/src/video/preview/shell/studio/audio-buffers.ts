@@ -56,12 +56,13 @@ export const pieceOf = (file: string, from: number, to: number): Piece =>
  * error. A host may answer the file's address with a redirect to a link it has just made for the storage that holds
  * the file. The hundreds of small reads of one clip would each wait for such a link, so the address the first read
  * ended at is used for the following ones, and asked for again only when it stops answering (such a link lasts
- * minutes).
+ * minutes). The reads stay out of the browser's cache: it lets one request at a time through for an address, and the
+ * reads of a clip, all to one address, would go one after another.
  */
 export const rangeReader = (file: string, signal: AbortSignal): ReadRange => {
   let direct: string | undefined;
   const ask = (url: string, offset: number, length: number): Promise<Response> =>
-    fetch(url, { signal, headers: { Range: 'bytes=' + offset + '-' + (offset + length - 1) } });
+    fetch(url, { signal, cache: 'no-store', headers: { Range: 'bytes=' + offset + '-' + (offset + length - 1) } });
   return async (offset, length) => {
     let response = direct ? await ask(direct, offset, length).catch(() => undefined) : undefined;
     if (response?.status !== 206) {

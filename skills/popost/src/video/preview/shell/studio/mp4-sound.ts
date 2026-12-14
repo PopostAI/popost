@@ -34,7 +34,7 @@ const JOIN_BYTES = 32 * 1024;
 /** More requests than this for one part is not worth it: the caller fetches the file whole. */
 const READS = 600;
 /** Requests under way at once. */
-const READS_AT_ONCE = 16;
+const READS_AT_ONCE = 24;
 /** Sound read before the part's first second, so that the decoder is running when the part starts. */
 const LEAD_SECONDS = 0.1;
 
