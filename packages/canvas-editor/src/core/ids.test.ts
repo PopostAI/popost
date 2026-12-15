@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocIndex, Splice } from '../contracts';
-import { assignIds, createIdSource, isImplied, mapOffset, mapStart, matchElements, sessionIds } from './ids';
+import { assignIds, composeRelocations, createIdSource, invertRelocations, isImplied, mapOffset, mapStart, matchElements, sessionIds } from './ids';
 import type { Relocation } from './ids';
 import { findByTag, getAttr, parseIndex, parseRawIndex } from './source';
 import { applySplices } from './splices';
@@ -146,5 +146,38 @@ describe('matching helpers', () => {
     const idx = parseIndex(DECK, createIdSource());
     const pairs = matchElements(parseRawIndex(DECK), { index: idx, splices: [] });
     expect(pairs.size).toBe(idx.order.length);
+  });
+
+  it('invertRelocations swaps from and to and returns undefined when empty', () => {
+    expect(invertRelocations(undefined)).toBeUndefined();
+    expect(invertRelocations([])).toBeUndefined();
+    expect(invertRelocations([{ from: 5, to: 20, length: 8 }])).toEqual([{ from: 20, to: 5, length: 8 }]);
+  });
+
+  it('composeRelocations chains moves, preserves independent moves and drops mutated ranges', () => {
+    // Chained move of the same range: [10, 18) -> [30, 38) -> [50, 58)
+    expect(
+      composeRelocations([{ from: 10, to: 30, length: 8 }], [{ from: 30, to: 50, length: 8 }], [], []),
+    ).toEqual([{ from: 10, to: 50, length: 8 }]);
+
+    // Move followed by an edit outside the moved range shifts its destination
+    expect(
+      composeRelocations(
+        [{ from: 10, to: 30, length: 8 }],
+        undefined,
+        [{ start: 0, end: 0, text: 'abcd' }],
+        [],
+      ),
+    ).toEqual([{ from: 10, to: 34, length: 8 }]);
+
+    // Move followed by an edit inside the moved range drops the rigid relocation
+    expect(
+      composeRelocations(
+        [{ from: 10, to: 30, length: 8 }],
+        undefined,
+        [{ start: 33, end: 35, text: 'xy' }],
+        [],
+      ),
+    ).toBeUndefined();
   });
 });
