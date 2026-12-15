@@ -386,6 +386,8 @@ The Popost source code is released under the [Popost License (Apache 2.0 with ad
 
 See [LICENSE](./LICENSE) for the full terms, [NOTICE](./NOTICE) for third-party components, and [showcase credits](./docs/readme-showcase-credits.md) for the sample media.
 
+Partnership Community: [LINUX DO](https://linux.do/)
+
 ## Star History
 
 <a href="https://www.star-history.com/?repos=popostai%2Fpopost&type=date&logscale=&legend=bottom-right">
