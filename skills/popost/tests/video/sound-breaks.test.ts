@@ -137,7 +137,7 @@ describe('popost video music plan and the music breaks', () => {
     await rt.fs.writeFile('/work/p/assets/song.mp3.sound.json', '{}');
     expect((await plan()).code).toBe(0);
     expect(rt.json()).toMatchObject({ proposed: { music: 'own' }, show: [expect.any(String), expect.stringContaining('the reference\'s music stops at 12.0-12.5 s (dip, 15 dB), 39.3-40.0 s (silence)')] });
-    expect((await plan('--music', 'generated', '--style', 'house')).code).toBe(0);
+    expect((await plan('--music', 'generated', '--asked', 'make me some music', '--style', 'house')).code).toBe(0);
     expect(rt.json()).toMatchObject({ plan: { breaks: [DIP, SILENCE] }, show: expect.arrayContaining([expect.stringMatching(/^Music breaks: the bed stops where the reference's music does, at 12\.0-12\.5 s .*--breaks none/)]) });
     expect((await plan('--breaks', 'none')).code).toBe(0);
     expect(rt.json()).toMatchObject({ plan: { music: 'generated', style: 'house', breaksOff: true }, show: expect.arrayContaining([expect.stringContaining('Music breaks: off')]) });
@@ -156,25 +156,25 @@ describe('popost video music plan and the music breaks', () => {
 
   it('reads the breaks of a reading written before they were read from what it measured; a reference without breaks records none', async () => {
     const older = await setup({ measuredOnly: true });
-    expect((await older.plan('--music', 'generated')).code).toBe(0);
+    expect((await older.plan('--music', 'generated', '--asked', 'make me some music')).code).toBe(0);
     expect((await readMusicPlan(older.rt, '/work/p'))?.breaks).toEqual([DIP, SILENCE]);
     const plain = await setup({ breaks: false });
-    expect((await plain.plan('--music', 'generated')).code).toBe(0);
+    expect((await plain.plan('--music', 'generated', '--asked', 'make me some music')).code).toBe(0);
     expect(plain.rt.json().show).toEqual([expect.stringContaining('one generated bed')]);
     expect(await readMusicPlan(plain.rt, '/work/p')).not.toHaveProperty('breaks');
   });
 
   it('records only the silences when describe\'s speech record is confirmed with speech, and says why the dips were left out', async () => {
     const { rt, plan } = await setup({ speech: speechFile(['narration']) });
+    // Its own soundtrack cannot be kept and generated music is never proposed: no bed, so no breaks to say.
     expect((await plan()).code).toBe(0);
-    expect(rt.json().show).toEqual([expect.any(String), expect.stringContaining('39.3-40.0 s (silence); the bed stops there too')]);
-    expect(String((rt.json().show as string[])[1])).toContain(SPEECH_NOTE.charAt(0).toUpperCase() + SPEECH_NOTE.slice(1));
-    expect((await plan('--music', 'generated')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ proposed: { music: 'none' }, show: [expect.stringContaining('under spoken words')] });
+    expect((await plan('--music', 'generated', '--asked', 'make me some music')).code).toBe(0);
     expect(rt.json()).toMatchObject({ plan: { breaks: [SILENCE] }, show: expect.arrayContaining(['Music breaks: ' + SPEECH_NOTE + '.']) });
     // A record that is not confirmed, or confirmed without speech, leaves the dips.
     for (const speech of [{ ...speechFile(['narration']), confirmed: false }, speechFile(['none'])]) {
       const other = await setup({ speech });
-      expect((await other.plan('--music', 'generated')).code).toBe(0);
+      expect((await other.plan('--music', 'generated', '--asked', 'make me some music')).code).toBe(0);
       expect((await readMusicPlan(other.rt, '/work/p'))?.breaks).toEqual([DIP, SILENCE]);
     }
   });

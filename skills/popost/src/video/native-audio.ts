@@ -149,6 +149,22 @@ export const uploadedMusic = async (rt: Runtime, dir: string): Promise<boolean> 
   return walk(rt.path.join(dir, 'assets'));
 };
 
+/**
+ * Whether the project's music plan records generated music with the user's own words that asked for it. Nothing else
+ * brings a generated track into a video: not a reading of the reference, not an old plan without those words.
+ */
+export const requestedMusic = async (rt: Runtime, dir: string): Promise<boolean> => {
+  const plan = await read(rt, rt.path.join(dir, 'music-plan.json')) as { music?: unknown; asked?: unknown } | undefined;
+  return plan?.music === 'generated' && typeof plan.asked === 'string' && plan.asked.trim() !== '';
+};
+
+/** Whether a sound file is the track the user asked for: the plan of `project` records the request, and the file is as `music make` wrote it. */
+export const requestedSound = async (rt: Runtime, project: string, file: string): Promise<boolean> => {
+  if (!(await requestedMusic(rt, project))) return false;
+  const receipt = await read(rt, file + '.music.json') as { audioSha256?: unknown } | undefined;
+  return typeof receipt?.audioSha256 === 'string' && receipt.audioSha256 === await rt.fs.readFile(file).then(sha256, () => undefined);
+};
+
 /** Unscoped independent services are refused for a wholly generated project, including before clips return. */
 export const nativeOnly = async (rt: Runtime, dir: string): Promise<boolean> => {
   const p = await read(rt, rt.path.join(dir, 'video.json')) as Project | undefined;
@@ -175,5 +191,6 @@ export const withNonAiSpeech = async <T>(rt: Runtime, run: () => Promise<T>): Pr
 };
 export const assertSeparateAudio = async (rt: Runtime, dir: string | undefined, service: 'speech' | 'music' = 'speech'): Promise<void> => {
   if (service === 'speech' && (nonAiSpeech.get(rt) ?? 0) > 0) return;
-  if (dir && await nativeOnly(rt, dir)) throw new Error('AI video clips generate their own speech and music. Do not call TTS or the standalone music service. A voice the user uploaded or named is the clips\' voice reference (native speech), and uploaded music is used directly. Narration requests and --voice-asked do not change this route.');
+  if (service === 'music' && dir && await requestedMusic(rt, dir)) return;
+  if (dir && await nativeOnly(rt, dir)) throw new Error('AI video clips generate their own speech and music. Do not call TTS or the standalone music service. A voice the user uploaded or named is the clips\' voice reference (native speech), and uploaded music is used directly. Narration requests and --voice-asked do not change this route.' + (service === 'music' ? ' Only when the user asked for generated music: record their words first (popost video music plan --project <dir> --music generated --asked "<their words>").' : ''));
 };

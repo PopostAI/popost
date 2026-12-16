@@ -157,7 +157,9 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 
 - R1，任一时刻只有一个主导人声：`timeline/mix.ts` 和 `resolve.ts` 的分层；`project/check-sound.ts` 的 `speechOverlap`。
 - R2 和 R5，任一时刻只有一个音乐来源，并跟着参考视频的解读走：音乐计划 `music-plan.json`，从 `sound.json` 或模板提出
-  （`src/video/music/plan.ts`、`commands/music-plan.ts`）；`musicOverlap` 拒绝两段音乐同时出现。生成音乐需要账户；
+  （`src/video/music/plan.ts`、`commands/music-plan.ts`）；`musicOverlap` 拒绝两段音乐同时出现。生成音乐从不主动提出：
+  计划、报价和下单都要有用户自己的要求（`departure`、`requestedMusic`、`MusicNotAsked`），请求带 `userRequested`，
+  有了这个要求，AI 片段下面也可以铺这段音乐（`requestedSound`）。生成音乐需要账户；
   音乐报价返回 503 表示生成器关闭：不安排生成的背景音乐，只说明一次（`musicOffer`、`MusicUnavailable`）。`music make`
   从报价取档位和最长时长，超过时带着平台的 `maxSeconds` 拒绝，比视频长的音轨裁到视频长度并淡出（`fitTrack`）。多要
   4 秒不加价时（按整首计价的档位）就多要（`orderLength`，操作键仍按所要的长度）；回答给出文件实测的长度，比视频短时

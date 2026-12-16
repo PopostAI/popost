@@ -273,7 +273,8 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     }
     if ((path === '/music/quote' || (path === '/music' && request.method === 'POST')) && o.musicOff && o.musicOffPage)
       return new Response('error code: ' + o.musicOffPage, { status: o.musicOffPage, headers: { 'content-type': 'text/plain' } });
-    if ((path === '/music/quote' || (path === '/music' && request.method === 'POST')) && o.musicOff)
+    // A request the user did not make is answered as if music were switched off.
+    if ((path === '/music/quote' || (path === '/music' && request.method === 'POST')) && (o.musicOff || body?.userRequested !== true))
       return Response.json({ success: false, data: null, error: { code: 'UPSTREAM_ERROR', message: 'Music generation is not available.' } }, { status: 503 });
     if ((path === '/music/quote' || (path === '/music' && request.method === 'POST')) && Number(body?.seconds) > (o.musicMaxSeconds ?? 180))
       return Response.json({ success: false, data: null, error: { code: 'INVALID_REQUEST', message: 'Too long.', details: { maxSeconds: o.musicMaxSeconds ?? 180 } } }, { status: 400 });

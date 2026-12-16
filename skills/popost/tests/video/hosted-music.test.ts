@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryFileSystem, createTestRuntime, runCli } from '../../src/testing/memory';
 import { musicSeconds } from '../../src/video/music/hosted';
+import { writeMusicPlan } from '../../src/video/music/provenance';
 import { ENV, fakeAudioPrograms, fakePlatform, timedMp3, type FakeOptions } from './hosted-fake';
 
 const OUT = '/work/p/assets/music.mp3';
@@ -23,7 +24,7 @@ const setup = (o: FakeOptions & { noFfmpeg?: true } = {}) => {
   const { fs } = createMemoryFileSystem();
   const ffmpeg = fakeAudioPrograms(fs);
   const rt = createTestRuntime({ fs, ...(o.noFfmpeg ? {} : { programs: ffmpeg.programs }), env: ENV, fetchHandler: platform.handler, now: () => new Date(t), sleep: async (ms) => { sleeps.push(ms); t += ms; } });
-  const makeFor = (seconds: string, ...more: string[]) => runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', PROMPT, '--seconds', seconds, '--out', OUT, ...more]);
+  const makeFor = (seconds: string, ...more: string[]) => runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', PROMPT, '--seconds', seconds, '--out', OUT, '--asked', 'make me some music', ...more]);
   const make = (...more: string[]) => makeFor('30', ...more);
   const posts = () => platform.sent.filter((s) => s.method === 'POST' && s.path === '/music');
   const quotes = () => platform.sent.filter((s) => s.path === '/music/quote').map((s) => s.body?.seconds);
@@ -34,20 +35,20 @@ describe('popost video music quote', () => {
   it('prices a length rounded up to a whole second, 3 at least, and charges nothing; over the platform\'s maximum it is refused with that maximum', async () => {
     expect([musicSeconds(0.4), musicSeconds(3), musicSeconds(29.2), musicSeconds(30), musicSeconds(900)]).toEqual([3, 3, 30, 30, 900]);
     const { rt, platform } = setup();
-    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '29.2'])).code).toBe(0);
+    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '29.2', '--asked', 'make me some music'])).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, available: true, seconds: 30, credits: 54 });
     expect(rt.json().note).toBeUndefined();
-    expect(platform.sent.map((s) => [s.path, s.body])).toEqual([['/music/quote', { seconds: 30 }]]);
-    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '900'])).code).toBe(2);
+    expect(platform.sent.map((s) => [s.path, s.body])).toEqual([['/music/quote', { seconds: 30, userRequested: true }]]);
+    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '900', '--asked', 'make me some music'])).code).toBe(2);
     expect(rt.json()).toMatchObject({ ok: false, maxSeconds: 180, problems: [{ at: '--seconds', fix: expect.stringContaining('--seconds 180') }] });
     expect(platform.account.charged).toBe(0);
   });
 
   it('names the tier of the quote and its longest track, and refuses a length over that tier\'s longest track before anything is made', async () => {
     const { rt, platform, make, posts } = setup({ musicModel: (s) => (s <= 30 ? { model: 'clip', maxTrackSeconds: 30 } : { model: 'song', maxTrackSeconds: 180 }) });
-    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '20'])).code).toBe(0);
+    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '20', '--asked', 'make me some music'])).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, seconds: 20, model: 'clip', maxTrackSeconds: 30 });
-    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '95'])).code).toBe(0);
+    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '95', '--asked', 'make me some music'])).code).toBe(0);
     expect(rt.json()).toMatchObject({ model: 'song', maxTrackSeconds: 180 });
     expect((await make()).code).toBe(3);
     expect((rt.json().confirm as { items: { what: string }[] }).items[0]?.what).toContain('(clip)');
@@ -61,7 +62,7 @@ describe('popost video music quote', () => {
 
   it('a generator switched off on the platform (HTTP 503) is said once: the quote is answered, make charges nothing, nothing is asked again', async () => {
     const { rt, platform, make, posts } = setup({ musicOff: true });
-    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '30'])).code).toBe(0);
+    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '30', '--asked', 'make me some music'])).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, available: false, note: expect.stringContaining('not available on popost.ai right now') });
     expect((await make('--confirm', '--max-credits', '60')).code).toBe(2);
     expect(String(rt.json().error)).toContain('not available on popost.ai right now');
@@ -74,18 +75,48 @@ describe('popost video music quote', () => {
     const { rt } = setup();
     const project = { version: 1, canvas: { width: 180, height: 320, fps: 30 }, materials: [], segments: [{ id: 's0', frames: 200, base: { color: '#101010' } }, { id: 's1', frames: 145, base: { color: '#202020' } }], tracks: [] };
     await rt.fs.writeFile('/work/p/video.json', JSON.stringify(project));
-    expect((await runCli(rt, ['video', 'music', 'quote', '--project', 'p'])).code).toBe(0);
+    expect((await runCli(rt, ['video', 'music', 'quote', '--project', 'p', '--asked', 'make me some music'])).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, seconds: 12, credits: 22 });
-    expect((await runCli(rt, ['video', 'music', 'quote'])).code).toBe(2);
+    expect((await runCli(rt, ['video', 'music', 'quote', '--asked', 'make me some music'])).code).toBe(2);
     expect(String(rt.json().error)).toContain('--seconds N');
   });
 
   it('needs a connected account: without one nothing is priced or made, and the user\'s own file is named as the way', async () => {
     const offline = createTestRuntime({});
-    expect((await runCli(offline, ['video', 'music', 'quote', '--seconds', '30'])).code).toBe(2);
+    expect((await runCli(offline, ['video', 'music', 'quote', '--seconds', '30', '--asked', 'make me some music'])).code).toBe(2);
     expect(String(offline.json().error)).toContain('popost auth login');
     expect((await runCli(offline, ['video', 'music', 'make', '--prompt', PROMPT, '--seconds', '30', '--out', OUT, '--confirm', '--max-credits', '60'])).code).toBe(2);
     expect(String(offline.json().error)).toContain('popost video music own');
+  });
+});
+
+describe('generated music only on the user\'s request', () => {
+  const PLAIN = ['video', 'music', 'make', '--project', '/work/p', '--prompt', PROMPT, '--seconds', '30', '--out', OUT, '--confirm', '--max-credits', '60'];
+
+  it('prices and makes nothing without the user\'s words, and sends nothing to the platform', async () => {
+    const { rt, platform } = setup();
+    for (const args of [['video', 'music', 'quote', '--seconds', '30'], ['video', 'music', 'quote', '--seconds', '30', '--asked', ' '], PLAIN, [...PLAIN, '--asked', ' ']]) {
+      expect((await runCli(rt, args)).code).toBe(2);
+      expect(String(rt.json().error)).toContain('only when the user asks for it themselves');
+    }
+    // A plan without their words, as releases before this rule wrote it, is no request.
+    await writeMusicPlan(rt, '/work/p', { version: 1, music: 'generated', style: 'lo-fi' });
+    expect((await runCli(rt, PLAIN)).code).toBe(2);
+    expect(platform.sent).toEqual([]);
+  });
+
+  it('takes the request from the music plan, and tells the platform that the user asked', async () => {
+    const { rt, platform, posts } = setup();
+    await writeMusicPlan(rt, '/work/p', { version: 1, music: 'generated', asked: 'generate some music for it' });
+    expect((await runCli(rt, ['video', 'music', 'quote', '--seconds', '30', '--project', '/work/p'])).code).toBe(0);
+    expect((await runCli(rt, PLAIN)).code).toBe(0);
+    expect(rt.json()).toMatchObject({ ok: true, chargedCredits: 54 });
+    expect(posts()[0]?.body).toMatchObject({ userRequested: true });
+    expect(platform.sent.filter((s) => s.path === '/music/quote').every((s) => s.body?.userRequested === true)).toBe(true);
+    // A track already paid for is read again whatever the plan says now.
+    await writeMusicPlan(rt, '/work/p', { version: 1, music: 'none' });
+    expect((await runCli(rt, PLAIN)).code).toBe(0);
+    expect(rt.json()).toMatchObject({ kept: true, chargedCredits: 0 });
   });
 });
 
@@ -169,7 +200,7 @@ describe('popost video music make', () => {
     const { rt, platform, make, posts } = setup();
     expect((await make('--confirm', '--max-credits', '60')).code).toBe(0);
     expect((await make('--vocals')).code).toBe(3);
-    expect((await runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', 'bright synth pop, 120 bpm', '--seconds', '30', '--out', OUT])).code).toBe(3);
+    expect((await runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', 'bright synth pop, 120 bpm', '--seconds', '30', '--out', OUT, '--asked', 'make me some music'])).code).toBe(3);
     expect((await make('--vocals', '--confirm', '--max-credits', '60')).code).toBe(0);
     expect(posts().map((p) => p.body?.instrumental)).toEqual([true, false]);
     expect(new Set(posts().map((p) => p.body?.operationKey)).size).toBe(2);
@@ -183,7 +214,7 @@ describe('popost video music make', () => {
     expect(rt.json()).toMatchObject({ ok: false, chargedCredits: 0, suggestion, problems: [{ level: 'error', at: '--prompt', fix: expect.stringMatching(/genre, mood, tempo and instruments.*no name of an artist.*popost\.ai suggests/s) }] });
     expect(platform.account.charged).toBe(0);
     expect(await rt.fs.stat(OUT)).toBeNull();
-    expect((await runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', suggestion, '--seconds', '30', '--out', OUT, '--confirm', '--max-credits', '60'])).code).toBe(0);
+    expect((await runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', suggestion, '--seconds', '30', '--out', OUT, '--asked', 'make me some music', '--confirm', '--max-credits', '60'])).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, chargedCredits: 54 });
     expect(posts()[1]?.body).toMatchObject({ prompt: suggestion });
     expect(platform.account.charged).toBe(54);

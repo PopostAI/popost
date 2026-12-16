@@ -31,8 +31,8 @@ Popost project, including with a user-selected provider.
     `popost:VOICE_ID`; `video-performers.md`), paid in credits. `null`: no voice-over. Leave out `--voice`, `"voice"`,
     `--speak`, `--keep-length`, `--fit-tempo` and `--pace` below when voice-over is not required. If required narration
     cannot be made, resolve the chosen speaker service or obtain user audio/a decision before proceeding without it.
-  - `music` `"popost.ai"` (with a connected account): a music bed can be generated on popost.ai when the reading of
-    the reference has music; the music plan decides (`video-sound.md`, read it before step 1's cost overview).
+  - `music` `"popost.ai"` (with a connected account): popost.ai can generate a music bed, which is only for a user
+    who asks for generated music themselves (`video-sound.md`, "Generated music"); never propose it.
     `null`: no generated music; the video's sound is its voice-over, a sound file the user gave, or the sound its
     clips came with. A missing service does not authorize silently dropping sound required by the brief/reference.
   - `generate` null: use captured pages, user footage and scenes when sufficient. If clips are required, offer the

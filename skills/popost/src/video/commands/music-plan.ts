@@ -1,8 +1,9 @@
-import { nativeOnly, uploadedMusic } from '../native-audio';
+import { nativeOnly, requestedMusic, uploadedMusic } from '../native-audio';
 /**
  * `popost video music plan`: the music of a video as agreed with the user (music-plan.json; references/video-sound.md,
- * R2, R4, R5): the user's file first, else the reference's own music when nobody speaks over it, else a generated bed
- * when the reference has music. Without --music it prints the plan on record, or what the reading of the reference proposes. With
+ * R2, R4, R5): the user's file first, else the reference's own music when nobody speaks over it, else none. Generated
+ * music is never proposed: --music generated needs the user's own request (--asked), and then also works for a video of
+ * AI clips, whose soundtrack is otherwise the video model's. Without --music it prints the plan on record, or what the reading of the reference proposes. With
  * --music it records the plan, held to the reading: a plan that departs from it needs the user's words (--asked).
  * --clip-music records an exception under which a clip carries music of its own, with its basis and what it rests on.
  * --silent-end records that the video ends without music on purpose. A plan with a bed records the reference's music
@@ -15,11 +16,11 @@ import { printJson } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { musicSeconds } from '../music/hosted';
 import {
-  basisOf, breakLines, departure, exceptionLines, exceptionProblem, keepable, KEPT_SAYS, musicOffer, noBedByException, proposal, readingFor, RIGHTS_SAYS, withBreaks, withException, withoutException, WHOLE_VIDEO,
+  basisOf, breakLines, departure, exceptionLines, exceptionProblem, KEPT_SAYS, musicOffer, noBedByException, ONLY_ASKED, proposal, readingFor, RIGHTS_SAYS, withBreaks, withException, withoutBasis, withoutException, WHOLE_VIDEO,
   type BreaksChoice, type MusicOffer, type Reading,
 } from '../music/plan';
 import { breaksSays } from '../sound/breaks';
-import { MUSIC_PLAN_FILE, readMusicPlan, writeMusicPlan, type MusicPlan } from '../music/provenance';
+import { MUSIC_PLAN_FILE, readMusicPlan, writeMusicPlan, type ClipMusicException, type MusicPlan } from '../music/provenance';
 import { readSettled } from '../compile/settle';
 import { timelineOf } from '../timeline/spans';
 import { command, PROJECT_OPTION, userPath, VideoCommandError } from './shared';
@@ -95,44 +96,46 @@ const exceptions = async (rt: Runtime, args: ParsedArgs, project: string, kept: 
   answer(rt, project, plan, noBedByException(plan.clipMusic) ? { note: 'The video has no bed: ' + (basis === 'single-clip' ? 'one continuous clip keeps its own soundtrack.' : 'its clips bring their music segment by segment.') } : {});
 };
 
-/** --music: the plan as agreed, held to the reading (R5) and to what can be generated now. */
-const record = async (rt: Runtime, args: ParsedArgs, project: string, kept: MusicPlan | undefined, reading: Reading | undefined): Promise<void> => {
+/** The soundtrack of a video of AI clips as the video model makes it: the plan's record of the default route. */
+const MODEL_NATIVE: ClipMusicException = { clip: 'all', basis: 'model-native', why: 'AI video models produce speech, narration and soundtrack together; other soundtrack continuity is best effort.' };
+const NATIVE_NOTE = 'The clips still to be made are asked for without music; their speech and other sound stay native. A clip already made with music of its own keeps it, and the track is not heard under that clip: tell the user. Such a clip without speech can be muted in the fill ("audio": false); making a clip again is a purchase to agree.';
+
+/** --music: the plan as agreed, held to the reading (R5) and to what can be generated now. native: every clip is made by a video model. */
+const record = async (rt: Runtime, args: ParsedArgs, project: string, before: MusicPlan | undefined, reading: Reading | undefined, native: boolean): Promise<void> => {
   const music = args.string('music') as MusicPlan['music'];
   const asked = args.string('asked')?.trim();
+  // The track the user asked for takes the place of the music the video model would make.
+  const kept = native && before ? withoutBasis(before, 'model-native') : before;
   const noBed = noBedByException(kept?.clipMusic);
   if (music !== 'none' && noBed) throw new VideoCommandError('The plan records "' + noBed.basis + '" for the whole video, which has no bed. Drop it first (--drop-clip-music all) when the plan changed.');
-  // Generated music where the reference has none rests on the user's words, before anything is asked of the platform.
-  const generatedOff = music === 'generated' ? departure(music, reading, asked) : undefined;
-  if (generatedOff) throw new VideoCommandError(generatedOff);
-  // Whether a bed can be generated now matters to generated, and to none where the reading has music that cannot be kept
-  // (none is then no departure). Where the reference's own music can be kept, none rests on the user's words.
-  const needsOffer = music === 'generated' || (music === 'none' && reading?.facts.music === 'yes' && !keepable(reading) && !asked);
-  const offer = needsOffer ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;
-  const unavailable = offer && !offer.available ? offer.why : undefined;
-  const off = unavailable ? undefined : departure(music, reading, asked);
+  // What needs the user's words is refused before anything is asked of the platform.
+  const off = departure(music, reading, asked);
   if (off) throw new VideoCommandError(off);
+  const offer = music === 'generated' ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;
+  const unavailable = offer && !offer.available ? offer.why : undefined;
+  const clipMusic = native && unavailable ? [...(kept?.clipMusic ?? []), MODEL_NATIVE] : kept?.clipMusic;
   const style = music === 'generated' && !unavailable ? args.string('style')?.trim() : undefined;
   // Generated music that cannot be made now: no generated bed, said in one line; nothing waits for the generator.
   const plan = withBreaks(withSilentEnd({
     version: 1, music: unavailable ? 'none' : music, ...(style ? { style } : {}), ...(asked ? { asked } : {}),
-    ...(reading ? { basis: 'reading: ' + reading.from + ', music ' + reading.facts.music } : {}), ...(kept?.clipMusic ? { clipMusic: kept.clipMusic } : {}), ...(unavailable ? { unavailable } : {}),
+    ...(reading ? { basis: 'reading: ' + reading.from + ', music ' + reading.facts.music } : {}), ...(clipMusic?.length ? { clipMusic } : {}), ...(unavailable ? { unavailable } : {}),
   }, args, kept), { ...(reading ? { reading } : {}), choice: choiceOf(args), ...(kept ? { kept } : {}) });
   await writeMusicPlan(rt, project, plan);
-  const note = plan.music === 'none' ? 'The video has no music track: every clip is asked for without music (except under a recorded exception).'
+  const note = native ? (plan.music === 'none' ? 'The video model makes the music of the clips, as before.' : NATIVE_NOTE) : plan.music === 'none' ? 'The video has no music track: every clip is asked for without music (except under a recorded exception).'
     : 'The video has one music track over its whole length: popost video materials asks for every clip without music.' + (plan.music === 'reference' ? ' ' + 'After the first fill, take the reference\'s soundtrack into the project: popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav --given "<the user\'s words that agreed>"; write "sound": "assets/reference.wav" into the fill and fill again (video-replication.md).' : '');
   answer(rt, project, plan, { note }, offer, reading);
 };
 
 export const musicPlan = command(
-  'the music plan of a video (music-plan.json), from the reading of its reference: one bed (the user\'s file; else the reference\'s own music when nobody speaks over it; else generated when the reference has music) or none (video-sound.md, R2 and R5). Without --music it prints the plan, or what the reading proposes; --music records it; --clip-music records an exception under which a clip carries music of its own (R4). Prints "show": the lines for the user with the price',
+  'the music plan of a video (music-plan.json), from the reading of its reference: one bed (the user\'s file; else the reference\'s own music when nobody speaks over it) or none (video-sound.md, R2 and R5); generated music only when the user asked for it (--asked). Without --music it prints the plan, or what the reading proposes; --music records it; --clip-music records an exception under which a clip carries music of its own (R4). Prints "show": the lines for the user with the price',
   {
     options: [
       { ...PROJECT_OPTION, required: true, help: 'the video project the plan is for' },
       { flag: '--native-clips', kind: 'flag', help: 'AI video clips produce all their own audio; record the model-native route without quoting or asking for separate voice/music services' },
       { flag: '--reading', metavar: 'DIR', help: 'what describe wrote (its sound.json) or the template; default the template the project was filled from' },
-      { flag: '--music', choices: ['generated', 'own', 'reference', 'none'], help: 'generated: one track made for the whole video (popost video music make); own: the user\'s file (popost video music own); reference: the reference\'s own soundtrack, kept as it is when nobody speaks over it (popost video replication sound); none: no music' },
+      { flag: '--music', choices: ['generated', 'own', 'reference', 'none'], help: 'generated: one track made for the whole video (popost video music make), only when the user asked for generated music, with --asked; own: the user\'s file (popost video music own); reference: the reference\'s own soundtrack, kept as it is when nobody speaks over it (popost video replication sound); none: no music' },
       { flag: '--style', metavar: 'TEXT', help: 'with generated: the agreed style in plain words (genre, mood, tempo, instruments)' },
-      { flag: '--asked', metavar: 'WORDS', help: 'the user\'s own words, when the plan departs from the reading (music where the reference has none, or none where it has some)' },
+      { flag: '--asked', metavar: 'WORDS', help: 'the user\'s own words: required with generated (their request for generated music), and with none where the reference\'s own music could be kept' },
       { flag: '--clip-music', metavar: 'CLIP', help: 'record an exception: the clip (a path in the project) that carries music of its own, or "all" for the whole video' },
       { flag: '--basis', metavar: 'A..G', help: 'with --clip-music: a single-clip, b per-segment, c in-scene, d sung, e brand-sting, f own-footage, g user-wish' },
       { flag: '--why', metavar: 'WORDS', help: 'with --clip-music: what it rests on, in the words of the reading or of the user' },
@@ -144,13 +147,18 @@ export const musicPlan = command(
   async (args, rt) => {
     const project = userPath(rt, args.req('project'));
     const kept = await readMusicPlan(rt, project);
-    if (args.flag('native-clips') || await nativeOnly(rt, project)) {
-      const choice = args.string('music');
-      if (choice === 'generated' || choice === 'reference') throw new VideoCommandError('AI clips use native music or an actual user-uploaded music file; the standalone music service and reference soundtrack are not selected.');
+    const choice = args.string('music');
+    const native = args.flag('native-clips') || await nativeOnly(rt, project);
+    // Music the user asked to have generated: being recorded now, or on record and only shown or amended. The routine
+    // --native-clips does not undo their request; --music none does.
+    const onRequest = choice === 'generated' ? Boolean(args.string('asked')?.trim()) : choice === undefined && await requestedMusic(rt, project);
+    if (native && !onRequest) {
+      if (choice === 'generated') throw new VideoCommandError('AI clips use native music or an actual user-uploaded music file. ' + ONLY_ASKED);
+      if (choice === 'reference') throw new VideoCommandError('AI clips use native music or an actual user-uploaded music file; the reference soundtrack is not selected.');
       const own = await uploadedMusic(rt, project);
       if (choice === 'own' && !own) throw new VideoCommandError('Import the actual user-uploaded music with video music own first.');
       if (kept && kept.music !== 'none' && kept.music !== 'own') await rt.fs.writeFile(rt.path.join(project, 'production/prior-audio-plan.json'), JSON.stringify(kept, null, 2));
-      const plan: MusicPlan = { version: 1, music: own ? 'own' : 'none', clipMusic: [{ clip: 'all', basis: 'model-native', why: 'AI video models produce speech, narration and soundtrack together; other soundtrack continuity is best effort.' }] };
+      const plan: MusicPlan = { version: 1, music: own ? 'own' : 'none', clipMusic: [MODEL_NATIVE] };
       await writeMusicPlan(rt, project, plan);
       printJson(rt, { ok: true, project, plan, show: ['The video model produces all clip audio. No separate voice/music selection is needed.'], next: 'Continue Popost materials, render and actual-output review. Disclose model-output limitations; do not automatically regenerate or replace native audio.' });
       return;
@@ -159,17 +167,16 @@ export const musicPlan = command(
     const reading = await readingFor(rt, project, given === undefined ? undefined : userPath(rt, given));
     if (given !== undefined && !reading) throw new VideoCommandError('No reading of the sound is in ' + given + ': give what describe wrote (with its sound.json) or a template saved after describe read the sound.');
     if (args.string('clip-music') !== undefined || args.string('drop-clip-music') !== undefined) return exceptions(rt, args, project, kept);
-    if (args.string('music') !== undefined) return record(rt, args, project, kept, reading);
+    if (choice !== undefined) return record(rt, args, project, kept, reading, native);
     if (args.string('silent-end') !== undefined || args.string('breaks') !== undefined) return amend(rt, args, project, kept, reading);
     if (kept) return answer(rt, project, kept, {}, undefined, reading);
     const own = await ownFile(rt, project);
-    const offer = !own && reading?.facts.music === 'yes' && !keepable(reading) ? await musicOffer(rt, musicSeconds(await lengthOf(rt, project, reading))) : undefined;
-    const proposed = proposal({ ...(reading ? { reading } : {}), ownFile: own, ...(offer ? { offer } : {}) });
-    const said = (proposed.music === 'generated' || proposed.music === 'own') && reading ? breaksSays(reading.facts.musicBreaks ?? [], reading.facts.dipsUnderSpeech) : undefined;
+    const proposed = proposal({ ...(reading ? { reading } : {}), ownFile: own });
+    const said = proposed.music === 'own' && reading ? breaksSays(reading.facts.musicBreaks ?? [], reading.facts.dipsUnderSpeech) : undefined;
     const breaks = said ? [said] : [];
     printJson(rt, {
       ok: true, project, plan: null, proposed, show: [proposed.says, ...breaks], ...(reading ? { reading: reading.from } : { note: 'No reading of the reference\'s sound was found: give --reading <what describe wrote, or the template>.' }),
-      next: proposed.music === 'ask' ? 'Ask the user whether the video has music, then record it with --music.' : 'Show the user this plan with the other items and the price, in the cost overview where they agree the budget; once they agree, record it: popost video music plan --project <dir> --music ' + proposed.music + (proposed.music === 'generated' && 'style' in proposed && proposed.style ? ' --style "' + proposed.style + '"' : '') + '.' + (proposed.music === 'reference' ? ' ' + 'After the first fill, take the reference\'s soundtrack into the project: popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav --given "<the user\'s words that agreed>"; write "sound": "assets/reference.wav" into the fill and fill again (video-replication.md).' : ''),
+      next: proposed.music === 'ask' ? 'Ask the user whether the video has music, then record it with --music.' : 'Show the user this plan with the other items and the price, in the cost overview where they agree the budget; once they agree, record it: popost video music plan --project <dir> --music ' + proposed.music + '.' + (proposed.music === 'reference' ? ' ' + 'After the first fill, take the reference\'s soundtrack into the project: popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav --given "<the user\'s words that agreed>"; write "sound": "assets/reference.wav" into the fill and fill again (video-replication.md).' : ''),
     });
   },
 );

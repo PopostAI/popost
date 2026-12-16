@@ -190,7 +190,8 @@ export interface MusicQuote { credits: number; model: string | null; maxTrackSec
 
 /** The price of a generated track of this many seconds, with its tier. Free. */
 export const quoteMusicTrack = async (rt: Runtime, seconds: number): Promise<MusicQuote> => {
-  const data = await platform(rt).request('POST', '/music/quote', { body: { seconds } });
+  // The platform answers only a request the user made (userRequested); the callers here hold it to their words.
+  const data = await platform(rt).request('POST', '/music/quote', { body: { seconds, userRequested: true } });
   if (!isRecord(data) || !isCount(data.credits)) throw new Error('Invalid music quote.');
   return { credits: data.credits, model: typeof data.model === 'string' && data.model ? data.model : null, maxTrackSeconds: isTime(data.maxTrackSeconds) && data.maxTrackSeconds > 0 ? data.maxTrackSeconds : null };
 };
@@ -224,7 +225,7 @@ const musicOf = (data: unknown): Music => {
 export interface MusicRequest { operationKey: string; prompt: string; seconds: number; instrumental: boolean; maxCredits: number }
 
 /** Asks for a track, charging at most maxCredits (once per operation key). An unknown outcome is asked again (paidPost), then throws AmbiguousSubmitError. */
-export const startMusic = (rt: Runtime, o: MusicRequest, hint: string): Promise<Music> => paidPost(rt, '/music', { ...o }, hint, musicOf);
+export const startMusic = (rt: Runtime, o: MusicRequest, hint: string): Promise<Music> => paidPost(rt, '/music', { ...o, userRequested: true }, hint, musicOf);
 
 /** A music job as it is now; reading it never charges. */
 export const readMusic = async (rt: Runtime, id: string): Promise<Music> =>

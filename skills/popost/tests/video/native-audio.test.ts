@@ -13,7 +13,7 @@ import { generatedNarrationProblems } from '../../src/video/template/fill';
 import { hostedSpeech } from '../../src/video/voice/hosted';
 import { musicPrice } from '../../src/video/music/hosted';
 import { NOTHING } from '../../src/video/wallet';
-import { MALE } from './hosted-fake';
+import { ENV, fakePlatform, MALE, timedMp3 } from './hosted-fake';
 import { spokenLinesOf } from '../../src/video/retarget/speak';
 import type { TemplatePackage } from '../../src/video/template/types';
 import type { Project } from '../../src/video/types';
@@ -139,6 +139,57 @@ describe('native AI audio ownership', () => {
     expect((await runCli(rt, ['video', 'music', 'plan', '--project', dir])).code).toBe(0);
     expect(rt.json()).toMatchObject({ plan: { music: 'none', clipMusic: [{ basis: 'model-native' }] } });
     expect((await runCli(rt, ['video', 'music', 'plan', '--project', dir, '--music', 'generated'])).code).toBe(2);
+    expect(String(rt.json().error)).toContain('only when the user asks for it themselves');
+  });
+
+  it('gives AI clips a generated track only when the user asked for it: planned, priced, made, filled and checked', async () => {
+    const platform = fakePlatform({ balance: 500, music: timedMp3(30) });
+    const rt = createTestRuntime({ env: ENV, fetchHandler: platform.handler });
+    await recordNativeClips(rt, dir, ['assets/ai.mp4']);
+    const plan = (...more: string[]) => runCli(rt, ['video', 'music', 'plan', '--project', dir, ...more]);
+    const file = dir + '/assets/music.mp3';
+    const make = () => runCli(rt, ['video', 'music', 'make', '--project', dir, '--prompt', 'Upbeat instrumental', '--seconds', '30', '--out', file, '--confirm', '--max-credits', '60']);
+    expect((await plan()).code).toBe(0);
+    expect((await make()).code).not.toBe(0);
+    expect(platform.sent.filter((s) => s.path.startsWith('/music'))).toEqual([]);
+
+    expect((await plan('--music', 'generated', '--style', 'upbeat', '--asked', 'use an AI music model for the soundtrack')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ plan: { music: 'generated', style: 'upbeat', asked: 'use an AI music model for the soundtrack' }, show: [expect.stringContaining('about 54 credits')], note: expect.stringContaining('already made with music of its own') });
+    expect((rt.json().plan as Record<string, unknown>).clipMusic).toBeUndefined();
+    // The routine step of a video of AI clips keeps the request.
+    expect((await plan('--native-clips')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ plan: { music: 'generated' } });
+    const sound = await clipSoundOf(rt, dir, { strict: false, clips: true });
+    expect(sound.tailOf({ file: 'assets/ai.mp4' }, 'speech')).toContain('supplied separately');
+    expect(sound.notes.join(' ')).toContain('The generated music the user asked for');
+    // Speech stays the clips' own.
+    await expect(assertSeparateAudio(rt, dir)).rejects.toThrow('Do not call TTS');
+
+    expect((await make()).code, JSON.stringify(rt.json())).toBe(0);
+    const p = project();
+    const t = p.tracks[0]!;
+    if (t.type !== 'audio') throw new Error('fixture');
+    t.during = undefined;
+    const fill = { shots: [{ footage: 'assets/ai.mp4', in: 0 }], sound: 'assets/music.mp3' };
+    const problems = async () => [...await nativeAudioRecords(rt, dir, p, resolve(p, { ai: facts, filmed: facts })), ...await generatedNarrationProblems(rt, fill, dir, {})].map((x) => x.at);
+    expect(await problems()).toEqual([]);
+    const bytes = await rt.fs.readFile(file);
+    await rt.fs.writeFile(file, 'another track');
+    expect(await problems()).toEqual(['tracks.music', 'sound']);
+    await rt.fs.writeFile(file, bytes);
+    // Taking the request back makes the clips' own music the soundtrack again.
+    expect((await plan('--music', 'none')).code).toBe(0);
+    expect(rt.json()).toMatchObject({ plan: { music: 'none', clipMusic: [{ basis: 'model-native' }] } });
+    expect(await problems()).toEqual(['tracks.music', 'sound']);
+  });
+
+  it('keeps the clips\' own music when the generator is not available', async () => {
+    const platform = fakePlatform({ balance: 500, musicOff: true });
+    const rt = createTestRuntime({ env: ENV, fetchHandler: platform.handler });
+    await recordNativeClips(rt, dir, ['assets/ai.mp4']);
+    expect((await runCli(rt, ['video', 'music', 'plan', '--project', dir, '--music', 'generated', '--asked', 'generate the music'])).code).toBe(0);
+    expect(rt.json()).toMatchObject({ plan: { music: 'none', unavailable: expect.stringContaining('not available'), clipMusic: [{ basis: 'model-native' }] } });
+    expect((await clipSoundOf(rt, dir, { strict: false, clips: true })).tailOf({ file: 'assets/ai.mp4' }, 'speech')).toContain('Generate the speech, narration, music');
   });
 
   it('checks actual overlap so independent audio remains valid on non-AI spans', async () => {

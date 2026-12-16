@@ -3,7 +3,7 @@
 
 Step 1 of [making a video](video.md), whose rules for every step hold here; before it: [step 0, What the machine has](video-step-0-machine.md); after it: [step 2, Keep its structure](video-step-2-structure.md).
 
-For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS or the standalone music service for these clips, and never ask the user to upload or record a voice. A voice the user uploads or names (a catalog voice, registered with their words) is the clips' native voice reference; actual user-uploaded music replaces only the music. A narration request, a catalog voice you picked, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans, and a narration of the other spans speaks with the clips' voice ([one voice for clips and narration](video-sound.md#one-voice-for-clips-and-narration)).
+For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS for these clips, or the standalone music service unless the user asked for generated music themselves ([video-sound.md](video-sound.md#generated-music)), and never ask the user to upload or record a voice. A voice the user uploads or names (a catalog voice, registered with their words) is the clips' native voice reference; actual user-uploaded music replaces only the music. A narration request, a catalog voice you picked, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans, and a narration of the other spans speaks with the clips' voice ([one voice for clips and narration](video-sound.md#one-voice-for-clips-and-narration)).
 
 Put the reference at `reference.mp4` (`cp` a local file, `curl -L -o reference.mp4 <url to the file>`, or, for a post link,
 the `video` file `popost link parse` printed: it fetches a video post's original file, except on the `coverOnly`
@@ -155,11 +155,11 @@ alone only when paid work must run before the list can exist, and then only for 
 - The transcription already paid (`chargedCredits` of `describe`).
 - The music plan: `popost video music plan --project project --reading ref` proposes it from the reading of the
   reference's sound (one bed: the user's file first; else the reference's own music, kept as it is, when nobody speaks
-  over it; else generated when the reference has music; none when it has none) with its price; put its `show` lines
+  over it; else none); put its `show` lines
   in this overview, so the user confirms the music together with the budget: which music the video gets, and that a
   music file of their own replaces it. Record what they agree to (`video-sound.md`). When the reference speaks over
-  its music, ask for their own file first. When it says generated music is not available, say that one line and plan
-  without a generated bed.
+  its music, ask for their own file. Never propose generated music; a user who asks for it themselves gets it as
+  `video-sound.md`, "Generated music", says.
 
 Show the remaining items, estimated total and balance, including any proposed quality-repair allowance, in that one
 message, above the input sheet and the summary (which carries the prompts, the pictures and the voice). The user must not have to ask which model or settings the money buys: for every

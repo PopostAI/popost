@@ -268,7 +268,7 @@ const fill = command(
     // The user's words that asked for a narration: given now, or kept in the project by an earlier fill.
     const voiceAsked = await voiceAskedOf(rt, args.string('voice-asked'), outDir);
     // The replication record is read before the voice is priced too: a fill it refuses costs no price round trip.
-    const nativeAudio = await generatedNarrationProblems(rt, asWritten, assetsDir ?? outDir, { speak, voiceAsked }, pkg);
+    const nativeAudio = await generatedNarrationProblems(rt, asWritten, assetsDir ?? outDir, { project: outDir, speak, voiceAsked }, pkg);
     if (nativeAudio.length) return refused(rt, 'Generated footage keeps its native soundtrack; separate TTS was not requested.', nativeAudio);
     // The narration of the spans that are not AI clips speaks with the voice of the clips ("voice": "speaker:<id>").
     const voiced = await narrationPlan(rt, assetsDir ?? outDir, asWritten, speak);
