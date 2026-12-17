@@ -137,6 +137,10 @@ export interface FakeOptions {
   soundAnalysis?: Record<string, unknown> | 'missing' | 'fails';
   /** Credits an analysis of `seconds` costs. Default: 5 and 0.02 a second, rounded up. */
   soundPrice?: (seconds: number) => number;
+  /** The sound separation: the tracks a job returns by kind (their WAV bytes); 'off' for the platform's 503, 'missing' for a server without it (404), 'fails' or 'rejected' for a job that ends so. Unset: missing. */
+  separation?: Readonly<Record<string, Uint8Array>> | 'off' | 'missing' | 'fails' | 'rejected';
+  /** A separation answers `running`, and is done after this many reads. */
+  separationReads?: number;
 }
 
 /** What fetch throws when the connection drops after the request went out (undici's "other side closed"). */
@@ -205,6 +209,43 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     if (!made.reads) settle(made);
     return made.state === 'failed' ? failedTrack(made) : ok(track(made));
   };
+  type Split = { id: string; key: string; state: 'pending' | 'running' | 'ready' | 'failed'; reads: number; charged: number; seconds: number; uploaded?: Uint8Array };
+  const separations = new Map<string, Split>();
+  const endSplit = (s: Split): void => {
+    s.state = o.separation === 'fails' || o.separation === 'rejected' ? 'failed' : 'ready';
+    if (s.state === 'failed') void (charge(-s.charged), (s.charged = 0));
+  };
+  const splitView = (s: Split) => ({
+    id: s.id, state: s.state, seconds: s.seconds, chargedCredits: s.charged, failure: s.state === 'failed' ? (o.separation === 'rejected' ? 'rejected' : 'unavailable') : null,
+    tracks: s.state === 'ready' && typeof o.separation === 'object' ? Object.keys(o.separation).map((kind) => ({ kind, audioUrl: AUDIO + '/separated/' + kind + '.wav' })) : [],
+  });
+  /** /sound-separations: 1.2 credits a second, rounded up; only for a request the user made. */
+  const separation = (path: string, body: Record<string, unknown> | null): Response => {
+    if (o.separation === undefined || o.separation === 'missing') return refuse('NOT_FOUND', 'Not found.', 404);
+    const fresh = path === '/sound-separations' || path === '/sound-separations/quote';
+    if (fresh && (o.separation === 'off' || body?.userRequested !== true)) return Response.json({ success: false, data: null, error: { code: 'UPSTREAM_ERROR', message: 'Not available.' } }, { status: 503 });
+    const cost = (seconds: number): number => Math.ceil(seconds * 1.2);
+    if (path === '/sound-separations/quote') return ok({ credits: cost(Number(body?.seconds)) });
+    if (path === '/sound-separations') {
+      const key = String(body?.operationKey), known = [...separations.values()].find((s) => s.key === key);
+      const s: Split = known ?? { id: 'ss-' + (separations.size + 1), key, state: 'pending', reads: o.separationReads ?? 0, charged: 0, seconds: 0 };
+      separations.set(s.id, s);
+      return ok({ id: s.id, uploadUrl: s.state === 'pending' ? UPLOADS + '/sound-separations/' + s.id : null, state: s.state });
+    }
+    const ran = /^\/sound-separations\/([^/]+)\/run$/.exec(path), got = /^\/sound-separations\/([^/]+)$/.exec(path);
+    const s = separations.get((ran ?? got)?.[1] ?? '');
+    if (!s) return refuse('NOT_FOUND', 'No such separation.', 404);
+    if (ran && s.state === 'pending') {
+      if (!s.uploaded) return refuse('INVALID_REQUEST', 'Upload the sound first.');
+      s.seconds = Math.round((s.uploaded.length - 44) / 192) / 1000;
+      s.charged = cost(s.seconds);
+      charge(s.charged);
+      s.state = 'running';
+      if (!s.reads) endSplit(s);
+    } else if (got && s.state === 'running' && --s.reads <= 0) endSplit(s);
+    if (ran && s.state === 'failed') return Response.json({ success: false, data: null, error: { code: o.separation === 'rejected' ? 'CONTENT_REJECTED' : 'UPSTREAM_ERROR', message: 'Failed.' } }, { status: o.separation === 'rejected' ? 422 : 502 });
+    return ok(splitView(s));
+  };
   const handler = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     if (url.origin === UPLOADS) {
@@ -216,6 +257,8 @@ export const fakePlatform = (o: FakeOptions = {}) => {
       puts.push({ url: request.url, bytes, contentType: request.headers.get('content-type'), authorization: request.headers.get('authorization') });
       const job = [...jobs.values()].find((j) => request.url.endsWith('/' + j.id));
       if (job) job.uploaded = bytes;
+      const split = [...separations.values()].find((s) => request.url.endsWith('/sound-separations/' + s.id));
+      if (split) split.uploaded = bytes;
       const heard = [...analyses.values()].find((a) => request.url.endsWith('/sound-analyses/' + a.id));
       if (heard) heard.uploaded = bytes;
       return new Response(null, { status: 200 });
@@ -225,6 +268,8 @@ export const fakePlatform = (o: FakeOptions = {}) => {
       const fault = o.audioFaults?.[downloads.push(request.url) - 1];
       if (fault === 'drop') throw droppedConnection();
       if (typeof fault === 'number') return new Response('<html>' + fault + '</html>', { status: fault, headers: { 'content-type': 'text/html' } });
+      const part = /\/separated\/([a-z_]+)\.wav$/.exec(url.pathname)?.[1];
+      if (part && typeof o.separation === 'object') return new Response(o.separation[part] as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'audio/wav' } });
       const asked = tracks.get(/\/music\/([^/]+)\.mp3$/.exec(url.pathname)?.[1] ?? '')?.seconds;
       const file = o.musicFile && asked !== undefined ? o.musicFile(asked) : o.music;
       if (url.pathname.endsWith('.mp3')) return new Response((file ?? mp3()) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'audio/mpeg' } });
@@ -302,6 +347,7 @@ export const fakePlatform = (o: FakeOptions = {}) => {
       }
       return ok(analysis(a));
     }
+    if (path.startsWith('/sound-separations')) return separation(path, body);
     if (path === '/music' && request.method === 'POST') {
       const answer = order(body);
       musicPosts += 1;
@@ -359,5 +405,5 @@ export const fakePlatform = (o: FakeOptions = {}) => {
     }
     throw new Error('Unexpected test request ' + request.method + ' ' + path);
   };
-  return { handler, sent, puts, downloads, voices, jobs, made, tracks, analyses, account, paths: () => sent.map((s) => s.method + ' ' + s.path) };
+  return { handler, sent, puts, downloads, voices, jobs, made, tracks, analyses, separations, account, paths: () => sent.map((s) => s.method + ' ' + s.path) };
 };

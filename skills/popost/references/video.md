@@ -64,7 +64,8 @@ keep their previous behavior; an approved repair uses a separate project and doe
   what popost.ai counts as spent so far (refunds included, also clips paid by a run that stopped) and `budget.left`,
   what is left. Before each paid command (`transcript`, `describe`, `plan --voice`, `template fill --speak`,
   `retarget --speak`, `readback`, `voice speak`, `music make`, `upscale make`, `materials`, `generate`), run it and pass a finite
-  `--confirm --max-credits <left>` allocation, reserving parallel work under the shared policy. The
+  `--confirm --max-credits <left>` allocation, reserving parallel work under the shared policy; `music make` and `music
+  separate` instead need the user's yes to their own price (`--agreed`). The
   `chargedCredits` each command prints is a quick check, not the count. Exit code 3 with `confirm` blocks the named
   operation without charging it; other items of a batch may already have been submitted or paid, so reconcile them.
   Ask again only when its work/account/price is outside the agreement; otherwise continue within the remaining

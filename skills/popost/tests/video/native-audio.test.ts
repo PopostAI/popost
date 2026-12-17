@@ -148,7 +148,7 @@ describe('native AI audio ownership', () => {
     await recordNativeClips(rt, dir, ['assets/ai.mp4']);
     const plan = (...more: string[]) => runCli(rt, ['video', 'music', 'plan', '--project', dir, ...more]);
     const file = dir + '/assets/music.mp3';
-    const make = () => runCli(rt, ['video', 'music', 'make', '--project', dir, '--prompt', 'Upbeat instrumental', '--seconds', '30', '--out', file, '--confirm', '--max-credits', '60']);
+    const make = () => runCli(rt, ['video', 'music', 'make', '--project', dir, '--prompt', 'Upbeat instrumental', '--seconds', '30', '--out', file, '--confirm', '--max-credits', '60', '--agreed', 'yes, go ahead']);
     expect((await plan()).code).toBe(0);
     expect((await make()).code).not.toBe(0);
     expect(platform.sent.filter((s) => s.path.startsWith('/music'))).toEqual([]);

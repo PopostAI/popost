@@ -258,7 +258,11 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   template (`src/video/music/plan.ts`, `commands/music-plan.ts`); `musicOverlap` refuses two at once. Generated music
   is never proposed: the plan, the quote and the order need the user's own request (`departure`, `requestedMusic`,
   `MusicNotAsked`), the requests carry `userRequested`, and with it the track may also lie under AI clips
-  (`requestedSound`). It needs an account; a 503 of the music quote means the generator is off: no generated bed, said once
+  (`requestedSound`). An order is paid only with the user's yes to its price (`--agreed`, `agreedWallet` in
+  `commands/credits.ts`): the budget of the video never covers it. `music separate` (`music/separate.ts`) has the same two
+  gates: the sound of a generated clip is taken apart by popost.ai, everything but the music is put back under the copied
+  picture as a new clip, with the records of the original for its bytes and no `clipMusic`, so the bed is heard under it.
+  Generated music needs an account; a 503 of the music quote means the generator is off: no generated bed, said once
   (`musicOffer`, `MusicUnavailable`). `music make` takes the tier and the longest track from the quote, refuses
   more with the platform's `maxSeconds`, and cuts a longer track to the video with a fade-out (`fitTrack`). When 4 s
   more cost the same credits (a tier priced by the track) it orders them (`orderLength`, the key stays the asked

@@ -22,6 +22,36 @@ const NEXT =
 export const OVER =
   'This costs more than --max-credits, what is left of the agreed budget; nothing was charged. Show the user the credits (and the balance), and run the same command again with --confirm --max-credits N (N at least the credits) only once they agree to more.';
 
+/**
+ * Generated music and the separation of a clip's music: used only when the user asked for them, and paid only after the
+ * user has seen this very price and said yes. A budget agreed for the video never covers them.
+ */
+export const AGREED_OPTION: OptionSpec = { flag: '--agreed', metavar: 'WORDS', help: 'with --confirm: the user\'s own words that said yes to the price this command printed without it. Their request is not that answer, and the budget agreed for the video does not cover this' };
+
+const NEXT_AGREED =
+  'Nothing was charged. Show the user exactly these credits (and the balance) and wait for their answer: the budget agreed for this video does not cover it. Only once they say yes, run the same command again with --confirm --max-credits N (N at least the credits) --agreed "<their words>". Without a yes, go on without it.';
+
+const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The wallet of a command the user has to agree to by itself (AGREED_OPTION); request: their words that asked for it. */
+export const agreedWallet = async (rt: Runtime, args: ParsedArgs, items: readonly PriceItem[], request?: string): Promise<{ wallet: Wallet; agreed?: string }> => {
+  const agreed = args.string('agreed')?.trim();
+  const answered = Boolean(agreed) && !(request !== undefined && same(agreed as string, request));
+  const credits = items.reduce((n, i) => n + i.credits, 0);
+  if (credits > 0 && args.flag('confirm') && !answered) {
+    ceilingOf(args);
+    const balance = await accountBalance(rt);
+    throw new PriceNotAgreed({ credits, ...(balance !== undefined ? { balance } : {}), items: [...items] }, NEXT_AGREED);
+  }
+  const wallet = await walletFor(rt, args, items).catch((e: unknown) => {
+    throw e instanceof PriceNotAgreed ? new PriceNotAgreed(e.confirm, e.confirm.maxCredits === undefined ? NEXT_AGREED : OVER_AGREED) : e;
+  });
+  return { wallet, ...(answered ? { agreed: agreed as string } : {}) };
+};
+
+export const OVER_AGREED =
+  'This costs more than --max-credits; nothing was charged. Show the user these credits (and the balance), and run the same command again with --confirm --max-credits N (N at least the credits) --agreed "<their words>" only once they say yes to them.';
+
 /** The ceiling of a command: --max-credits after --confirm; undefined without --confirm. Checks the two go together. */
 export const ceilingOf = (args: ParsedArgs): number | undefined => {
   const confirmed = args.flag('confirm');

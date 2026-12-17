@@ -78,6 +78,8 @@ export interface MusicOrder {
   noWait?: boolean;
   /** The user's own words that asked for generated music, when the project's music plan does not record them. */
   asked?: string;
+  /** The user's own words that said yes to the price of this order. */
+  agreed?: string;
 }
 
 interface Receipt {
@@ -100,6 +102,8 @@ interface Receipt {
   ordered?: number;
   /** The length of the file written (audioSha256), as measured here. */
   fileSeconds?: number;
+  /** The user's words that said yes to the price. */
+  agreed?: string;
 }
 
 /** The prompt was refused: it has to be written again, without names. */
@@ -177,7 +181,7 @@ const receiptOf = async (rt: Runtime, o: MusicOrder): Promise<Receipt> => {
     const kept = JSON.parse(await rt.fs.readText(receiptFile(o.out))) as Partial<Receipt> | null;
     if (!kept || kept.operationKey !== operationKey) return fresh;
     const number = (k: 'chargedCredits' | 'ordered' | 'fileSeconds') => (typeof kept[k] === 'number' ? { [k]: kept[k] } : {});
-    return { ...fresh, ...(typeof kept.id === 'string' ? { id: kept.id } : {}), ...number('chargedCredits'), ...(typeof kept.audioSha256 === 'string' ? { audioSha256: kept.audioSha256 } : {}), ...number('ordered'), ...number('fileSeconds'), failed: Array.isArray(kept.failed) ? kept.failed.filter((f): f is string => typeof f === 'string') : [] };
+    return { ...fresh, ...(typeof kept.id === 'string' ? { id: kept.id } : {}), ...number('chargedCredits'), ...(typeof kept.audioSha256 === 'string' ? { audioSha256: kept.audioSha256 } : {}), ...(typeof kept.agreed === 'string' ? { agreed: kept.agreed } : {}), ...number('ordered'), ...number('fileSeconds'), failed: Array.isArray(kept.failed) ? kept.failed.filter((f): f is string => typeof f === 'string') : [] };
   } catch {
     return fresh;
   }
@@ -337,7 +341,7 @@ const ordered = async (rt: Runtime, o: MusicOrder, receipt: Receipt, wallet: Wal
   wallet.check(order.quote.credits, 'Making ' + o.seconds + ' s of music with popost.ai');
   const job = await asked(rt, o, receipt, order.seconds, wallet.left);
   if (job.state === 'failed') return { job, receipt };
-  const sent: Receipt = { ...receipt, id: job.id, ...(order.seconds !== o.seconds ? { ordered: order.seconds } : {}) };
+  const sent: Receipt = { ...receipt, id: job.id, ...(o.agreed ? { agreed: o.agreed } : {}), ...(order.seconds !== o.seconds ? { ordered: order.seconds } : {}) };
   await keep(rt, o.out, sent);
   return { job, receipt: sent };
 };

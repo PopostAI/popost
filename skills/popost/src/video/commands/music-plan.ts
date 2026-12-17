@@ -98,7 +98,7 @@ const exceptions = async (rt: Runtime, args: ParsedArgs, project: string, kept: 
 
 /** The soundtrack of a video of AI clips as the video model makes it: the plan's record of the default route. */
 const MODEL_NATIVE: ClipMusicException = { clip: 'all', basis: 'model-native', why: 'AI video models produce speech, narration and soundtrack together; other soundtrack continuity is best effort.' };
-const NATIVE_NOTE = 'The clips still to be made are asked for without music; their speech and other sound stay native. A clip already made with music of its own keeps it, and the track is not heard under that clip: tell the user. Such a clip without speech can be muted in the fill ("audio": false); making a clip again is a purchase to agree.';
+const NATIVE_NOTE = 'The clips still to be made are asked for without music; their speech and other sound stay native. A clip already made with music of its own keeps it, and the track is not heard under that clip: tell the user. Such a clip without speech can be muted in the fill ("audio": false); when the user asks for its music to be taken out, popost video music separate does it at a price they agree to; making a clip again is a purchase to agree too.';
 
 /** --music: the plan as agreed, held to the reading (R5) and to what can be generated now. native: every clip is made by a video model. */
 const record = async (rt: Runtime, args: ParsedArgs, project: string, before: MusicPlan | undefined, reading: Reading | undefined, native: boolean): Promise<void> => {

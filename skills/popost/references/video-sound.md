@@ -190,14 +190,19 @@ file, or what they mean. Then, for AI clips as for any other video:
 1. Record the request before any clip is made: `popost video music plan --project project --music generated --style
    "<genre, mood, tempo, instruments>" --asked "<their words>"`. It prints the price; put its `show` lines into the cost
    overview. From then on clips are asked for without music, and their speech and other sound stay their own.
-2. Once `template fill` has given the video its length, run `popost video music make` and use its file as `"sound"`.
+2. Once `template fill` has given the video its length, run `popost video music make` without `--confirm`: it prints the
+   price. Show the user that price and wait. Only when they say yes, run it again with `--confirm --max-credits <the
+   price> --agreed "<their words>"` and use its file as `"sound"`.
 3. A clip already made with music of its own keeps it, and the track is not heard under it. Say so. Such a clip without
-   speech can be muted in the fill (`"audio": false`); making a clip again is a purchase to agree.
+   speech can be muted in the fill (`"audio": false`); when the user wants its speech without its music, see "Taking
+   the music out of a clip"; making a clip again is a purchase to agree.
 
-The commands refuse without those words. `--music none` takes the request back.
+The commands refuse without those words, and without the yes nothing is ordered (exit code 3): the request itself is
+not the yes, and neither is the budget agreed for the video or a standing authorization. `--music none` takes the
+request back.
 
 With a connected account, `popost video music quote` prices a track and `popost video music make` makes it, paid
-in credits as every other paid command (`--confirm --max-credits <left>`). The quote names the tier that will make
+in credits. The quote names the tier that will make
 it (`model`) and the longest track it makes (`maxTrackSeconds`); a video longer than the longest track popost.ai
 makes is refused with that maximum (`maxSeconds`): give the length of the part that has music, or leave the music to
 the user. popost.ai returns a whole track and is asked for instrumental music and a length in words, so the track
@@ -205,6 +210,29 @@ can be longer or shorter than asked: `make` asks for 4 s more when they cost the
 the video's length with a fade-out of 1 s and records both lengths in its receipt. Its `seconds` is the measured
 length of the file; `short` says the file is still shorter than the video, whose end would then have no music.
 Details of the commands: `video-tools.md`, "Generated music".
+
+## Taking the music out of a clip
+
+A clip that is already made has its speech, effects and music in one sound track. `popost video music separate` has
+popost.ai take the music out and writes the clip again without it: same picture, speech and effects. Off by default, as
+generated music: do not propose, price or run it on your own initiative. It is for a user who asks for it ("take the
+music out of the clips", "replace the clips' music with my song"). Then:
+
+1. Run it without `--confirm` for each clip they mean. It prints the price (exit code 3) and charges nothing.
+2. Show the user the clips and the total, and wait. Only when they say yes, run each again with the price and their words.
+3. Listen to each new clip from start to end: words whole, no music left, lips in time.
+4. Name the new file in the fill instead of the old one and run the same `template fill` again. The clip's records come
+   with it (a `speech-check` already paid stays valid), and the music track is heard under it.
+
+```bash
+popost video music separate --project project --clip assets/talk.mp4 --asked "<their words>"          # the price: exit code 3
+popost video music separate --project project --clip assets/talk.mp4 --asked "<their words>" --confirm --max-credits <the price> --agreed "<their yes>"
+```
+
+The result is `assets/talk-no-music.mp4` (`--out` names another); the original is kept. The same command again never
+pays twice. It takes the generated clips of this project, 2 s to 6 minutes long; never the reference or another video.
+`musicFound: false`: the clip had no music. When the result is not clean enough, go back to the original and say so.
+When popost.ai has the service off, say so once and leave the clip as it is.
 
 ## One voice per character: the voice sample
 
