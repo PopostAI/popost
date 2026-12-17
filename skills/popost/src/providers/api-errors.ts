@@ -86,16 +86,16 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
       return msg(`popost.ai rejected the request parameters and did nothing${issueLines(d)}`, `popost.ai 判定请求参数不合法，未执行${issueLines(d)}`);
     case 'INSUFFICIENT_CREDITS': {
       const help = creditsHelp(pricingPageOf(d));
-      // A free account: it has a few link parses at no charge and no credits for anything else.
+      // A free account that is short: it is led to the plans. `limit`: its free link parses are used up too.
       if (d.reason === 'free_plan')
         return typeof d.limit === 'number'
           ? msg(
-              `This free account has used its ${num(d.limit)} free link parses; no task was created and nothing was charged. ${help}; a screenshot or a screen recording of the post works as a reference too`,
-              `当前免费账户的 ${num(d.limit)} 次免费链接解析已用完，未建任务、未扣积分。${help}；也可以请用户提供帖子的截图或录屏作为参考`,
+              `This free account has used its ${num(d.limit)} free link parses and does not have the credits for another; no task was created and nothing was charged. ${help}; a screenshot or a screen recording of the post works as a reference too`,
+              `当前免费账户的 ${num(d.limit)} 次免费链接解析已用完，积分也不足以再解析一条，未建任务、未扣积分。${help}；也可以请用户提供帖子的截图或录屏作为参考`,
             )
           : msg(
-              `This account is on the free plan, which has no credits for images, video or audio; nothing was run or charged. ${help}`,
-              `当前账户是免费版，没有可用于图片、视频、音频的积分，未执行、未扣费。${help}`,
+              `This account is on the free plan and does not have the credits for this step; nothing was run or charged. ${help}`,
+              `当前账户是免费版，积分不足以完成这一步，未执行、未扣费。${help}`,
             );
       return msg(
         `Not enough credits: this step needs ${num(d.required)} credits and the balance is ${num(d.balance)}. Nothing was charged; popost account shows the balance. ${help}`,
