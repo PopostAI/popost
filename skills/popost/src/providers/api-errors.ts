@@ -90,8 +90,8 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
       if (d.reason === 'free_plan')
         return typeof d.limit === 'number'
           ? msg(
-              `This free account has used its ${num(d.limit)} free link parses and does not have the credits for another; no task was created and nothing was charged. ${help}; a screenshot or a screen recording of the post works as a reference too`,
-              `当前免费账户的 ${num(d.limit)} 次免费链接解析已用完，积分也不足以再解析一条，未建任务、未扣积分。${help}；也可以请用户提供帖子的截图或录屏作为参考`,
+              `This free account ${d.limit === 0 ? 'has no free link parses' : `has used its ${num(d.limit)} free link parses`} and does not have the credits for one; no task was created and nothing was charged. ${help}; a screenshot or a screen recording of the post works as a reference too`,
+              `当前免费账户${d.limit === 0 ? '没有免费链接解析次数' : `的 ${num(d.limit)} 次免费链接解析已用完`}，积分也不足以解析这一条，未建任务、未扣积分。${help}；也可以请用户提供帖子的截图或录屏作为参考`,
             )
           : msg(
               `This account is on the free plan and does not have the credits for this step; nothing was run or charged. ${help}`,
