@@ -6,7 +6,8 @@
  */
 import type { OptionSpec, ParsedArgs } from '../../args';
 import type { Runtime } from '../../runtime';
-import { accountBalance } from '../hosted-api';
+import { creditsHelpEn } from '../../providers/api-errors';
+import { accountBalance, pricingPage } from '../hosted-api';
 import { PriceNotAgreed, Wallet, type PriceItem } from '../wallet';
 import { VideoCommandError } from './shared';
 
@@ -41,7 +42,7 @@ export const walletFor = async (rt: Runtime, args: ParsedArgs, items: readonly P
   if (credits === 0) return new Wallet(max ?? 0);
   const balance = await accountBalance(rt);
   if (balance !== undefined && balance < credits)
-    throw new VideoCommandError('Not enough credits: this needs ' + credits + ' credits and the balance is ' + balance + '. Nothing was charged; popost account shows the balance and where to buy more. [INSUFFICIENT_CREDITS]');
+    throw new VideoCommandError('Not enough credits: this needs ' + credits + ' credits and the balance is ' + balance + '. Nothing was charged; popost account shows the balance. ' + creditsHelpEn(pricingPage(rt)) + '. [INSUFFICIENT_CREDITS]');
   const price = { credits, ...(balance !== undefined ? { balance } : {}), items: [...items] };
   if (max === undefined) throw new PriceNotAgreed(price, NEXT);
   if (credits > max) throw new PriceNotAgreed({ ...price, maxCredits: max }, OVER);

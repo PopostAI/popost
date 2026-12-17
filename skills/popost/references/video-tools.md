@@ -121,7 +121,8 @@ promising a fixed tariff or a subscription entitlement.
   continue with the request cap; ask only when coverage is missing. A clip outside its recorded plan remains
   blocked with `reason: "unplanned"` until an exact covered key is passed to `--approve-unplanned` (below).
 - `INSUFFICIENT_CREDITS` is distinct from authentication/permission failure. Read `popost account` for the real
-  balance and purchase options, report the gap once and preserve the checkpoint. Never top up or switch billing
+  balance, report the gap once with the pricing page the message names, say that the user may instead use their
+  own Agent's image or video tools or another API service, and preserve the checkpoint. Never top up or switch billing
   routes automatically. Reconcile ambiguous requests under their original keys before any new paid submission.
 - A paid video request whose answer is lost (dropped connection, timeout) is asked again under the same key a few
   times by the command itself. When its error still says the outcome is unknown, running the same command again is

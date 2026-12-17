@@ -46,6 +46,7 @@
  */
 import { sha256 } from '../core/util';
 import { PopostClient } from '../providers/api';
+import { DEFAULT_PRICING_PAGE } from '../providers/api-errors';
 import { isRecord } from '../providers/base';
 import { AmbiguousSubmitError } from '../providers/errors';
 import type { Runtime } from '../runtime';
@@ -99,6 +100,15 @@ export const accountBalance = async (rt: Runtime): Promise<number | undefined> =
     return typeof balance === 'number' && Number.isFinite(balance) ? balance : undefined;
   } catch {
     return undefined;
+  }
+};
+
+/** The pricing page of the site the account is on; the official one when the address cannot be read. */
+export const pricingPage = (rt: Runtime): string => {
+  try {
+    return platform(rt).pricingPage();
+  } catch {
+    return DEFAULT_PRICING_PAGE;
   }
 };
 

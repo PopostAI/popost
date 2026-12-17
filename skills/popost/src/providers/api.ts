@@ -23,7 +23,7 @@ import { BASE_URL_ENV, keyGuidance, keyPageUrl } from '../credentials';
 import { msg } from '../i18n';
 import type { Runtime } from '../runtime';
 import { VERSION } from '../version';
-import { DEFAULT_KEY_ENV, DEFAULT_KEY_PAGE, describeError, num } from './api-errors';
+import { DEFAULT_KEY_ENV, DEFAULT_KEY_PAGE, DEFAULT_PRICING_PAGE, describeError, num } from './api-errors';
 import { isRecord } from './base';
 import { AmbiguousSubmitError, ImageProviderError, PopostApiError } from './errors';
 import { taskHeaders } from './task';
@@ -190,6 +190,9 @@ export class PopostClient {
   /** Where the user creates a key: on the origin of this client's API. */
   keyPage = (): string => keyPageUrl(this.baseUrl);
 
+  /** The pricing page of the site this client talks to. */
+  pricingPage = (): string => `${new URL(this.baseUrl).origin}/pricing`;
+
   private redact(text: string): string {
     const key = (this.rt.env[this.keyEnv] ?? '').trim();
     const redacted = key ? text.split(key).join('[REDACTED]') : text;
@@ -322,7 +325,9 @@ export class PopostClient {
     const err = retryAfter !== undefined && given.code === 'RATE_LIMITED' && !(isRecord(given.details) && given.details.retryAfterSeconds !== undefined)
       ? { ...given, details: { ...(isRecord(given.details) ? given.details : {}), retryAfterSeconds: retryAfter } } : given;
     const code = String(err.code || 'UNKNOWN').slice(0, 64);
-    const text = this.redact(describeError(code, err.message, err.details, this.keyEnv)).replace(DEFAULT_KEY_PAGE, this.keyPage());
+    const text = this.redact(describeError(code, err.message, err.details, this.keyEnv))
+      .replace(DEFAULT_KEY_PAGE, this.keyPage())
+      .replace(DEFAULT_PRICING_PAGE, this.pricingPage());
     if (ambiguous && AMBIGUOUS_CODES.includes(code))
       throw new AmbiguousSubmitError(msg(`${text}; whether the platform charged cannot be determined. ${hint}`, `${text}；平台是否已扣费无法确定。${hint}`).trimEnd());
     throw new PopostApiError(text, { code, status, details: err.details });

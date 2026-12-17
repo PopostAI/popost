@@ -307,6 +307,7 @@ describe('link parse', () => {
   it.each([
     [400, 'LINK_UNSUPPORTED', undefined, 'does not support this link'],
     [402, 'INSUFFICIENT_CREDITS', { required: 20, balance: 3 }, 'Not enough credits'],
+    [402, 'INSUFFICIENT_CREDITS', { reason: 'free_plan', limit: 5, pricingUrl: 'https://example.test/en/pricing' }, 'used its 5 free link parses'],
     [429, 'RATE_LIMITED', { retryAfterSeconds: 30 }, '30 seconds'],
     [401, 'UNAUTHORIZED', undefined, 'no longer valid'],
     [426, 'CLI_VERSION_TOO_OLD', { minVersion: '9.9.9' }, '9.9.9'],
@@ -321,7 +322,11 @@ describe('link parse', () => {
     expect(data).not.toHaveProperty('resume');
     expect(t.stub.calls('POST', '/links/parse')).toHaveLength(1);
     expect(gets(t)).toEqual([]);
-    if (errorCode === 'INSUFFICIENT_CREDITS') expect(data.error).not.toContain('quote');
+    if (errorCode === 'INSUFFICIENT_CREDITS') {
+      expect(data.error).not.toContain('quote');
+      expect(data.error).not.toContain('server text');
+      expect(data.error).toContain('/pricing');
+    }
     await noKey(t);
   });
 

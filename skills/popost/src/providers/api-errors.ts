@@ -8,6 +8,29 @@ export const DEFAULT_KEY_ENV = 'POPOST_API_KEY';
 /** The key page of the official service; `PopostClient` swaps in the page of the origin it talks to. */
 export const DEFAULT_KEY_PAGE = 'https://popost.ai/account/api-keys';
 
+/**
+ * The pricing page of the official service; `PopostClient` swaps in the page of the origin it talks to. A refusal that
+ * names its own page (`details.pricingUrl`) is quoted as it is.
+ */
+export const DEFAULT_PRICING_PAGE = 'https://popost.ai/pricing';
+
+const pricingPageOf = (details: Record<string, unknown>): string =>
+  typeof details.pricingUrl === 'string' && /^https?:\/\/\S{1,200}$/.test(details.pricingUrl) ? details.pricingUrl : DEFAULT_PRICING_PAGE;
+
+/** English, for the commands that speak English only. */
+export const creditsHelpEn = (page: string = DEFAULT_PRICING_PAGE): string =>
+  `Plans and credits: ${page} . Give the user this address; buying is their choice. They can also go on without popost credits: with the image or video tools of their own Agent, or with another API service they set up`;
+
+/**
+ * Said with every refusal for lack of credits or of a plan: where to buy, and that the user may go on without buying.
+ * The address is given once and the choice stays with the user.
+ */
+export const creditsHelp = (page: string = DEFAULT_PRICING_PAGE): string =>
+  msg(
+    creditsHelpEn(page),
+    `套餐与积分购买页面：${page} 。请把这个地址发给用户，是否购买由用户决定；也可以不用 popost 积分，改用用户自己 Agent 的生图、生视频能力，或自行部署的其他 API 服务继续`,
+  );
+
 /** Python `"%d"` for whole numbers, `"%s"` otherwise; booleans and missing values print the fallback ("unknown"). */
 export const num = (value: unknown, fallback = msg('unknown', '未知')): string => {
   if (typeof value === 'boolean' || value === null || value === undefined) return fallback;
@@ -61,11 +84,24 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
       return msg('popost.ai cannot find this parsing task (the id is wrong, or the task belongs to another account)', 'popost.ai 找不到这个解析任务（id 有误，或不是当前账户的任务）');
     case 'INVALID_REQUEST':
       return msg(`popost.ai rejected the request parameters and did nothing${issueLines(d)}`, `popost.ai 判定请求参数不合法，未执行${issueLines(d)}`);
-    case 'INSUFFICIENT_CREDITS':
+    case 'INSUFFICIENT_CREDITS': {
+      const help = creditsHelp(pricingPageOf(d));
+      // A free account: it has a few link parses at no charge and no credits for anything else.
+      if (d.reason === 'free_plan')
+        return typeof d.limit === 'number'
+          ? msg(
+              `This free account has used its ${num(d.limit)} free link parses; no task was created and nothing was charged. ${help}; a screenshot or a screen recording of the post works as a reference too`,
+              `当前免费账户的 ${num(d.limit)} 次免费链接解析已用完，未建任务、未扣积分。${help}；也可以请用户提供帖子的截图或录屏作为参考`,
+            )
+          : msg(
+              `This account is on the free plan, which has no credits for images, video or audio; nothing was run or charged. ${help}`,
+              `当前账户是免费版，没有可用于图片、视频、音频的积分，未执行、未扣费。${help}`,
+            );
       return msg(
-        `Not enough credits: this step needs ${num(d.required)} credits and the balance is ${num(d.balance)}. Nothing was charged. It is paid with popost credits: popost account shows the balance and where to buy more; or choose local references, your own API key or the agent's image tool, and quote again`,
-        `积分不足：本次需要 ${num(d.required)} 积分，当前余额 ${num(d.balance)}。这一步需要 popost 积分：可用 popost account 查看账户与购买入口，或选择本地参考、自带 Key / Agent 生图后重新报价（未扣费；popost account 可查余额和购买页面）`,
+        `Not enough credits: this step needs ${num(d.required)} credits and the balance is ${num(d.balance)}. Nothing was charged; popost account shows the balance. ${help}`,
+        `积分不足：本次需要 ${num(d.required)} 积分，当前余额 ${num(d.balance)}，未扣费；popost account 可查余额。${help}`,
       );
+    }
     case 'CREDIT_LIMIT_EXCEEDED':
       return msg(
         `The platform price of ${num(d.required)} credits is above the confirmed limit of ${num(d.maxCredits)} (balance ${num(d.balance)}); refused, nothing was charged. Quote again and confirm the new price`,
@@ -132,7 +168,8 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
 /** Only known fields are read; the server's own text is appended as it is, truncated. */
 export const describeError = (code: string | undefined, serverMessage?: unknown, details?: unknown, keyEnv = DEFAULT_KEY_ENV): string => {
   let text = message(code, isRecord(details) ? details : {}, keyEnv);
-  if (serverMessage) {
+  // A refusal for lack of credits says the same as the text above: it is not repeated.
+  if (serverMessage && code !== 'INSUFFICIENT_CREDITS') {
     const said = String(serverMessage).trim().slice(0, 200);
     text += msg(` (popost.ai says: ${said})`, `（平台说明：${said}）`);
   }

@@ -29,7 +29,7 @@
 import { networkReason } from '../../core/error-text';
 import { sha256, writeAtomic } from '../../core/util';
 import { checkUrl, downloadResult, sniffImageMime, type PopostClient } from '../../providers/api';
-import { describeError } from '../../providers/api-errors';
+import { creditsHelpEn, describeError } from '../../providers/api-errors';
 import { isRecord, type JsonRecord } from '../../providers/base';
 import { AmbiguousSubmitError, PopostApiError } from '../../providers/errors';
 import { defaultTaskDir } from '../../providers/paths';
@@ -137,7 +137,7 @@ export const cloudSettings = (rt: Runtime, flags: CloudFlags): CloudSettings => 
  */
 export const agreeToPrice = (s: CloudSettings, price: PriceToConfirm, unplanned?: UnplannedClip): void => {
   if (typeof price.balance === 'number' && price.balance < price.credits)
-    throw new GenerateError('Not enough credits: this needs ' + price.credits + ' credits and the balance is ' + price.balance + '. Nothing was charged; popost account shows the balance and where to buy more. [INSUFFICIENT_CREDITS]');
+    throw new GenerateError('Not enough credits: this needs ' + price.credits + ' credits and the balance is ' + price.balance + '. Nothing was charged; popost account shows the balance. ' + creditsHelpEn() + '. [INSUFFICIENT_CREDITS]');
   if (unplanned) throw new ConfirmNeeded({ ...price, reason: 'unplanned', clip: unplanned }, unplannedNext(unplanned.key));
   if (s.maxCredits !== undefined ? price.credits <= s.maxCredits : s.yes) return;
   throw new ConfirmNeeded(
