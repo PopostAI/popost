@@ -3,7 +3,7 @@
  * recorded exception under which it may carry music, the end of its prompt, the voice samples of its speakers, and
  * what the run says about all of it. makeMaterials asks; this module decides.
  */
-import { uploadedMusic } from '../native-audio';
+import { requestedMusic, uploadedMusic } from '../native-audio';
 import type { Runtime } from '../../runtime';
 import { runFfmpegOk } from '../media/ffmpeg';
 import { readMusicPlan, type ClipMusicException } from '../music/provenance';
@@ -40,13 +40,14 @@ const isVideo = (file: string): boolean => /\.(mp4|mov|webm)$/i.test(file);
  */
 export const clipSoundOf = async (rt: Runtime, dir: string, o: { strict: boolean; clips: boolean; modes?: ModeContext }): Promise<ClipSound> => {
   const plan = await readMusicPlan(rt, dir);
-  const externalMusic = await uploadedMusic(rt, dir);
+  const uploaded = await uploadedMusic(rt, dir);
+  const externalMusic = uploaded || await requestedMusic(rt, dir);
   const exceptions = plan?.clipMusic ?? [];
   const basisOf = (r: Asked): ClipMusicBasis | undefined => isVideo(r.file) && r.sound !== 'silent' && !externalMusic ? 'model-native' : undefined;
   const why = (r: Asked, basis: ClipMusicBasis): string => (exceptions.find((c) => c.basis === basis && (c.clip === r.file || c.clip === 'all'))?.why ?? '');
   const notes: string[] = [];
   if (o.clips) notes.push('AI video clips generate their own speech and soundtrack. No separate voice/music selection is needed. Keep one speaker across clips; music continuity is best effort. Disclose model-output limitations without automatically regenerating or replacing audio.');
-  if (o.clips && externalMusic) notes.push('User-uploaded music replaces only the music; speech and all other required sound stay native.');
+  if (o.clips && externalMusic) notes.push((uploaded ? 'User-uploaded music' : 'The generated music the user asked for') + ' replaces only the music; speech and all other required sound stay native.');
   return {
     exceptions,
     modeOf: (r) => (!isVideo(r.file) ? undefined : inferMode(r)),

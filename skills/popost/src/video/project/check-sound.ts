@@ -1,4 +1,4 @@
-import { generatedClip, uploadedSound } from '../native-audio';
+import { generatedClip, requestedSound, uploadedSound } from '../native-audio';
 /**
  * What the sound of a project is held to once its files are at hand (the build step, so render, preview and check all
  * ask): the voice-over never speaks while the person of a clip speaks, and in a project made from a reference every
@@ -377,7 +377,9 @@ export const nativeAudioRecords = async (rt: Runtime, dir: string, project: Proj
   for (const track of project.tracks) {
     if (track.type !== 'audio' || track.role === 'sfx') continue;
     const file = project.materials.find(m => m.id === track.material)?.file;
-    if (!file || await generatedClip(rt, dir, file) || await uploadedSound(rt, rt.path.resolve(dir, file))) continue;
+    if (!file || await generatedClip(rt, dir, file)) continue;
+    const full = rt.path.resolve(dir, file);
+    if (await uploadedSound(rt, full) || await requestedSound(rt, dir, full)) continue;
     const resolved = r.audio.find(a => a.id === track.id);
     if (!resolved) continue;
     // Voice lines and explicit gaps are audible windows; the padded mixed file need not speak throughout.
@@ -397,7 +399,7 @@ export const nativeAudioRecords = async (rt: Runtime, dir: string, project: Proj
     });
     if (audible.some(span => native.some(n => overlap(span, n)))) out.push(error('tracks.' + track.id,
       'Independent audio overlaps AI-generated video. Its speech and soundtrack must stay native.',
-      'Use a verified user-uploaded audio file, or restrict this track to non-AI spans with during/at/gaps. Do not replace model speech with TTS or model music with the standalone music service.'));
+      'Use a verified user-uploaded audio file or the generated music the user asked for (music plan --music generated --asked), or restrict this track to non-AI spans with during/at/gaps. Do not replace model speech with TTS or model music with the standalone music service.'));
   }
   return out;
 };

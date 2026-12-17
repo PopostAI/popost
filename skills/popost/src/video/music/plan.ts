@@ -2,12 +2,13 @@
  * The music plan of a video, from the reading of its reference (references/video-sound.md, rules R2, R4 and R5). One
  * music source at any moment: by default one bed for the whole video, the user's own file first; else the reference's
  * own music (its soundtrack kept as it is, `popost video replication sound`) when the reference has music and no spoken
- * words over it; else one generated track when the reference has music; else none. A clip makes music of its own only under a stated exception (R4)
+ * words over it; else none. A clip makes music of its own only under a stated exception (R4)
  * that the plan records with what it rests on, and that is shown to the user with the plan and its price. What the
- * reading says decides; a plan that departs from it (music where the reference has none, none where it has some)
- * rests on the user's own words.
+ * reading says decides; a plan that departs from it (none where the reference's own music can be kept) rests on the
+ * user's own words.
  *
- * Generated music can be unavailable (no account, or the platform's generator switched off: its quote answers
+ * Generated music is never proposed, whatever the reading says: it is planned, priced and made only when the user asks
+ * for it, with their words on record (--asked). It can be unavailable (no account, or the platform's generator switched off: its quote answers
  * UPSTREAM_ERROR with HTTP 503 and charges nothing). The plan then has no generated bed and says so in one line; the
  * user's own file still works, and nothing waits for the generator or asks it again.
  */
@@ -60,6 +61,13 @@ export const withoutException = (plan: MusicPlan, clip: string): MusicPlan => {
   const clipMusic = (plan.clipMusic ?? []).filter((c) => c.clip !== clip);
   const { clipMusic: _old, ...rest } = plan;
   return clipMusic.length ? { ...rest, clipMusic } : rest;
+};
+
+/** The plan without the exceptions of one basis. */
+export const withoutBasis = (plan: MusicPlan, basis: ClipMusicBasis): MusicPlan => {
+  const { clipMusic, ...rest } = plan;
+  const left = (clipMusic ?? []).filter((c) => c.basis !== basis);
+  return left.length ? { ...rest, clipMusic: left } : rest;
 };
 
 /** One line per exception, for the user: the clip, the basis by letter and name, what it means, what it rests on. */
@@ -139,52 +147,50 @@ export const musicOffer = async (rt: Runtime, seconds: number): Promise<MusicOff
   }
 };
 
-/** What the reading proposes: a bed (the user's file, the reference's own music, or generated), none, or ask (it cannot tell). */
-export type Proposal = { music: 'generated' | 'own' | 'reference' | 'none'; style?: string; says: string } | { music: 'ask'; says: string };
+/** What the reading proposes: a bed (the user's file, or the reference's own music), none, or ask (it cannot tell). Never generated music. */
+export interface Proposal { music: 'own' | 'reference' | 'none' | 'ask'; says: string }
 
 /** The lines for the user about keeping the reference's own music: what it is, that their own file goes first, and whose music it is. */
 export const KEPT_SAYS = 'Music: the reference\'s own music, kept as the one bed of the video (its soundtrack has no spoken words, so nothing of its old words comes along); every clip is asked for without music. Free. If the user gives a music file of their own, it goes first instead.';
 export const RIGHTS_SAYS = 'It is the original\'s music: post the video where that music may be used (the platforms\' sound libraries often have it), or give a file of your own.';
 
-const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
-
 /**
  * The default plan (R2, R5): the user's own file first; else the reference's own music when it can be kept (music, no
- * spoken words over it); else a generated bed when the reference has music and the generator answers; else none. A
- * reading that cannot tell (likely, unknown) proposes nothing until someone listens or the user says.
+ * spoken words over it); else none. Generated music is not among the choices: it follows only from the user's own
+ * request. A reading that cannot tell (likely, unknown) proposes nothing until someone listens or the user says.
  */
-export const proposal = (o: { reading?: Reading; ownFile: boolean; offer?: MusicOffer }): Proposal => {
+export const proposal = (o: { reading?: Reading; ownFile: boolean }): Proposal => {
   const music = o.reading?.facts.music;
   if (o.ownFile) return { music: 'own', says: 'Music: the user\'s own file, as the one bed of the video.' };
-  if (music === 'no') return { music: 'none', says: 'Music: none, as in the reference. A track is added only on the user\'s own words (--music generated|own --asked "<their words>").' };
+  if (music === 'no') return { music: 'none', says: 'Music: none, as in the reference. A track is added only when the user gives a file of their own or asks for one.' };
   if (music !== 'yes') return { music: 'ask', says: 'Music: the reading cannot tell whether the reference has music (' + (music ?? 'no reading') + '). Ask the user, or run describe with the sound analysis; until then no music is planned.' };
   if (keepable(o.reading)) return { music: 'reference', says: KEPT_SAYS + ' ' + RIGHTS_SAYS };
-  const under = 'Music: the reference has music under spoken words (' + spokenKinds(o.reading).join(', ') + '), so its soundtrack cannot be kept without them. Ask the user for a music file of their own (popost video music own)';
-  if (o.offer && !o.offer.available) return { music: 'none', says: under + '; ' + lowerFirst(o.offer.why) };
-  const style = o.reading?.facts.style;
-  const price = o.offer?.available ? ' About ' + o.offer.quote.credits + ' credits' + (o.offer.quote.model ? ' (' + o.offer.quote.model + ')' : '') + '.' : '';
-  return { music: 'generated', ...(style ? { style } : {}), says: under + '; without one, one generated bed under the whole video' + (style ? ', in the reference\'s style: ' + style : '') + '; every clip is asked for without music.' + price };
+  return { music: 'none', says: 'Music: the reference has music under spoken words (' + spokenKinds(o.reading).join(', ') + '), so its soundtrack cannot be kept without them. Ask the user for a music file of their own (popost video music own); without one the video has no separate music track.' };
 };
+
+/** Why generated music is refused without the user's words. */
+export const ONLY_ASKED = 'Generated music is made only when the user asks for it themselves, whatever the reference has (video-sound.md, R5). Do not propose it; when they did ask, record it with their words: popost video music plan --project <dir> --music generated --style "<genre, mood, tempo, instruments>" --asked "<their words>".';
 
 /** Why the reference's own music cannot be kept, or undefined. Spoken words are never kept, whatever was asked. */
 const referenceProblem = (reading: Reading, asked: string | undefined): string | undefined => {
   const spoken = spokenKinds(reading);
-  if (spoken.length) return 'The reference speaks over its music (' + spoken.join(', ') + '): its soundtrack cannot be kept without its words, and they must not come into the new video. Plan the user\'s own file (--music own) or a generated bed.';
+  if (spoken.length) return 'The reference speaks over its music (' + spoken.join(', ') + '): its soundtrack cannot be kept without its words, and they must not come into the new video. Plan the user\'s own file (--music own), or none.';
   if (reading.facts.music === 'no') return 'The reference has no music (' + reading.from + '): there is none to keep.';
   if (reading.facts.music === 'yes' || asked?.trim()) return undefined;
   return 'The reading cannot tell whether the reference has music (' + reading.facts.music + '): listen first (describe with the sound analysis), or record it on the user\'s words: --asked "<their words>".';
 };
 
 /**
- * Why a chosen plan departs from the reading without the user's words (R5), or undefined. own is always allowed (the
- * user's file goes first).
+ * Why a chosen plan needs the user's words and does not have them (R5), or undefined. generated always does, with or
+ * without a reading; none does only where the reference's own music can be kept; own never does (the user's file goes
+ * first).
  */
 export const departure = (music: MusicPlan['music'], reading: Reading | undefined, asked: string | undefined): string | undefined => {
+  if (music === 'generated') return asked?.trim() ? undefined : ONLY_ASKED;
   if (music === 'own' || !reading) return undefined;
   if (music === 'reference') return referenceProblem(reading, asked);
   if (asked?.trim()) return undefined;
-  if (music === 'generated' && reading.facts.music === 'no') return 'The reference has no music (' + reading.from + '), and music follows the reading, not taste (video-sound.md, R5). Record generated music only on the user\'s own words: --asked "<their words>".';
-  if (music === 'none' && reading.facts.music === 'yes') return 'The reference has music (' + reading.from + '): its plan is one bed (video-sound.md, R2)' + (keepable(reading) ? ', its own music kept (--music reference) unless the user gives a file of their own' : '') + '. Record none only when the user said so: --asked "<their words>".';
+  if (music === 'none' && keepable(reading)) return 'The reference has music (' + reading.from + '): its plan is one bed (video-sound.md, R2), its own music kept (--music reference) unless the user gives a file of their own. Record none only when the user said so: --asked "<their words>".';
   return undefined;
 };
 

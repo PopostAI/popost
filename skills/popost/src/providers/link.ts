@@ -283,13 +283,14 @@ const failureOf = (error: unknown): Failure | null => {
   if (error instanceof AmbiguousSubmitError) return { code: 'UNCERTAIN', exit: 1, message: error.message };
   if (error instanceof PopostApiError) {
     const code = error.code || 'API_ERROR';
-    // the shared wording of this code speaks of quotes, which a link does not have
+    // A balance that is short: said for a link (no task, local references instead), then the shared text with the
+    // pricing page. A free account whose free parses are used up already gets its own sentence.
     const message =
-      code === 'INSUFFICIENT_CREDITS'
-        ? msg(
-            'Not enough credits to parse this link: parsing a post link is paid with popost credits. No task was created and no credits were charged. popost account shows the balance and how to buy more; if the user does not buy credits, continue with local references such as screenshots and text [INSUFFICIENT_CREDITS]',
-            '积分不足，无法解析这条链接：解析帖子链接需要 popost 积分，可用 popost account 查看余额与购买选项，也可改用本地图片和文字参考（未建任务，未扣积分；popost account 可查余额和购买页面）；用户不购买时改用截图和文字等本地参考继续 [INSUFFICIENT_CREDITS]',
-          )
+      code === 'INSUFFICIENT_CREDITS' && error.details.reason !== 'free_plan'
+        ? `${msg(
+            'Parsing a post link is paid with popost credits; no task was created. If the user does not buy credits, go on with local references such as screenshots and text.',
+            '解析帖子链接需要 popost 积分，未建任务；用户不购买时改用截图和文字等本地参考继续。',
+          )} ${error.message}`
         : error.message;
     return { code, exit: LOCAL_CODES.includes(code) ? 2 : 1, message };
   }

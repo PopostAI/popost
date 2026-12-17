@@ -20,7 +20,10 @@ export const queryLinkPrice = async (client: PopostClient): Promise<JsonRecord> 
       msg('the answer to the parsing price query is not valid; no task was created and nothing was charged; do not guess the price', '解析价格查询响应无效；未创建任务、未扣费，请勿猜测价格'),
       { code: 'BAD_RESPONSE' },
     );
-  return { creditsPerRequest: link.creditsPerRequest, balance: body.balance, sufficient: body.balance >= Number(link.creditsPerRequest), unit: 'credits', source: `${client.baseUrl}/pricing` };
+  // A free account: its link parses at no charge and how many are left (the price above is 0 while some are).
+  const free = isRecord(link.freeParses) && Number.isSafeInteger(link.freeParses.limit) && Number.isSafeInteger(link.freeParses.remaining)
+    ? { freeParses: { limit: link.freeParses.limit, remaining: link.freeParses.remaining } } : {};
+  return { creditsPerRequest: link.creditsPerRequest, balance: body.balance, sufficient: body.balance >= Number(link.creditsPerRequest), ...free, unit: 'credits', source: `${client.baseUrl}/pricing` };
 };
 
 export interface LinkPlatform {

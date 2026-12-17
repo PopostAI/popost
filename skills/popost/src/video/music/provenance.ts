@@ -25,7 +25,8 @@ export interface ClipMusicException { basis: ClipMusicBasis; clip: string; why: 
 /**
  * generated: one track made for the whole video; own: the user's file; reference: the reference's own music, its
  * soundtrack kept as it is (popost video replication sound); none: no music. style: the agreed style of a
- * generated track. asked: the user's words when the plan departs from the reading (R5). clipMusic: the recorded
+ * generated track. asked: the user's words, always there with generated (their request for it), and where none departs
+ * from the reading (R5). clipMusic: the recorded
  * exceptions under which clips carry music. unavailable: why a planned bed could not be generated (no account, the
  * generator off): said with the plan and in the notes of materials. silentEnd: the video ends without music on purpose
  * (the words of the reading or of the user): the check that the music lasts to the end is then not made. breaks: the

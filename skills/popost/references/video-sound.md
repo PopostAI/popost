@@ -6,7 +6,7 @@ why and what to do.
 
 ## Audio ownership
 
-For any clip produced by an AI video model, that model makes all required speech, off-camera narration, music, ambience and effects together with the pictures. Follow the actual reference and brief in its prompt; do not ask the user to choose voice/music services, and never ask them to upload or record a voice: without one the clips keep the model's own voice. The only exceptions are the user's own choices: a voice they upload or name (a catalog voice, in their words) goes to the video model as the voice reference, and music they upload is used directly. A text-only request for narration, or a catalog voice you picked, is neither. A dedicated speech API field is not required for prompt-driven native dialogue.
+For any clip produced by an AI video model, that model makes all required speech, off-camera narration, music, ambience and effects together with the pictures. Follow the actual reference and brief in its prompt; do not ask the user to choose voice/music services, and never ask them to upload or record a voice: without one the clips keep the model's own voice. The only exceptions are the user's own choices: a voice they upload or name (a catalog voice, in their words) goes to the video model as the voice reference, music they upload is used directly, and music they ask to have generated is made as a separate track ([below](#generated-music)). A text-only request for narration, or a catalog voice you picked, is neither. A dedicated speech API field is not required for prompt-driven native dialogue.
 
 Across clips preserve one speaker, language, timbre and delivery; use a supported reference from the accepted take when possible. Complete words and synchronized cuts matter. Background music/effect continuity is best effort, not a delivery gate or a reason to ask for separate music. Missing audio, omissions and imperfect speech are model-output limitations to describe honestly. Preserve the generated file; do not automatically regenerate, replace the native voice, or mark the provider generation failed. Actual editing mistakes still need fixing. A review must report what was heard, never infer success from requested lines.
 
@@ -26,11 +26,12 @@ popost video music plan --project project --native-clips
 | AI video with uploaded timbre | Native speech conditioned by that upload | Native music |
 | AI video with a catalog voice the user named | Native speech conditioned by that voice's preview | Native music |
 | AI video with uploaded music | Native speech | Uploaded music file |
+| AI video whose user asked for generated music | Native speech | The generated track, on their recorded request |
 | AI video with both uploads | Native speech conditioned by uploaded timbre | Uploaded music file |
 | The other spans of a video whose AI clips speak | Narration in the clips' voice ([below](#one-voice-for-clips-and-narration)) | Existing music workflow |
 | Non-AI footage / other video | Existing audio workflow | Existing music workflow |
 
-In mixed projects keep independent narration and generated music outside AI spans. An old generated/reference music plan does not select the upload exception. Keep its paid files and receipts, but use model-native music for new AI clips. `music plan --native-clips` reconciles the plan without deleting prior assets. If a required voice reference cannot be carried by the selected model/mode, report that capability gap and preserve the checkpoint; never switch to a preset or synthesis service.
+In mixed projects keep independent narration outside AI spans, and generated music too unless the user asked for it. An old generated music plan without the user's words (`asked`), or a reference music plan, selects no exception. Keep its paid files and receipts, but use model-native music for new AI clips. `music plan --native-clips` reconciles the plan without deleting prior assets. If a required voice reference cannot be carried by the selected model/mode, report that capability gap and preserve the checkpoint; never switch to a preset or synthesis service.
 
 ## Native narration over product shots
 
@@ -98,29 +99,29 @@ before any clip is made: say which music the video will have and that a file of 
 
 ```bash
 popost video music plan --project project --reading ref                 # prints what the reading proposes, free
-popost video music plan --project project --music generated --style "<genre, mood, tempo, instruments>"
 popost video music plan --project project --music own                   # the user's file (popost video music own)
 popost video music plan --project project --music reference             # the reference's own music, kept as it is
 popost video music plan --project project --music none
+# only when the user asked for generated music ("Generated music" below):
+popost video music plan --project project --music generated --style "<genre, mood, tempo, instruments>" --asked "<their words>"
 ```
 
 - `--reading` is what describe wrote (its `sound.json`) or the template; without it the plan reads the template the
   project was filled from. Without `--music` the command prints the plan on record, or the proposal: `own` when a
   file of the user's is in `assets/`; `reference` when the reference has music and nobody speaks over it (free);
-  `generated` when the reference has music under spoken words (with the quote's credits; ask the user for a file of
-  their own first); `none` when it has none; `ask` when the reading cannot tell (ask the user, or run describe with
+  `none` when it has none, or has it under spoken words (ask the user for a file of their own); `ask` when the reading cannot tell (ask the user, or run describe with
   the sound analysis).
 - `reference` keeps the reference's soundtrack whole: its music, effects and ambience, at the reference's timing (its
   breaks are its own). It is never possible where the reference has narration or on-camera lines: its old words must
-  not come into the new video, so the plan refuses it; plan the user's file or a generated bed there. After the first
+  not come into the new video, so the plan refuses it; plan the user's file there, or none. After the first
   fill, `popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav
   --given "<the user's words that agreed>"` takes it out and verifies it; write `"sound": "assets/reference.wav"`
   into the fill and fill again (`video-replication.md`). It is the original's music: say so once with the plan (the
   `show` line), so the user posts where that music may be used or gives a file of their own.
-- A plan that departs from the reading (generated music where the reference has none, none where it has some) needs
-  the user's own words: `--asked "<their words>"`. `own` is always allowed; `reference` only where there is music
+- `none` where the reference's own music could be kept needs the user's own words: `--asked "<their words>"`.
+  `generated` always does, whatever the reference has. `own` is always allowed; `reference` only where there is music
   to keep and no spoken words.
-- Generated music needs a connected account. When popost.ai's music generator is not available (its quote answers
+- Generated music the user asked for needs a connected account. When popost.ai's music generator is not available (its quote answers
   HTTP 503, nothing is charged), the plan has no generated bed and says so in one line (`unavailable`); the user's
   own file still works. Say it once to the user; nothing waits for the generator or asks it again.
 - `music plan` prints `show`: the lines to put in front of the user with the other items and the price.
@@ -181,8 +182,27 @@ camera (cut speaking clips hard).
 
 ## Generated music
 
+Off by default. A re-make follows the routes above, and generated music is not one of them: do not propose it, quote it
+or mention it as an option, also when the reference has music that cannot be kept. It is made only when the user asks for
+it themselves ("generate the background music", "use an AI music model"). "Add music" alone is not that: ask for their
+file, or what they mean. Then, for AI clips as for any other video:
+
+1. Record the request before any clip is made: `popost video music plan --project project --music generated --style
+   "<genre, mood, tempo, instruments>" --asked "<their words>"`. It prints the price; put its `show` lines into the cost
+   overview. From then on clips are asked for without music, and their speech and other sound stay their own.
+2. Once `template fill` has given the video its length, run `popost video music make` without `--confirm`: it prints the
+   price. Show the user that price and wait. Only when they say yes, run it again with `--confirm --max-credits <the
+   price> --agreed "<their words>"` and use its file as `"sound"`.
+3. A clip already made with music of its own keeps it, and the track is not heard under it. Say so. Such a clip without
+   speech can be muted in the fill (`"audio": false`); when the user wants its speech without its music, see "Taking
+   the music out of a clip"; making a clip again is a purchase to agree.
+
+The commands refuse without those words, and without the yes nothing is ordered (exit code 3): the request itself is
+not the yes, and neither is the budget agreed for the video or a standing authorization. `--music none` takes the
+request back.
+
 With a connected account, `popost video music quote` prices a track and `popost video music make` makes it, paid
-in credits as every other paid command (`--confirm --max-credits <left>`). The quote names the tier that will make
+in credits. The quote names the tier that will make
 it (`model`) and the longest track it makes (`maxTrackSeconds`); a video longer than the longest track popost.ai
 makes is refused with that maximum (`maxSeconds`): give the length of the part that has music, or leave the music to
 the user. popost.ai returns a whole track and is asked for instrumental music and a length in words, so the track
@@ -190,6 +210,29 @@ can be longer or shorter than asked: `make` asks for 4 s more when they cost the
 the video's length with a fade-out of 1 s and records both lengths in its receipt. Its `seconds` is the measured
 length of the file; `short` says the file is still shorter than the video, whose end would then have no music.
 Details of the commands: `video-tools.md`, "Generated music".
+
+## Taking the music out of a clip
+
+A clip that is already made has its speech, effects and music in one sound track. `popost video music separate` has
+popost.ai take the music out and writes the clip again without it: same picture, speech and effects. Off by default, as
+generated music: do not propose, price or run it on your own initiative. It is for a user who asks for it ("take the
+music out of the clips", "replace the clips' music with my song"). Then:
+
+1. Run it without `--confirm` for each clip they mean. It prints the price (exit code 3) and charges nothing.
+2. Show the user the clips and the total, and wait. Only when they say yes, run each again with the price and their words.
+3. Listen to each new clip from start to end: words whole, no music left, lips in time.
+4. Name the new file in the fill instead of the old one and run the same `template fill` again. The clip's records come
+   with it (a `speech-check` already paid stays valid), and the music track is heard under it.
+
+```bash
+popost video music separate --project project --clip assets/talk.mp4 --asked "<their words>"          # the price: exit code 3
+popost video music separate --project project --clip assets/talk.mp4 --asked "<their words>" --confirm --max-credits <the price> --agreed "<their yes>"
+```
+
+The result is `assets/talk-no-music.mp4` (`--out` names another); the original is kept. The same command again never
+pays twice. It takes the generated clips of this project, 2 s to 6 minutes long; never the reference or another video.
+`musicFound: false`: the clip had no music. When the result is not clean enough, go back to the original and say so.
+When popost.ai has the service off, say so once and leave the clip as it is.
 
 ## One voice per character: the voice sample
 

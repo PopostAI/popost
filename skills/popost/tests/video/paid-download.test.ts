@@ -22,7 +22,7 @@ const clocked = (o: FakeOptions = {}) => {
   let t = Date.UTC(2026, 10, 29);
   const { fs } = createMemoryFileSystem();
   const rt = createTestRuntime({ fs, programs: fakeAudioPrograms(fs).programs, env: ENV, fetchHandler: platform.handler, now: () => new Date(t), sleep: async (ms) => { sleeps.push(ms); t += ms; } });
-  const make = (...more: string[]) => runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', PROMPT, '--seconds', '30', '--out', OUT, '--confirm', '--max-credits', '60', ...more]);
+  const make = (...more: string[]) => runCli(rt, ['video', 'music', 'make', '--project', '/work/p', '--prompt', PROMPT, '--seconds', '30', '--out', OUT, '--asked', 'make me some music', '--confirm', '--max-credits', '60', '--agreed', 'yes, go ahead', ...more]);
   const posts = () => platform.sent.filter((s) => s.method === 'POST' && s.path === '/music');
   const speak = async () => hostedSpeech(rt, await selectHostedVoice(rt), 'Hello there', LINE, new Wallet(5));
   const spoken = () => platform.sent.filter((s) => s.path === '/voices/speech');

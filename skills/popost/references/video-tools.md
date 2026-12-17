@@ -1,6 +1,6 @@
 # Video tools and common failures
 
-For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS or the standalone music service for these clips, and never ask the user to upload or record a voice. A voice the user uploads or names (a catalog voice, registered with their words) is the clips' native voice reference; actual user-uploaded music replaces only the music. A narration request, a catalog voice you picked, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans, and a narration of the other spans speaks with the clips' voice ([one voice for clips and narration](video-sound.md#one-voice-for-clips-and-narration)).
+For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS for these clips, or the standalone music service unless the user asked for generated music themselves ([video-sound.md](video-sound.md#generated-music)), and never ask the user to upload or record a voice. A voice the user uploads or names (a catalog voice, registered with their words) is the clips' native voice reference; actual user-uploaded music replaces only the music. A narration request, a catalog voice you picked, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans, and a narration of the other spans speaks with the clips' voice ([one voice for clips and narration](video-sound.md#one-voice-for-clips-and-narration)).
 
 `popost video` needs ffmpeg and a Chrome or Chromium; everything else is an optional tool that you or the user
 plug in through an environment variable. `popost video doctor` says what is there:
@@ -12,8 +12,8 @@ plug in through an environment variable. `popost video doctor` says what is ther
 
 `"popost.ai"`: the connected account does it (the default once `popost auth login` has run); a variable name: a tool
 of the user's own, which goes first; `null`: neither. Without an account `doctor` says under `connect` to connect
-first. `music` (generated background music) is `"popost.ai"` with an account; whether a video gets a generated bed
-is the music plan's to say ("Generated music", `video-sound.md`).
+first. `music` (generated background music) is `"popost.ai"` with an account; it is only for a user who asks for
+generated music themselves ("Generated music", `video-sound.md`).
 
 ## Programs
 
@@ -95,8 +95,9 @@ repair coverage, reservations and recovery for both image and video work. Reuse 
 authorization within scope. Login and an available balance establish access, not spending authority.
 
 With a selected connected account, transcription/voice-over use Popost by default; the built-in generator supplies
-supported clips/images and the music service supplies an agreed generated bed when needed. Explicit user-selected
-adapters take precedence. Read live account/model information for availability, plan access and prices rather than
+supported clips/images and the music service makes a track only when the user asked for generated music. Explicit user-selected
+adapters take precedence. `music make` and `music separate` are outside every budget and standing authorization: each
+needs the user's own request and their yes to its price (`--agreed`). Read live account/model information for availability, plan access and prices rather than
 promising a fixed tariff or a subscription entitlement.
 
 - Cover needed paid reference analysis before running it. `popost video describe reference.mp4 --out ref --project
@@ -121,7 +122,8 @@ promising a fixed tariff or a subscription entitlement.
   continue with the request cap; ask only when coverage is missing. A clip outside its recorded plan remains
   blocked with `reason: "unplanned"` until an exact covered key is passed to `--approve-unplanned` (below).
 - `INSUFFICIENT_CREDITS` is distinct from authentication/permission failure. Read `popost account` for the real
-  balance and purchase options, report the gap once and preserve the checkpoint. Never top up or switch billing
+  balance, report the gap once with the pricing page the message names, say that the user may instead use their
+  own Agent's image or video tools or another API service, and preserve the checkpoint. Never top up or switch billing
   routes automatically. Reconcile ambiguous requests under their original keys before any new paid submission.
 - A paid video request whose answer is lost (dropped connection, timeout) is asked again under the same key a few
   times by the command itself. When its error still says the outcome is unknown, running the same command again is
@@ -214,27 +216,25 @@ popost video measure curve final.mp4 --from 2.1 --to 3.4 --roi 0.3,0.1,0.4,0.8  
 
 ## Generated music
 
-The rules of a video's sound are in `video-sound.md` (R1 to R5): one music source at any moment, by default one bed
-for the whole video, the user's own file first, else the reference's own music kept as it is when nobody speaks over
-it, else generated when the reading of the reference has music, none when it has none. Clips never make music of their own unless the plan records an exception. With a connected
-account, the bed can be generated on popost.ai from a description and paid in credits by its length (about 1.8 a
-second: 15 s about 27, 30 s about 54); the quote is the price, and `music make` is one more paid command of the
-money rule (`--confirm --max-credits <left>`).
+Only when the user asks for generated music in their own words; never proposed, quoted or made by default, whatever the
+reference has (`video-sound.md`, "Generated music"). `music plan --music generated`, `music quote` and `music make`
+refuse without those words (`--asked "<their words>"`; once the plan records them, the other two read them there). The
+other rules of a video's sound are there too (R1 to R5): one music source at any moment, the user's own file first, else
+the reference's own music kept as it is when nobody speaks over it, else none.
 
-In the cost overview at the end of step 1 (video-step-1-read.md), run `popost video music plan --project project --reading ref`:
-it proposes the plan from the reading, with the quote's price for a generated bed, and prints `show`, the lines to
-put in front of the user with the other items. Record what they agree to before any clip is made:
+The track needs a connected account and is paid in credits by its length; the quote is the price. `music make` needs the
+user's yes to that very price (`--confirm --max-credits <the price> --agreed "<their words>"`): the budget agreed for the
+video does not cover it, and without the yes it stops with exit code 3. Record the request before any clip is made, and
+put the `show` lines it prints, with the price, into the cost overview at the end of step 1 (video-step-1-read.md):
 
 ```bash
-popost video music plan --project project --music generated --style "<the agreed style>"   # or --music own, or --music none
+popost video music plan --project project --music generated --style "<the agreed style>" --asked "<their words>"
 ```
 
-- Style, in plain words: genre, mood, tempo, instruments. The reading gives the reference's (`style` of the
-  proposal, from the sound analysis); say where it comes from and let the user change it. Never the name of an
+- Style, in plain words: genre, mood, tempo, instruments. The reading gives the reference's (`style` in
+  `sound.json`, from the sound analysis); say where it comes from and let the user change it. Never the name of an
   artist, a band, a song, an album or a label, and no lyrics: such a description is refused.
 - With a voice-over: instrumental, under the voice (18 dB lower). Without one: at its own level.
-- A plan that departs from the reading (music where the reference has none, none where it has some) needs the
-  user's own words, `--asked "<their words>"`; the user's own file never does.
 - When popost.ai's generator is not available (the quote answers HTTP 503 and charges nothing), `music plan` records
   no generated bed and says so in one line (`unavailable`), `music quote` prints `"available": false`, and
   `materials` repeats the line in its notes. Say it once to the user; their own file still works. Do not ask again
@@ -256,8 +256,9 @@ generated clip. In the delivery notes say which music was made (the prompt's wor
 alone), what it cost, and that the user can swap or remove `assets/music.mp3` in the Studio or their editor.
 
 ```bash
-popost video music quote --video reference.mp4                 # or --seconds N, or --project project; free
-popost video music make --project project --prompt "<genre, mood, tempo, instruments>" --out project/assets/music.mp3 --confirm --max-credits <left>
+popost video music quote --project project                      # or --video FILE / --seconds N with --asked "<their words>"; free
+popost video music make --project project --prompt "<genre, mood, tempo, instruments>" --out project/assets/music.mp3   # the price: exit code 3
+# only once the user said yes to it: the same command with --confirm --max-credits <the price> --agreed "<their words>"
 # --no-wait: send it and go on; the same command again picks the track up ("pending" until it is there), not charged twice
 ```
 
@@ -731,7 +732,7 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `render`: `The effect "..." could not be downloaded` | No network and the sound was never fetched on this machine: connect and render again, or delete its `sfx` tracks and say so in the notes. |
 | `materials`: `N speaking clips are ordered apart` | The same person talks on through those shots: `popost video takes <list> --template T --out P --write <new list>`, then use the new list and name each take's file in every shot of its run. Only for another outfit or place per shot: `"ownTake": "<the reason>"` on each. |
 | An on-camera beat is said by no clip | Make the clip of that shot with `speech.lines` naming the beat ("Lines a person says"). When it costs more than is left, stop and tell the user the price. |
-| A paid command ends with exit code 3 and `confirm` | Nothing was made or charged. Within what is left of the agreed budget: run it again with `--confirm --max-credits <left>`. Above it, or the scope changed: show the user `confirm` and ask. `"reason": "unplanned"`: "The built-in generator". |
+| A paid command ends with exit code 3 and `confirm` | Nothing was made or charged. Within what is left of the agreed budget: run it again with `--confirm --max-credits <left>` (never `music make` and `music separate`: show the user their price and wait for a yes, `--agreed`). Above it, or the scope changed: show the user `confirm` and ask. `"reason": "unplanned"`: "The built-in generator". |
 | `materials` / `generate`: a clip failed with `VIDEO_REQUEST_REJECTED` or `VIDEO_OPTION_UNSUPPORTED` | The model will not take the request as it is; nothing was charged (a paid clip was refunded). Read `failure.reason` (`error.reason` of `generate`): it names the part, for example a picture's aspect ratio or a setting. Running it again unchanged fails again: change that part (a setting the model lists in `--models`; a picture of the user's only after asking them), then run again. Do not change the model on your own. |
 | `materials` / `generate`: `CONTENT_REJECTED` with `"sound": true` (the voice sample was refused) | Stop and ask the user: another voice sample (`popost video voice sample` with another stretch or another recording) or another model they name. Never drop the voice reference or switch voices on your own: the clips would speak with different voices. Refunded. |
 | `materials` / `generate`: `CONTENT_REJECTED` (other content) | Refunded. Change the wording of the prompt (no names of brands, characters or well-known works); ask the user before changing or leaving out a picture of theirs. The same request is refused again. |
@@ -739,6 +740,7 @@ under the band). Pointer, boxes and zoom are drawn into the recording, the same 
 | `describe`: `while decoding frames for the sheets`, `Error initializing filters`, `Cannot allocate memory` on a longer reference | Earlier video test builds made a deeply nested FFmpeg selection expression. Update to a build with balanced frame selection, rebuild the matching CLI, and retry the same reference. This error alone does not prove missing dependencies or insufficient physical memory. |
 | `music make`: `problems` at `--prompt` (the description was refused) | Not charged. Describe the music by genre, mood, tempo and instruments, without names or lyrics, or take `suggestion`; run it again. |
 | `music make`: `popost.ai could not make the music` | Not charged (refunded). Run the same command again later; when it keeps failing, deliver without music and say so. |
+| `music separate`: `refused the sound of this clip`, or `could not take the music out` | Not charged (refunded). Keep the clip with its own music and say so; when the service failed, the same command may pass later. |
 | `upscale make`: `problems` at `--to` (the target is not above the video) | Not charged. Ask for a higher target, or deliver the video as it is when it is already at the highest. |
 | `upscale make`: `popost.ai could not raise the resolution of this video` | Not charged (refunded). Run the same command again later; when it keeps failing, deliver the video as rendered and say so. |
 | `template check`: `The fill has N shots; the template has M` | One entry per shot, in order; `template show` lists them. |

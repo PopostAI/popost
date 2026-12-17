@@ -39,13 +39,14 @@
  *
  * The bytes go to the signed uploadUrl with PUT and Content-Type audio/wav (video/mp4 for a video), without the platform's headers.
  *
- * The three requests that charge (POST /music, /transcriptions/{id}/run, /sound-analyses/{id}/run) are idempotent on
+ * The requests that charge (POST /music and the /run of a transcription, an analysis, a separation) are idempotent on
  * what they send: the operation key of the music job, the id of a job that is charged once. An unknown outcome (a dropped
  * connection, no answer in time, an answer without the job) is asked again a few times with the same request
  * (submit-retry.ts) before the AmbiguousSubmitError reaches the caller.
  */
 import { sha256 } from '../core/util';
 import { PopostClient } from '../providers/api';
+import { DEFAULT_PRICING_PAGE } from '../providers/api-errors';
 import { isRecord } from '../providers/base';
 import { AmbiguousSubmitError } from '../providers/errors';
 import type { Runtime } from '../runtime';
@@ -99,6 +100,15 @@ export const accountBalance = async (rt: Runtime): Promise<number | undefined> =
     return typeof balance === 'number' && Number.isFinite(balance) ? balance : undefined;
   } catch {
     return undefined;
+  }
+};
+
+/** The pricing page of the site the account is on; the official one when the address cannot be read. */
+export const pricingPage = (rt: Runtime): string => {
+  try {
+    return platform(rt).pricingPage();
+  } catch {
+    return DEFAULT_PRICING_PAGE;
   }
 };
 
@@ -179,7 +189,7 @@ export const runTranscription = (rt: Runtime, id: string, maxCredits: number, hi
 export const readTranscription = async (rt: Runtime, id: string): Promise<Transcription> =>
   transcriptionOf(await platform(rt).request('GET', '/transcriptions/' + encodeURIComponent(id)));
 
-/** Uploads a WAV to the signed address of a new voice or a transcription. */
+/** Uploads a WAV to the signed address of a new voice, a transcription or a separation. */
 export const uploadWav = (rt: Runtime, url: string, bytes: Uint8Array, what: string): Promise<void> =>
   platform(rt).putSigned(url, bytes, 'audio/wav', what, 'run the same command again');
 
@@ -190,7 +200,8 @@ export interface MusicQuote { credits: number; model: string | null; maxTrackSec
 
 /** The price of a generated track of this many seconds, with its tier. Free. */
 export const quoteMusicTrack = async (rt: Runtime, seconds: number): Promise<MusicQuote> => {
-  const data = await platform(rt).request('POST', '/music/quote', { body: { seconds } });
+  // The platform answers only a request the user made (userRequested); the callers here hold it to their words.
+  const data = await platform(rt).request('POST', '/music/quote', { body: { seconds, userRequested: true } });
   if (!isRecord(data) || !isCount(data.credits)) throw new Error('Invalid music quote.');
   return { credits: data.credits, model: typeof data.model === 'string' && data.model ? data.model : null, maxTrackSeconds: isTime(data.maxTrackSeconds) && data.maxTrackSeconds > 0 ? data.maxTrackSeconds : null };
 };
@@ -224,7 +235,7 @@ const musicOf = (data: unknown): Music => {
 export interface MusicRequest { operationKey: string; prompt: string; seconds: number; instrumental: boolean; maxCredits: number }
 
 /** Asks for a track, charging at most maxCredits (once per operation key). An unknown outcome is asked again (paidPost), then throws AmbiguousSubmitError. */
-export const startMusic = (rt: Runtime, o: MusicRequest, hint: string): Promise<Music> => paidPost(rt, '/music', { ...o }, hint, musicOf);
+export const startMusic = (rt: Runtime, o: MusicRequest, hint: string): Promise<Music> => paidPost(rt, '/music', { ...o, userRequested: true }, hint, musicOf);
 
 /** A music job as it is now; reading it never charges. */
 export const readMusic = async (rt: Runtime, id: string): Promise<Music> =>
@@ -296,6 +307,44 @@ export const runSoundAnalysis = (rt: Runtime, id: string, maxCredits: number, hi
 /** An analysis as it is now; reading it never charges. */
 export const readSoundAnalysis = async (rt: Runtime, id: string): Promise<SoundAnalysis> =>
   soundAnalysisOf(await platform(rt).request('GET', '/sound-analyses/' + encodeURIComponent(id)));
+
+// ---------- sound separation ----------
+
+/** A track of a separated sound. voice_effects: everything but the music; it can also come as voice and effects apart. */
+export interface SeparatedTrack { kind: 'voice' | 'effects' | 'voice_effects' | 'music'; audioUrl: string }
+export interface SoundSeparation { id: string; state: string; seconds: number; chargedCredits: number; tracks: SeparatedTrack[]; failure: string | null }
+
+const TRACK_KINDS: readonly string[] = ['voice', 'effects', 'voice_effects', 'music'];
+const separationOf = (data: unknown): SoundSeparation => {
+  if (!isRecord(data) || typeof data.id !== 'string' || !data.id || typeof data.state !== 'string') throw new Error('Invalid sound separation response.');
+  const given = Array.isArray(data.tracks) ? data.tracks : [];
+  const tracks = given.flatMap((t): SeparatedTrack[] => (isRecord(t) && typeof t.kind === 'string' && TRACK_KINDS.includes(t.kind) && typeof t.audioUrl === 'string' && t.audioUrl ? [{ kind: t.kind as SeparatedTrack['kind'], audioUrl: t.audioUrl }] : []));
+  // A track this version cannot name may hold a part of the speech: never go on without it.
+  if (data.state === 'ready' && (!tracks.length || tracks.length !== given.length || !isCount(data.chargedCredits))) throw new Error('Invalid sound separation response.');
+  return { id: data.id, state: data.state, seconds: isTime(data.seconds) ? data.seconds : 0, chargedCredits: isCount(data.chargedCredits) ? data.chargedCredits : 0, tracks, failure: typeof data.failure === 'string' && data.failure ? data.failure : null };
+};
+
+/** Reserves a separation for a WAV of sizeBytes (48 kHz, stereo, 16-bit). uploadUrl null: the job of this operation key has run already. Only on the user's request. */
+export const startSoundSeparation = async (rt: Runtime, o: { operationKey: string; sizeBytes: number }): Promise<{ id: string; uploadUrl: string | null; state: string }> => {
+  const data = await platform(rt).request('POST', '/sound-separations', { body: { operationKey: o.operationKey, sizeBytes: o.sizeBytes, userRequested: true } });
+  if (!isRecord(data) || typeof data.id !== 'string' || !data.id) throw new Error('Invalid sound separation response.');
+  return { id: data.id, uploadUrl: typeof data.uploadUrl === 'string' ? data.uploadUrl : null, state: typeof data.state === 'string' ? data.state : '' };
+};
+
+/** Credits the separation of this many seconds of sound costs. Free. */
+export const quoteSoundSeparation = async (rt: Runtime, seconds: number): Promise<number> => {
+  const data = await platform(rt).request('POST', '/sound-separations/quote', { body: { seconds, userRequested: true } });
+  if (!isRecord(data) || !isCount(data.credits)) throw new Error('Invalid sound separation quote.');
+  return data.credits;
+};
+
+/** Runs an uploaded separation, charging at most maxCredits (once per job). An unknown outcome is asked again (paidPost), then throws AmbiguousSubmitError. */
+export const runSoundSeparation = (rt: Runtime, id: string, maxCredits: number, hint: string): Promise<SoundSeparation> =>
+  paidPost(rt, '/sound-separations/' + encodeURIComponent(id) + '/run', { maxCredits }, hint, separationOf);
+
+/** A separation as it is now; reading it never charges. */
+export const readSoundSeparation = async (rt: Runtime, id: string): Promise<SoundSeparation> =>
+  separationOf(await platform(rt).request('GET', '/sound-separations/' + encodeURIComponent(id)));
 
 // ---------- video super-resolution ----------
 

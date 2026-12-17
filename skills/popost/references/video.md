@@ -1,6 +1,6 @@
 # Making a video
 
-For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS or the standalone music service for these clips, and never ask the user to upload or record a voice. A voice the user uploads or names (a catalog voice, registered with their words) is the clips' native voice reference; actual user-uploaded music replaces only the music. A narration request, a catalog voice you picked, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans, and a narration of the other spans speaks with the clips' voice ([one voice for clips and narration](video-sound.md#one-voice-for-clips-and-narration)).
+For AI-generated video clips, follow [the execution/audio contract](execution-contract.md): required speech (including offscreen narration) and background music come from the video model. Never schedule TTS for these clips, or the standalone music service unless the user asked for generated music themselves ([video-sound.md](video-sound.md#generated-music)), and never ask the user to upload or record a voice. A voice the user uploads or names (a catalog voice, registered with their words) is the clips' native voice reference; actual user-uploaded music replaces only the music. A narration request, a catalog voice you picked, `--voice-asked`, an old music plan, or model imperfections do not create an exception. Non-AI footage retains its existing audio workflow; in mixed projects apply this rule only to the AI spans, and a narration of the other spans speaks with the clips' voice ([one voice for clips and narration](video-sound.md#one-voice-for-clips-and-narration)).
 
 Re-creating a reference video with new content ("the same effects and motion, about my topic") with `popost video`.
 Read this page once, then do steps 0 to 7 in order, each on its own page (open it when you reach the step, not
@@ -64,7 +64,8 @@ keep their previous behavior; an approved repair uses a separate project and doe
   what popost.ai counts as spent so far (refunds included, also clips paid by a run that stopped) and `budget.left`,
   what is left. Before each paid command (`transcript`, `describe`, `plan --voice`, `template fill --speak`,
   `retarget --speak`, `readback`, `voice speak`, `music make`, `upscale make`, `materials`, `generate`), run it and pass a finite
-  `--confirm --max-credits <left>` allocation, reserving parallel work under the shared policy. The
+  `--confirm --max-credits <left>` allocation, reserving parallel work under the shared policy; `music make` and `music
+  separate` instead need the user's yes to their own price (`--agreed`). The
   `chargedCredits` each command prints is a quick check, not the count. Exit code 3 with `confirm` blocks the named
   operation without charging it; other items of a batch may already have been submitted or paid, so reconcile them.
   Ask again only when its work/account/price is outside the agreement; otherwise continue within the remaining
