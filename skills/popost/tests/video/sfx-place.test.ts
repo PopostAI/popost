@@ -115,10 +115,13 @@ describe('popost video sfx place', () => {
   it('places the transition\'s whoosh with its material, replaces it on the next run, keeps an item placed by hand; --dry-run writes nothing', async () => {
     const { rt, json } = setup({ '/work/p/video.json': JSON.stringify(project()) });
     expect((await runCli(rt, ['video', 'sfx', 'place', 'p', '--dry-run'])).code).toBe(0);
+    expect(await rt.fs.stat('/work/p/sfx-placed.json')).toBeFalsy();
     expect(rt.json()).toMatchObject({ dryRun: true, placed: 1, transitions: 2, skippedBy: { soft: 1 } });
     expect((await json()).tracks).toHaveLength(1);
     expect((await runCli(rt, ['video', 'sfx', 'place', 'p'])).code).toBe(0);
     expect(rt.json()).toMatchObject({ ok: true, placed: 1, replaced: 0, effects: [{ cue: 'whoosh', from: 'transition' }] });
+    // A dry run records nothing; a placement records its options, which template fill places the effects again with.
+    expect(JSON.parse(await rt.fs.readText('/work/p/sfx-placed.json'))).toEqual({ version: 1, density: 'normal' });
     const first = await json();
     const placed = first.tracks.filter((t) => t.note === 'placed by popost video sfx place');
     expect(placed.map((t) => [t.id, t.cue])).toEqual([['sfx-placed-1', 'whoosh']]);
