@@ -73,8 +73,15 @@ const fetchModel = async (rt: Runtime, home: string, node: string, m: ModelSpec)
   await step(rt, 'Downloading ' + m.title, [node, scriptOf(rt, 'fetch'), modelUrl(rt, m), target, m.sha256, String(m.bytes)], { echo: true });
   if (!m.dir) return;
   say(rt, 'Unpacking ' + m.title + ' ...');
+  // Unpacked beside its place and moved there whole: a preparation stopped half way (a timeout, a closed terminal)
+  // leaves nothing that the next one would take for a model.
+  const unpacking = rt.path.join(models, '.unpacking-' + m.dir);
+  await rt.fs.rm(unpacking);
+  await rt.fs.mkdir(unpacking);
+  await step(rt, 'Unpacking ' + m.title + ' with tar', ['tar', '-xjf', target, '-C', unpacking, '--exclude', '*/test_wavs']);
   await rt.fs.rm(rt.path.join(models, m.dir));
-  await step(rt, 'Unpacking ' + m.title + ' with tar', ['tar', '-xjf', target, '-C', models, '--exclude', '*/test_wavs']);
+  await rt.fs.rename(rt.path.join(unpacking, m.dir), rt.path.join(models, m.dir));
+  await rt.fs.rm(unpacking);
   await rt.fs.rm(target);
 };
 

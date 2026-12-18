@@ -42,7 +42,7 @@ const machine = (env: Record<string, string>, answer?: (argv: readonly string[],
 const installs = async (argv: readonly string[], rt: Runtime): Promise<void> => {
   if (argv.includes('install')) await rt.fs.writeFile(DIR + '/node_modules/' + RUNTIME.name + '/package.json', JSON.stringify({ version: RUNTIME.version }));
   if (argv[1]?.endsWith('fetch.cjs')) await rt.fs.writeFile(argv[3] ?? '', 'bytes');
-  if (argv[0] === 'tar') for (const m of MODELS) if (argv[2]?.endsWith(m.file)) for (const f of m.needs) await rt.fs.writeFile(DIR + '/models/' + f, 'model');
+  if (argv[0] === 'tar') for (const m of MODELS) if (argv[2]?.endsWith(m.file)) for (const f of m.needs) await rt.fs.writeFile(argv[4] + '/' + f, 'model');
 };
 
 const prepared = async (rt: Runtime, light = false): Promise<void> =>
@@ -82,7 +82,7 @@ describe('which transcriber hears', () => {
     const { rt } = machine({}, async () => 1);
     await prepared(rt);
     await rt.fs.writeFile('/work/a.wav', wav());
-    await expect((await commandTranscriber(rt))?.transcribe('/work/a.wav')).rejects.toThrow(/The local transcriber stopped \(exit 1\): it broke.*transcriber prepare repairs it/);
+    await expect((await commandTranscriber(rt))?.transcribe('/work/a.wav')).rejects.toThrow(/The local transcriber stopped \(exit 1\): it broke.*transcriber remove, then popost video transcriber prepare/);
   });
 });
 

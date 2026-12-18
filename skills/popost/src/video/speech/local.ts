@@ -77,6 +77,11 @@ export interface LocalState {
 }
 
 export const STATE_FILE = 'state.json';
+/** The line of the runner's stderr that names the failure (a model that would not load), else its last lines. */
+const whyStopped = (stderr: string): string => {
+  const named = stderr.split('\n').map((l) => l.trim()).find((l) => /failed|error/i.test(l));
+  return named ? named.slice(0, 300) : lastLines(stderr, 2);
+};
 
 /** The transcriber's directory; undefined on a host without a home directory (the CLI run in-process). */
 export const localHome = (rt: Runtime): string | undefined => {
@@ -125,7 +130,7 @@ export const localTranscriber = async (rt: Runtime): Promise<Transcriber | undef
         const r = await programs.run([node, scriptOf(rt, 'transcribe'), file, out, ...(language ? [language] : [])], { onStdout: () => undefined, env: { ...toolEnv(rt), POPOST_TRANSCRIBER_HOME: home }, lowPriority: true }).catch((e: unknown) => {
           throw new ToolError('The local transcriber could not be started (' + (e instanceof Error ? e.message : String(e)) + ').');
         });
-        if (r.code !== 0) throw new ToolError('The local transcriber stopped (exit ' + r.code + '): ' + lastLines(r.stderr, 2) + ' | popost video transcriber status says what is installed; ' + PREPARE + ' repairs it.');
+        if (r.code !== 0) throw new ToolError('The local transcriber stopped (exit ' + r.code + '): ' + whyStopped(r.stderr) + ' | popost video transcriber status says what is installed; popost video transcriber remove, then ' + PREPARE + ', sets it up afresh.');
         const parsed: unknown = JSON.parse(await rt.fs.readText(out));
         if (!isRaw(parsed)) throw new ToolError('The local transcriber wrote something that is not { language, words }.');
         return parsed;
