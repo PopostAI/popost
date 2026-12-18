@@ -100,6 +100,8 @@ export const placeEffects = async (rt: Runtime, dir: string, o: PlaceOptions, la
     const asked = o.asked?.trim();
     const held = asked ? undefined : await heldBack(rt, dir, reading);
     if (held) {
+      // The decision is on record all the same: the project check does not ask for a placement that was held back.
+      if (!o.dryRun) await rt.fs.writeFile(rt.path.join(dir, PLACED_FILE), JSON.stringify({ version: 1, density, ...(given ? { reading: given } : {}) }, null, 2) + '\n');
       return { ok: true, placed: 0, why: 'Nothing placed: ' + held + '. Effects follow the reading of the reference (video-sound.md, R5).', next: 'Only when the user asks for effects: popost video sfx place ' + label + ' --asked "<their words>"' };
     }
     const cues = await readCues(rt, dir);
