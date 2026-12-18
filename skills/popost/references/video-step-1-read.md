@@ -161,7 +161,7 @@ alone only when paid work must run before the list can exist, and then only for 
   reference's sound (one bed: the user's file first; else the reference's own music, kept as it is, when nobody speaks
   over it; else none); put its `show` lines
   in this overview, so the user confirms the music together with the budget: which music the video gets, and that a
-  music file of their own replaces it. Record what they agree to (`video-sound.md`). When the reference speaks over
+  music file of their own replaces it. The reference's own music is the default and free: record it without waiting for an answer, and use it when the user says nothing about music (`video-sound.md`). When the reference speaks over
   its music, ask for their own file. Never propose generated music; a user who asks for it themselves gets it as
   `video-sound.md`, "Generated music", says.
 

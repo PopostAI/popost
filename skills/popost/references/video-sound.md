@@ -94,8 +94,11 @@ silence. A speaking clip that comes back that way has a model-output limitation:
 
 Skip this section for AI-generated clips using their native soundtrack. Do not run music planning, music generation or voice selection as mandatory onboarding for those clips.
 
-Agree the music with the user in the cost overview at the end of step 1 (`video-step-1-read.md`), where they agree the budget,
-before any clip is made: say which music the video will have and that a file of their own replaces it. Then record it:
+Name the music in the cost overview at the end of step 1 (`video-step-1-read.md`), before any clip is made: say which
+music the video will have and that a file of their own replaces it. The reference's own music (`reference`) is the
+default where it has music and nobody speaks over it: it is free, needs no agreement, and is used when the user says
+nothing about music or cannot be asked; the delivery says once that it is the original's music. Only generated music
+needs the user's request and their yes to its price. Then record it:
 
 ```bash
 popost video music plan --project project --reading ref                 # prints what the reading proposes, free
