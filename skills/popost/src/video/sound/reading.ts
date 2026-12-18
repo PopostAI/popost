@@ -92,7 +92,7 @@ export const planOf = (f: Omit<SoundFacts, 'plan'>, status: AnalysisStatus): Sou
   else says.push('Music: not known (' + (status === 'done' ? 'the listener could not tell' : WHY[status as keyof typeof WHY] ?? 'nobody listened') + '). Ask the user, or run describe with the sound analysis; until then no music is planned.');
   says.push(f.sfx === 'yes' ? 'Effects: the reference has sound effects on its actions (' + f.effects.length + ' named): place effects on the re-make\'s own events (popost video sfx place).'
     : f.sfx === 'no' ? 'Effects: none heard in the reference: none are added unless the user asks.'
-      : 'Effects: not known (nobody listened). The re-make still sounds its own events: popost video sfx place puts effects on the cues its scenes declare and on its transitions; which caption reveals the reference sounds is not known, so those stay silent.');
+      : 'Effects: not known (nobody listened). The re-make sounds its own events all the same: after the fill, run popost video sfx place <project> (free): it puts effects on the cues the scenes declare and on the transitions. Do not leave it out because the reference\'s effects are unknown; only the caption reveals stay silent.');
   says.push(f.ambience === 'yes' ? 'Ambience: the reference has the sound of its places' + (f.ambienceWhat ? ' (' + f.ambienceWhat + ')' : '') + ': clips that show a place keep theirs ("sound": "ambience").'
     : f.ambience === 'no' ? 'Ambience: none in the reference: clips under narration are made silent ("sound": "silent") unless their sound is wanted.'
       : 'Ambience: not known.');

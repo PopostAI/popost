@@ -312,7 +312,7 @@ const fill = command(
       chargedCredits: wallet?.spent ?? 0,
       ...(effects ? { effects: { ...effects, note: 'The sound effects placed before (popost video sfx place) were placed again on this fill.' } } : {}),
       // A project that never had effects placed gets none from a fill: the reference's effects ask for them.
-      next: (!effects && pkg.template.sound?.sfx === 'yes' ? 'popost video sfx place ' + outDir + ' (the reference has sound effects; later fills keep them), then ' : '') + 'popost video check ' + outDir + ' --layout',
+      next: (!effects && pkg.template.sound && pkg.template.sound.sfx !== 'no' ? 'popost video sfx place ' + outDir + ' (' + (pkg.template.sound.sfx === 'yes' ? 'the reference has sound effects' : 'nobody listened to the reference\'s effects, so the re-make sounds its own transitions and cues: do not skip it') + '; later fills keep them), then ' : '') + 'popost video check ' + outDir + ' --layout',
     });
   }),
   (args) => args.string('out'),
