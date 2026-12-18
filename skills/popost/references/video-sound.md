@@ -338,15 +338,15 @@ popost video speech-check project                                     # prices p
 popost video speech-check project --confirm --max-credits <left>
 ```
 
-Never skip it. Each clip with a script is transcribed once (the user's own transcriber, or popost.ai's, priced
-first), and its measurement is written into its receipt as soon as it is made. A dropped connection, a timeout, a
+Never skip it. Each clip with a script is transcribed once (the user's own transcriber, the local one, or
+popost.ai's, priced first), and its measurement is written into its receipt as soon as it is made. A dropped connection, a timeout, a
 5xx or a failed upload is tried again by itself (three tries, 5 s and 20 s apart; the same sound finds its job again
 and is never paid twice). When a clip still fails, the command stops with exit code 2 and says which clips are
 `measured` and which are `left`: run the same command again; it prices and hears only the clips left. The captions,
 the mix and the checks of the cuts then follow the measured times. `popost video render` refuses a project that
 plays a speaking clip without a measurement of the clip as it is now (exit code 2, naming the clips and this
-command). When nothing can measure speech here (no account connected, no transcriber of your own) it is a warning
-instead: the render, `readback` (`clipSpeech`) and the delivery notes say the captions and the cuts follow the
+command). When nothing can measure speech here (no account connected or a balance that does not cover it, no
+local transcriber, no transcriber of your own) it is a warning instead, with the ways to measure it in its `fix`: the render, `readback` (`clipSpeech`) and the delivery notes say the captions and the cuts follow the
 asked slots. `render --draft` renders a project whose clips are not measured yet, as a draft to look at: it is never
 delivered (`compare` and `readback` say `deliverable: false`); render again without it once they are measured.
 

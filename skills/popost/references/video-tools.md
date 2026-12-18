@@ -142,7 +142,11 @@ gives the narration of a mixed video the voice of its AI clips: cloned from them
 user gave ([video-sound.md](video-sound.md#one-voice-for-clips-and-narration)). Provider credentials and clone ids
 stay on the server.
 
-Transcription is popost.ai's with a connected account, unless `POPOST_ASR_CMD` names a transcriber of the user's own:
+Who transcribes, in this order: a transcriber of the user's own when `POPOST_ASR_CMD` names one; else the local
+transcriber when it was prepared on this machine (below); else popost.ai's with a connected account, which is what a
+new user gets and the recommended way (nothing to install, the most accurate text); else nobody, and speech is left
+out. `popost video doctor` says which (`tools.transcribe`: the variable, `"local"`, `"popost.ai"` or `null`), and so
+do `describe` and `transcript` (`transcribe`). With popost.ai's:
 
 ```bash
 popost video describe reference.mp4 --out ref --project project                # free: the price of the whole reading, exit code 3
@@ -154,14 +158,44 @@ popost video transcript reference.mp4 --quote                                  #
 (`describe`, `readback`): nothing is transcribed or paid. popost.ai transcribes at most 30 min of sound. A long one
 writes a line on stderr every 30 s while the command waits (at most 30 min); when the command stops before it is done,
 run it again: it waits for the same job instead of starting a new one. After a transcription that failed, running the
-command again starts one new job. A transcriber in `POPOST_ASR_CMD` is used instead whenever it is set.
+command again starts one new job.
+
+**The local transcriber** hears on this machine, on the CPU, with no account and no charge, and sends nothing
+anywhere. It is not part of the package; one command sets it up, and no other command downloads anything:
+
+```bash
+popost video transcriber prepare          # once, with the network: about 1 GB into ~/.popost/transcriber (POPOST_HOME moves it)
+popost video transcriber prepare --light  # about 170 MB: one model only; weaker on English words and names
+popost video transcriber status           # what is there, and which transcriber the commands use now
+popost video transcriber remove           # deletes it; the commands use popost.ai's again
+```
+
+`prepare` installs the speech runtime `sherpa-onnx-node` (Apache-2.0) from the npm registry and downloads the models
+from their release page, each checked against its SHA-256: Qwen3-ASR 0.6B (Alibaba Cloud, Apache-2.0) writes the
+text, SenseVoice Small (FunAudioLLM, FunASR Model Open Source License 1.1) gives every character its time, Silero VAD
+(MIT) finds the stretches of speech. A download that stops goes on where it stopped when the command is run again;
+`POPOST_TRANSCRIBER_MODELS_URL` names a mirror that serves the same files. It needs `tar` (with bzip2) on the machine
+and a system the runtime has a build for (Linux and macOS on x64 and arm64, Windows on x64). Run it when the user
+wants transcription without an account or without credits, with their word: it is a large download. Expect a
+20 to 50 s video to take 10 to 25 s on four CPUs. Its times are about as close as popost.ai's on clear speech
+(within 0.1 s); its text has more wrong characters under music and on names, so check the lines against the captions.
+
+**Without credits nothing stops.** When the account's balance does not cover what `describe` would ask popost.ai
+for and no local transcriber is prepared, `describe` does not fail: it does everything that is free, leaves out
+what it could not pay (the sound analysis first, then the transcription), charges nothing, and says so in `leftOut`
+with the ways forward in this order: credits (the pricing page, recommended), `popost video transcriber prepare`,
+or the lines taken from the captions or the user. Tell the user those, once. An account that can pay sees the price
+first (exit code 3) as always. `--no-sound-analysis` (`describe`) says the same for the sound analysis alone: the
+sound is still measured here (tempo, onsets, breaks), nobody listens to say what the music, ambience and effects
+are, and nothing is paid for it.
 
 Each variable holds a command line: the program and its first arguments, split at spaces (so no spaces inside a
 path). The engine adds the arguments below, waits for the command to end, and reads the file it wrote; a non-zero
 exit is a failure, reported with the last lines of its stderr. Which model or service runs behind a tool is the
-tool's business. Examples to start from (a text reader on RapidOCR, a transcriber on faster-whisper, a speaker on
-sherpa-onnx with Kokoro), each with its setup and its voices:
-https://github.com/PopostAI/popost/tree/main/skills/popost/tools/video
+tool's business. Examples to start from (a text reader on RapidOCR, a speaker on sherpa-onnx with Kokoro), each with
+its setup and its voices, are in the repository, not in the installed package:
+https://github.com/PopostAI/popost/tree/main/skills/popost/tools/video . For transcription without an account use
+`popost video transcriber prepare` (above) instead of a tool of your own.
 
 | Variable | Called as | Must write |
 |---|---|---|
