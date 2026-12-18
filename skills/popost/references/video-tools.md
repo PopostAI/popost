@@ -189,6 +189,8 @@ first (exit code 3) as always. `--no-sound-analysis` (`describe`) says the same 
 sound is still measured here (tempo, onsets, breaks), nobody listens to say what the music, ambience and effects
 are, and nothing is paid for it.
 
+The whole contract for services of the user's own, capability by capability, is in [own-services.md](own-services.md).
+
 Each variable holds a command line: the program and its first arguments, split at spaces (so no spaces inside a
 path). The engine adds the arguments below, waits for the command to end, and reads the file it wrote; a non-zero
 exit is a failure, reported with the last lines of its stderr. Which model or service runs behind a tool is the

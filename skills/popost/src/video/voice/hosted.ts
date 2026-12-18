@@ -6,6 +6,7 @@ import { isRecord } from '../../providers/base';
 import { AmbiguousSubmitError, PopostApiError } from '../../providers/errors';
 import { mapLimit } from '../host';
 import { operationKeyOf, speechAnswerOf, type SpeechAnswer } from '../hosted-api';
+import { runFfmpegOk } from '../media/ffmpeg';
 import { downloadPaid } from '../paid-download';
 import { sendIdempotent } from '../submit-retry';
 import type { PriceItem, Wallet } from '../wallet';
@@ -17,6 +18,8 @@ const clip = (text: string): string => (text.length > 40 ? text.slice(0, 39) + '
 export interface HostedVoice {
   id: string; name: string; description: string; language: string; official: boolean;
   sampleUrl: string; defaultFor: 'male' | 'female' | null; cloneState: string;
+  /** A voice the platform lists as free for a limited time says so with creditsPer1k 0; false below: what it lacks. */
+  creditsPer1k?: number; wordTimes?: boolean; speedControl?: boolean;
 }
 const client = (rt: Runtime) => new PopostClient(rt, { timeoutSec: 180 });
 export const hasHostedVoice = (rt: Runtime): boolean => client(rt).hasKey();
@@ -77,6 +80,11 @@ const writeLine = async (rt: Runtime, out: string, voice: HostedVoice, text: str
   else await rt.fs.rm(out + '.words.json');
   await rt.fs.writeFile(out + '.voice.json', JSON.stringify({ version: 1, voiceId: voice.id, text, operationKey: line.operationKey, audioSha256: sha256(line.audio), tool: 'popost-hosted-voice' }, null, 2));
 };
+const atSpeed = async (rt: Runtime, file: string, speed: number): Promise<void> => {
+  const made = file.replace(/\.wav$/, '') + '.speed.wav';
+  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', file, '-af', 'atempo=' + speed, '-c:a', 'pcm_s16le', made]);
+  await rt.fs.rename(made, file);
+};
 /** One line spoken by the platform, paid within `wallet` (reserved first: lines run side by side), and kept (cache.ts). */
 const speakFresh = async (rt: Runtime, voice: HostedVoice, text: string, out: string, wallet: Wallet, speed: number, operationPath: string): Promise<number> => {
   const credits = await quoteHostedVoice(rt, voice.id, text);
@@ -84,9 +92,12 @@ const speakFresh = async (rt: Runtime, voice: HostedVoice, text: string, out: st
   let charged = 0;
   try {
     const operationKey = hostedOperationKey(voice.id, text, speed, operationPath);
-    const result = await speak(rt, { voiceId: voice.id, text, operationKey, maxCredits: credits, speed });
+    // A voice without a speed setting is spoken at its own speed and brought to the asked one here, its pitch kept.
+    const own = voice.speedControl === false && speed !== 1;
+    const result = await speak(rt, { voiceId: voice.id, text, operationKey, maxCredits: credits, speed: own ? 1 : speed });
     charged = result.chargedCredits;
     await downloadVoiceAudio(rt, result.audioUrl, out, LINE_AGAIN);
+    if (own) await atSpeed(rt, out, speed);
     const line: KeptLine = { audio: await rt.fs.readFile(out), operationKey, ...(result.words.length ? { words: result.words.map(({ text: t, start, end }) => ({ text: t, start, end })) } : {}) };
     await writeLine(rt, out, voice, text, line);
     await keepLine(rt, voice.id, text, speed, line);
@@ -137,7 +148,8 @@ export const hostedSpeaker = (rt: Runtime, wallet: Wallet): Speaker => {
   };
   return {
     remote: () => true,
-    timed: () => true,
+    // Asked of the catalog: a voice that gives no word times is spoken line by line. An unknown selector fails at speak.
+    timed: (voice) => voiceOf(voice).then((v) => v.wordTimes !== false, () => true),
     speak: async (text, out, options = {}) => {
       await hostedSpeech(rt, await voiceOf(options.voice), text, out, wallet, options.speed ?? 1);
     },
