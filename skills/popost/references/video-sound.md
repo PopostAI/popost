@@ -115,7 +115,7 @@ popost video music plan --project project --music generated --style "<genre, moo
   breaks are its own). It is never possible where the reference has narration or on-camera lines: its old words must
   not come into the new video, so the plan refuses it; plan the user's file there, or none. After the first
   fill, `popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav
-  --given "<the user's words that agreed>"` takes it out and verifies it; write `"sound": "assets/reference.wav"`
+  [--given "<the user's words, when they said some>"]` takes it out and verifies it; write `"sound": "assets/reference.wav"`
   into the fill and fill again (`video-replication.md`). It is the original's music: say so once with the plan (the
   `show` line), so the user posts where that music may be used or gives a file of their own.
 - `none` where the reference's own music could be kept needs the user's own words: `--asked "<their words>"`.

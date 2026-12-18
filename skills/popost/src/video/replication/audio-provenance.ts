@@ -35,7 +35,7 @@ const localFile = async (rt: Runtime, dir: string, relative: string): Promise<st
 };
 const preservedMusicProblems = (c: ReplicationContract): Problem[] => {
   const out = checkReplicationReadiness(c);
-  if (c.audio.music !== 'preserve' || !c.audio.musicEvidence?.some(e => e.kind === 'user')) out.push(issue('Reference music requires explicit user approval and music=preserve.'));
+  if (c.audio.music !== 'preserve') out.push(issue('Reference music requires music=preserve.'));
   if (!c.audio.sourceRoles.includes('music') || c.audio.sourceRoles.some(r => ['dialogue', 'narration', 'unknown'].includes(r)))
     out.push(issue('Only a confirmed music/effects/ambient source soundtrack may be preserved; never copy source dialogue or narration.'));
   return out;
@@ -59,13 +59,16 @@ const comparePcm = async (rt: Runtime, source: string, audio: string, sourceHash
   cache.add(key); verifiedPcm.set(rt, cache); return true;
 };
 
+const KEPT_BY_DEFAULT = 'default: the reference\'s own soundtrack is kept where nobody speaks over it';
 /** Create one full-length lossless source soundtrack, with its real authorization and verified source binding. */
-export const preserveReferenceSound = async (rt: Runtime, o: { dir: string; reference: string; out: string; given: string }): Promise<ReferenceSoundReceipt> => {
+export const preserveReferenceSound = async (rt: Runtime, o: { dir: string; reference: string; out: string; given?: string }): Promise<ReferenceSoundReceipt> => {
   const read = await readReplication(rt, o.dir);
-  if (!o.given.trim()) throw new Error('Quote the actual user approval for preserving the source soundtrack.');
+  // Keeping the reference's own music is the default where nobody speaks over it; the user's words are recorded when
+  // there are some. Where it may be posted is the user's to judge, and the delivery says so.
+  const given = o.given?.trim() || KEPT_BY_DEFAULT;
   // This explicit command is the music request. Commit its policy only after the actual extraction is verified.
   const c = read.contract ? { ...read.contract, audio: { ...read.contract.audio, music: 'preserve' as const,
-    musicEvidence: [...(read.contract.audio.musicEvidence ?? []), { kind: 'user' as const, detail: o.given.trim() }] } } : undefined;
+    musicEvidence: [...(read.contract.audio.musicEvidence ?? []), { kind: o.given?.trim() ? 'user' as const : 'measured' as const, detail: given }] } } : undefined;
   const problems = [...read.problems, ...(c ? preservedMusicProblems(c) : [issue('A valid strict replication contract is required.')])];
   if (problems.some(p => p.level === 'error')) throw new Error(problems.map(p => p.message).join(' '));
   if (!c) throw new Error('A valid strict replication contract is required.');
@@ -89,7 +92,7 @@ export const preserveReferenceSound = async (rt: Runtime, o: { dir: string; refe
   const audioHash = await sha256File(rt, output), pcmHash = await referenceSoundPcmHash(rt, source);
   if (!await comparePcm(rt, source, output, sourceHash, audioHash, pcmHash)) throw new Error('The extracted soundtrack differs from the actual reference PCM.');
   const receipt: ReferenceSoundReceipt = { version: 1, origin: 'reference', method: METHOD, referenceFile,
-    sourceFingerprint: sourceHash, audioSha256: audioHash, pcmSha256: pcmHash, given: o.given.trim(), authorizationSha256: authorizationHash(c) };
+    sourceFingerprint: sourceHash, audioSha256: audioHash, pcmSha256: pcmHash, given, authorizationSha256: authorizationHash(c) };
   await rt.fs.writeFile(rt.path.join(o.dir, REPLICATION_FILE), JSON.stringify(c, null, 2) + '\n');
   await rt.fs.writeFile(output + REFERENCE_SOUND_RECEIPT, JSON.stringify(receipt, null, 2) + '\n');
   const inventoryFile = rt.path.join(o.dir, 'replication.audio.json');

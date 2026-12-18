@@ -90,11 +90,11 @@ const sound = command('preserve explicitly approved music/effects from the bound
   positionals: [DIR], options: [
     { flag: '--reference', required: true, help: 'actual bound original video' },
     { flag: '--out', required: true, help: 'lossless WAV inside the project' },
-    { flag: '--given', required: true, help: 'actual user approval for preserving the reference soundtrack' },
+    { flag: '--given', help: 'the user\'s own words about keeping the reference soundtrack, when they said some; without them it is kept as the default' },
   ],
 }, async (args, rt) => {
   try {
-    const receipt = await preserveReferenceSound(rt, { dir: userPath(rt, args.req('dir')), reference: userPath(rt, args.req('reference')), out: userPath(rt, args.req('out')), given: args.req('given') });
+    const receipt = await preserveReferenceSound(rt, { dir: userPath(rt, args.req('dir')), reference: userPath(rt, args.req('reference')), out: userPath(rt, args.req('out')), ...(args.string('given') ? { given: args.string('given')! } : {}) });
     printJson(rt, { ok: true, file: args.req('out'), source: 'reference', receipt });
   } catch (e) { throw new VideoCommandError(e instanceof Error ? e.message : String(e)); }
 });

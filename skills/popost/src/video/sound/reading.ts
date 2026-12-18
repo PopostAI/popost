@@ -154,7 +154,12 @@ export const factsWithBreaks = (file: SoundFile): SoundFacts => {
  * with speech, the dips are taken out of the music breaks and counted, the silences stay, and the plan says so. Facts
  * without dips are returned as they are.
  */
+const KEEP_UNHEARD = 'Music: one bed under the whole video, the reference\'s own soundtrack kept as it is. Nobody listened to it, but the measurement finds a steady pulse through the sound and the transcript finds no spoken words, which is enough to keep it. The user\'s own file goes first when they gave one (popost video music own). Record it: popost video music plan --project <project> --reading <this directory> --music reference; after the first fill, popost video replication sound takes it out (video-sound.md). It is the original\'s music: say so once in the delivery, so the user posts where that music may be used.';
 export const factsUnderSpeech = (f: SoundFacts, kinds: readonly string[] | undefined): SoundFacts => {
+  // Nobody listened, a steady pulse was measured, and the confirmed transcript has no spoken words: the reference's own
+  // soundtrack can be kept as the bed without a listener, and the plan says what to run instead of asking.
+  if (kinds !== undefined && !kinds.includes('unknown') && !speaks(kinds) && f.music === 'likely' && f.plan.music === 'ask')
+    return { ...f, plan: { ...f.plan, music: 'bed', says: [KEEP_UNHEARD, ...f.plan.says.slice(1)] } };
   const dips = (f.musicBreaks ?? []).filter((b) => b.kind === 'dip').length;
   if (!speaks(kinds) || !dips) return f;
   const kept = (f.musicBreaks ?? []).filter((b) => b.kind !== 'dip');

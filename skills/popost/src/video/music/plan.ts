@@ -90,7 +90,7 @@ export const spokenKinds = (r: Reading | undefined): string[] => (r?.speech ?? [
  * Music nobody listened to but the measurement finds (a steady pulse through the sound), in a reference whose speech
  * was heard and confirmed to have no spoken words: enough to keep its soundtrack, which needs no listener.
  */
-export const measuredOnly = (r: Reading | undefined): boolean => r?.facts.music === 'likely' && r.speech !== undefined && spokenKinds(r).length === 0;
+export const measuredOnly = (r: Reading | undefined): boolean => r?.facts.music === 'likely' && r.speech !== undefined && !r.speech.includes('unknown') && spokenKinds(r).length === 0;
 
 /** Whether the reference's own music can be kept as the bed: music heard (or measured, above), and nobody speaks over it. */
 export const keepable = (r: Reading | undefined): boolean => (r?.facts.music === 'yes' && spokenKinds(r).length === 0) || measuredOnly(r);
