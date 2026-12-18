@@ -31,7 +31,7 @@ import { speakRetarget, spokenLinesOf, spokenPrice, VOICE_FILE, WORDS_FILE } fro
 import { clipFacts } from '../retarget/clips';
 import { writtenProject } from '../retarget/speech-lengths';
 import { transcriptionPrice } from '../speech/hosted';
-import { commandTranscriber, NO_TRANSCRIBER, transcriberKind } from '../speech/index';
+import { commandTranscriber, hearsFree, NO_TRANSCRIBER, transcriberKind } from '../speech/index';
 import { keptFor } from '../eval/readback-run';
 import { deliveryFor, draftOf, recordLook, unseenOf, type Delivery } from '../render/record';
 import { speechGate, type SpeechGate } from '../sound/speech-gate';
@@ -61,7 +61,7 @@ import { sourceBeats } from '../template/structure';
 
 const TEMPLATE: PositionalSpec = { name: 'template-dir', help: 'a directory written by template save' };
 const TTS_HINT = 'connect a popost.ai account with popost auth login (recommended: popost: voices need no local tool; they are priced first and charged only with --confirm --max-credits N), or set POPOST_TTS_CMD to a speaker of your own (skills/popost/tools/video/ has examples)';
-const OCR_HINT = 'set POPOST_OCR_CMD (skills/popost/tools/video/ocr-rapidocr/ocr.py explains one way)';
+const OCR_HINT = 'set POPOST_OCR_CMD to a text reader of your own: a command called as <command> <list.json> <out.json> (references/video-tools.md)';
 
 const errorsIn = (problems: readonly Problem[]): number => problems.filter((p) => p.level === 'error').length;
 const optionalJson = <T>(rt: Runtime, file: string): Promise<T | undefined> => rt.fs.readText(file).then((t) => JSON.parse(t) as T, () => undefined);
@@ -272,7 +272,7 @@ const retargetCommand = command(
     if (askedVoice && speech && !factsOfSpeech(speech).kinds.includes('narration') && voiceWanted(given, { speak: args.flag('speak') }).length) await recordVoiceAsked(rt, outDir, askedVoice);
     const speaker = args.flag('speak') ? commandSpeaker(rt, wallet) : undefined;
     if (args.flag('speak') && !speaker) throw new VideoCommandError('--speak needs a speaker: ' + TTS_HINT + '.');
-    const transcriber = commandTranscriber(rt, wallet);
+    const transcriber = await commandTranscriber(rt, wallet);
     const language = args.string('language');
     const spoken = speaker ? await speakRetarget(rt, { input: { ...reference, plan: given }, outDir, speaker, ...(transcriber ? { transcriber } : {}), ...(language ? { language } : {}), ...(args.flag('keep-length') ? { hold: true } : {}), ...(args.flag('keep-pauses') ? { keepPauses: true } : {}), ...(fitTempo ? { fitTempo } : {}) }) : undefined;
     const r = spoken ? spoken.result : first;
@@ -342,9 +342,9 @@ const readbackCommand = command(
     // The language the clips' receipts name, so that this and speech-check --final share one kept transcript.
     const language = args.string('language') ?? script?.languages[0];
     // popost.ai hears only a project that speaks, priced first (a kept transcript of the same sound is free).
-    const kind = args.flag('no-speech') ? undefined : transcriberKind(rt);
+    const kind = args.flag('no-speech') ? undefined : await transcriberKind(rt);
     const wallet = kind === 'hosted' && speaks ? await walletFor(rt, args, await transcriptionPrice(rt, video, 'the voice of the render', keptFor(rt, dir, language))) : undefined;
-    const transcriber = kind === 'own' || wallet ? commandTranscriber(rt, wallet) : undefined;
+    const transcriber = hearsFree(kind) || wallet ? await commandTranscriber(rt, wallet) : undefined;
     const { text, transcript, contrast, took } = await runReadback(rt, { dir, video, resolved: page.resolved, reader, ...(transcriber ? { transcriber } : {}), ...(language ? { language } : {}), write: (line) => rt.stderr(line + '\n') });
     const planned = await optionalJson<RetargetPlan>(rt, rt.path.join(dir, 'plan.json'));
     const read = readback(page.resolved, text, { contrast, ...(transcript && voiced ? { transcript, spokenTrack: 'captions', ...(planned?.say ? { say: planned.say } : {}) } : {}) });

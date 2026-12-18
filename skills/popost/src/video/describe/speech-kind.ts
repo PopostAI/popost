@@ -23,7 +23,7 @@ export type PhraseKind = (typeof PHRASE_KINDS)[number];
 export type SpeechKind = PhraseKind | 'none' | 'unknown';
 
 /** Why there is, or is not, a transcript: read, a video without sound, --no-speech, a transcription that failed, no transcriber. */
-export type SpeechStatus = 'transcribed' | 'silent' | 'skipped' | 'failed' | 'no-tool';
+export type SpeechStatus = 'transcribed' | 'silent' | 'skipped' | 'failed' | 'no-tool' | 'no-credits';
 
 /**
  * Fragments: speech that is no script. Words are heard for less than FRAGMENT_SHARE of the video's length and its
@@ -50,7 +50,7 @@ export interface SpeechFile {
   format: typeof SPEECH_FORMAT;
   version: 1;
   status: SpeechStatus;
-  /** With skipped, failed and no-tool: the reason in a few words. */
+  /** With skipped, failed, no-tool and no-credits: the reason in a few words. */
   why?: string;
   fps: number;
   /** Seconds words are heard, and the video's length. */
@@ -220,6 +220,7 @@ const WHY: Readonly<Record<Exclude<SpeechStatus, 'transcribed' | 'silent'>, stri
   skipped: 'the transcription was skipped (--no-speech)',
   failed: 'the transcription failed',
   'no-tool': 'no transcriber was available',
+  'no-credits': 'the balance of the popost.ai account did not cover the transcription, and no local transcriber is prepared',
 };
 
 /** What each kind means for the re-make, in a few words. */

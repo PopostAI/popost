@@ -14,9 +14,10 @@ export const SOUND_FORMAT = 'popost-video-sound';
 
 /**
  * Why there is, or is not, a listener's reading: done; the video has no sound; --no-sound-analysis; no account is
- * connected; the platform does not offer it (an older server); the sound is longer than it takes; it failed.
+ * connected; the account's balance does not cover it; the platform does not offer it (an older server); the sound is
+ * longer than it takes; it failed.
  */
-export type AnalysisStatus = 'done' | 'silent' | 'skipped' | 'no-account' | 'unavailable' | 'too-long' | 'failed';
+export type AnalysisStatus = 'done' | 'silent' | 'skipped' | 'no-account' | 'no-credits' | 'unavailable' | 'too-long' | 'failed';
 
 export interface SoundAnalysisRecord { status: AnalysisStatus; why?: string; id?: string; chargedCredits?: number; result?: SoundAnalysisResult }
 
@@ -72,6 +73,7 @@ export const CUTS_FOLLOW = { timesChance: 2, share: 0.5 } as const;
 const WHY: Readonly<Record<Exclude<AnalysisStatus, 'done' | 'silent'>, string>> = {
   skipped: 'the sound analysis was skipped (--no-sound-analysis)',
   'no-account': 'no popost.ai account is connected, so nobody listened (popost auth login)',
+  'no-credits': 'the balance of the popost.ai account does not cover the sound analysis, so nobody listened',
   unavailable: 'this popost.ai server does not offer the sound analysis',
   'too-long': 'the sound is longer than the sound analysis takes',
   failed: 'the sound analysis failed',
