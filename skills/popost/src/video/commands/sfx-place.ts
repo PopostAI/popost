@@ -2,7 +2,8 @@
  * `popost video sfx place <project>`: an effects track from the project's own events (sfx/place.ts): the cues its
  * scenes declare, the transitions no cue marks, and caption reveals when the reading says the reference sounds them.
  * It follows the reading of the reference (video-sound.md, R5): where the reading says the reference has no effects,
- * or nobody listened, it places none unless the user asked (--asked "<their words>"). Running it again replaces the
+ * it places none unless the user asked (--asked "<their words>"); where nobody listened, it sounds the cues and the
+ * transitions and leaves the caption reveals silent. Running it again replaces the
  * items it placed before and keeps every item placed by hand. --dry-run writes nothing.
  */
 import { printJson } from '../../core/util';
@@ -34,7 +35,9 @@ const soundedBy = (reading: Reading | undefined): Set<string> => {
 const heldBack = async (rt: Runtime, dir: string, reading: Reading | undefined): Promise<string | undefined> => {
   if (reading?.facts.sfx === 'yes') return undefined;
   if (reading?.facts.sfx === 'no') return 'the reading of the reference says it has no sound effects (' + reading.from + ')';
-  if (reading) return 'the reading of the reference does not know whether it has sound effects: nobody listened (' + reading.from + ')';
+  // Nobody listened: the project's own events are sounded all the same (its cues and transitions); only what a
+  // listener would add (which caption reveals sound) is left out.
+  if (reading) return undefined;
   const made = await Promise.all(FROM_REFERENCE.map((f) => rt.fs.stat(rt.path.join(dir, f))));
   return made.some(Boolean) ? 'the project was made from a reference and no reading of its sound was found (give --reading <what describe wrote, or the template>)' : undefined;
 };

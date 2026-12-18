@@ -108,7 +108,7 @@ popost video music plan --project project --music generated --style "<genre, moo
 
 - `--reading` is what describe wrote (its `sound.json`) or the template; without it the plan reads the template the
   project was filled from. Without `--music` the command prints the plan on record, or the proposal: `own` when a
-  file of the user's is in `assets/`; `reference` when the reference has music and nobody speaks over it (free);
+  file of the user's is in `assets/`; `reference` when the reference has music and nobody speaks over it (free; also when nobody listened but the measurement finds a steady pulse and the transcript finds no spoken words);
   `none` when it has none, or has it under spoken words (ask the user for a file of their own); `ask` when the reading cannot tell (ask the user, or run describe with
   the sound analysis).
 - `reference` keeps the reference's soundtrack whole: its music, effects and ambience, at the reference's timing (its

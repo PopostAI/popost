@@ -88,10 +88,10 @@ export const planOf = (f: Omit<SoundFacts, 'plan'>, status: AnalysisStatus): Sou
   const breaks = music === 'bed' ? breaksSays(f.musicBreaks ?? [], f.dipsUnderSpeech) : undefined;
   if (breaks) says.push(breaks);
   else if (music === 'none') says.push('Music: none, the reference has none. A music track is added only when the user gives a file of their own or asks for one.');
-  else says.push('Music: not known (' + (status === 'done' ? 'the listener could not tell' : WHY[status as keyof typeof WHY] ?? 'nobody listened') + (f.music === 'likely' ? '; the measurement finds a steady pulse, which is most often music' : '') + '). Ask the user, or run describe with the sound analysis; until then no music is planned.');
+  else says.push('Music: not known (' + (status === 'done' ? 'the listener could not tell' : WHY[status as keyof typeof WHY] ?? 'nobody listened') + (f.music === 'likely' ? '; the measurement finds a steady pulse, which is most often music' : '') + '). ' + (f.music === 'likely' ? 'When the transcript shows that nobody speaks in the reference, its own soundtrack is kept as the bed without a listener (popost video music plan proposes it; free). Otherwise ask' : 'Ask') + ' the user, or run describe with the sound analysis; until then no music is planned.');
   says.push(f.sfx === 'yes' ? 'Effects: the reference has sound effects on its actions (' + f.effects.length + ' named): place effects on the re-make\'s own events (popost video sfx place).'
     : f.sfx === 'no' ? 'Effects: none heard in the reference: none are added unless the user asks.'
-      : 'Effects: not known; none are added unless the user asks or the reference is listened to.');
+      : 'Effects: not known (nobody listened). The re-make still sounds its own events: popost video sfx place puts effects on the cues its scenes declare and on its transitions; which caption reveals the reference sounds is not known, so those stay silent.');
   says.push(f.ambience === 'yes' ? 'Ambience: the reference has the sound of its places' + (f.ambienceWhat ? ' (' + f.ambienceWhat + ')' : '') + ': clips that show a place keep theirs ("sound": "ambience").'
     : f.ambience === 'no' ? 'Ambience: none in the reference: clips under narration are made silent ("sound": "silent") unless their sound is wanted.'
       : 'Ambience: not known.');
