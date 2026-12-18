@@ -356,6 +356,17 @@ export const musicBreakGaps = (r: Resolved, project: Project, breaks: readonly M
 };
 
 /** musicBreakGaps for a project directory: the breaks its music plan records, unless it turns them off. */
+/**
+ * A re-make of a reference with no music and no word on record about music: most often the music step was passed
+ * over, and the video comes out silent although its reference has a soundtrack to keep.
+ */
+export const musicUndecided = async (rt: Runtime, dir: string, r: Resolved): Promise<Problem[]> => {
+  if (r.music?.tracks.length || (await readMusicPlan(rt, dir))) return [];
+  // reference.facts.json is what template fill writes: the project is a re-make of a reference.
+  if (!(await rt.fs.stat(rt.path.join(dir, FROM_REFERENCE[0]!)).then((x) => !!x?.isFile, () => false))) return [];
+  return [warning('tracks', 'The video has no music and no music plan is on record.', 'Run popost video music plan --project <this project> --reading <what describe wrote>: where the reference has music and nobody speaks over it, its own soundtrack is kept by default (free, no agreement needed); --music none records a video that is meant to be silent.')];
+};
+
 export const musicBreakProblems = async (rt: Runtime, dir: string, project: Project, r: Resolved): Promise<Problem[]> => {
   if (!r.music?.tracks.length) return [];
   const plan = await readMusicPlan(rt, dir);
