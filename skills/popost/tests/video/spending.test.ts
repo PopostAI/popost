@@ -217,7 +217,7 @@ describe('popost video voice speak on a popost: voice', () => {
     api.balance = 0;
     const poor = await speak('Hello there', '--confirm', '--max-credits', '5');
     expect(poor.code).toBe(2);
-    expect(String(poor.data.error)).toMatch(/Not enough credits.*free for a limited time: popost:11111111-2222-4333-8444-555555555555 \(Calm host \(free\)\)\. Use one of them.*closest to the narrator.*only when the user asks for it\. Plans and credits.*\[INSUFFICIENT_CREDITS\]/);
+    expect(String(poor.data.error)).toMatch(/Not enough credits.*free for a limited time: popost:11111111-2222-4333-8444-555555555555 \(Calm host \(free\)\)\. Use one of them.*closest to the narrator.*only when the user asks for it\. Tell the user both ways to go on.*Plans and credits.*their own video model API key.*\[INSUFFICIENT_CREDITS\]/);
     expect(stub.calls('POST', '/voices/speech').length).toBe(0);
     // The voice plan says it earlier: for a paid voice on an account with nothing, and for a voice outside the catalog.
     const planned = (voice: string) => cli(rt, 'video', 'inputs', 'voice', PROJECT, '--speaker', 'narrator', '--voice', voice, '--line', 'Hello there');
