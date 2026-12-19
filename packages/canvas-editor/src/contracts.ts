@@ -21,6 +21,13 @@ export interface Splice {
   text: string;
 }
 
+/** Old range `[from, from + length)` moved verbatim to `to` in the new source (moved elements keep their ids). */
+export interface Relocation {
+  from: number;
+  to: number;
+  length: number;
+}
+
 export interface AttrInfo {
   name: string;
   value: string;
@@ -97,6 +104,8 @@ export interface EditResult {
   /** Splices that turn the new source back into the old one. */
   inverse: Splice[];
   live: LiveUpdate[];
+  /** Ranges moved verbatim from the old source to the new one, so undo/redo keeps moved element ids. */
+  moved?: Relocation[];
   /** Id of the element created by `duplicate` / `insertHTML`, if any. */
   createdId?: NodeId;
 }
@@ -122,6 +131,8 @@ export interface HistoryEntry {
   label: string;
   splices: Splice[];
   inverse: Splice[];
+  /** Ranges moved verbatim by `splices` (inverted for `inverse`), so undo/redo keeps moved element ids. */
+  moved?: Relocation[];
   /** Consecutive entries with the same key within the merge window become one undo step. */
   coalesceKey?: string;
   at: number;
