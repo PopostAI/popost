@@ -57,7 +57,7 @@ Prepare only what the next operation needs: an inspiration save needs no rendere
 
 Whenever you tell the user which social platforms' links work (introducing popost, a first inspiration save, a link that was refused), run `popost link platforms` and name exactly the platforms it lists, with its `coverOnly` note: popost.ai adds and removes platforms, so a list from memory, this page or a README goes out of date. It is free and needs no account.
 
-For a production reference link, read [post-bundle.md](references/post-bundle.md), quote the selected service, and parse only under fee authorization. Reuse a successful parse: it already saves the inspiration. Retrieve only the actual available content; a parse on a `coverOnly` platform of `popost link platforms` (when it lists any) gives cover/title/description, not video bytes. Obtain a readable video before analyzing its shots or motion. Missing source content is a concrete input/service gap; thumbnails do not stand in for an unseen video. Local videos, images, screenshots and supplied text need no link parsing.
+For a production reference link, read [post-bundle.md](references/post-bundle.md), quote the selected service, and parse only under fee authorization. Reuse a successful parse: it already saves the inspiration. Retrieve only the actual available content; a parse on a `coverOnly` platform of `popost link platforms` (when it lists any) gives cover/title/description, not video bytes. Obtain a readable video before analyzing its shots or motion. Missing source content is a concrete input/service gap; thumbnails do not stand in for an unseen video. Local videos, images, screenshots and supplied text need no link parsing. If balance blocks a parse, follow the [link parsing balance rule](#insufficient-balance-for-link-parsing).
 
 ## Services and spending
 
@@ -72,6 +72,17 @@ Before paid work, identify the account, remaining operations, live prices/estima
 Track charges, in-flight reservations, repairs and authorization in `production/fee-authorization.json`; use `popost usage --dir P` for booked Popost charges. Every paid video command retains `--confirm --max-credits N`; image commands retain bound quotes, confirmation and request caps. Covered work continues without repeat approval. An unplanned clip still needs its exact key checked against scope, account, repair coverage and remaining budget before `--approve-unplanned`; a remaining balance alone is not permission. Wider work, another billing account or excess cost needs a new decision. See the shared policy for parallel batch reservations; there is no server-wide atomic project budget.
 
 Preserve request keys, receipts and accepted outputs. Reconcile pending/ambiguous jobs before resubmission; retrieve an already paid result instead of generating it again. Do not sit waiting for generation: send agreed clips, pictures and music with `--no-wait`, do the work that does not need them, then run the same command again to pick them up (charged once); wait only when the one file the next step needs is all that is left. Insufficient balance, missing permission and failed authentication are different problems. Report the actual gap and purchase options once; never top up or switch billing routes automatically.
+
+### Insufficient balance for link parsing
+
+For `link parse` and `inspiration add`, check the live `link quote` or `inspiration quote` before submission. Use the free allowance when available. Once it runs out, continue with the quoted credit price if the current balance and spending authorization cover it. The quote is a ceiling for a new parse. Reuse a completed parse or resume an existing task when available.
+
+When the quote shows insufficient balance or submission returns `INSUFFICIENT_CREDITS` for the parse, give both paths in the same reply, in this order.
+
+1. **Recommend adding Popost credits and continuing with Popost parsing first.** Show the remaining free parses when reported, the current balance, the quoted credit ceiling, and the shortfall when known. Include the current account's purchase link from `details.pricingUrl` or `pricing` in `popost account`. If the user adds credits, get a fresh quote and continue with the original link under the applicable fee authorization and request cap.
+2. **Offer to continue with local inputs.** Use the user's original video or a screen recording for motion and audio, or use local images, screenshots and supplied text for the parts they show. Import supported local content with `inspiration import` for a save-only task. If the parser is unavailable or the link is unsupported, explain the actual blocker and offer the local route.
+
+Keep any saved references and project work. The user decides whether to add credits or continue with local material.
 
 ### Image service selection and insufficient balance
 
