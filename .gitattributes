@@ -1,3 +1,2 @@
-# Exclude bundled HTML template assets from GitHub Linguist language statistics
-skills/popost/assets/*.html linguist-vendored
-skills/popost/assets/**/*.html linguist-vendored
+# Exclude bundled skill assets from GitHub Linguist language statistics
+skills/popost/assets/** linguist-vendored
