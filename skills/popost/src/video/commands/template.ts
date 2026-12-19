@@ -4,6 +4,7 @@
  * fills (test). Each prints one JSON document; a fill with errors prints its problems with exit code 2, each with its
  * place and one fix, and `repair`, the same text the plan step sends back to a model.
  */
+import { placedOptions, placeEffects } from './sfx-place';
 import type { OptionSpec, PositionalSpec } from '../../args';
 import { printJson } from '../../core/util';
 import type { Runtime } from '../../runtime';
@@ -295,6 +296,13 @@ const fill = command(
     const generated = new Set<string>();
     for (const f of new Set(footage)) if (f && await rt.fs.stat(materialReceiptFile(rt.path.resolve(assetsDir ?? outDir, f)))) generated.add(f);
     const layerMoves = layerMoveFillProblems(pkg.template.shots.map((s) => s.elements), footage, (f) => generated.has(f));
+    // A fill writes video.json anew: the effects sfx place laid before are placed again, as they were asked for, on the
+    // new timing. A placement that fails now leaves the fill as it is and says so.
+    const again = await placedOptions(rt, outDir);
+    const effects = again ? await placeEffects(rt, outDir, again).then(
+      (e) => ({ placed: typeof e.placed === 'number' ? e.placed : 0, ...(typeof e.why === 'string' ? { why: e.why } : {}) }),
+      (e: unknown) => ({ placed: 0, why: 'the effects placed before could not be placed again: ' + (e instanceof Error ? e.message : String(e)) + ' Run popost video sfx place ' + outDir + '.' }),
+    ) : undefined;
     const written = ['video.json', STRUCTURE_FILE, FACTS_FILE, ...(await rt.fs.stat(rt.path.join(outDir, RETIMING_FILE)) ? [RETIMING_FILE] : []), ...(r.spoken ? [VOICE_FILE, WORDS_FILE, 'assets/voice/'] : []), ...(askedFor ? ['voice-asked.json'] : [])];
     printJson(rt, {
       ok: true, dir: outDir, project: rt.path.join(outDir, 'video.json'), written,
@@ -302,8 +310,9 @@ const fill = command(
       ...(r.spoken ? { spoken: r.spoken } : {}), problems: [...r.problems, ...layerMoves],
       notes: [...r.notes, ...(r.spoken ? voiced.notes : []), ...(askedFor ? ['The reference has no narration; the voice-over is there because the user asked for it ("' + askedFor + '"). Say so in the delivery notes.'] : [])],
       chargedCredits: wallet?.spent ?? 0,
-      // A fill writes video.json anew: the effects sfx place laid are gone, and the reference's effects ask for them.
-      next: (pkg.template.sound?.sfx === 'yes' ? 'popost video sfx place ' + outDir + ' (the reference has sound effects; a fill drops placed ones), then ' : '') + 'popost video check ' + outDir + ' --layout',
+      ...(effects ? { effects: { ...effects, note: 'The sound effects placed before (popost video sfx place) were placed again on this fill.' } } : {}),
+      // A project that never had effects placed gets none from a fill: the reference's effects ask for them.
+      next: (!effects && pkg.template.sound && pkg.template.sound.sfx !== 'no' ? 'popost video sfx place ' + outDir + ' (' + (pkg.template.sound.sfx === 'yes' ? 'the reference has sound effects' : 'nobody listened to the reference\'s effects, so the re-make sounds its own transitions and cues: do not skip it') + '; later fills keep them), then ' : '') + 'popost video check ' + outDir + ' --layout',
     });
   }),
   (args) => args.string('out'),

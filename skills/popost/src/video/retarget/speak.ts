@@ -237,7 +237,7 @@ export const speakRetarget = async (rt: Runtime, o: SpeakOptions): Promise<Spoke
     if (!spokenLinesOf(plan, o.input.dialogue).some(line => line.trim())) throw new Error('AI video narration stays native. Fill without --speak; uploaded timbre is a video-model reference.');
   }
   // A speaker that times its words reads the narration in takes; one that does not says each line on its own.
-  if (o.speaker.timed?.(plan.voice) && spokenLinesOf(plan, o.input.dialogue).some((l) => l.trim())) return speakInTakes(rt, o);
+  if ((await o.speaker.timed?.(plan.voice)) && spokenLinesOf(plan, o.input.dialogue).some((l) => l.trim())) return speakInTakes(rt, o);
   const notes: string[] = [];
   if (plan.narration?.some((t) => t.trim())) notes.push('"narration" is read only by a speaker that times its words (popost.ai): this speaker says each caption line on its own.');
   const fps = targetFps(measure.source.fps, o.input.fps);

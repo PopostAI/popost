@@ -356,6 +356,28 @@ export const musicBreakGaps = (r: Resolved, project: Project, breaks: readonly M
 };
 
 /** musicBreakGaps for a project directory: the breaks its music plan records, unless it turns them off. */
+/**
+ * A re-make of a reference with no music and no word on record about music: most often the music step was passed
+ * over, and the video comes out silent although its reference has a soundtrack to keep.
+ */
+export const musicUndecided = async (rt: Runtime, dir: string, r: Resolved): Promise<Problem[]> => {
+  if (r.music?.tracks.length || (await readMusicPlan(rt, dir))) return [];
+  // reference.facts.json is what template fill writes: the project is a re-make of a reference.
+  if (!(await rt.fs.stat(rt.path.join(dir, FROM_REFERENCE[0]!)).then((x) => !!x?.isFile, () => false))) return [];
+  return [warning('tracks', 'The video has no music and no music plan is on record.', 'Run popost video music plan --project <this project> --reading <what describe wrote>: where the reference has music and nobody speaks over it, its own soundtrack is kept by default (free, no agreement needed); --music none records a video that is meant to be silent.')];
+};
+
+/**
+ * A re-make of a reference with no sound effect and no placement on record: most often the step was passed over.
+ * popost video sfx place writes the record (sfx-placed.json) also when it places nothing, so this asks once.
+ */
+export const effectsUndecided = async (rt: Runtime, dir: string, project: Project): Promise<Problem[]> => {
+  if (project.tracks.some((t) => t.type === 'audio' && t.role === 'sfx')) return [];
+  const there = (f: string): Promise<boolean> => rt.fs.stat(rt.path.join(dir, f)).then((x) => !!x?.isFile, () => false);
+  if (!(await there(FROM_REFERENCE[0]!)) || (await there('sfx-placed.json'))) return [];
+  return [warning('tracks', 'The video has no sound effects and none were placed.', 'Run popost video sfx place <this project> (free): it sounds the transitions and the cues the scenes declare, and places nothing where the reference is known to have no effects. Run it also when the reference\'s effects are unknown.')];
+};
+
 export const musicBreakProblems = async (rt: Runtime, dir: string, project: Project, r: Resolved): Promise<Problem[]> => {
   if (!r.music?.tracks.length) return [];
   const plan = await readMusicPlan(rt, dir);

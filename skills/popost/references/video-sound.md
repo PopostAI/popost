@@ -94,8 +94,11 @@ silence. A speaking clip that comes back that way has a model-output limitation:
 
 Skip this section for AI-generated clips using their native soundtrack. Do not run music planning, music generation or voice selection as mandatory onboarding for those clips.
 
-Agree the music with the user in the cost overview at the end of step 1 (`video-step-1-read.md`), where they agree the budget,
-before any clip is made: say which music the video will have and that a file of their own replaces it. Then record it:
+Name the music in the cost overview at the end of step 1 (`video-step-1-read.md`), before any clip is made: say which
+music the video will have and that a file of their own replaces it. The reference's own music (`reference`) is the
+default where it has music and nobody speaks over it: it is free, needs no agreement, and is used when the user says
+nothing about music or cannot be asked; the delivery says once that it is the original's music. Only generated music
+needs the user's request and their yes to its price. Then record it:
 
 ```bash
 popost video music plan --project project --reading ref                 # prints what the reading proposes, free
@@ -108,14 +111,14 @@ popost video music plan --project project --music generated --style "<genre, moo
 
 - `--reading` is what describe wrote (its `sound.json`) or the template; without it the plan reads the template the
   project was filled from. Without `--music` the command prints the plan on record, or the proposal: `own` when a
-  file of the user's is in `assets/`; `reference` when the reference has music and nobody speaks over it (free);
+  file of the user's is in `assets/`; `reference` when the reference has music and nobody speaks over it (free; also when nobody listened but the measurement finds a steady pulse and the transcript finds no spoken words);
   `none` when it has none, or has it under spoken words (ask the user for a file of their own); `ask` when the reading cannot tell (ask the user, or run describe with
   the sound analysis).
 - `reference` keeps the reference's soundtrack whole: its music, effects and ambience, at the reference's timing (its
   breaks are its own). It is never possible where the reference has narration or on-camera lines: its old words must
   not come into the new video, so the plan refuses it; plan the user's file there, or none. After the first
   fill, `popost video replication sound <project> --reference <the reference video> --out <project>/assets/reference.wav
-  --given "<the user's words that agreed>"` takes it out and verifies it; write `"sound": "assets/reference.wav"`
+  [--given "<the user's words, when they said some>"]` takes it out and verifies it; write `"sound": "assets/reference.wav"`
   into the fill and fill again (`video-replication.md`). It is the original's music: say so once with the plan (the
   `show` line), so the user posts where that music may be used or gives a file of their own.
 - `none` where the reference's own music could be kept needs the user's own words: `--asked "<their words>"`.
@@ -338,15 +341,15 @@ popost video speech-check project                                     # prices p
 popost video speech-check project --confirm --max-credits <left>
 ```
 
-Never skip it. Each clip with a script is transcribed once (the user's own transcriber, or popost.ai's, priced
-first), and its measurement is written into its receipt as soon as it is made. A dropped connection, a timeout, a
+Never skip it. Each clip with a script is transcribed once (the user's own transcriber, the local one, or
+popost.ai's, priced first), and its measurement is written into its receipt as soon as it is made. A dropped connection, a timeout, a
 5xx or a failed upload is tried again by itself (three tries, 5 s and 20 s apart; the same sound finds its job again
 and is never paid twice). When a clip still fails, the command stops with exit code 2 and says which clips are
 `measured` and which are `left`: run the same command again; it prices and hears only the clips left. The captions,
 the mix and the checks of the cuts then follow the measured times. `popost video render` refuses a project that
 plays a speaking clip without a measurement of the clip as it is now (exit code 2, naming the clips and this
-command). When nothing can measure speech here (no account connected, no transcriber of your own) it is a warning
-instead: the render, `readback` (`clipSpeech`) and the delivery notes say the captions and the cuts follow the
+command). When nothing can measure speech here (no account connected or a balance that does not cover it, no
+local transcriber, no transcriber of your own) it is a warning instead, with the ways to measure it in its `fix`: the render, `readback` (`clipSpeech`) and the delivery notes say the captions and the cuts follow the
 asked slots. `render --draft` renders a project whose clips are not measured yet, as a draft to look at: it is never
 delivered (`compare` and `readback` say `deliverable: false`); render again without it once they are measured.
 

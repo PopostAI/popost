@@ -74,7 +74,7 @@ const create=command('create a personal voice on the connected popost.ai account
 },(args)=>args.string('project'));
 const list=command('read the current published official and personal voice catalog (--scope all, mine or official); never charges',{
  options:[{flag:'--scope',help:'all, mine or official (default all)'},{flag:'--page',kind:'number',help:'page number'}],
-},async(args,rt)=>{ printJson(rt,{ok:true,...await hostedVoicePage(rt,args.string('scope')??'all',args.number('page')??1)}); });
+},async(args,rt)=>{ const page=await hostedVoicePage(rt,args.string('scope')??'all',args.number('page')??1); printJson(rt,{ok:true,...page,...(page.items.some(v=>v.creditsPer1k===0)?{notes:['Voices with "creditsPer1k": 0 are free for a limited time, within a daily amount per account. "wordTimes": false: captions are spread over each line; "speedControl": false: another speed is made on this machine.']}:{})}); });
 const quote=command('quote speech for a selected platform voice without charging',{
  options:[{flag:'--voice',required:true,help:'platform voice id, default-male or default-female'},{flag:'--text',required:true,help:'final spoken words'}],
 },async(args,rt)=>{const voice=await selectHostedVoice(rt,args.req('voice'));printJson(rt,{ok:true,voice:voice.id,name:voice.name,credits:await quoteHostedVoice(rt,voice.id,args.req('text'))});});

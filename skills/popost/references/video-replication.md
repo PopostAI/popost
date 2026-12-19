@@ -55,13 +55,13 @@ No paid generation is needed to write these facts. Keep source facts separate fr
 When the user has approved preservation of a music/effects soundtrack, make the initial silent fill first, then:
 
 ```bash
-popost video replication sound project --reference inputs/reference.mp4 --out project/assets/reference.wav --given "<the actual approval or approved-plan instruction>"
+popost video replication sound project --reference inputs/reference.mp4 --out project/assets/reference.wav [--given "<the user's words about it, when they said some>"]
 ```
 
 This local command verifies the bound original and actual decoded PCM, writes an independent source copy and a
 `.replication-sound.json` receipt, records the explicit music policy and inventories the WAV. Add
-`"sound": "assets/reference.wav"` to the fill and fill again. A music plan of `reference` that the user agreed in the
-cost overview (`video-sound.md`, the music plan) is that approval: quote their words of agreement in `--given`.
+`"sound": "assets/reference.wav"` to the fill and fill again. Keeping the reference's own music where nobody speaks over it is the default and needs no approval: say once in the
+delivery that it is the original's music, so the user posts where it may be used. `--given` records their words when they said some.
 Project intent survives the refill; reference facts still
 come from the template. A source containing spoken dialogue/narration cannot use this route: its old product words
 must not be copied into the new video. Do not disguise reference extraction as an uploaded user sound. Unrequested

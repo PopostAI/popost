@@ -15,7 +15,11 @@ popost video describe reference.mp4 --out ref --project project --confirm --max-
 
 With `transcribe` `"popost.ai"` this pays for the transcription the user agreed to in step 0 (`<left>` is here the
 quote's `credits`; `--project project`: under the video's task, though the project has no files yet); when the user
-said no to it, write `--no-speech` instead of `--confirm --max-credits`. A transcription that fails does not stop
+said no to it, write `--no-speech` instead of `--confirm --max-credits` (and `--no-sound-analysis` when they said no
+to the sound analysis too: the sound is then only measured). With `transcribe` `"local"` or a variable name the
+speech costs nothing. When the balance does not cover popost.ai's part, `describe` still finishes: it leaves that
+part out, charges nothing and lists in `leftOut` how to add it (credits, `popost video transcriber prepare`, or the
+lines by hand; [video-tools.md](video-tools.md)): pass those on to the user once. A reference with sound that nobody heard is not a silent one: before deciding that it has no narrator, set up the local transcriber within the preparation the user allowed in step 0 (`popost video transcriber prepare --light` is enough to learn whether someone speaks) and run `describe` again. A transcription that fails does not stop
 the reading (`leftOut` says so): run the same command again, which starts a new one. `describe` measures shots, cuts, transitions, camera, motion, how much the picture moves, colours (captions and speech with those tools) and draws
 the pictures to open, consecutive frames with the time of each under it: `ref/opening.jpg` (the first 3 s, 6 frames a
 second), `ref/shots/NN-frames.jpg` (each shot from just before the change into it to its end, up to 12 frames) and
@@ -157,7 +161,7 @@ alone only when paid work must run before the list can exist, and then only for 
   reference's sound (one bed: the user's file first; else the reference's own music, kept as it is, when nobody speaks
   over it; else none); put its `show` lines
   in this overview, so the user confirms the music together with the budget: which music the video gets, and that a
-  music file of their own replaces it. Record what they agree to (`video-sound.md`). When the reference speaks over
+  music file of their own replaces it. The reference's own music is the default and free: record it without waiting for an answer, and use it when the user says nothing about music (`video-sound.md`). When the reference speaks over
   its music, ask for their own file. Never propose generated music; a user who asks for it themselves gets it as
   `video-sound.md`, "Generated music", says.
 
