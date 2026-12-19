@@ -36,9 +36,10 @@ manager merely to run these examples. System changes outside the agreed preparat
 
 No mandatory Python, uv or WhisperX setup comes with video replication. Prepare a selected local model only when
 that capability is needed and the user chose its preparation scope, including substantial downloads. A cloud quote
-or login is not permission to run a paid capability test. Preserve a user's selected host image tool for image
-assets inside videos too: use its real [prepare/complete workflow](providers.md#宿主) and import the completed asset,
-rather than silently routing those images through the built-in cloud generator.
+or login is not permission to run a paid capability test. For images used in videos, follow the
+[Skill's image service selection and balance rule](../SKILL.md#image-service-selection-and-insufficient-balance).
+When the user selects an Agent image tool, use its [prepare/complete workflow](providers.md#宿主) and import
+the completed asset. Use the user's chosen video generator for video clips.
 
 The text reader, transcriber, speaker and generator are optional and installed separately. A `null` entry means
 that capability is unavailable, rather than a broken core installation. Verify only a capability this task needs on
