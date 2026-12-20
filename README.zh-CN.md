@@ -380,7 +380,7 @@ npm run build:skill
 
 获取最新产品资讯和技术支持。扫码入群，或在 [Popost 官网](https://popost.ai/zh) 的微信入口查看最新二维码。
 
-<img src="https://static.popost.ai/site-assets/wechat-feedback-group/2e1425f3-7350-4466-a36e-ca81ee505dc0.jpg" alt="Popost 微信反馈群二维码" width="240">
+<img src="https://static.popost.ai/site-assets/wechat-feedback-group/43e53dbb-a4cc-448f-8d36-09d6fd7ffbe0.png" alt="Popost 微信反馈群二维码" width="240">
 
 ## 许可证
 
