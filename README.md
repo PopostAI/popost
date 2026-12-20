@@ -13,6 +13,10 @@
 <p align="center"><strong><a href="#quick-start">Install the Skill</a> &nbsp;·&nbsp; <a href="#video-examples">Video remakes</a> &nbsp;·&nbsp; <a href="#carousel-examples">Carousel remakes</a> &nbsp;·&nbsp; <a href="https://popost.ai">Try the web app</a> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a></strong></p>
 
 <p align="center">
+  <a href="https://trendshift.io/repositories/366281" target="_blank" rel="noopener noreferrer"><img alt="Trendshift #1 HTML Repository of the Day" src="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML" width="250" height="55"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/PopostAI/popost/stargazers"><img src="https://img.shields.io/github/stars/PopostAI/popost?style=flat-square&logo=github&label=Stars&color=facc15" alt="GitHub Stars" width="88" height="24"></a>
   <a href="https://www.npmjs.com/package/popost"><img src="https://img.shields.io/npm/v/popost?style=flat-square&logo=npm&label=npm" alt="npm version" width="116" height="24"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js ^20.19 or >=22.12" width="224" height="24"></a>
