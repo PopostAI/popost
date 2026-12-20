@@ -75,6 +75,7 @@ const cameraText = (s: ShotMeasure): string => {
   if (c.kind === 'unknown') return 'unknown';
   if (c.kind === 'static') return 'still';
   if (c.kind === 'unsteady') return 'unsteady';
+  if (c.moves?.length) return c.moves.map(m => 'zoom ' + m.scale.join(' to ') + ' @' + m.start + '-' + m.end + (m.ease ? ' ease ' + m.ease : '')).join(', ');
   const parts: string[] = [];
   if (Math.abs(c.zoomPerS) >= 0.005) parts.push((c.zoomPerS > 0 ? 'push ' : 'pull ') + (Math.abs(c.zoomPerS) * 100).toFixed(1) + '%/s');
   const [px, py] = c.panPerS;

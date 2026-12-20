@@ -68,8 +68,7 @@ const withMove = (c: CameraInput): CameraMeasure | undefined => {
   const fps = span > 0 ? ((c.frames[n - 1] as number) - (c.frames[0] as number)) / span : 30;
   const mv = measureMove({ width: c.width, height: c.height, gray: c.gray, frames: c.frames, fps });
   if (!mv) return undefined;
-  const { ease: _ease, ...move } = mv;
-  return { kind: 'move', zoomPerS: round((move.scale[1] / move.scale[0] - 1) / c.seconds, 4), panPerS: [0, 0], confidence: 0.8, moves: [move] };
+  return { kind: 'move', zoomPerS: round((mv.scale[1] / mv.scale[0] - 1) / c.seconds, 4), panPerS: [0, 0], confidence: 0.8, moves: [mv] };
 };
 
 /** A keyframed move changes the scale by 5% or more (moves.ts): a shot whose steps a third of a second apart are

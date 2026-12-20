@@ -52,7 +52,7 @@ const camera = (segment: Resolved['segments'][number], fps: number): CameraMeasu
     const seconds = (segment.end - segment.start) / fps;
     return {
       kind: 'move', zoomPerS: Math.round(((last / first - 1) / seconds) * 1e4) / 1e4, panPerS: [0, 0], confidence: 1,
-      moves: base.moves.map((mv) => ({ start: mv.from, end: mv.to, scale: mv.scale, focus: mv.focus })),
+      moves: base.moves.map((mv) => ({ start: mv.from, end: mv.to, scale: mv.scale, focus: mv.focus, ease: mv.ease })),
     };
   }
   return base.zoom !== 0 || base.pan[0] !== 0 || base.pan[1] !== 0

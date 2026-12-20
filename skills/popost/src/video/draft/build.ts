@@ -10,6 +10,7 @@
 import type { Runtime } from '../../runtime';
 import { heavyJobs, mapLimit } from '../host';
 import { runFfmpegOk } from '../media/ffmpeg';
+import { pictureMoves } from '../retarget/camera';
 import type { Boundary, Box, Material, Measure, MotionEvent, MotionSpec, Project, Segment, ShotMeasure, Track, TransitionSpec } from '../types';
 
 export interface DraftNote { at: string; kind: 'approximate' | 'left-out' | 'inferred'; message: string }
@@ -152,8 +153,13 @@ export const buildDraft = async (rt: Runtime, o: DraftOptions): Promise<DraftRes
     jobs.push(() => grab(rt, o.video, cleanFrame(shot, into, out), rt.path.join(o.outDir, file), size));
     const cam = shot.camera;
     const moving = cam.kind === 'move' && cam.confidence >= minConfidence;
-    const camera = moving ? { ...(Math.abs(cam.zoomPerS) >= 0.005 ? { zoom: Number(cam.zoomPerS.toFixed(3)) } : {}), ...(Math.hypot(...cam.panPerS) >= 0.005 ? { pan: [Number(cam.panPerS[0].toFixed(3)), Number(cam.panPerS[1].toFixed(3))] as [number, number] } : {}) } : undefined;
-    if (moving && camera?.pan) notes.push({ at: 'segments[' + k + '].base.camera', kind: 'approximate', message: 'A pan needs a picture wider than one frame; one frame of the reference is used and scaled up.' });
+    const moves = moving ? pictureMoves(cam, toFrames, start, frames) : undefined;
+    const rate = moving && !moves ? {
+      ...(Math.abs(cam.zoomPerS) >= 0.005 ? { zoom: Number(cam.zoomPerS.toFixed(3)) } : {}),
+      ...(Math.hypot(...cam.panPerS) >= 0.005 ? { pan: [Number(cam.panPerS[0].toFixed(3)), Number(cam.panPerS[1].toFixed(3))] as [number, number] } : {}),
+    } : undefined;
+    const camera = moves ? { moves } : rate;
+    if (rate?.pan) notes.push({ at: 'segments[' + k + '].base.camera', kind: 'approximate', message: 'A pan needs a picture wider than one frame; one frame of the reference is used and scaled up.' });
     const segment: Segment = { id, frames, base: { material: 'pic-' + id, ...(camera && Object.keys(camera).length ? { camera } : {}) } };
     if (into) {
       const spec = transitionSpec(into, toFrames);

@@ -16,6 +16,7 @@ import { gapsOf } from '../sound/breaks';
 import { captionStyle } from './caption-look';
 import { highlightColour, markSpans, unmark } from './marks';
 import { targetFps } from './fps';
+import { pictureMoves, retimeCamera } from './camera';
 import { footageAudioProblems, itemContinueProblems, itemSpan, itemTracks, shotItemProblems, viewValueProblems, type ShotItem } from './items';
 import { narrationWarning, paceWarnings, type Pace } from './pace';
 import { barNote, barPlaces, barProblems, barTracks, emptyWords, titlePlaces, wordProblems, wordTracks } from './titles';
@@ -39,7 +40,7 @@ export type ShotBase =
    * this one plays it on from where that one stopped (runs.ts).
    */
   | ({ footage: string; in?: number | 'continue'; speed?: number; audio?: false | number; fit?: 'cover' | 'contain'; ground?: string; resample?: Resample } & ShotView)
-  /** zoom: how much the picture grows per second (0.04 = 4% a second, a slow push in; negative pulls out). Not a scale. */
+  /** Omit zoom to inherit a measured move. An explicit rate overrides it (0 keeps the picture still). */
   | ({ picture: string; zoom?: number; fit?: 'cover' | 'contain'; ground?: string } & ShotView)
   | { color: string }
   /**
@@ -289,7 +290,7 @@ export const fillValueProblems = (s: Record<string, unknown>, at: string): Probl
   out.push(...footageAudioProblems(s.audio, at + '.audio'));
   if (s.audio !== undefined && !('footage' in s)) out.push({ level: 'error', at: at + '.audio', message: 'Source audio belongs to a footage fill.', fix: 'Put audio on the video item, or remove it.' });
   if (s.zoom !== undefined && !(typeof s.zoom === 'number' && Math.abs(s.zoom) <= MAX_ZOOM_RATE))
-    out.push({ level: 'error', at: at + '.zoom', message: '"zoom" is how much the picture grows per second (0.04 = 4% a second), not a scale; it is ' + JSON.stringify(s.zoom) + ', and the most is ' + MAX_ZOOM_RATE + '.', fix: 'Write "zoom": 0.04 for a slow push in, -0.04 to pull out, or remove it for a still picture.' });
+    out.push({ level: 'error', at: at + '.zoom', message: '"zoom" is how much the picture grows per second (0.04 = 4% a second), not a scale; it is ' + JSON.stringify(s.zoom) + ', and the most is ' + MAX_ZOOM_RATE + '.', fix: 'Write "zoom": 0.04 for a slow push in, -0.04 to pull out, or 0 for a still picture.' });
   if (s.fit !== undefined && s.fit !== 'cover' && s.fit !== 'contain')
     out.push({ level: 'error', at: at + '.fit', message: '"fit" is "cover" (fill the canvas, crop what does not fit) or "contain" (show the whole picture on a ground); it is ' + JSON.stringify(s.fit) + '.', allowed: ['cover', 'contain'], fix: 'Write "fit": "contain", or remove it.' });
   if (s.ground !== undefined && (typeof s.ground !== 'string' || !s.ground.trim()))
@@ -423,6 +424,7 @@ export const reflowMeasure = (m: Measure, map: (frame: number) => number, total:
     }),
     shots: m.shots.map((s) => ({
       ...s, start: at(s.start), end: at(s.end),
+      camera: retimeCamera(s.camera, at, at(s.start), at(s.end), fps),
       events: s.events.map((e) => { const start = at(e.start); return { ...e, start, end: start + Math.max(1, Math.round((e.end - e.start) * ratio)) }; }),
     })),
     rhythm: { step: m.rhythm.step, change: [] },
@@ -518,7 +520,13 @@ export const retarget = (input: RetargetInput): RetargetOutput => {
     const view = 'footage' in fill || 'picture' in fill ? { fit: fill.fit ?? ('cover' as const), ...(fill.ground ? { ground: fill.ground } : {}) } : { fit: 'cover' as const };
     const shown = 'footage' in fill || 'picture' in fill ? { ...(fill.focus ? { focus: fill.focus } : {}), ...(fill.overlay ? { overlay: fill.overlay } : {}), ...(subject ? { subject } : {}) } : {};
     if ('footage' in fill) return { material: use(fill.footage, 'video'), ...view, ...shown, ...(ins[k] ? { in: ins[k] } : {}), ...(fill.speed && fill.speed !== 1 ? { speed: fill.speed } : {}), ...(fill.audio !== undefined ? { audio: fill.audio } : {}), ...(fill.resample ? { resample: fill.resample } : {}) };
-    if ('picture' in fill) return { material: use(fill.picture, 'image'), ...view, ...shown, ...(fill.zoom ? { camera: { zoom: fill.zoom } } : {}) };
+    if ('picture' in fill) {
+      const shot = m.shots[k];
+      const moves = shot && fill.zoom === undefined
+        ? pictureMoves(shot.camera, f => at(toFrames(f)), starts[k] ?? 0, lengths[k] ?? 1) : undefined;
+      const camera = moves ? { moves } : fill.zoom ? { zoom: fill.zoom } : undefined;
+      return { material: use(fill.picture, 'image'), ...view, ...shown, ...(camera ? { camera } : {}) };
+    }
     if ('color' in fill) return { color: fill.color };
     if ('scene' in fill) return { scene: fill.scene, ...(fill.slots ? { slots: fill.slots } : {}) };
     if ('card' in fill) {

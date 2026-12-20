@@ -10,6 +10,7 @@ import { cameraAim } from '../describe/aim';
 import type { Inset } from '../describe/inset';
 import { shotLooks } from '../describe/kind';
 import { targetFps } from '../retarget/fps';
+import { mapCameraMoves, retimeCamera } from '../retarget/camera';
 import { retarget, type ShotFill } from '../retarget/index';
 import { barPlaces, titlePlaces, type WordPlace } from '../retarget/titles';
 import type { Transcript } from '../speech/types';
@@ -122,11 +123,14 @@ export const templateFrom = (o: { measure: Measure; fps?: number; text?: TextTra
     const { kind, change } = sourceKindOf(s, m);
     const into = transitionOf(k > 0 ? m.boundaries[k - 1] : undefined, toFrames);
     const moving = s.camera.kind === 'move' ? { camera: { zoom: r4(s.camera.zoomPerS), pan: [r4(s.camera.panPerS[0]), r4(s.camera.panPerS[1])] as [number, number] } } : {};
+    // splitLongShots shares the original camera. Check ownership before rounding can hide a cut.
+    const whole = s.camera.moves?.filter(mv => mv.start >= s.start && mv.end <= s.end);
+    const cameraMoves = mapCameraMoves(whole, toFrames, toFrames(s.start), toFrames(s.end));
     // The text with the roles describe gave it (undefined without a reader: then its facts are unknown).
     const looks = shotLooks(s, read.text?.cues, read.text?.step);
     const aim = cameraAim(s, m.source.fps);
     const words = (places[k] ?? []).map(({ place: p }): WordPlace => ({ box: p.box, size: p.size, from: toFrames(s.start + p.from) - (starts[k] ?? 0), to: toFrames(s.start + p.to) - (starts[k] ?? 0) }));
-    return { frames: Math.max(1, (starts[k + 1] ?? total) - (starts[k] ?? 0)), ...(into ? { in: into } : {}), source: kind, note: noteOf(s, kind, change), ...moving, ...(aim ? { aim } : {}), ...(looks ? { looks } : {}), ...(typeof s.fill === 'number' ? { fill: s.fill } : {}), ...(words.length ? { words } : {}) };
+    return { frames: Math.max(1, (starts[k + 1] ?? total) - (starts[k] ?? 0)), ...(into ? { in: into } : {}), source: kind, note: noteOf(s, kind, change), ...moving, ...(cameraMoves ? { cameraMoves } : {}), ...(aim ? { aim } : {}), ...(looks ? { looks } : {}), ...(typeof s.fill === 'number' ? { fill: s.fill } : {}), ...(words.length ? { words } : {}) };
   });
   const captions = captionsOf(m, read, toFrames, total);
   const bar = barPlaces(m, read.text);
@@ -180,7 +184,7 @@ export const fillLengths = (t: Template): number[] => {
 
 const STILL: CameraMeasure = { kind: 'static', zoomPerS: 0, panPerS: [0, 0], confidence: 1 };
 const cameraOf = (s: TemplateShot): CameraMeasure =>
-  s.camera ? { kind: 'move', zoomPerS: s.camera.zoom ?? 0, panPerS: s.camera.pan ?? [0, 0], confidence: 1 } : STILL;
+  s.camera ? { kind: 'move', zoomPerS: s.camera.zoom ?? 0, panPerS: s.camera.pan ?? [0, 0], confidence: 1, ...(s.cameraMoves ? { moves: s.cameraMoves } : {}) } : STILL;
 
 /** A boundary at frame S as a perfect measurement of a transition of F frames reads it (types.ts header); F < 2 is a cut. */
 const boundaryAt = (S: number, spec: TemplateTransition | undefined, frames: number): Boundary => {
@@ -193,11 +197,14 @@ const boundaryAt = (S: number, spec: TemplateTransition | undefined, frames: num
 export const transitionFrames = (spec: TemplateTransition | undefined, room: number): number =>
   !spec || spec.transition === 'cut' ? 0 : Math.min(Math.max(2, spec.frames ?? 0), room);
 
-const measureOf = (t: Template, starts: number[], total: number, boundaries: Boundary[]): Measure => ({
+const measureOf = (t: Template, starts: number[], total: number, boundaries: Boundary[], at: (frame: number) => number = f => f): Measure => ({
   version: 1,
   source: { width: t.canvas.width, height: t.canvas.height, fps: t.canvas.fps, frames: total, duration: total / t.canvas.fps, hasAudio: false },
   boundaries,
-  shots: t.shots.map((s, k) => ({ index: k, start: starts[k] ?? 0, end: starts[k + 1] ?? total, camera: cameraOf(s), background: '', palette: [], events: [] })),
+  shots: t.shots.map((s, k) => {
+    const start = starts[k] ?? 0, end = starts[k + 1] ?? total;
+    return { index: k, start, end, camera: retimeCamera(cameraOf(s), at, start, end, t.canvas.fps), background: '', palette: [], events: [] };
+  }),
   rhythm: { step: 1, change: [] },
   signature: { every: 1, width: 0, height: 0, count: 0, data: '' },
 });
@@ -239,7 +246,7 @@ export const structureMeasure = (t: Template, clock?: { map: (frame: number) => 
   const starts = fillStarts(t).map((s) => (clock ? clock.map(s) : s));
   const lengths = starts.map((s, k) => Math.max(1, (starts[k + 1] ?? total) - s));
   const boundaries = t.shots.slice(1).map((s, j) => boundaryAt(starts[j + 1] ?? 0, s.in, transitionFrames(s.in, Math.min(lengths[j] ?? 1, lengths[j + 1] ?? 1))));
-  return measureOf(t, starts, total, boundaries);
+  return measureOf(t, starts, total, boundaries, clock?.map);
 };
 
 /** Frames a footage fill of shot k must supply from its "in" at speed 1: the shot, and the part of the transition out of it in which it is still seen. */

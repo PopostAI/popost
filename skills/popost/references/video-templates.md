@@ -59,7 +59,7 @@ A shot is exactly one of:
 |---|---|---|
 | scene | `scene`, `slots` | an HTML page in the project that draws the shot (`video-scenes.md`); a slot of an `<img>` takes a picture path relative to the scene file (`"../assets/logo.png"`) |
 | footage | `footage`, `in`, `speed` (0.25 to 4), `audio` (false or -60 to 24 dB), `fit` (`cover` or `contain`), `ground`, `focus`, `resample`, `overlay`, `subject` | `in` is the first frame to show, counted in the clip's own frames (a generated clip is often 24 fps), never the video's; `"in": "continue"`: the shot before shows the same clip, and this one plays it on from where that one stopped; `audio`: the clip's own sound, below; `focus`, `resample`, `subject`: as in `video.json` (`video-project.md`, "Crop", "Subject" and "Frame rate of footage"; a block of shots playing one clip on takes the first `subject` of its shots); `overlay`: a scene drawn over the clip that follows it ([video-overlays.md](video-overlays.md)) |
-| picture | `picture`, `zoom`, `fit`, `ground`, `focus`, `overlay`, `subject` | `zoom`: growth per second (0.04 is a slow push in), not a scale |
+| picture | `picture`, `zoom`, `fit`, `ground`, `focus`, `overlay`, `subject` | Omit `zoom` to follow a measured keyframed zoom, including its pauses and easing. Without keyframes the picture stays still. Set `zoom: 0` to keep it still or set a rate per second (0.04 for a slow push in). |
 | color | `color` | neighbouring colour shots need clearly different colours |
 | card | `card`: `title`, `lines`, `background`, `color` | a title and lines that enter one after another; 1 s or more |
 
