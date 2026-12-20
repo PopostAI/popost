@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { roughTokens } from '../../src/video/describe/index';
 import { planMessages } from '../../src/video/plan/prompt';
-import { retarget, type RetargetPlan } from '../../src/video/retarget/index';
+import { retarget, type RetargetPlan, type ShotFill } from '../../src/video/retarget/index';
 import type { Measure, Problem } from '../../src/video/types';
 import type { TextTrack } from '../../src/video/text/types';
 import type { Transcript } from '../../src/video/speech/types';
@@ -14,6 +14,8 @@ import { createDiskRuntime, hasChrome } from '../../src/testing/disk';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
 import { checkFill, fillTemplate, generatedFills, loadTemplate, saveTemplate, swapTest, type TemplatePackage } from '../../src/video/template/index';
 import { splitLongShots } from '../../src/video/template/split';
+import { retargetInputs, structureMeasure, templateFrom } from '../../src/video/template/structure';
+import { fullMove, movesAt } from '../../src/video/presets/camera';
 
 const rt = await createDiskRuntime();
 const ffmpeg = await hasFfmpeg(rt);
@@ -132,6 +134,65 @@ describe('template: shots longer than a material can be', () => {
     expect(m.shots.map((s) => [s.index, s.start, s.end])).toEqual([[0, 0, 45], [1, 45, 90], [2, 90, 145], [3, 145, 200], [4, 200, 220], [5, 220, 260], [6, 260, 300]]);
     expect(m.boundaries.map((b) => [b.frame, b.kind, b.confidence])).toEqual([[45, 'cut', 0], [90, 'cut', 1], [145, 'cut', 0], [200, 'slide', 0.9], [220, 'dissolve', 0.8], [260, 'cut', 0]]);
     expect(splitLongShots(measure, 10)).toEqual({ measure, added: 0 });
+  });
+});
+
+describe('template: measured camera moves', () => {
+  const moving = (start: number, end: number): Measure => ({
+    ...measure,
+    shots: measure.shots.map((s) => s.index !== 1 ? s : {
+      ...s, camera: { ...still, kind: 'move', zoomPerS: 0.09, moves: [
+        { start, end, scale: [1, 1.33], focus: [0.3, 0.65], ease: 'out' },
+      ] },
+    }),
+  });
+  const picture = { picture: 'assets/photo.png' };
+  const fill = (t: TemplatePackage['template'], shotFill: ShotFill = picture) => {
+    const shots = t.shots.map(() => shotFill);
+    const { project, problems } = retarget({ ...retargetInputs(t), fps: t.canvas.fps, plan: { shots } });
+    expect(problems.filter((p) => p.level === 'error')).toEqual([]);
+    expect(project?.segments).toHaveLength(shots.length);
+    return project?.segments.map((s) => s.base) ?? [];
+  };
+
+  it('keeps the eased zoom through save and reload, in local frames on the picture and absolute frames in the structure', async () => {
+    const outDir = path.join(root, 'camera');
+    await saveTemplate(rt, { measure: moving(120, 180), fps: 24, name: 'camera', outDir });
+    const { template } = await loadTemplate(rt, outDir);
+    // At 24 fps shot 2 starts at 72 and the measured zoom spans 96..144.
+    const bases = fill(template);
+    expect(bases[0]).not.toHaveProperty('camera');
+    expect(bases[1]).toHaveProperty('camera', { moves: [{ from: 24, to: 72, scale: [1, 1.33], focus: [0.3, 0.65], ease: 'out' }] });
+    const base = bases[1];
+    if (!base || !('material' in base) || !base.camera || !('moves' in base.camera)) throw new Error('Expected a keyframed picture');
+    const moves = base.camera.moves.map(m => fullMove(m, 72));
+    // Halfway through an ease-out the zoom has covered 87.5% of the distance, not 50%.
+    expect(movesAt(moves, 120).scale).toBeCloseTo(1 + 0.33 * 0.875);
+    const stretched = structureMeasure(template, { map: (f) => f * 2, total: template.frames * 2 });
+    expect(stretched.shots[1]?.camera.moves).toMatchObject([{ start: 192, end: 288, ease: 'out' }]);
+    expect(stretched.shots[1]?.camera.zoomPerS).toBeCloseTo(0.045, 4);
+  });
+
+  it('respects an explicit zoom including zero and leaves footage and scenes alone', () => {
+    const t = templateFrom({ measure: moving(120, 180), name: 'camera', label: 'camera', hash: 'test' });
+    expect(fill(t, { ...picture, zoom: 0 })[1]).not.toHaveProperty('camera');
+    expect(fill(t, { ...picture, zoom: 0.04 })[1]).toHaveProperty('camera', { zoom: 0.04 });
+    expect(fill(t, { footage: 'assets/movie.mp4' })[1]).not.toHaveProperty('camera');
+    expect(fill(t, { scene: 'scenes/scene.html' })[1]).not.toHaveProperty('camera');
+  });
+
+  it('plays a move only in the split shot that contains it and drops a move rounded to one instant', () => {
+    const split = splitLongShots(moving(153, 186), 2).measure;
+    const bases = fill(templateFrom({ measure: split, name: 'split', label: 'split', hash: 'test' }));
+    // The original second shot was split at 145. Only its latter part moves.
+    expect(bases[2]).not.toHaveProperty('camera');
+    expect(bases[3]).toHaveProperty('camera.moves.0', expect.objectContaining({ from: 8, to: 41, ease: 'out' }));
+    // 144 and the cut at 145 both round to 58 on the 12 fps clock.
+    const crossing = splitLongShots(moving(144, 170), 2).measure;
+    const parts = fill(templateFrom({ measure: crossing, fps: 12, name: 'cut', label: 'cut', hash: 'test' }));
+    for (const base of parts) expect(base).not.toHaveProperty('camera');
+    const short = templateFrom({ measure: moving(121, 122), fps: 15, name: 'short', label: 'short', hash: 'test' });
+    expect(fill(short)[1]).not.toHaveProperty('camera');
   });
 });
 

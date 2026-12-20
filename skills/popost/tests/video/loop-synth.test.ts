@@ -148,7 +148,7 @@ describe('truth of a resolved timeline', () => {
         : s)),
     };
     const shot = truthMeasure(moved).shots[1];
-    expect(shot?.camera.moves).toEqual([{ start: 75, end: 100, scale: [1, 1.6], focus: [0.2, 0.75] }]);
+    expect(shot?.camera.moves).toEqual([{ start: 75, end: 100, scale: [1, 1.6], focus: [0.2, 0.75], ease: 'out' }]);
     expect(shot?.camera.zoomPerS).toBe(0.2);
   });
 

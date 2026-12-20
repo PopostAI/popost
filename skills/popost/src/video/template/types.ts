@@ -18,7 +18,7 @@ import type { SpeechFacts } from '../describe/speech-kind';
 import type { SoundFacts } from '../sound/reading';
 import type { BarPlaces, WordPlace } from '../retarget/titles';
 import type { CaptionLook } from '../text/types';
-import type { Box, CameraRate, Canvas, Problem, TextStyle, TransitionSpec, Unrecovered } from '../types';
+import type { Box, CameraMeasure, CameraRate, Canvas, Problem, TextStyle, TransitionSpec, Unrecovered } from '../types';
 
 export const TEMPLATE_FORMAT = 'popost-video-template';
 export const SLOTS_FORMAT = 'popost-video-template-slots';
@@ -104,6 +104,8 @@ export interface TemplateShot {
   note: string;
   /** The measured camera of a shot whose camera moved, in CameraRate units. */
   camera?: CameraRate;
+  /** Fitted zooms in absolute template frames, independent of who draws the transition. */
+  cameraMoves?: CameraMeasure['moves'];
   /** Where a clear zoom or pan of the source went (describe/aim.ts): a box of the canvas to aim a capture or a scene camera at. */
   aim?: CameraAim;
   /** What the shot most likely is, with the facts it rests on (describe/kind.ts); absent when the facts do not say. */

@@ -919,7 +919,7 @@ export interface CameraMeasure {
    * the source (the move runs on start .. end-1), the scale before and after, and the point that stays in place
    * (fractions of the frame). Optional: a measurement that only fits a rate leaves it out.
    */
-  moves?: { start: number; end: number; scale: [number, number]; focus?: [number, number] }[];
+  moves?: { start: number; end: number; scale: [number, number]; focus?: [number, number]; ease?: Ease }[];
 }
 
 export interface MotionEvent {

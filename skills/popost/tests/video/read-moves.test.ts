@@ -8,13 +8,30 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDiskRuntime, type DiskRuntime } from '../../src/testing/disk';
 import type { Ease, Measure } from '../../src/video/types';
+import { measureCamera } from '../../src/video/measure/camera';
 import { measureVideo } from '../../src/video/measure/index';
 import { encode, ffmpegReady, H, pool, sourceFrames, W } from './read-clips';
 import type { Base, Scene, SceneShot } from './read-scene';
-import { renderScene } from './read-scene';
+import { ease, renderScene } from './read-scene';
 
 const ok = await ffmpegReady();
 let rt: DiskRuntime;
+
+it('keeps the fitted easing of a camera move in the measurement', () => {
+  const width = 96, height = 64, fps = 30;
+  const frames = Array.from({ length: 45 }, (_, n) => n);
+  // Sample a fixed texture through a centred zoom with a hold at each end.
+  const gray = frames.map((n) => {
+    const scale = 1 + 0.5 * ease('in-out', (n - 10) / 24);
+    return Uint8Array.from({ length: width * height }, (_, i) => {
+      const x = (i % width + 0.5 - width / 2) / scale;
+      const y = (Math.floor(i / width) + 0.5 - height / 2) / scale;
+      return 128 + 60 * Math.sin(x / 3) + 60 * Math.cos(y / 4);
+    });
+  });
+  const camera = measureCamera({ width, height, gray, frames, times: frames.map((n) => n / fps), seconds: frames.length / fps });
+  expect(camera.moves?.[0]).toMatchObject({ start: 10, end: 34, ease: 'in-out' });
+});
 
 interface Move { from: number; to: number; scale: [number, number]; focus: [number, number]; ease: Ease }
 interface Case { name: string; shots: Array<{ frames: number; pic: 'a' | 'b'; move?: Move; zoom?: number }>; }
