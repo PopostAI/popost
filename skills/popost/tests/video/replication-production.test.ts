@@ -13,6 +13,7 @@ import { sourceRevision } from '../../src/video/replication/revision';
 import { AUDIO_FILE, fillReplicationProblems, materialReplicationProblems, speechReplicationProblems, outputAudioProblems, outputPlanProblems } from '../../src/video/replication/production';
 import { fillPackage } from '../../src/video/template/fill';
 import { artifactStemProblems } from '../../src/video/replication/stem-levels';
+import { levelReferenceStem } from '../../src/video/replication/level-stem';
 import { musicOverlap, nativeAudioRecords, referenceBedRecords } from '../../src/video/project/check-sound';
 import { buildPage } from '../../src/video/compile/index';
 import { hasMusicTrack, soundProblems } from '../../src/video/music/provenance';
@@ -295,6 +296,23 @@ describe('strict registered-speech provenance', () => {
 const disk = await createDiskRuntime();
 afterAll(async () => { await disk.cleanup(); });
 describe.skipIf(!(await hasFfmpeg(disk)))('verified source soundtrack extraction', () => {
+  it('levels sustained changes in the isolated bed while keeping its source clock and silent breaks', async () => {
+    const input = disk.dir + '/varying-bed.wav', output = disk.dir + '/leveled-bed.wav';
+    // Four seconds at each level, followed by a silent section on the same clock.
+    const source = "aevalsrc='if(lt(t,4),0.12,if(lt(t,8),0.03,0))*sin(2*PI*440*t)':s=48000:d=10";
+    await runFfmpegOk(disk, ['-v', 'error', '-f', 'lavfi', '-i', source, '-c:a', 'pcm_s24le', input]);
+    await expect(levelReferenceStem(disk, input, input)).rejects.toThrow(/new WAV path/);
+    const result = await levelReferenceStem(disk, input, output, 9);
+    expect(result.duration).toBe(9);
+    const louder = result.windows[40]!, quieter = result.windows[120]!;
+    expect(louder.beforeDb - quieter.beforeDb).toBeGreaterThan(11);
+    expect(Math.abs(louder.afterDb - quieter.afterDb)).toBeLessThan(3);
+    expect(result.windows.at(-1)?.afterDb).toBeLessThan(-90);
+    const { stdout } = await runFfmpegOk(disk, ['-v', 'error', '-ss', '8.5', '-i', output, '-f', 's24le', '-']);
+    expect(stdout.length).toBe(48_000 * 2 * 3 / 2);
+    expect(stdout.every(byte => byte === 0)).toBe(true);
+  });
+
   const make = async (name: string, roles: ReplicationContract['audio']['sourceRoles'] = ['music']) => {
     const dir = disk.dir + '/' + name; await disk.fs.mkdir(dir);
     const file = dir + '/source.mp4';

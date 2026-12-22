@@ -12,6 +12,7 @@ import { artifactFacts, outputAudioProblems, outputPlanProblems } from '../repli
 import { checkPairs, PAIRS_FILE, type PairUse } from '../replication/pairs';
 import { MOTION_BUNDLE } from '../replication/motion-bundle';
 import { artifactStemProblems } from '../replication/stem-levels';
+import { levelReferenceStem } from '../replication/level-stem';
 import { referenceBedRecords } from '../project/check-sound';
 import { preserveReferenceSound } from '../replication/audio-provenance';
 import { matchingReviewClock, timelineJoins } from '../replication/review';
@@ -108,6 +109,20 @@ const sound = command('preserve explicitly approved music/effects from the bound
       ...(stem && review ? { stem: { file: userPath(rt, stem), review: userPath(rt, review), ...(before ? { preCleanup: userPath(rt, before) } : {}) } } : {}),
     });
     printJson(rt, { ok: true, file: args.req('out'), source: receipt.version === 2 ? 'reference-stem' : 'reference', receipt });
+  } catch (e) { throw new VideoCommandError(e instanceof Error ? e.message : String(e)); }
+});
+
+const levelStem = command('even out the level of an already separated reference music/effects WAV before reviewing it', {
+  positionals: [{ name: 'file', help: 'already isolated music/effects WAV on the source clock' }],
+  options: [
+    { flag: '--out', required: true, help: 'new leveled WAV on the same source clock' },
+    { flag: '--seconds', help: 'seconds retained from the beginning of the source; defaults to the entire file' },
+  ],
+}, async (args, rt) => {
+  try {
+    const out = userPath(rt, args.req('out')), seconds = args.string('seconds');
+    const result = await levelReferenceStem(rt, userPath(rt, args.req('file')), out, seconds === undefined ? undefined : Number(seconds));
+    printJson(rt, { ok: true, file: out, ...result });
   } catch (e) { throw new VideoCommandError(e instanceof Error ? e.message : String(e)); }
 });
 
@@ -245,4 +260,4 @@ const check = command('check source readiness, or an exact final artifact and it
   return accepted ? 0 : 2;
 });
 
-export const replicationCommands: Commands = { init, check, schema, helpers, timeline, sound, observe, clock, ...bookCommands };
+export const replicationCommands: Commands = { init, check, schema, helpers, timeline, sound, 'level-stem': levelStem, observe, clock, ...bookCommands };

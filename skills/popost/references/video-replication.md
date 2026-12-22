@@ -89,8 +89,17 @@ to the project. When a pre-cleanup file is supplied, it checks for deep new leve
 The CLI does not recognise words in the isolated audio on its own. Keep the review pending if discernible
 original speech remains or the sound has not been checked.
 
+If the separated bed itself swells or dips in passages where the music should stay steady, run
+`popost video replication level-stem inputs/music-effects.wav --out inputs/music-effects-leveled.wav`
+before reviewing and importing it. Use `--seconds` when retaining only an opening excerpt. The command smooths
+the bed's own level with bounded gain and keeps quiet breaks quiet. It reports before/after levels and their
+times. Check the adjusted WAV for residual original words, particularly where the gain increased. Bind the
+review to this adjusted WAV and keep the first separation as `--pre-cleanup`. Leave intentional changes in
+the score or effects in place.
+
 Use the imported WAV in the fill's `sound`, or on one editable `role: "music"` track spanning the whole target.
-Use one base gain and leave the reference's intended dynamics and breaks in the file. When footage already has
+Set one fixed music gain against the replacement speech. Keep automatic voice-driven gain changes off for
+this reference bed. When footage already has
 music mixed with its native voice, separate it from the native speech and retain the original picture and voice clock
 before placing the stem beneath it. The timeline refuses a second music source or an interrupted reference stem.
 Keep the overlapping speech and music checks enabled. At delivery, `replication check --artifact` verifies the
