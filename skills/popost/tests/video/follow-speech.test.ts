@@ -106,6 +106,44 @@ describe('a length that follows speech', () => {
     expect(speechPlayedTwice(resolve(r.project, facts), r.project, facts)).toEqual([]);
   });
 
+  it('keeps the settled start frame when a multi-segment window runs on into a later segment', () => {
+    // Window starts at line 2 via follow.from (frame 41, 1.708 s) and runs across s1 through s2.
+    // s1 plays line 2 (33 frames -> +26 source frames = frame 67, 2.792 s); s2 follows line 3 (to 4.5 s + 6f air = 57 frames).
+    const p = project(
+      [
+        { id: 's1', follow: { clip: 'win', from: 2, until: 2 }, base: { scene: 'scenes/a.html' } },
+        { id: 's2', follow: { clip: 'win', until: 3 }, base: { scene: 'scenes/b.html' } },
+      ],
+      [{ id: 'win', type: 'video', material: 'talk', box: [0.6, 0.1, 0.3, 0.5], during: { segment: 's1', through: 's2' } }],
+    );
+    const r = settleProject(p, { footage, said });
+    expect(r.problems).toEqual([]);
+    expect(r.project.tracks.map((t) => (t.type === 'video' ? t.in : undefined))).toEqual([41]);
+    expect(frames(r.project)).toEqual([33, 57]);
+  });
+
+  it('carries a settled multi-segment window start into a following continue segment without replaying speech', () => {
+    // s0 plays frames 0..48 of talk (60 canvas frames at 30 fps -> 48 source frames at 24 fps).
+    // win continues from frame 48 across s1 + s2 (30 + 30 canvas frames -> +48 source frames = frame 96).
+    // s3 continues from frame 96 rather than jumping back to frame 48.
+    const longFootage: Record<string, FootageInfo> = { talk: { width: 64, height: 36, fps: 24, frames: 240, hasAudio: true } };
+    const p = project(
+      [
+        { id: 's0', frames: 60, base: { material: 'talk' } },
+        { id: 's1', frames: 30, base: { scene: 'scenes/a.html' } },
+        { id: 's2', frames: 30, base: { scene: 'scenes/b.html' } },
+        { id: 's3', frames: 30, base: { material: 'talk', in: 'continue' } },
+      ],
+      [{ id: 'win', type: 'video', material: 'talk', box: [0.6, 0.1, 0.3, 0.5], continues: true, during: { segment: 's1', through: 's2' } }],
+    );
+    const r = settleProject(p, { footage: longFootage, said });
+    expect(r.problems).toEqual([]);
+    expect(r.project.tracks.map((t) => (t.type === 'video' ? t.in : undefined))).toEqual([48]);
+    expect(ins(r.project)).toEqual([undefined, undefined, undefined, 96]);
+    const facts = { talk: { ...longFootage.talk!, speech: [[0.1, 1.4], [1.8, 2.6], [3, 4.5]] as [number, number][], speechBasis: 'measured' as const } };
+    expect(speechPlayedTwice(resolve(r.project, facts), r.project, facts)).toEqual([]);
+  });
+
   it('never follows "until" a line into words the clip says besides its lines', () => {
     // The file ends with the first words of another line (2.7-3.1 s), 0.1 s after its own line.
     const more: SaidTable = { talk: { lines: [{ at: 0.1, to: 2.6 }], asked: [null], words: [{ text: 'a', start: 0.1, end: 2.6 }, { text: 'b', start: 2.7, end: 3.1 }], basis: 'measured', besides: [[2.7, 3.1]] } };
