@@ -24,7 +24,7 @@ import { fillStarts, retargetInputs, structureMeasure } from './structure';
 import type { TemplatePackage } from './types';
 import { copyReplication } from '../replication/io';
 import { AUDIO_FILE, fillReplicationProblems, readAudio } from '../replication/production';
-import { copyReplicationSoundEvidence, REFERENCE_SOUND_RECEIPT } from '../replication/audio-provenance';
+import { copyReplicationSoundEvidence, REFERENCE_SOUND_RECEIPT, replicationSoundSource } from '../replication/audio-provenance';
 import { copyObservedSpeech } from '../replication/speech-observed';
 import { breaksToFollow } from '../music/provenance';
 import { factsUnderSpeech } from '../sound/reading';
@@ -120,9 +120,10 @@ export const generatedNarrationProblems = async (rt: Runtime, fill: RetargetPlan
   if (!shots.size) return [];
   const problems: Problem[] = [];
   const sound = fill.sound ? rt.path.resolve(dir, fill.sound) : undefined;
-  if (sound && !await uploadedSound(rt, sound) && !await requestedSound(rt, o.project ?? dir, sound)) problems.push(error('sound',
+  if (sound && !await uploadedSound(rt, sound) && !await requestedSound(rt, o.project ?? dir, sound) &&
+      await replicationSoundSource(rt, dir, fill.sound!) !== 'reference-stem') problems.push(error('sound',
     'AI video clips cannot use a reference soundtrack, or an independent generated one the user did not ask for.',
-    'Keep model-native music, import the actual user-uploaded music with video music own, or, when the user asked for generated music, record their words (video music plan --music generated --asked) and use the file of video music make. In mixed projects place independent audio only on non-AI spans.'));
+    'Keep model-native music, import a verified separated reference stem for a requested reference soundtrack, import the actual user-uploaded music with video music own, or, when the user asked for generated music, record their words (video music plan --music generated --asked) and use the file of video music make. In mixed projects place independent audio only on non-AI spans.'));
   let skipped: readonly number[] = (fill.captions ?? []).map((_, i) => i);
   if (shots.size < fill.shots.length) skipped = pkg
     ? await dialogueOf(rt, pkg, fill, dir, o.voiceAsked)
@@ -185,10 +186,11 @@ export const fillPackage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<Fil
   const heard = dialogue.length ? await heardShifts(rt, o.fill, o.outDir) : {};
   // The reference's music breaks the bed follows (the music plan's, else the template's reading): gaps on the music track.
   const reading = pkg.template.sound ? factsUnderSpeech(pkg.template.sound, pkg.template.speech?.kinds) : undefined;
-  const musicBreaks = o.fill.sound ? await breaksToFollow(rt, o.outDir, reading?.musicBreaks) : [];
+  const continuousReferenceMusic = o.fill.sound !== undefined && await replicationSoundSource(rt, o.outDir, o.fill.sound) === 'reference-stem';
+  const musicBreaks = o.fill.sound && !continuousReferenceMusic ? await breaksToFollow(rt, o.outDir, reading?.musicBreaks) : [];
   // The clips' own frame rates ("in": "continue") and what the speaking clips say: the shots that sound a clip hold its speech.
   const clips = await clipFacts(rt, o.outDir, o.fill);
-  const input = { measure: inputs.measure, fps: pkg.template.canvas.fps, ...(inputs.text ? { text: inputs.text } : {}), ...(inputs.beats ? { beats: inputs.beats } : {}), ...(pace ? { pace } : {}), plan: o.fill, ...(dialogue.length ? { dialogue } : {}), ...(Object.keys(heard).length ? { heard } : {}), ...(musicBreaks.length ? { musicBreaks } : {}), ...clips };
+  const input = { measure: inputs.measure, fps: pkg.template.canvas.fps, ...(inputs.text ? { text: inputs.text } : {}), ...(inputs.beats ? { beats: inputs.beats } : {}), ...(pace ? { pace } : {}), plan: o.fill, ...(continuousReferenceMusic ? { continuousReferenceMusic } : {}), ...(dialogue.length ? { dialogue } : {}), ...(Object.keys(heard).length ? { heard } : {}), ...(musicBreaks.length ? { musicBreaks } : {}), ...clips };
   const transcriber = o.hear === false ? undefined : await commandTranscriber(rt, o.wallet);
   const spoken = pre.speaker ? await speakRetarget(rt, { input, outDir: o.outDir, speaker: pre.speaker, ...(transcriber ? { transcriber } : {}), ...(o.hold ? { hold: true } : {}), ...(o.keepPauses ? { keepPauses: true } : {}), ...(o.fitTempo ? { fitTempo: o.fitTempo } : {}) }) : undefined;
   const r = spoken ? spoken.result : retarget(input);

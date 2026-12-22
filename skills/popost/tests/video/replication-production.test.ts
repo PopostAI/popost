@@ -12,11 +12,13 @@ import { copyReplication, readReplication } from '../../src/video/replication/io
 import { sourceRevision } from '../../src/video/replication/revision';
 import { AUDIO_FILE, fillReplicationProblems, materialReplicationProblems, speechReplicationProblems, outputAudioProblems, outputPlanProblems } from '../../src/video/replication/production';
 import { fillPackage } from '../../src/video/template/fill';
+import { artifactStemProblems } from '../../src/video/replication/stem-levels';
+import { musicOverlap, nativeAudioRecords, referenceBedRecords } from '../../src/video/project/check-sound';
 import { buildPage } from '../../src/video/compile/index';
 import { hasMusicTrack, soundProblems } from '../../src/video/music/provenance';
 import { loadTemplate, saveTemplate } from '../../src/video/template/save';
 import { soundTail } from '../../src/video/sound/modes';
-import type { Measure, Problem, Resolved } from '../../src/video/types';
+import type { Measure, Problem, Project, Resolved } from '../../src/video/types';
 
 const sourceBytes = new TextEncoder().encode('synthetic reference bytes');
 const audioBytes = new TextEncoder().encode('synthetic audio bytes');
@@ -343,6 +345,49 @@ describe.skipIf(!(await hasFfmpeg(disk)))('verified source soundtrack extraction
     expect(await checkReplicationSound(disk, copied, 'assets/source.wav')).toEqual({ source: 'reference', problems: [] });
     await disk.fs.writeFile(copied + '/' + receipt.referenceFile, 'changed source bytes');
     expect((await checkReplicationSound(disk, copied, 'assets/source.wav')).source).toBeUndefined();
+  });
+  it('requires an unbroken authorized separated bed and verifies that it is present in the exported audio', async () => {
+    const { dir, file, c } = await make('separated', ['narration', 'music']);
+    const stem = dir + '/stem.wav', review = dir + '/stem-review.json';
+    await runFfmpegOk(disk, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=500:duration=2', '-ar', '48000', '-ac', '2', stem]);
+    const saveReview = async (candidate: string) => disk.fs.writeFile(review, JSON.stringify({
+      sourceFingerprint: c.source.fingerprint, stemSha256: sha256(await disk.fs.readFile(candidate)), method: 'Separate fixture tone',
+      speech: 'absent', inspectedThrough: 2, evidence: 'Fixture accompaniment alone.',
+    }));
+    const bad = dir + '/gated.wav';
+    await runFfmpegOk(disk, ['-v', 'error', '-i', stem, '-af', "volume=0.0316:enable='between(t,0.5,1)'", bad]);
+    await saveReview(bad);
+    const opts = { dir, reference: file, out: 'assets/music.wav', given: 'Preserve the isolated reference music.' };
+    c.source.frames = 60;
+    await disk.fs.writeFile(dir + '/replication.json', JSON.stringify(c));
+    await expect(preserveReferenceSound(disk, { ...opts, stem: { file: bad, review, preCleanup: stem } })).rejects.toThrow('deep broadband level drop');
+    const copy = dir + '/source-copy.wav';
+    await runFfmpegOk(disk, ['-v', 'error', '-i', file, '-vn', '-af', 'volume=-6dB,apad=whole_dur=2', copy]);
+    await saveReview(copy);
+    await expect(preserveReferenceSound(disk, { ...opts, stem: { file: copy, review } })).rejects.toThrow('unseparated copy');
+    await saveReview(stem);
+    await expect(preserveReferenceSound(disk, { ...opts, stem: { file: stem, review } })).resolves.toMatchObject({ version: 2 });
+    const project: Project = {
+      version: 1, canvas: resolved().canvas, segments: [{ id: 'shot', frames: 60, base: { material: 'native' } }],
+      materials: [{ id: 'bed', kind: 'audio', file: 'assets/music.wav' }, { id: 'native', kind: 'video', file: 'source.mp4' }],
+      tracks: [{ id: 'bed', type: 'audio', role: 'music', material: 'bed', gain: 0, during: { segment: 'shot', to: 60 } }],
+    };
+    await disk.fs.writeFile(file + '.generation.json', JSON.stringify({ version: 1, model: 'fixture' }));
+    const r = resolved([{ id: 'bed', src: 'assets/music.wav', start: 0, end: 60, gain: 0 }]);
+    r.segments[0]!.base = { kind: 'video', play: { material: 'native', start: 0, in: 0, speed: 1 }, fit: 'cover', zoom: 0, pan: [0, 0] };
+    const checked = await referenceBedRecords(disk, dir, project, r);
+    expect(checked.problems).toEqual([]);
+    expect(await nativeAudioRecords(disk, dir, project, r)).toMatchObject([{ level: 'error', at: 'tracks.bed' }]);
+    expect(await nativeAudioRecords(disk, dir, project, r, checked.continuous)).toEqual([]);
+    r.music = { tracks: [{ id: 'bed', span: [0, 60], fixed: true }], clips: [{ id: 'shot.audio', file: 'source.mp4', span: [15, 30], exhibit: false, basis: 'model-native' }] };
+    expect(musicOverlap(r)).toMatchObject([{ level: 'error', at: 'tracks.bed' }]);
+    r.audio[0]!.end = 30;
+    expect((await referenceBedRecords(disk, dir, project, r)).problems).toMatchObject([{ level: 'error', at: 'tracks.bed' }]);
+    r.audio[0]!.end = 60;
+    expect(await artifactStemProblems(disk, dir, stem, r, checked.continuous)).toEqual([]);
+    expect(await artifactStemProblems(disk, dir, bad, r, checked.continuous)).toMatchObject([{ level: 'error', at: 'replication.audio.continuity' }]);
+    await disk.fs.writeFile(dir + '/assets/music.wav', 'changed bytes');
+    expect((await checkReplicationSound(disk, dir, 'assets/music.wav')).source).toBeUndefined();
   });
   it('never copies source narration and does not commit music policy on that refusal', async () => {
     const { dir, file } = await make('narrated', ['narration', 'music']);

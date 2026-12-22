@@ -67,6 +67,36 @@ come from the template. A source containing spoken dialogue/narration cannot use
 must not be copied into the new video. Do not disguise reference extraction as an uploaded user sound. Unrequested
 separate music remains off. An existing approval is not a reason to ask again.
 
+### Preserve music under replaced speech
+
+When the user asks to keep the reference music and effects while replacing spoken dialogue or narration, separate the
+original speech from the music and effects first. Keep an uninterrupted WAV on the reference's source clock, along
+with the first separation before any cleanup. Inspect the retained interval for recognisable original words. Use local
+transcription to identify candidates, and listen at the intended mix level. Review suspect windows for both intelligible
+words and sound continuity. Re-separate difficult passages or suppress the isolated speech component. Broadly
+attenuating the whole bed during suspect words also removes the music and effects and fails the sound review.
+
+```bash
+popost video replication sound project --reference inputs/reference.mp4 --stem inputs/music-effects.wav \
+  --stem-review inputs/stem-review.json --pre-cleanup inputs/first-separation.wav --out project/assets/reference-bed.wav \
+  --given "<actual user instruction to keep the source music and effects>"
+```
+
+For a first separation without cleanup, omit `--pre-cleanup`. `stem-review.json` records `sourceFingerprint` and
+`stemSha256` (SHA-256 of the actual files), `method`, `speech: "absent"`, `inspectedThrough` (seconds from source start
+through the retained interval), and `evidence` (what was inspected and how). The command binds the files and review
+to the project. When a pre-cleanup file is supplied, it checks for deep new level drops relative to that version.
+The CLI does not recognise words in the isolated audio on its own. Keep the review pending if discernible
+original speech remains or the sound has not been checked.
+
+Use the imported WAV in the fill's `sound`, or on one editable `role: "music"` track spanning the whole target.
+Use one base gain and leave the reference's intended dynamics and breaks in the file. When footage already has
+music mixed with its native voice, separate it from the native speech and retain the original picture and voice clock
+before placing the stem beneath it. The timeline refuses a second music source or an interrupted reference stem.
+Keep the overlapping speech and music checks enabled. At delivery, `replication check --artifact` verifies the
+reference stem against the actual export. Also listen to the whole mix, including the joins into native dialogue,
+confirm complete words and picture sync, and record the results in the artifact-bound review.
+
 Prefer `template fill --speak` for narration. A real registered-voice asset used directly must retain its
 `.voice.json`, `voices.json`, registered voice reference, actual role and line intervals on a `role: "voice"` track;
 it cannot be passed as a music `sound`. Native dialogue uses timed `speech.lines` and template beats. Keep the source
