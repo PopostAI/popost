@@ -24,7 +24,7 @@ Write `project/cast.json`:
 
 `popost video cast prepare project --requests materials.json` counts independent generation requests and prints the necessary identity image jobs. Without a request list, `shots` is a conservative estimate of recurrence. The command's `channel: host` describes the image handoff. Generate the job's image through the [selected image service](../SKILL.md#image-service-selection-and-insufficient-balance) without the original person's portrait, inspect it, and import it with `popost video cast complete project --role host --file generated.png --tool ACTUAL_TOOL`. User/library identities require their actual selected picture. A new role in one generated clip can leave `image` absent. The materials command also counts role uses across its request list.
 
-Each video material lists `"cast":["host"]`; `[]` explicitly means no visible person. Send the generated identity pictures and measured motion descriptions to the video model. A product the person holds, opens, wears or applies is never left to the prompt's words or to the identity picture: the request also lists `"products":["<id>"]`, and the user's own pictures of it and the product block of the sheet go with it ([video-product.md](video-product.md)). The product's pictures come before the cast's when a model takes few reference pictures; when both do not fit, show the person and the product in separate clips, or carry the product with its real picture. Write into the prompt how the hand holds it and what it does with it, as the sheet's `use` says; ask for one product action per clip, and keep label and packshot moments for the real picture. A user's product picture may show a person: only the product is taken from it, never that person's face. Do not send the raw original creator's video as a generation reference: a model may copy its face despite a text instruction. The engine refuses this combination. Keep role ids stable; a different identity or voice uses a new output filename rather than silently reusing a previous clip.
+Each video material lists `"cast":["host"]`; `[]` explicitly means no visible person. Send the generated identity pictures and measured motion descriptions to the video model. A dance or gestures words cannot carry go as a motion guide ([A movement words cannot carry](#a-movement-words-cannot-carry)). A product the person holds, opens, wears or applies is never left to the prompt's words or to the identity picture: the request also lists `"products":["<id>"]`, and the user's own pictures of it and the product block of the sheet go with it ([video-product.md](video-product.md)). The product's pictures come before the cast's when a model takes few reference pictures; when both do not fit, show the person and the product in separate clips, or carry the product with its real picture. Write into the prompt how the hand holds it and what it does with it, as the sheet's `use` says; ask for one product action per clip, and keep label and packshot moments for the real picture. A user's product picture may show a person: only the product is taken from it, never that person's face. Do not send the raw original creator's video as a generation reference: a model may copy its face despite a text instruction. The engine refuses this combination. Keep role ids stable; a different identity or voice uses a new output filename rather than silently reusing a previous clip.
 
 Before delivery, inspect the opening, later appearances and each new clip boundary. Check both requirements separately: the person is visibly different from the reference and is consistent with the new cast image throughout the result. A person who stayed the same proves nothing about what they hold: the product has its own check against the user's picture (`popost video product sheet`). Record any drift honestly; a valid manifest or image hash does not prove visual identity quality.
 
@@ -117,6 +117,37 @@ A person who talks on through several shots is filmed once. One clip per shot co
 - **A new framing is not a new clip.** A window in another place or size, a closer crop: that is the item's `box` and `focus`. Compose the take for the tightest window it is shown in ([Where a clip is shown](#where-a-clip-is-shown)).
 - **Keep clips apart only for a reason the picture has**: another outfit, place or light in each shot (another `sitting` id does it), or `"ownTake": "<the reason>"` on each request. Clips that are made or agreed already are never regrouped.
 - **What a long take risks**: a model's face and voice can drift over a long clip, and a line may come out wrong in the middle of a take that is otherwise good. Look at the first take before the rest is paid for; when one line fails, make the take again, or its sentence as a clip of its own (`ownTake`), never a cut by hand.
+
+## A conversation the reference cuts through
+
+One take is for one person who talks on. Where two or more people talk and the reference cuts between them, the camera makes the shots, not the fill: a close-up cropped out of a two-shot has no detail, and a prompt that only says "quick cuts" comes back as one fixed picture. Order the clip as its shots:
+
+```json
+{ "file": "assets/talk.mp4", "prompt": "Handheld street interview in a park, daylight.", "seconds": 6, "cast": ["host", "guest"],
+  "speech": { "mode": "native", "language": "en-US", "lines": [{ "speaker": "host", "text": "Is this person real?", "beat": 0 }, { "speaker": "guest", "text": "No.", "beat": 1 }] },
+  "shots": [{ "shot": 1, "shows": "medium two-shot, the guest front left with a phone, the host behind with the microphone" },
+            { "shot": 2, "shows": "close-up of the guest alone, looks up; the microphone enters from the right" }] }
+```
+
+- `shot` is a shot of the template, `shows` its picture: framing, who is in it and where, what they do. The program writes the seconds, the hard cuts and who speaks; write no times and no lines into `prompt` or `shows`.
+- `materials --check` names the shots a clip plays over with their seconds and refuses a conversation without the list. A shot under 0.6 s goes on in its neighbour. A clip that is one shot on purpose says `"shots": "continuous"`.
+- The list also serves a clip without speech that holds several short shots: it starts with the first shot named.
+- The cuts come within about half a second of where they were asked for. Find them with `popost video shots <clip> --hard-cuts --out look/<name>`, open the pictures, and put each shot on its template shot from there. Fewer cuts than shots: the clip did not do what was asked, make it again.
+
+## A movement words cannot carry
+
+A dance, a run of hand gestures, a change of outfit on a gesture: described in words or held between a first and a last frame, the model invents the movement. The reference itself is refused for a new person, because the model copies its creator's face. Send its movement without the person:
+
+```bash
+popost video motion-guide reference.mp4 --from 0 --to 8.8 --out project/assets/dance.guide.mp4
+```
+
+The span is redrawn as flat grey shapes without faces, prints or sound (local and free). Look at some of its frames: no face or lettering may be readable, hands and arms must be. Then name it in the request, beside the cast: `"cast": ["dancer"], "videos": ["assets/dance.guide.mp4"], "seconds": 9`. The program tells the model to take only the movement, its timing and the framing from it.
+
+- Cover the whole movement: one clip per span of up to 15 s, `seconds` as long as the span. Never re-make only its beginning.
+- A change (outfit, place, look) stays inside one clip. The guide shows when the picture changes, not what into: say in `prompt` what is worn before and after, and the second and the gesture it changes on.
+- A clip with a guide takes no `firstFrame` or `lastFrame`. Its price is that of a clip with a reference video: quote it.
+- Compare the clip with the reference at the same seconds, gesture by gesture, before the next one is paid for.
 
 ## Visible speech has one final audio source
 
