@@ -24,6 +24,8 @@ import { fillStarts, retargetInputs, structureMeasure } from './structure';
 import type { TemplatePackage } from './types';
 import { copyReplication } from '../replication/io';
 import { AUDIO_FILE, fillReplicationProblems, readAudio } from '../replication/production';
+import { matchReferenceBed } from '../replication/bed-level';
+import { timelineOnDisk } from '../compile/timeline';
 import { copyReplicationSoundEvidence, REFERENCE_SOUND_RECEIPT, replicationSoundSource } from '../replication/audio-provenance';
 import { copyObservedSpeech } from '../replication/speech-observed';
 import { breaksToFollow } from '../music/provenance';
@@ -196,15 +198,19 @@ export const fillPackage = async (rt: Runtime, pkg: TemplatePackage, o: Omit<Fil
   const r = spoken ? spoken.result : retarget(input);
   if (!r.project) return { problems: merge(pre.problems, r.problems), notes: r.notes };
   const later = r.timing ? await reflowedFootage(rt, pkg, o, r.project, r.lengths) : [];
-  await rt.fs.writeFile(rt.path.join(o.outDir, 'video.json'), jsonText(writtenProject(r.project)));
-  await writeRetimedClock(rt, o.outDir, { fps: pkg.template.canvas.fps, frames: pkg.template.frames }, r.project, r.timing);
+  // A separated reference bed keeps one gain under the whole video: the one the speech of this fill asks for.
+  const bed = continuousReferenceMusic && o.fill.sound !== undefined
+    ? await matchReferenceBed(rt, rt.path.resolve(rt.cwd, o.outDir), r.project, o.fill.sound, (p) => timelineOnDisk(rt, p, o.outDir)) : { project: r.project };
+  const project = bed.project;
+  await rt.fs.writeFile(rt.path.join(o.outDir, 'video.json'), jsonText(writtenProject(project)));
+  await writeRetimedClock(rt, o.outDir, { fps: pkg.template.canvas.fps, frames: pkg.template.frames }, project, r.timing);
   await rt.fs.writeFile(rt.path.join(o.outDir, STRUCTURE_FILE), jsonText(structureMeasure(pkg.template, r.timing ? { map: r.timing.map, total: r.timing.total } : undefined)));
   // What the checks of the project compare it with, kept in the project (facts.ts).
-  await writeFacts(rt, pkg, r.project, o.outDir);
-  const notes = [...r.notes, ...(spoken ? ['spoken: ' + spoken.lines.filter((l) => l.file).length + ' lines, ' + (spoken.lines.reduce((n, l) => n + l.frames, 0) / r.project.canvas.fps).toFixed(1) + ' s of speech in ' + VOICE_FILE, ...spoken.notes] : [])];
+  await writeFacts(rt, pkg, project, o.outDir);
+  const notes = [...r.notes, ...(bed.note ? [bed.note] : []), ...(spoken ? ['spoken: ' + spoken.lines.filter((l) => l.file).length + ' lines, ' + (spoken.lines.reduce((n, l) => n + l.frames, 0) / project.canvas.fps).toFixed(1) + ' s of speech in ' + VOICE_FILE, ...spoken.notes] : [])];
   return {
     // After a re-flow, a clip item is measured against the shot as it is now, not as the template had it.
-    project: r.project, problems: merge(merge(r.timing ? pre.problems.filter((p) => !itemShort(p)) : pre.problems, r.problems), later), notes,
+    project, problems: merge(merge(r.timing ? pre.problems.filter((p) => !itemShort(p)) : pre.problems, r.problems), later), notes,
     ...(spoken ? { spoken: spoken.lines.map((l) => l.frames) } : {}), ...(r.timing ? { timing: r.timing } : {}), ...(r.lengths ? { lengths: r.lengths } : {}),
   };
 };

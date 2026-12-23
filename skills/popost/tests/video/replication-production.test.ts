@@ -19,7 +19,7 @@ import { buildPage } from '../../src/video/compile/index';
 import { hasMusicTrack, soundProblems } from '../../src/video/music/provenance';
 import { loadTemplate, saveTemplate } from '../../src/video/template/save';
 import { soundTail } from '../../src/video/sound/modes';
-import type { Measure, Problem, Project, Resolved } from '../../src/video/types';
+import type { AudioTrack, Measure, Problem, Project, Resolved } from '../../src/video/types';
 
 const sourceBytes = new TextEncoder().encode('synthetic reference bytes');
 const audioBytes = new TextEncoder().encode('synthetic audio bytes');
@@ -406,6 +406,33 @@ describe.skipIf(!(await hasFfmpeg(disk)))('verified source soundtrack extraction
     expect(await artifactStemProblems(disk, dir, bad, r, checked.continuous)).toMatchObject([{ level: 'error', at: 'replication.audio.continuity' }]);
     await disk.fs.writeFile(dir + '/assets/music.wav', 'changed bytes');
     expect((await checkReplicationSound(disk, dir, 'assets/music.wav')).source).toBeUndefined();
+  });
+  it.each([['loud', 0.5], ['quiet', 0.02]] as const)('fills a %s separated bed at the gain the new voice asks for, and the build accepts it', async (name, amplitude) => {
+    const { dir, file, c } = await make('bed-' + name, ['narration', 'music']);
+    c.source.frames = 60;
+    await disk.fs.writeFile(dir + '/replication.json', JSON.stringify(c));
+    const m: Measure = { ...measure, source: { ...measure.source, hasAudio: true } }, templateDir = dir + '/template', projectDir = dir + '/project';
+    const text = { step: 3, sampled: 20, cues: [{ text: 'Hello', start: 0, end: 60, role: 'caption' as const, box: [0.1, 0.8, 0.8, 0.1] as [number, number, number, number], size: 0.05, samples: 10, confidence: 1 }] };
+    expect(errors((await saveTemplate(disk, { measure: m, name: 'Fixture', outDir: templateDir, referenceDir: dir, text })).problems)).toEqual([]);
+    const pkg = await loadTemplate(disk, templateDir), fill = { shots: [{ color: '#202020' }], captions: ['Hello'] };
+    expect((await fillPackage(disk, pkg, { outDir: projectDir, fill })).project).toBeDefined();
+    const stem = dir + '/stem.wav', review = dir + '/stem-review.json';
+    await runFfmpegOk(disk, ['-v', 'error', '-f', 'lavfi', '-i', "aevalsrc='" + amplitude + "*sin(2*PI*500*t)':s=48000:d=4", '-ac', '2', stem]);
+    await disk.fs.writeFile(review, JSON.stringify({ sourceFingerprint: c.source.fingerprint, stemSha256: sha256(await disk.fs.readFile(stem)), method: 'Separate fixture tone', speech: 'absent', inspectedThrough: 4, evidence: 'Fixture accompaniment alone.' }));
+    await preserveReferenceSound(disk, { dir: projectDir, reference: file, out: 'assets/bed.wav', given: 'Preserve the isolated reference music.', stem: { file: stem, review } });
+    const speaker = { speak: async (_: string, out: string) => { await runFfmpegOk(disk, ['-y', '-v', 'error', '-f', 'lavfi', '-i', "aevalsrc='0.2*sin(2*PI*300*t)':s=48000:d=1.5", '-ac', '1', out]); } };
+    const filled = await fillPackage(disk, pkg, { outDir: projectDir, fill: { ...fill, sound: 'assets/bed.wav' }, speak: true, speaker, hear: false });
+    expect(errors(filled.problems)).toEqual([]);
+    expect(filled.notes.filter((n) => n.startsWith('The reference music and effects are set to '))).toHaveLength(1);
+    const written = JSON.parse(await disk.fs.readText(projectDir + '/video.json')) as Project;
+    const at = written.tracks.findIndex((t) => t.type === 'audio' && t.role === 'music'), bed = written.tracks[at] as AudioTrack;
+    // the file's own level is evened out: 28 dB between the two files, the same distance under the voice
+    if (name === 'loud') expect(bed.gain).toBeLessThan(-15); else expect(bed.gain).toBeGreaterThan(5);
+    const levelsOf = (problems: readonly Problem[]) => problems.filter((p) => p.at === 'tracks.' + bed.id + '.gain');
+    expect(levelsOf((await buildPage(disk, projectDir)).problems)).toEqual([]);
+    // the same gain set by hand far off is caught at the build
+    await disk.fs.writeFile(projectDir + '/video.json', JSON.stringify({ ...written, tracks: written.tracks.map((t, i) => (i === at ? { ...bed, gain: bed.gain! + 14 } : t)) }));
+    expect(levelsOf((await buildPage(disk, projectDir)).problems)).toMatchObject([{ level: 'error' }]);
   });
   it('never copies source narration and does not commit music policy on that refusal', async () => {
     const { dir, file } = await make('narrated', ['narration', 'music']);

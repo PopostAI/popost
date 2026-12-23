@@ -7,6 +7,7 @@ import { runFfmpegOk } from '../media/ffmpeg';
 const SAMPLE_RATE = 8000;
 const WINDOW_SECONDS = 0.25;
 const WINDOW_BYTES = SAMPLE_RATE * WINDOW_SECONDS * 2 * 4;
+const AUDIBLE_DB = -50, DIFFERENT_WINDOWS = 2;
 
 const pcm = async (rt: Runtime, args: string[]): Promise<DataView> => {
   const { stdout } = await runFfmpegOk(rt, args);
@@ -38,17 +39,28 @@ export const checkStemCleanup = async (rt: Runtime, stem: string, before: string
     + ' s. Re-separate the leaked speech while keeping the music and effects in that interval.');
 };
 
-/** Match a direct source mix even if it was trimmed to the retained interval or given a constant gain. */
+/**
+ * Match a direct source mix even if it was trimmed to the retained interval or given a constant gain. Judged window by
+ * window: where nobody speaks a separated stem is the source, so one short line in a long reference must be enough to
+ * tell them apart. DIFFERENT_WINDOWS audible windows that differ in a row (half a second) are such a line.
+ */
 export const matchesSourceMix = async (rt: Runtime, source: string, stem: string, seconds: number): Promise<boolean> => {
   const [original, candidate] = await Promise.all([decoded(rt, source, seconds), decoded(rt, stem, seconds)]);
-  let sourcePower = 0, candidatePower = 0, cross = 0;
-  for (let i = 0, end = Math.min(original.byteLength, candidate.byteLength); i < end; i += 4) {
-    const a = original.getFloat32(i, true), b = candidate.getFloat32(i, true);
-    sourcePower += a * a;
-    candidatePower += b * b;
-    cross += a * b;
+  let audible = 0, differing = 0;
+  for (let start = 0, end = Math.min(original.byteLength, candidate.byteLength); start + WINDOW_BYTES <= end; start += WINDOW_BYTES) {
+    let sourcePower = 0, candidatePower = 0, cross = 0;
+    for (let i = start; i < start + WINDOW_BYTES; i += 4) {
+      const a = original.getFloat32(i, true), b = candidate.getFloat32(i, true);
+      sourcePower += a * a;
+      candidatePower += b * b;
+      cross += a * b;
+    }
+    if (sourcePower / (WINDOW_BYTES / 4) <= 10 ** (AUDIBLE_DB / 10)) continue;
+    audible++;
+    differing = Math.abs(cross) > 0.98 * Math.sqrt(sourcePower * candidatePower) ? 0 : differing + 1;
+    if (differing === DIFFERENT_WINDOWS) return false;
   }
-  return sourcePower > 0 && candidatePower > 0 && Math.abs(cross) > 0.98 * Math.sqrt(sourcePower * candidatePower);
+  return audible > 0;
 };
 
 /** Compare the delivered PCM against the music stem after subtracting the timeline's other audio layers. */

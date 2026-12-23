@@ -91,20 +91,25 @@ original speech remains or the sound has not been checked.
 
 If the separated bed itself swells or dips in passages where the music should stay steady, run
 `popost video replication level-stem inputs/music-effects.wav --out inputs/music-effects-leveled.wav`
-before reviewing and importing it. Use `--seconds` when retaining only an opening excerpt. The command smooths
-the bed's own level with bounded gain and keeps quiet breaks quiet. It reports before/after levels and their
-times. Check the adjusted WAV for residual original words, particularly where the gain increased. Bind the
-review to this adjusted WAV and keep the first separation as `--pre-cleanup`. Leave intentional changes in
-the score or effects in place.
+before reviewing and importing it. Use `--seconds` when retaining only an opening excerpt. The command evens out level
+changes that last longer than about a second and a half, with bounded gain. Short hits and effects keep their height
+over the bed, and quiet breaks stay quiet. It reports before/after levels and their times, and `headroomDb` when the
+whole bed had to be lowered so that a lifted passage does not clip; the gain in the video makes up for that. Check the
+adjusted WAV for residual original words, particularly where the gain increased. Bind the review to this adjusted WAV
+and keep the first separation as `--pre-cleanup`. Leave intentional changes in the score or effects in place.
 
-Use the imported WAV in the fill's `sound`, or on one editable `role: "music"` track spanning the whole target.
-Set one fixed music gain against the replacement speech. Keep automatic voice-driven gain changes off for
-this reference bed. When footage already has
-music mixed with its native voice, separate it from the native speech and retain the original picture and voice clock
-before placing the stem beneath it. The timeline refuses a second music source or an interrupted reference stem.
-Keep the overlapping speech and music checks enabled. At delivery, `replication check --artifact` verifies the
-reference stem against the actual export. Also listen to the whole mix, including the joins into native dialogue,
-confirm complete words and picture sync, and record the results in the artifact-bound review.
+Use the imported WAV in the fill's `sound`, or on one editable `role: "music"` track spanning the whole target. It
+keeps one gain for the whole video, without automatic voice-driven changes. A separated file is as loud as its
+reference happened to be mixed, so `template fill` measures the bed and the replacement speech over the spoken frames
+and writes the gain that puts the bed about 15 dB under the words (lower when a quiet line needs it). Its notes give
+the figure. `check` and the renders measure the same again: a bed less than 3 dB under the words is an error; less
+than 10 dB, or more than 24 dB, is a warning that names the gain to set. Do that again after the voice, a speaking
+clip or the bed changes: fill again, or set the gain named. When footage already has music mixed with its native
+voice, separate it from the native speech and retain the original picture and voice clock before placing the stem
+beneath it. The timeline refuses a second music source or an interrupted reference stem. Keep the overlapping speech
+and music checks enabled. At delivery, `replication check --artifact` verifies the reference stem against the actual
+export. Also listen to the whole mix, including the joins into native dialogue, confirm complete words and picture
+sync, and record the results in the artifact-bound review.
 
 Prefer `template fill --speak` for narration. A real registered-voice asset used directly must retain its
 `.voice.json`, `voices.json`, registered voice reference, actual role and line intervals on a `role: "voice"` track;
