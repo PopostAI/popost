@@ -80,7 +80,7 @@ const runsOn = (ctx: Ctx, t: Extract<Track, { type: 'video' }>, s: Segment): Use
   const played = ctx.done.slice(first).reduce((n, x) => n + (x.frames ?? 0), 0) - Math.max(0, t.during.from ?? 0);
   if (played < 0) return undefined;
   const speed = t.speed ?? 1;
-  return { material: t.material, in: (t.in ?? 0) + Math.round((played * facts.fps * speed) / ctx.fps), speed, offset: 0, name: '"' + t.id + '"' };
+  return { material: t.material, in: (ctx.starts.get(t.id) ?? t.in ?? 0) + Math.round((played * facts.fps * speed) / ctx.fps), speed, offset: 0, name: '"' + t.id + '"' };
 };
 
 /** The clip a following segment follows: the window "clip" names, placed in this segment, or the segment's own footage. */
@@ -229,7 +229,7 @@ export const settleProject = (project: Project, o: { footage: Readonly<Record<st
     // Counted from the window's own start, as runsOn counts it: no rounding carried from segment to segment.
     for (const t of running) {
       const first = segments.findIndex((x) => x.id === t.during.segment);
-      stop(t.material, t.in ?? 0, segments.slice(first).reduce((n, x) => n + (x.frames ?? 0), 0) - Math.max(0, t.during.from ?? 0), t.speed ?? 1);
+      stop(t.material, starts.get(t.id) ?? t.in ?? 0, segments.slice(first).reduce((n, x) => n + (x.frames ?? 0), 0) - Math.max(0, t.during.from ?? 0), t.speed ?? 1);
     }
     if (before) stop(before.material, before.in, before.frames, before.speed);
     stopped = next;
