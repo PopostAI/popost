@@ -146,6 +146,8 @@ The span is redrawn as flat grey shapes without faces, prints or sound (local an
 
 - Cover the whole movement: one clip per span of up to 15 s, `seconds` as long as the span. Never re-make only its beginning.
 - A change (outfit, place, look) stays inside one clip. The guide shows when the picture changes, not what into: say in `prompt` what is worn before and after, and the second and the gesture it changes on.
+- The clip makes its own music: the reference's track cannot go under an AI clip, whatever the music plan proposes. Never order it `"silent"` for that: leave `"sound"` out, say in `prompt` that nobody speaks and what the music is (kind, instruments, tempo, the second it drops, as `describe` heard it), and record `popost video music plan --project <project> --native-clips`. A music file the user gives replaces it.
+- Two or more people who change together each need an identity picture in `cast.json`, even in a single clip: held by words alone, a face comes out of the change as another person.
 - A clip with a guide takes no `firstFrame` or `lastFrame`. Its price is that of a clip with a reference video: quote it.
 - Compare the clip with the reference at the same seconds, gesture by gesture, before the next one is paid for.
 

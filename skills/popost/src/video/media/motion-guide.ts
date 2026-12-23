@@ -10,7 +10,9 @@
  */
 import { sha256, sha256File } from '../../core/util';
 import type { Runtime } from '../../runtime';
+import { error } from '../project/check-common';
 import { pl } from '../prompt-lang';
+import type { Problem } from '../types';
 import { probe, runFfmpegOk } from './ffmpeg';
 
 /** What the integrated models take as a reference clip: its seconds, and its least picture (pixels). */
@@ -74,3 +76,14 @@ export const withGuides = <R extends { prompt: string; videos?: string[] }>(r: R
   const said = (r.videos ?? []).flatMap((v, i) => (guides.has(v) ? [guideSentence(i + 1)] : []));
   return said.length ? { ...r, prompt: [r.prompt, ...said].join(' ') } : r;
 };
+
+/**
+ * A clip that follows a guide and is ordered silent for the reference's own music: that music is refused under an AI
+ * clip when the video is filled, after the clip is paid for, and the dance is delivered without a sound. plan: what
+ * the project's music plan says (music/provenance.ts).
+ */
+export const guideSoundProblems = (r: { sound?: unknown; videos?: unknown }, at: string, guides: ReadonlySet<string>, plan: string | undefined): Problem[] =>
+  plan === 'reference' && r.sound === 'silent' && Array.isArray(r.videos) && r.videos.some((v) => guides.has(v as string))
+    ? [error(at + '.sound', 'This clip is ordered silent for the reference\'s own music, and that music cannot go under an AI clip: the video would have no sound.',
+      'Let the clip make its music: leave "sound" out, say in "prompt" that nobody speaks and what the music is (kind, instruments, tempo, the second it drops), and record it with popost video music plan --project <dir> --native-clips. A music file of the user\'s goes in with popost video music own.')]
+    : [];

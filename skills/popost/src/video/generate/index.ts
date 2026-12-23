@@ -54,7 +54,7 @@ import { audioSeconds } from '../voice/index';
 import { materialReplicationProblems } from '../replication/production';
 import { materialReceiptFile, materialSignatures, readMaterialReceipt, type MaterialProvider, type MaterialReceipt } from './provenance';
 import { writeCastReceipt } from '../project/subject-cast';
-import { clipMusicExceptions } from '../music/provenance';
+import { clipMusicExceptions, readMusicPlan } from '../music/provenance';
 import { modeProblems, readModeReceipt, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
 import { VOICE_NAMED } from '../voice/sample';
 import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './clip-sound';
@@ -63,7 +63,7 @@ import { castPictureCount, productRequestProblems, receiptFile, withProducts, ty
 import { readProductSheet } from '../product/sheet';
 import { failedProblem, failureOf, GenerationFailed, withSound, type Failure } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
-import { guidesAmong, withGuides } from '../media/motion-guide';
+import { guideSoundProblems, guidesAmong, withGuides } from '../media/motion-guide';
 import { shotListProblems, shotListPrompt, type ShotList } from './shot-list';
 import { anchored, anchorIndex, grabAnchor, takesAnchor, takesClipAnchor, ANCHOR_FILE, type AnchorPicture, type AnchorSource } from './anchor';
 import { leadOf, recordSittings, silenceProblems, sittingIdOf, sittingPaths, sittingProblems, sittingSentence, sittingsOf, takeSittingFrame, type Sitting, type SittingDeclaration } from './sitting';
@@ -379,6 +379,7 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
   }
   // The motion guides among the reference clips: nobody can be recognised in them, so a new cast may follow them.
   const guides = await guidesAmong(rt, dir, requests.flatMap((r: Partial<MaterialRequest> | null) => (r ? listed(r, 'videos') : [])));
+  const musicPlan = guides.size ? (await readMusicPlan(rt, dir))?.music : undefined;
   // How fast this project's speakers were heard to speak: the lines of their next clips are sized by it (speech-budget.ts).
   const paces = requests.some((r: Partial<MaterialRequest> | null) => r?.speech) ? await measuredPaces(rt, dir) : [];
   const each = requests.flatMap((r: Partial<MaterialRequest> | null, i): Problem[] => {
@@ -401,7 +402,7 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     // Timed lines (dialogue.ts) are held to their language, their beats and their slots; the first form to its one speaker.
     if (isDialogue(r.speech)) out.push(...dialogueProblems(r.speech, { at, cast: Array.isArray(r.cast) ? r.cast : [], ...(typeof r.seconds === 'number' ? { seconds: r.seconds } : {}), ...(policy.times ? { times: policy.times } : {}) }));
     else if (r.speech !== undefined && (!isVisibleSpeech(r.speech) || !r.cast?.includes(r.speech.speaker))) out.push(error(at + '.speech', 'Visible speech needs native or lip-sync mode, final text and a speaker listed in this clip’s cast.', 'Set speech: {"mode":"native","language":"en-US","lines":[{"speaker":"host","text":"Exact spoken words","beat":3}]} (timed lines), or {"mode":"native","speaker":"host","text":"Exact spoken words"}. Replacement voices require mode lip-sync and audio.'));
-    if (!out.length && !(typeof r.file === 'string' && made.has(r.file))) out.push(...shotListProblems(r, at, policy.times));
+    if (!out.length && !(typeof r.file === 'string' && made.has(r.file))) out.push(...shotListProblems(r, at, policy.times), ...guideSoundProblems(r, at, guides, musicPlan));
     // A clip still to pay for is not ordered longer than its lines need; one that is made is left to the timeline.
     if (!out.length && typeof r.file === 'string' && !made.has(r.file) && kindOf(r.file) === 'video') out.push(...speechBudgetProblems(r, { at, measured: paces, ...(policy.times ? { times: policy.times } : {}) }));
     const audio = speechAudio(r.speech);

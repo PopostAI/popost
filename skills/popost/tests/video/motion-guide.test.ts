@@ -8,7 +8,8 @@ import { runCli } from '../../src/testing/memory';
 import { checkRequests, makeMaterials, type GenerateRequest, type MaterialRequest } from '../../src/video/generate/index';
 import { decodeFrames } from '../../src/video/media/decode';
 import { hasFfmpeg, probe, runFfmpegOk } from '../../src/video/media/ffmpeg';
-import { guideReceipt, guideSentence, guideSizes, makeMotionGuide } from '../../src/video/media/motion-guide';
+import { guideReceipt, guideSentence, guideSizes, guideSoundProblems, makeMotionGuide } from '../../src/video/media/motion-guide';
+import { writeMusicPlan } from '../../src/video/music/provenance';
 
 const rt = await createDiskRuntime();
 afterAll(async () => { await rt.cleanup(); });
@@ -29,6 +30,13 @@ it('writes a guide in the shape of its source and never under what a model takes
     const [ow, oh] = guideSizes(w, h).out;
     expect([ow % 2, oh % 2, ow * oh >= 409_600, Math.abs(ow / oh - w / h) < 0.01]).toEqual([0, 0, true, true]);
   }
+});
+
+it('refuses a silent clip that waits for the reference\'s music, and leaves every other clip and plan alone', () => {
+  const guides = new Set(['assets/ok.guide.mp4']), silent = ask({ sound: 'silent', videos: ['assets/ok.guide.mp4'] });
+  expect(guideSoundProblems(silent, '[0]', guides, 'reference')).toMatchObject([{ level: 'error', at: '[0].sound', fix: expect.stringContaining('--native-clips') }]);
+  for (const plan of ['own', 'generated', 'none', undefined]) expect(guideSoundProblems(silent, '[0]', guides, plan)).toEqual([]);
+  for (const other of [ask({ videos: ['assets/ok.guide.mp4'] }), ask({ sound: 'silent' }), ask({ sound: 'silent', videos: ['assets/raw.mp4'] })]) expect(guideSoundProblems(other, '[0]', guides, 'reference')).toEqual([]);
 });
 
 describe.skipIf(!(await hasFfmpeg(rt)))('popost video motion-guide (ffmpeg)', () => {
@@ -60,6 +68,13 @@ describe.skipIf(!(await hasFfmpeg(rt)))('popost video motion-guide (ffmpeg)', ()
     const refused = async (videos: string[]): Promise<string[]> => (await checkRequests(rt, [ask({ videos })], dir)).filter((p) => p.at === '[0].videos').map((p) => p.fix ?? '');
     expect(await refused(['assets/ok.guide.mp4'])).toEqual([]);
     for (const videos of [['assets/raw.mp4'], ['assets/swapped.guide.mp4'], ['assets/ok.guide.mp4', 'assets/raw.mp4']]) expect((await refused(videos))[0]).toContain('popost video motion-guide');
+  });
+
+  it('reads the music plan of the project when a silent clip follows a guide', async () => {
+    await makeMotionGuide(rt, { video: await reference(3), out: at('assets/ok.guide.mp4') });
+    const found = async (music: 'reference' | 'none'): Promise<string[]> => { await writeMusicPlan(rt, dir, { version: 1, music }); return (await checkRequests(rt, [ask({ sound: 'silent', videos: ['assets/ok.guide.mp4'] })], dir)).map((p) => p.at); };
+    expect(await found('reference')).toContain('[0].sound');
+    expect(await found('none')).not.toContain('[0].sound');
   });
 
   it('tells the model what to take from a guide, and says nothing of another reference clip', async () => {
