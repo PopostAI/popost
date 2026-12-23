@@ -13,7 +13,9 @@
 <p align="center"><strong><a href="#quick-start">安装 Skill</a> &nbsp;·&nbsp; <a href="#video-examples">看视频复刻</a> &nbsp;·&nbsp; <a href="#carousel-examples">看图文复刻</a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a> &nbsp;·&nbsp; <a href="./README.md">English</a></strong></p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/366281" target="_blank" rel="noopener noreferrer"><img alt="Trendshift #1 HTML Repository of the Day" src="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML" width="250" height="55"></a>
+  <a href="https://trendshift.io/repositories/366281?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-366281" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML&amp;theme=dark"><img src="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML" alt="Trendshift #1 HTML Repository of the Day" width="250" height="55"></picture></a>
+  <a href="https://trendshift.io/repositories/366281?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-366281" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/366281/weekly?language=HTML&amp;theme=dark"><img src="https://trendshift.io/api/badge/trendshift/repositories/366281/weekly?language=HTML" alt="Trendshift #1 HTML Repository of the Week" width="250" height="55"></picture></a>
+  <a href="https://trendshift.io/repositories/366281?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-366281" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?theme=dark"><img src="https://trendshift.io/api/badge/trendshift/repositories/366281/daily" alt="Trendshift #4 Repository of the Day" width="250" height="55"></picture></a>
 </p>
 
 <p align="center">
