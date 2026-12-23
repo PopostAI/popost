@@ -68,8 +68,8 @@ export const guidesAmong = async (rt: Runtime, dir: string, files: readonly unkn
 
 /** What the model is told of the guide that is its nth reference clip: what to take from it, and what never to. */
 export const guideSentence = (n: number): string => pl(
-  '@video' + n + ' is a motion guide only: a flat grey drawing of a performance. Follow it for every body and hand movement, their order and timing, the distance to the camera and the moments of change. Take nothing else from it: the result is a normal, sharp, full-colour picture, and who is in it, their clothes and the place are those described here and shown in the reference pictures.',
-  '@video' + n + ' 只是动作参考：一段表演的灰色平涂画面。身体和手部的每个动作、先后和时间点、与镜头的距离、变化发生的时刻都按它来。除此之外不要从中取任何内容：成片是正常、清晰的彩色画面，人物、服装和场景以这里的描述和参考图为准。');
+  '@video' + n + ' is a motion guide only: a flat grey drawing of a performance. Follow it for every body and hand movement, their order and timing, the distance to the camera and the moments of change. Take nothing else from it: its greys are not clothes, so never copy a collar, a sleeve, a cut or a mark they suggest. The result is a normal, sharp, full-colour picture, and who is in it, what they wear at each moment and the place are those described here.',
+  '@video' + n + ' 只是动作参考：一段表演的灰色平涂画面。身体和手部的每个动作、先后和时间点、与镜头的距离、变化发生的时刻都按它来。除此之外不要从中取任何内容：灰色块不是服装，不要照着它画衣领、袖子、版型或标记。成片是正常、清晰的彩色画面，人物、每个时刻穿的服装和场景都以这里的描述为准。');
 
 /** A request with the sentence of each guide among its reference clips; the same object when it has none. */
 export const withGuides = <R extends { prompt: string; videos?: string[] }>(r: R, guides: ReadonlySet<string>): R => {
