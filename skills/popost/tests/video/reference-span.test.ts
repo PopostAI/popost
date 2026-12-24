@@ -20,7 +20,7 @@ const at = (...p: string[]): string => path.join(rt.dir, ...p);
 /** A page with a large bar (lettering) and a line of thin strokes (a small line), over half of which a hand lies. */
 const LINE: Box = [0.25, 0.68, 0.5, 0.08];
 const page = async (file: string, o: { page?: string; ink?: string } = {}): Promise<string> => {
-  const ink = o.ink ?? 'black', thin = Array.from({ length: 12 }, (_, i) => 'drawbox=x=' + (84 + i * 14) + ':y=450:w=3:h=26:color=' + ink + ':t=fill').join(',');
+  const ink = o.ink ?? 'black', thin = Array.from({ length: 30 }, (_, i) => 'drawbox=x=' + (86 + i * 5) + ':y=452:w=3:h=20:color=' + ink + ':t=fill').join(',');
   await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=' + (o.page ?? '0xf2ede9') + ':s=320x640:r=25:d=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3',
     '-vf', 'drawbox=x=150:y=430:w=90:h=200:color=0xd9a58c:t=fill,drawbox=x=60:y=200:w=200:h=30:color=' + ink + ':t=fill,' + thin, '-c:v', 'libx264', '-crf', '10', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', at(file)]);
   return at(file);
@@ -61,7 +61,9 @@ describe.skipIf(!(await hasFfmpeg(rt)))('popost video motion-guide --as-is (ffmp
     const p = await probe(rt, at('assets/a.span.mp4'));
     expect([p.hasAudio, Math.round(p.duration * 10) / 10]).toEqual([false, 2]);
     expect((await greys(at('ref.mp4'), LEFT))[0]).toBeLessThan(60);
-    expect((await greys(at('assets/a.span.mp4'), LEFT))[0]).toBeGreaterThan(220);
+    // Dense strokes, and no trace of them: the page is one brightness there, as it is beside the line.
+    const [least, most] = await greys(at('assets/a.span.mp4'), LEFT), [, beside] = await greys(at('assets/a.span.mp4'), [0.05, 0.7, 0.1, 0.05]);
+    expect([most - least <= 4, Math.abs(most - beside) <= 3], least + '-' + most + ' beside ' + beside).toEqual([true, true]);
     expect((await greys(at('assets/a.span.mp4'), HAND))[0]).toBeGreaterThan(150);
     expect((await greys(at('assets/a.span.mp4'), BAR))[1]).toBeLessThan(40);
     expect(JSON.parse(await rt.fs.readText(guideReceipt(at('assets/a.span.mp4'))))).toMatchObject({ kind: 'reference-span', from: 0.5, to: 2.5, wiped: [{ box: LINE }] });

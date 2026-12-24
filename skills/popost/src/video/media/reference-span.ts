@@ -5,8 +5,8 @@
  *
  * Two things are taken out. The sound, because a model that hears the reference speaks its words again, whatever lines
  * the request has. And small lettering (wipe), because a model misspells it: code writes the new line over the clip.
- * A thin stroke is closed over with what is beside it, on the page as on skin, and nothing else in the box changes; a
- * stroke wider than that stays.
+ * The strokes, and nothing else in the box, are filled from the rim of the box, on the page as on skin: a rest of them,
+ * however faint, is drawn again by the model. A stroke wider than small lettering has stays.
  */
 import { sha256File } from '../../core/util';
 import type { Runtime } from '../../runtime';
@@ -23,6 +23,8 @@ const FPS = { least: 24, most: 30 } as const;
 const REACH = { share: 0.2, least: 3, most: 12 } as const;
 /** Levels of 255 from which a thin line is lettering, and not a crease of the skin. */
 const INK = 22;
+/** Pixels around a stroke that go with it: its soft rim, and the gap to the next one. */
+const GAPS = 6;
 const LOOK = { width: 360, frames: 8 } as const;
 
 /** A box to take small lettering out of; from, to: only between these seconds of the reference. */
@@ -52,19 +54,20 @@ export const darkOnLight = (frames: readonly Uint8Array[], width: number, height
 export const spanFilter = (size: readonly [number, number], fps: number, wipes: readonly (Wipe & { dark: boolean })[], from = 0): string => {
   const [w, h] = size;
   const steps = wipes.map(({ box, dark, ...when }, i) => {
-    const x = even(box[0] * w), y = even(box[1] * h), bw = Math.min(w - x, Math.max(2, even(box[2] * w))), bh = Math.min(h - y, Math.max(2, even(box[3] * h)));
+    // One pixel of the frame stays around the box: the fill is drawn from there.
+    const x = Math.max(2, even(box[0] * w)), y = Math.max(2, even(box[1] * h)), bw = Math.min(w - x - 2, Math.max(4, even(box[2] * w))), bh = Math.min(h - y - 2, Math.max(4, even(box[3] * h)));
     const n = Math.min(REACH.most, Math.max(REACH.least, Math.round(bh * REACH.share)));
     const [first, second] = dark ? ['dilation', 'erosion'] : ['erosion', 'dilation'];
-    const over = [...Array.from({ length: n }, () => first), ...Array.from({ length: n }, () => second)].join(',');
+    const times = (name: string, count: number): string => Array.from({ length: count }, () => name).join(',');
     const during = when.from === undefined && when.to === undefined ? '' : ":enable='between(t," + Math.max(0, (when.from ?? 0) - from).toFixed(3) + ',' + (when.to === undefined ? 99 : Math.max(0, when.to - from)).toFixed(3) + ")'";
-    const l = (name: string): string => '[' + name + i + ']';
+    const l = (name: string): string => '[' + name + i + ']', cut = 'crop=' + [bw, bh, x, y].join(':') + ',format=yuv444p';
     return [
-      '[p' + i + ']split' + l('a') + l('b'), l('b') + 'crop=' + [bw, bh, x, y].join(':') + ',format=yuv444p,split=3' + l('o') + l('m') + l('f'),
-      // The strokes: where closing the box over changes its brightness. The mask, three pixels wider for the soft rim of a letter, is used for all three planes.
-      l('m') + 'extractplanes=y,split' + l('m0') + l('m1'), l('m0') + over + ',split' + l('c0') + l('c1'),
-      l('c0') + l('m1') + "blend=all_mode=difference,lut=c0='if(gt(val," + INK + "),255,0)',dilation,dilation,dilation,mergeplanes=0x000000:yuv444p" + l('k'),
-      // What goes there: the closed brightness, and the colour most of the neighbourhood has.
-      l('f') + 'median=radius=' + 2 * n + l('g'), l('c1') + 'median=radius=' + n + l('c2') + ';' + l('c2') + l('g') + 'mergeplanes=0x001112:yuv444p' + l('s'),
+      '[p' + i + ']split=3' + l('a') + l('b') + l('e'), l('b') + cut + ',split' + l('o') + l('m'),
+      // The strokes: where closing the box over changes its brightness, and the gaps between them. One mask for all three planes.
+      l('m') + 'extractplanes=y,split' + l('m0') + l('m1'), l('m0') + times(first as string, n) + ',' + times(second as string, n) + l('c'),
+      l('c') + l('m1') + "blend=all_mode=difference,lut=c0='if(gt(val," + INK + "),255,0)'," + times('dilation', GAPS) + ',mergeplanes=0x000000:yuv444p' + l('k'),
+      // What goes there: the box drawn across from its rim. Between dense strokes there is no clean page to take.
+      l('e') + 'delogo=x=' + x + ':y=' + y + ':w=' + bw + ':h=' + bh + ',' + cut + l('s'),
       l('o') + l('s') + l('k') + 'maskedmerge,format=yuv420p' + l('d'), l('a') + l('d') + 'overlay=' + x + ':' + y + during + '[p' + (i + 1) + ']',
     ].join(';');
   });
