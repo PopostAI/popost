@@ -84,7 +84,10 @@ lettering are a scene over it, and the two must look like one sheet of paper.
 4. **The lettering follows the clip.** Fill the shot with `"footage": "assets/hand.page.mp4"` and the page's lettering and
    shapes as its `"overlay"` ([video-overlays.md](video-overlays.md)). Look at the clip first and write down the second
    of every touch in it: the letters react to the finger that is there, not to the reference's.
-5. A clip is needed only while the living thing is in the picture. Before it comes and after it leaves, the scene alone
+5. **One clip for each part, not one for the whole animation.** `popost video template save ref --out template --name N
+   --max-shot 7` cuts a long animation between its movements, so that a touch and what it does stay in one
+   clip, and each clip has one short list to follow.
+6. A clip is needed only while the living thing is in the picture. Before it comes and after it leaves, the scene alone
    draws the same page.
 
 ## 2. Three layers: what makes a shot move to its last frame

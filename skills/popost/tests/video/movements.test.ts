@@ -7,6 +7,7 @@ import { describeReference } from '../../src/video/describe/index';
 import { PART_FRAMES, partFile, pictureSheets } from '../../src/video/describe/frames';
 import { videoQuestions } from '../../src/video/elements/questions';
 import { MOST_PARTS, partFrames, partsOfShot, shotParts } from '../../src/video/measure/movements';
+import { splitLongShots } from '../../src/video/template/split';
 import type { Measure } from '../../src/video/types';
 
 const STEP = 2, FPS = 30;
@@ -44,6 +45,22 @@ describe('the movements of a long animation', () => {
     expect(partsOfShot(video(curve([12, 0])), 0)).toEqual([]);
     const { motion: _none, ...bare } = video(run);
     expect(shotParts(bare as Measure)).toEqual([[]]);
+  });
+
+  it('is cut for clips between its movements, at a new picture first', () => {
+    const cuts = (m: Measure, max: number): number[] => splitLongShots(m, max).measure.shots.slice(1).map((s) => Number((s.start / FPS).toFixed(1)));
+    // 15.1 s: two parts are enough at 12.5 s, and the new picture at 3.1 s goes before the rest at 7.5 s.
+    expect(cuts(LONG, 12.5)).toEqual([3.1]);
+    expect(cuts(LONG, 8)).toEqual([7.5]);
+    expect(cuts(LONG, 6)).toHaveLength(3);
+    const { measure, added } = splitLongShots(LONG, 6);
+    expect(added).toBe(3);
+    expect(measure.shots.every((s) => s.end - s.start <= 6 * FPS)).toBe(true);
+    expect(measure.shots.map((s) => s.start)).toEqual(expect.arrayContaining(partsOfShot(LONG, 0).map((p) => p.start)));
+    expect(measure.boundaries.every((b) => b.kind === 'cut' && b.confidence === 0)).toBe(true);
+    // The same curve on filmed ground: equal parts.
+    expect(cuts(video(curve([2, 3], [1, 0], [1 / 15, 9], [4, 2], [1, 0], [5, 3], [2, 0]), 0.4), 8)).toEqual([7.6]);
+    expect(cuts(video(curve([2, 3], [1, 0], [1 / 15, 9], [4, 2], [1, 0], [5, 3], [2, 0]), 0.4), 12.5)).toEqual([7.6]);
   });
 
   it('never makes more parts than are worth opening', () => {

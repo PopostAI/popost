@@ -115,7 +115,7 @@ const save = command(
       { flag: '--name', required: true, help: 'the template\'s name' },
       { flag: '--label', help: 'where it came from, for people (never a file name of a private data set); default: the name' },
       { flag: '--fps', kind: 'number', help: 'target frame rate from 1 to 120; choose before filling (default: half a source rate above 40, otherwise rounded)' },
-      { flag: '--max-shot', kind: 'number', help: 'cut a longer shot into equal parts of at most this many seconds (for clips a generator makes)' },
+      { flag: '--max-shot', kind: 'number', help: 'cut a longer shot into parts of at most this many seconds (for clips a generator makes): a long animation between its movements, any other shot into equal parts' },
     ],
   },
   looping(async (args, rt) => {
