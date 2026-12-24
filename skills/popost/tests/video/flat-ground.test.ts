@@ -33,6 +33,9 @@ beforeAll(async () => {
   if (!ready) return;
   await draw('hand.mp4', 'color=c=0xe6ddd7');
   await draw('studio.mp4', 'gradients=c0=0xf0f0f0:c1=0x707070:x0=0:y0=0:x1=0:y1=568:nb_colors=2');
+  // Darker corners and a warm tint, as a model lights a page; and a cone of hard light.
+  await draw('soft.mp4', 'gradients=c0=0xd8d0c6:c1=0xb4aca2:x0=0:y0=0:x1=320:y1=568:nb_colors=2');
+  await draw('cone.mp4', 'gradients=type=circular:c0=0xe6e6e6:c1=0x8a8a8a:c2=0x8a8a8a:x0=160:y0=0:x1=160:y1=170:nb_colors=3');
   await draw('pale.mp4', 'color=c=0xe6ddd7', '0xe9ded4');
   await draw('page.mp4', 'color=c=0xf2ede9', '0xc98f74', true);
 });
@@ -57,8 +60,17 @@ describe.skipIf(!ready)('the ground of a clip', () => {
     expect(JSON.parse(await readFile(at('hand.page.mp4.material.json'), 'utf8'))).toMatchObject({ sha256: sha256(await readFile(at('hand.page.mp4'))), requestHash: 'a'.repeat(64) });
   });
 
+  it('evens out soft, tinted shading and leaves the subject on it', async () => {
+    const r = await runCli(rt, ['video', 'ground', 'clip', 'soft.mp4', '--to', '#f2ede9', '--out', 'soft.page.mp4']);
+    expect(r.code, r.stdout).toBe(0);
+    expect((rt.json() as { evened: number }).evened).toBeLessThan(4);
+    for (const [x, y] of [[0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95], [0.3, 0.5]] as const) near(await pixel('soft.page.mp4', x, y), [242, 237, 233], 5);
+    const hand = await pixel('soft.page.mp4', 0.8, 0.52);
+    expect((hand[0] as number) - (hand[2] as number)).toBeGreaterThan(60);
+  });
+
   it('refuses a studio, a page colour far away, and a subject that would vanish, and writes nothing', async () => {
-    for (const [file, to, why] of [['studio.mp4', '#f2ede9', 'not flat'], ['hand.mp4', '#101014', 'too far'], ['pale.mp4', '#f2ede9', '']] as const) {
+    for (const [file, to, why] of [['studio.mp4', '#f2ede9', 'not flat'], ['cone.mp4', '#f2ede9', 'The ground of this clip'], ['hand.mp4', '#101014', 'too far'], ['pale.mp4', '#f2ede9', '']] as const) {
       const r = await runCli(rt, ['video', 'ground', 'clip', file, '--to', to, '--out', 'no.mp4']);
       if (why) { expect(r.code, file).toBe(2); expect(r.stdout + r.stderr).toContain(why); }
       if (r.code === 2) await expect(stat(at('no.mp4'))).rejects.toThrow();

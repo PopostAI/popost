@@ -112,7 +112,7 @@ what the re-make does with a voice:
 | `narration` | heard while nobody on screen says it | a voice-over (steps 4 and 6) |
 | `on-camera` | a visible person says it: a talking head, an interview, a presenter in a window | the person of a generated clip says the lines (step 3); no voice-over reads them |
 | `sung` | the lyrics of the music | no voice |
-| `fragments` | a few exclamations or single words, no script | no voice |
+| `fragments` | a few exclamations or single words, no script; not a voice that reads the words on the screen aloud, which is `narration` however short its lines are | no voice |
 | `none` | nothing is said | no voice |
 | `unknown` | not transcribed (skipped, failed, no transcriber) | treated as no narration: no voice; say so in the delivery notes |
 

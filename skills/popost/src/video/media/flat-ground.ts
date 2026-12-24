@@ -5,12 +5,14 @@
  * So there are two halves: the blank picture a clip starts from (blankPicture, the request's "firstFrame"), and the
  * clip's ground set to the page's exact colour (flattenGround): each channel is scaled so that the measured ground
  * meets the colour asked for, then what is left within a few levels of it is replaced by it. The subject is untouched
- * but for that small gain. A clip whose ground is not flat is refused: keying a studio out leaves holes in a hand.
+ * but for that small gain. Soft shading on the page (darker corners, a wash of light) is evened out first
+ * (even-ground.ts). A studio with hard light or a horizon is refused: keying it out leaves holes in a hand.
  */
 import { sha256File } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import { materialReceiptFile, readMaterialReceipt } from '../generate/provenance';
 import { decodeFrames, readColour } from './decode';
+import { evenGround } from './even-ground';
 import { probe, runFfmpegOk } from './ffmpeg';
 
 export type Rgb = readonly [number, number, number];
@@ -18,6 +20,10 @@ export type Rgb = readonly [number, number, number];
 /** How far the rim of a clip may lie from its own middle colour (levels of 255, nine tenths of it), and that colour from the one asked for. */
 const FLAT = 12;
 const REACH = 48;
+/** What may be left of a soft shading after it is evened out (levels of 255); more is hard light, no shading. */
+const EVENED = 7;
+/** 8-bit gain pictures: this value is a gain of one. */
+const ONE = 128;
 /** colorkey: what is replaced outright, and the soft edge after it (shares of the largest RGB distance). */
 const KEY = { similarity: 0.035, blend: 0.05 } as const;
 const LOOK = { width: 64, frames: 12 } as const;
@@ -70,7 +76,23 @@ const carryReceipts = async (rt: Runtime, clip: string, out: string): Promise<vo
   }
 };
 
-export interface FlatGround { measured: string; spread: number; ground: string; subject: number }
+/**
+ * The clip with its soft shading divided out, as the input of the filter chain: a small gain picture for every frame,
+ * enlarged and multiplied in. undefined when what is on the page is no soft shading.
+ */
+const evening = async (rt: Runtime, clip: string, seen: Rgb, to: Rgb, fps: number, tmp: string): Promise<{ inputs: string[]; left: number; subject: number; tint: Rgb } | undefined> => {
+  const d = await decodeFrames(rt, clip, { width: LOOK.width, gray: false });
+  // The page as it came may be tinted: its own hue at the brightness asked for, and the way from there to the page's colour.
+  const bright = (c: Rgb): number => c[0] + c[1] + c[2], own = seen.map((v) => Math.max(1, (v * bright(to)) / Math.max(1, bright(seen)))) as unknown as Rgb;
+  const e = evenGround(d.frames, d.width, d.height, own);
+  if (!e || e.left > EVENED) return undefined;
+  const gains = new Uint8Array(e.levels.length * d.width * d.height);
+  e.levels.forEach((l, f) => l.forEach((v, i) => { gains[f * d.width * d.height + i] = Math.min(255, Math.round(ONE / v)); }));
+  await rt.fs.writeFile(tmp, gains);
+  return { inputs: ['-f', 'rawvideo', '-pix_fmt', 'gray', '-s', d.width + 'x' + d.height, '-r', String(fps), '-i', tmp], left: Number(e.left.toFixed(1)), subject: e.subject, tint: to.map((v, i) => v / (own[i] as number)) as unknown as Rgb };
+};
+
+export interface FlatGround { measured: string; spread: number; /** Levels of soft shading left after it was evened out; only where there was some. */ evened?: number; ground: string; subject: number }
 
 /** Writes a copy of a clip whose flat ground is exactly `to`. Throws RangeError when the ground is not flat, or not near that colour. */
 export const flattenGround = async (rt: Runtime, o: { clip: string; out: string; to: Rgb }): Promise<FlatGround> => {
@@ -79,22 +101,25 @@ export const flattenGround = async (rt: Runtime, o: { clip: string; out: string;
   const look = async (file: string) => decodeFrames(rt, file, { width: LOOK.width, every, gray: false });
   const seen = await look(o.clip);
   const { color, spread } = rimGround(seen.frames, seen.width, seen.height);
-  if (spread > FLAT) throw new RangeError('The ground of this clip is not flat: around its edge it varies by ' + spread + ' levels of 255 (a studio, a horizon or a shadow), so it cannot be set to one colour. Make the clip again from a picture of the empty page: popost video ground picture, named as "firstFrame" in the request.');
-  if (distance(color, o.to) > REACH) throw new RangeError('The ground of this clip is ' + toHex(color) + ', too far from ' + toHex(o.to) + ' to be corrected without changing the colours of what stands on it. Make the clip from a picture of the empty page in that colour (popost video ground picture), or give the page the clip\'s colour.');
-  const gain = color.map((v, i) => Math.min(1.35, Math.max(0.7, (o.to[i] as number) / Math.max(1, v)))) as unknown as Rgb;
+  await rt.fs.mkdir(rt.path.dirname(o.out));
+  const tmp = o.out + '.gain-' + rt.randomUUID();
+  const even = await evening(rt, o.clip, color, o.to, p.fps, tmp);
+  if (spread > FLAT && !even) throw new RangeError('The ground of this clip is not flat: around its edge it varies by ' + spread + ' levels of 255 (hard light, a horizon or a shadow), so it cannot be set to one colour. Make the clip again from a picture of the empty page: popost video ground picture, named as "firstFrame" in the request.');
+  if (!even && distance(color, o.to) > REACH) throw new RangeError('The ground of this clip is ' + toHex(color) + ', too far from ' + toHex(o.to) + ' to be corrected without changing the colours of what stands on it. Make the clip from a picture of the empty page in that colour (popost video ground picture), or give the page the clip\'s colour.');
+  const gain = even ? even.tint : color.map((v, i) => Math.min(1.35, Math.max(0.7, (o.to[i] as number) / Math.max(1, v)))) as unknown as Rgb;
   const chain = '[0:v]scale=in_color_matrix=' + colour.matrix + ':in_range=' + colour.range + ':flags=accurate_rnd+full_chroma_int,format=gbrp,'
+    + (even ? 'null[lit];[2:v]scale=' + p.width + ':' + p.height + ':flags=bicubic,format=gbrp[gain];[lit][gain]blend=shortest=1:all_expr=\'min(255,A*B/' + ONE + ')\',' : '')
     + 'colorchannelmixer=rr=' + gain[0].toFixed(4) + ':gg=' + gain[1].toFixed(4) + ':bb=' + gain[2].toFixed(4) + ',format=rgba,colorkey=' + ff(o.to) + ':' + KEY.similarity + ':' + KEY.blend + '[subject];'
     // format=rgb: the default mixes in YUV with another matrix (4 levels off), and planar RGB (gbrp) drops the keyed layer altogether.
     + '[1:v]format=rgba[page];[page][subject]overlay=shortest=1:format=rgb,format=rgb24,scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p[v]';
-  await rt.fs.mkdir(rt.path.dirname(o.out));
-  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', o.clip, '-f', 'lavfi', '-i', 'color=c=' + ff(o.to) + ':s=' + p.width + 'x' + p.height + ':r=' + p.fps + ',format=rgba', '-filter_complex', chain,
-    '-map', '[v]', '-map', '0:a?', '-c:a', 'copy', '-c:v', 'libx264', '-crf', '14', '-preset', 'medium', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', o.out]);
+  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-i', o.clip, '-f', 'lavfi', '-i', 'color=c=' + ff(o.to) + ':s=' + p.width + 'x' + p.height + ':r=' + p.fps + ',format=rgba', ...(even?.inputs ?? []), '-filter_complex', chain,
+    '-map', '[v]', '-map', '0:a?', '-c:a', 'copy', '-c:v', 'libx264', '-crf', '14', '-preset', 'medium', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', o.out]).finally(() => (even ? rt.fs.rm(tmp) : undefined));
   const made = await look(o.out);
-  const before = subjectShare(seen.frames, color), after = subjectShare(made.frames, o.to);
+  const before = even?.subject ?? subjectShare(seen.frames, color), after = subjectShare(made.frames, o.to);
   if (before > 0.005 && after < before * 0.7) {
     await rt.fs.rm(o.out);
     throw new RangeError('What stands on the ground is too close to its colour to be told from it: the correction would have taken ' + Math.round((1 - after / before) * 100) + '% of it away. Nothing was written; give the page the clip\'s own ground, ' + toHex(color) + '.');
   }
   await carryReceipts(rt, o.clip, o.out);
-  return { measured: toHex(color), spread, ground: toHex(rimGround(made.frames, made.width, made.height).color), subject: Number(after.toFixed(3)) };
+  return { measured: toHex(color), spread, ...(even ? { evened: even.left } : {}), ground: toHex(rimGround(made.frames, made.width, made.height).color), subject: Number(after.toFixed(3)) };
 };

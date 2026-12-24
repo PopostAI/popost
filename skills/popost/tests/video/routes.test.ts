@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDiskRuntime } from '../../src/testing/disk';
 import { runCli } from '../../src/testing/memory';
 import { readElements } from '../../src/video/elements/read';
+import { checkRequests, type MaterialRequest } from '../../src/video/generate/index';
+import { readMusicPlan } from '../../src/video/music/provenance';
 import type { Matter } from '../../src/video/elements/types';
 import { openRoutes, routeFillProblems } from '../../src/video/template/routes';
 import { templateFrom } from '../../src/video/template/structure';
@@ -101,6 +103,23 @@ describe('popost video routes, and the fill that waits for it', () => {
     expect(JSON.parse(await readFile(at('project/production/routes.json'), 'utf8'))).toMatchObject({ by: 'unattended', shots: { 2: { method: 'clip' } } });
     const r = await fill({ scene: 'scenes/a.html' });
     expect([r.code, r.json.problems?.filter((p) => p.level === 'error').map((p) => p.at)]).toEqual([2, ['shots[1]']]);
+  });
+
+  it('has the clips of such a shot make the sound: no reference soundtrack is proposed, and a mute list is refused', async () => {
+    const clip = (n: number, more: object = {}): MaterialRequest => ({ file: 'assets/h' + n + '.mp4', prompt: 'A hand pinches the empty page.', seconds: 5, cast: [], ...more });
+    const mute = [clip(1, { sound: 'silent' }), clip(2, { sound: 'silent' })], dir = at('project');
+    expect(await checkRequests(rt, mute, dir)).toMatchObject([{ level: 'error', at: '(root)', fix: expect.stringContaining('--native-clips') }]);
+    expect(await checkRequests(rt, [clip(1), clip(2, { sound: 'silent' })], dir)).toEqual([]);
+    expect(await checkRequests(rt, mute, at('elsewhere'))).toEqual([]);
+    // The words on the screen, read by a voice: nobody is in the picture who says them.
+    const spoken = clip(1, { speech: { mode: 'native', language: 'zh-CN', lines: [{ speaker: 'reader', text: '天天日更，我压力很大', at: 0.2, to: 2.4, offscreen: true }] } });
+    expect(await checkRequests(rt, [spoken, clip(2)], dir)).toEqual([]);
+    // Without --music the plan is the clips' own sound, and a video that is silent on purpose says so.
+    expect((await runCli(rt, ['video', 'music', 'plan', '--project', 'project'])).code).toBe(0);
+    expect(await readMusicPlan(rt, dir)).toMatchObject({ music: 'none', clipMusic: [{ basis: 'model-native' }] });
+    expect(await checkRequests(rt, mute, dir)).toHaveLength(1);
+    expect((await runCli(rt, ['video', 'music', 'plan', '--project', 'project', '--silent-end', 'the reference has no sound'])).code).toBe(0);
+    expect(await checkRequests(rt, mute, dir)).toEqual([]);
   });
 
   it('draws it in code when the user chose that', async () => {

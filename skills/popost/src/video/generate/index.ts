@@ -64,6 +64,7 @@ import { readProductSheet } from '../product/sheet';
 import { failedProblem, failureOf, GenerationFailed, withSound, type Failure } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
 import { guideSoundProblems, guidesAmong, withGuides } from '../media/motion-guide';
+import { soundlessProblems } from './soundless';
 import { shotListProblems, shotListPrompt, type ShotList } from './shot-list';
 import { anchored, anchorIndex, grabAnchor, takesAnchor, takesClipAnchor, ANCHOR_FILE, type AnchorPicture, type AnchorSource } from './anchor';
 import { leadOf, recordSittings, silenceProblems, sittingIdOf, sittingPaths, sittingProblems, sittingSentence, sittingsOf, takeSittingFrame, type Sitting, type SittingDeclaration } from './sitting';
@@ -429,7 +430,8 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
   // Sittings (sitting.ts): each declaration and each sitting as a whole, then a role in several files that none declares.
   // The speaking clips together against the reference, or the length the user asked for (reference-budget.ts).
   const length = each.length ? [] : (await lengthBudget(rt, requests, dir, policy.times, made)).problems.filter((p) => p.level === 'error');
-  return [...each, ...sittingProblems(requests, found, new Set(clips.keys())), ...silenceProblems(requests, made), ...whole, ...length];
+  const mute = each.length ? [] : await soundlessProblems(rt, dir, [...clips.values()], made, guides.size > 0);
+  return [...each, ...mute, ...sittingProblems(requests, found, new Set(clips.keys())), ...silenceProblems(requests, made), ...whole, ...length];
 };
 
 /** The list's speaking clips against the reference the project was made from; made: the files of the list that exist. */

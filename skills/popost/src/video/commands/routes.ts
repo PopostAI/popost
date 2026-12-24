@@ -60,7 +60,8 @@ const confirm = command(
     }
     const dir = userPath(rt, args.req('project'));
     const record = await writeRoutes(rt, dir, routes, { by: quote ? 'user' : 'unattended', quote: (quote ?? unattended) as string, methods });
-    printJson(rt, { ok: true, file: rt.path.join(dir, ROUTES_FILE), by: record.by, shots: Object.fromEntries(Object.entries(record.shots).map(([n, d]) => [n, d.method])) });
+    printJson(rt, { ok: true, file: rt.path.join(dir, ROUTES_FILE), by: record.by, shots: Object.fromEntries(Object.entries(record.shots).map(([n, d]) => [n, d.method])),
+      ...(Object.values(record.shots).some((d) => d.method === 'clip') ? { sound: 'The clips make the sound too: the reference\'s own soundtrack cannot go under them, so none of them is ordered "silent" for it. Record it now: popost video music plan --project ' + args.req('project') + ' --native-clips (video-motion.md, "A living thing on a designed page").' } : {}) });
   },
   (args) => args.string('project'),
 );

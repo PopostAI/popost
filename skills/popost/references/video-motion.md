@@ -74,21 +74,34 @@ lettering are a scene over it, and the two must look like one sheet of paper.
    living thing, second by second from the table of movements: where it comes in, where it stops, what it does and when,
    when it leaves. Say that the ground stays one flat colour in every corner (no wall, table, horizon, gradient or shadow)
    and that no letters and no lines are in the picture. Without the first frame a model builds a studio, whatever the words say.
+   Say only what the hand does, never what it acts on, not even as a comparison: "as if rolling something up" draws the
+   thing that is rolled. The lettering it touches is drawn in code later.
    - When the place and the timing of every small movement matter (a finger that pushes letters), send its movement too:
      `popost video motion-guide reference.mp4 --from 7.6 --to 13.6 --page "#f2ede9" --out project/assets/hand.guide.mp4`
      draws only what has a colour of its own, on the empty page, and goes into `"videos"`. Such a clip takes no `firstFrame` and
      costs what a clip with a reference clip costs. Without `--page` the guide shows the lettering, and the raw
      reference never goes along: a model copies its words and its pictures into the clip.
-3. **One page colour.** The clip comes back a few levels off: `popost video ground clip project/assets/hand.mp4 --to "#f2ede9"
-   --out project/assets/hand.page.mp4`. It refuses a clip whose ground is not flat: make that clip again.
+3. **One page colour.** The clip comes back a few levels off, often with darker corners or a wash of light: `popost video
+   ground clip project/assets/hand.mp4 --to "#f2ede9" --out project/assets/hand.page.mp4` evens that out and sets the exact
+   colour, for free. Run it on every clip, before the scenes are drawn. It refuses a studio (a cone of light, a horizon):
+   that clip is made again when the agreed budget covers it, else its shot takes the clip's own ground, and you say so.
 4. **The lettering follows the clip.** Fill the shot with `"footage": "assets/hand.page.mp4"` and the page's lettering and
    shapes as its `"overlay"` ([video-overlays.md](video-overlays.md)). Look at the clip first and write down the second
    of every touch in it: the letters react to the finger that is there, not to the reference's.
+   **They keep the reference's size, weight and place** (`box` of the layer in `elements.json`): a title that fills the
+   frame there fills it here. So order the clip around them: say in `prompt` where the living thing is and how much of the
+   frame it takes, as in the reference, and which part stays empty for the lettering.
 5. **One clip for each part, not one for the whole animation.** `popost video template save ref --out template --name N
    --max-shot 7` cuts a long animation between its movements, so that a touch and what it does stay in one
    clip, and each clip has one short list to follow.
 6. A clip is needed only while the living thing is in the picture. Before it comes and after it leaves, the scene alone
    draws the same page.
+7. **The clips make the sound.** The reference's own soundtrack cannot go under them, whatever `music plan` proposes
+   first, so never order them `"silent"` for it. Record `popost video music plan --project project --native-clips`, and
+   in each request: the line the reference speaks there, with the new words, as offscreen `"speech"` of one speaker
+   (video-sound.md, "Native narration over product shots"); in `prompt`, the same words for the music in every clip and
+   the second of every sound a touch makes. A part without a clip is silent: give it a sound effect
+   ([video-sfx.md](video-sfx.md)), or let the clip before it run on.
 
 ## 2. Three layers: what makes a shot move to its last frame
 
