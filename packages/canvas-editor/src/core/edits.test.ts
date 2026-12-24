@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocIndex, EditOp, EditResult, ElementInfo } from '../contracts';
 import { EditError, applyOp, applySplices, applySplicesToIndex, checkLocality, invertSplices } from './edits';
+import { invertRelocations } from './ids';
 import { createIdSource } from './ids';
 import { findByAttr, findByTag, getAttr, parseIndex, parseRawIndex } from './source';
 import { DECK, DECK_CRLF, ODD_DOCUMENTS, makeCtx, session } from './test-fixtures';
@@ -866,6 +867,28 @@ describe('inverse splices restore the original exactly (every op, LF and CRLF)',
     expect(redone.index.source).toBe(r.index.source);
     expect(redone.inverse).toEqual(r.inverse);
     expect(applySplicesToIndex(r.index, [], ctx).live).toEqual([]);
+  });
+
+  it('undo/redo of a move via applySplicesToIndex keeps moved block and descendant ids', () => {
+    const s = session(DECK);
+    const ctx = makeCtx(5000);
+    const page1 = s.byAttr('data-popost-page', 'p-aaaaaaaaaaaa');
+    const bg = s.byAttr('data-layer-id', 'bg');
+    const mark = s.byAttr('data-layer-id', 'mark');
+    const circle = s.byTag('circle');
+    const r = s.apply({ kind: 'move', id: mark.id, parentId: page1.id, beforeId: bg.id });
+    expect(r.moved).toHaveLength(1);
+
+    const undone = applySplicesToIndex(r.index, r.inverse, ctx, invertRelocations(r.moved));
+    expect(undone.index.source).toBe(DECK);
+    expect(undone.index.elements.get(mark.id)?.tag).toBe('svg');
+    expect(undone.index.elements.get(circle.id)?.tag).toBe('circle');
+    expect(undone.index.elements.get(bg.id)?.tag).toBe('div');
+
+    const redone = applySplicesToIndex(undone.index, r.splices, ctx, r.moved);
+    expect(redone.index.source).toBe(r.index.source);
+    expect(redone.index.elements.get(mark.id)?.tag).toBe('svg');
+    expect(redone.index.elements.get(circle.id)?.tag).toBe('circle');
   });
 });
 

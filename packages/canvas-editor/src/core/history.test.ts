@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocIndex, EditOp, Splice } from '../contracts';
 import { applyOp, applySplices, applySplicesToIndex } from './edits';
 import { History, MAX_HISTORY_ENTRIES, MERGE_WINDOW_MS } from './history';
+import { invertRelocations } from './ids';
 import { parseIndex } from './source';
 import { makeCtx } from './test-fixtures';
 
@@ -197,15 +198,15 @@ describe('History with real edits', () => {
   const doOp = (s: ReturnType<typeof setup>, op: EditOp, key?: string): void => {
     const r = applyOp(s.state.index, op, s.ctx);
     s.state.index = r.index;
-    s.h.push({ label: op.kind, splices: r.splices, inverse: r.inverse, coalesceKey: key });
+    s.h.push({ label: op.kind, splices: r.splices, inverse: r.inverse, ...(r.moved ? { moved: r.moved } : {}), coalesceKey: key });
   };
   const undo = (s: ReturnType<typeof setup>): void => {
     const e = s.h.undo()!;
-    s.state.index = applySplicesToIndex(s.state.index, e.inverse, s.ctx).index;
+    s.state.index = applySplicesToIndex(s.state.index, e.inverse, s.ctx, invertRelocations(e.moved)).index;
   };
   const redo = (s: ReturnType<typeof setup>): void => {
     const e = s.h.redo()!;
-    s.state.index = applySplicesToIndex(s.state.index, e.splices, s.ctx).index;
+    s.state.index = applySplicesToIndex(s.state.index, e.splices, s.ctx, e.moved).index;
   };
 
   it('a coalesced drag undoes in one step and redoes to the final state', () => {
@@ -260,6 +261,22 @@ describe('History with real edits', () => {
     expect(applySplices(after, entry.inverse)).toBe(original);
     const spl: Splice[] = entry.splices;
     expect(spl.length).toBeGreaterThan(0);
+  });
+
+  it('keeps moved element ids across undo and redo, including coalesced moves', () => {
+    const ctx = makeCtx();
+    const c = clock();
+    const s = { h: new History({ now: c.now }), clock: c, state: { index: parseIndex('<p id="a">1</p><p id="b">2</p><p id="c">3</p>', ctx) }, ctx };
+    const [a, b, p3] = [...s.state.index.elements.values()].filter((e) => e.tag === 'p');
+    const body = s.state.index.body!;
+    doOp(s, { kind: 'move', id: a!.id, parentId: body, beforeId: p3!.id }, 'reorder');
+    s.clock.tick(100);
+    doOp(s, { kind: 'move', id: a!.id, parentId: body, beforeId: null }, 'reorder');
+    expect(s.h.size).toBe(1);
+    undo(s);
+    expect([...s.state.index.elements.values()].filter((e) => e.tag === 'p').map((e) => e.id)).toEqual([a!.id, b!.id, p3!.id]);
+    redo(s);
+    expect([...s.state.index.elements.values()].filter((e) => e.tag === 'p').map((e) => e.id)).toEqual([b!.id, p3!.id, a!.id]);
   });
 });
 

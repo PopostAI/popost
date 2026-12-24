@@ -129,7 +129,7 @@ generated template; minimum number of examples.
       open of the Code panel (dynamic `import()`).
 - [ ] Filmstrip thumbnails: each page thumb is an `iframe srcdoc` with the full document, which is heavy when the document embeds
       MB-sized fonts or images. Share or strip font/image payloads in thumbnails (render only the page, reuse one font cache).
-- [ ] Undo of a `move` re-ids the moved block, so the selection is dropped after undoing a layer move (core id mapping).
+- [x] Undo of a `move` re-ids the moved block, so the selection is dropped after undoing a layer move (core id mapping).
 - [ ] The text-overflow badge appears only on the current page's thumbnail (the other pages are not measured); measure all pages.
 - [ ] Not rebuilt in v1 on purpose (SPEC section 0/8): PDF export, crash-draft recovery, version-history UI, fullscreen, link tool,
       image alt text/flip/reset-original, AI-feedback and notes UI, presentation mode.

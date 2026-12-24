@@ -16,6 +16,7 @@ import type {
   NoticeKey,
   PageInfo,
   Rect,
+  Relocation,
   ShellToFrame,
   Splice,
   TextFormat,
@@ -23,7 +24,7 @@ import type {
 import { EditError, applyOp, applySplicesToIndex } from '../core/edits';
 import type { EditContext } from '../core/edits';
 import { History } from '../core/history';
-import { createIdSource } from '../core/ids';
+import { composeRelocations, createIdSource, invertRelocations } from '../core/ids';
 import { blockKind, DEFAULT_PAGE_SIZE, detectPages, pageOf, pageRoots, selectableBlocks } from '../core/pages';
 import { getAttr, parseIndex, textContent } from '../core/source';
 import { composeSplices } from '../core/splices';
@@ -433,14 +434,22 @@ class Controller implements EditorHandle {
     let index = start;
     let splices: Splice[] = [];
     let inverse: Splice[] = [];
+    let moved: Relocation[] | undefined;
     const live: LiveUpdate[] = [];
     let createdId: NodeId | undefined;
     try {
       ops.forEach((op, i) => {
         const r = applyOp(index, op, this.ctx);
         index = r.index;
-        splices = i === 0 ? r.splices : composeSplices(splices, r.splices);
-        inverse = i === 0 ? r.inverse : composeSplices(r.inverse, inverse);
+        if (i === 0) {
+          splices = r.splices;
+          inverse = r.inverse;
+          moved = r.moved;
+        } else {
+          moved = composeRelocations(moved, r.moved, r.splices, inverse);
+          splices = composeSplices(splices, r.splices);
+          inverse = composeSplices(r.inverse, inverse);
+        }
         live.push(...r.live);
         if (r.createdId !== undefined) createdId = r.createdId;
       });
@@ -449,7 +458,7 @@ class Controller implements EditorHandle {
       return false;
     }
     if (index.source === start.source) return true;
-    this.history.push({ label, splices, inverse, coalesceKey });
+    this.history.push({ label, splices, inverse, ...(moved ? { moved } : {}), coalesceKey });
     this.install(index, live, createdId);
     return true;
   }
@@ -467,7 +476,8 @@ class Controller implements EditorHandle {
     this.commitTextEdit();
     const entry = dir === 'undo' ? this.history.undo() : this.history.redo();
     if (!entry) return;
-    const r = applySplicesToIndex(this.idx, dir === 'undo' ? entry.inverse : entry.splices, this.ctx);
+    const moved = dir === 'undo' ? invertRelocations(entry.moved) : entry.moved;
+    const r = applySplicesToIndex(this.idx, dir === 'undo' ? entry.inverse : entry.splices, this.ctx, moved);
     this.install(r.index, r.live);
   }
 

@@ -1,4 +1,5 @@
 import type { HistoryEntry, Splice } from '../contracts';
+import { composeRelocations } from './ids';
 import { composeSplices } from './splices';
 
 export const MERGE_WINDOW_MS = 600;
@@ -66,7 +67,13 @@ export class History {
       }
       return;
     }
-    const entry: HistoryEntry = { ...input, splices: [...input.splices], inverse: [...input.inverse], at };
+    const entry: HistoryEntry = {
+      ...input,
+      splices: [...input.splices],
+      inverse: [...input.inverse],
+      ...(input.moved?.length ? { moved: [...input.moved] } : {}),
+      at,
+    };
     this.undoStack.push(entry);
     this.open = entry;
     if (this.undoStack.length > this.maxEntries) this.undoStack.splice(0, this.undoStack.length - this.maxEntries);
@@ -102,6 +109,7 @@ export class History {
   private merge(older: HistoryEntry, newer: HistoryInput, at: number): HistoryEntry {
     const splices: Splice[] = composeSplices(older.splices, newer.splices);
     const inverse: Splice[] = composeSplices(newer.inverse, older.inverse);
-    return { label: newer.label, splices, inverse, coalesceKey: older.coalesceKey, at };
+    const moved = composeRelocations(older.moved, newer.moved, newer.splices, older.inverse);
+    return { label: newer.label, splices, inverse, ...(moved ? { moved } : {}), coalesceKey: older.coalesceKey, at };
   }
 }
