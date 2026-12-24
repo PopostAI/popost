@@ -137,7 +137,7 @@ promising a fixed tariff or a subscription entitlement.
 With a connected account, `popost video voice list` shows the live voice catalog; use `popost:default-male`,
 `popost:default-female` or `popost:VOICE_ID` (recommended over a speaker of your own) and follow
 [people and shared voices](video-performers.md). Listing and quoting are free. The defaults speak with a voice that is
-free for a limited time while the catalog has one (`paid-male` / `paid-female` name the paid defaults). A paid voice
+free for a limited time while the catalog shows one, which it does to accounts with a current plan (`paid-male` / `paid-female` name the paid defaults). A paid voice
 comes with the time of every word, so a spoken fill needs no transcriber to time its captions; a free one is timed by
 a transcriber on this machine, else by popost.ai's transcription at a price shown first (`--no-word-times` goes without). `popost video voice create` makes a personal
 voice from the user's own recording (with their consent, on a paid plan; same page). `popost video voice narrator`

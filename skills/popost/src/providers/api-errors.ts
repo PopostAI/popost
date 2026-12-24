@@ -32,6 +32,35 @@ export const creditsHelp = (page: string = DEFAULT_PRICING_PAGE): string =>
     `请在同一条消息里把两种继续方式都告诉用户，由用户选择。(1) 套餐与积分购买页面：${page} 。请把这个地址发给用户，是否购买由用户决定。(2) 不用 popost 积分：可以接入用户自己的模型服务和 API Key（生成视频片段就是用户自己的视频模型 API Key；接法见 references/video-tools.md 的「Bring a video provider」，适配器约定见 references/own-services.md），或改用用户 Agent 自带的生图、生视频能力。只给价格和购买页面的回复是不完整的`,
   );
 
+/**
+ * The ways to go on with a voice-over that popost.ai cannot speak for free or for lack of credits, in the order they
+ * are offered. All of them are said, so that the user chooses; the Agent neither switches to a paid voice nor to
+ * another speaker by itself.
+ */
+export const voiceWaysEn = (page: string = DEFAULT_PRICING_PAGE): string =>
+  `Stop the voice-over here, tell the user why, and give them these ways in one message; they choose, and nothing is switched or charged before they do. (1) Recommended: a paid popost voice of the same kind (paid-male, paid-female, or the paidVoiceId that popost video voice list gives beside a free voice). Quote it first (popost video voice quote) and show the credits and the balance; plans and credits: ${page} . (2) Their own speech service with their own API key, connected through POPOST_TTS_CMD (references/own-services.md, "Text to speech"). (3) Their own recording of the words. (4) For a person who speaks on camera in a generated clip: the clip's own speech from the video model, no voice-over`;
+export const voiceWays = (page: string = DEFAULT_PRICING_PAGE): string =>
+  msg(
+    voiceWaysEn(page),
+    `请先停下配音，向用户说明原因，并在同一条消息里给出以下方式，由用户选择；用户选定前不切换、不扣费。(1) 推荐：改用同类的 popost 付费音色（paid-male、paid-female，或 popost video voice list 里免费音色旁的 paidVoiceId）。先报价（popost video voice quote），告诉用户所需积分和余额；套餐与积分：${page} 。(2) 接入用户自己的配音服务和 API Key，通过 POPOST_TTS_CMD（references/own-services.md 的「Text to speech」）。(3) 用户自己录好的音频。(4) 生成片段里出镜说话的人：直接用视频模型的原生语音，不另配音`,
+  );
+/** Refusals of a free voice, told apart by `details.reason` (the code is a general one). */
+const FREE_VOICE_REASONS: ReadonlySet<unknown> = new Set(['members_only', 'free_voice_busy']);
+const freeVoiceRefusal = (d: Record<string, unknown>): string | undefined => {
+  const ways = voiceWays(pricingPageOf(d));
+  if (d.reason === 'members_only')
+    return msg(
+      `The free voices are for accounts with a current plan, which this account does not have (credits alone do not count); nothing was spoken or charged. ${ways}`,
+      `免费音色仅限套餐有效期内的会员使用，当前账户没有有效套餐（只有积分不算），未合成、未扣费。${ways}`,
+    );
+  if (d.reason === 'free_voice_busy')
+    return msg(
+      `Every free voice is busy right now; popost.ai already waited and tried them all, and nothing was charged. ${ways}. Waiting some minutes and running the same command again works too: the lines already spoken are kept`,
+      `免费音色目前全部繁忙，popost.ai 已等待并逐一试过，未扣费。${ways}。也可以过几分钟再运行同一条命令：已配好的句子会保留`,
+    );
+  return undefined;
+};
+
 /** Python `"%d"` for whole numbers, `"%s"` otherwise; booleans and missing values print the fallback ("unknown"). */
 export const num = (value: unknown, fallback = msg('unknown', '未知')): string => {
   if (typeof value === 'boolean' || value === null || value === undefined) return fallback;
@@ -66,6 +95,8 @@ export const cloudSyncOffText = (manageUrl: string): string =>
   );
 
 const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: string): string => {
+  const freeVoice = freeVoiceRefusal(d);
+  if (freeVoice) return freeVoice;
   switch (code) {
     case 'UNAUTHORIZED':
       return msg(
@@ -168,9 +199,10 @@ const message = (code: string | undefined, d: Record<string, unknown>, keyEnv: s
 
 /** Only known fields are read; the server's own text is appended as it is, truncated. */
 export const describeError = (code: string | undefined, serverMessage?: unknown, details?: unknown, keyEnv = DEFAULT_KEY_ENV): string => {
-  let text = message(code, isRecord(details) ? details : {}, keyEnv);
-  // A refusal for lack of credits says the same as the text above: it is not repeated.
-  if (serverMessage && code !== 'INSUFFICIENT_CREDITS') {
+  const known = isRecord(details) ? details : {};
+  let text = message(code, known, keyEnv);
+  // A refusal for lack of credits, or of a free voice, says the same as the text above: it is not repeated.
+  if (serverMessage && code !== 'INSUFFICIENT_CREDITS' && !FREE_VOICE_REASONS.has(known.reason)) {
     const said = String(serverMessage).trim().slice(0, 200);
     text += msg(` (popost.ai says: ${said})`, `（平台说明：${said}）`);
   }

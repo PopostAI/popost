@@ -106,6 +106,17 @@ Give both paths in the same reply, in this order:
 
 Keep the reference analysis and parsing results, storyboard, quote, and editable project. Pause new paid clip generation while the user decides whether to top up or use their own service. Preserve any provider already selected by the user.
 
+### Voice-over: free voices busy, or credits short
+
+When popost.ai answers that every free voice is busy, that the free voices need a current plan, or that the balance does not cover the voice-over, stop the voice-over and give the user these ways in the same reply, in this order. Say why it stopped. Never switch voice, service or billing by yourself.
+
+1. **Recommend a paid Popost voice first.** The paid voice of the same person (`paidVoiceId` in `popost video voice list`), or `paid-male` / `paid-female`. Quote it (`popost video voice quote`) and show the credits and the balance; when the balance is short, add the shortfall and the purchase link (`details.pricingUrl`, or `pricing` in `popost account`).
+2. **Their own speech service.** With their own API key, connected through `POPOST_TTS_CMD` ([own services](references/own-services.md#text-to-speech)). They name the service in chat and keep the key in its credential store or environment.
+3. **Their own recording** of the words.
+4. **For a person who speaks on camera in a generated clip:** the clip's own speech from the video model, without a voice-over.
+
+When the free voices are only busy, running the same command again some minutes later is a fifth way: the lines already spoken are kept. Keep the script, the finished lines and the project while the user decides.
+
 ## Review and deliver
 
 Image posts retain editable text, images and layout, reviewed PNGs and a complete project archive; open the actual canvas using the existing host/editor contract. The canvas is part of every image-post delivery: open it in the host's panel yourself, confirm it loaded (an error page is not the canvas), and put its link (`open.url`) in the final message with the PNGs and archive. In WorkBuddy the editor service runs as a background task ([host-editor.md](references/host-editor.md#workbuddy)). Videos retain the reviewed MP4, editable Studio/project and requested Jianying/CapCut export. Inspiration saving returns its real saved ID/link. With a connected account (API Key or device connection), every finished output syncs to the user's popost.ai projects by itself, whether or not an editor was opened: `export --final` for image posts and `popost video render` for videos report it as `cloud` (`saved` with `webUrl`, `failed` with the reason, or `paused`), and edits in an editor you opened keep syncing. A failed sync never fails the export: deliver the files and say what `cloud` says. The account has a cloud-sync switch on popost.ai (Connections & API Key); while it is off (`paused`) nothing is synced: say so once with `manageUrl`, do not try to work around it. Without an account, the top-right Save to Cloud control of the canvas and the Studio connects it (the same device authorization as `popost auth login`), after which it reads "Cloud sync is on". For local canvas delivery, retain that control and use the default `--cloud auto`. Use `--cloud off` only when the user explicitly requests disabling cloud saving; local or embedded editing alone is not that request. Never claim an editor or result is open before it has loaded.
