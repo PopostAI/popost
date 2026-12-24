@@ -32,10 +32,10 @@ const near = (a: number[], b: number[], by: number): void => { a.forEach((v, i) 
 beforeAll(async () => {
   if (!ready) return;
   await draw('hand.mp4', 'color=c=0xe6ddd7');
-  await draw('studio.mp4', 'gradients=c0=0xf0f0f0:c1=0x707070:x0=0:y0=0:x1=0:y1=568:nb_colors=2');
+  await draw('studio.mp4', 'gradients=c0=0xf0f0f0:c1=0x707070:x0=0:y0=0:x1=0:y1=567:nb_colors=2:seed=1');
   // Darker corners and a warm tint, as a model lights a page; and a cone of hard light.
-  await draw('soft.mp4', 'gradients=c0=0xd8d0c6:c1=0xb4aca2:x0=0:y0=0:x1=320:y1=568:nb_colors=2');
-  await draw('cone.mp4', 'gradients=type=circular:c0=0xe6e6e6:c1=0x8a8a8a:c2=0x8a8a8a:x0=160:y0=0:x1=160:y1=170:nb_colors=3');
+  await draw('soft.mp4', 'gradients=c0=0xd8d0c6:c1=0xb4aca2:x0=0:y0=0:x1=319:y1=567:nb_colors=2:seed=1');
+  await draw('cone.mp4', 'gradients=type=circular:c0=0xe6e6e6:c1=0x8a8a8a:c2=0x8a8a8a:x0=160:y0=0:x1=160:y1=170:nb_colors=3:seed=1');
   await draw('pale.mp4', 'color=c=0xe6ddd7', '0xe9ded4');
   await draw('page.mp4', 'color=c=0xf2ede9', '0xc98f74', true);
 });
