@@ -1,6 +1,6 @@
 /**
- * How the living things of a mixed shot are made is the user's choice (template/routes.ts): which shots ask, what a
- * fill must show for the choice, and the record that the commands write and template fill waits for.
+ * How the living things of a mixed shot are made (template/routes.ts): which shots need a decision, which method suits
+ * them, what a fill must show for it, and the record that the commands write and template fill waits for.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,7 +39,7 @@ const ELEMENTS = {
 };
 const CLI = ['video', 'routes'];
 
-describe('which shots ask the user', () => {
+describe('which shots need a decision', () => {
   const t = templateFrom({ measure: MEASURE, name: 'x', label: 'x', hash: 'x' });
   const withLayers = (design: Partial<TemplateLayer>[], frame?: 'full' | 'designed'): Template => ({ ...t, shots: t.shots.map((s, k) => (k === 0 ? { ...s, elements: { layout: 'l', ...(frame ? { frame } : {}), design: design as TemplateLayer[], content: [], dropped: [] } } : s)) });
 
@@ -60,6 +60,27 @@ describe('which shots ask the user', () => {
     expect(errors({ scene: 'scenes/a.html', items: [{ video: 'a.mp4', box: [0, 0, 1, 1] }] })).toEqual([]);
     expect(errors({ scene: 'scenes/a.html' }, 'scene')).toEqual([]);
     expect(errors({ picture: 'a.png' }, 'picture')).toEqual([]);
+  });
+
+  it('a thing that works on the lettering is made together with it, unless a person is in sight', () => {
+    const word = layer('word', 'title', [0.2, 0.4, 0.4, 0.2], 'flat');
+    const of = (thing: object) => openRoutes(withLayers([ground, word, thing] as never)).map((r) => [r.recommended, r.person ?? false]);
+    const hand = layer('hand', 'object', [0.5, 0.4, 0.5, 0.4], 'live');
+    expect(of(hand)).toEqual([['clip', false]]);
+    expect(of({ ...hand, worksOn: ['word'] })).toEqual([['follow', false]]);
+    expect(of({ ...hand, worksOn: ['gone'] })).toEqual([['clip', false]]);
+    expect(of({ ...hand, kind: 'person', worksOn: ['word'] })).toEqual([['clip', true]]);
+    // A follow clip fills its shot as any other clip does, and a drawing does not.
+    const routes = openRoutes(withLayers([ground, word, { ...hand, worksOn: ['word'] }] as never));
+    expect(routeFillProblems(routes, { 1: 'follow' }, [{ footage: 'a.mp4' }])).toEqual([]);
+    expect(routeFillProblems(routes, { 1: 'follow' }, [{ picture: 'a.png' }])).toHaveLength(1);
+  });
+
+  it('"worksOn" is a list of layer ids, and is kept', () => {
+    const copy = (worksOn: unknown) => { const c = JSON.parse(JSON.stringify(ELEMENTS)) as typeof ELEMENTS; Object.assign(c.shots[1]?.layers[2] as object, { worksOn }); return readElements(c); };
+    expect(copy('word').problems.map((x) => x.at)).toEqual(['shots[1].layers[2].worksOn']);
+    expect(copy(['word']).problems).toEqual([]);
+    expect(copy(['word']).elements.shots[1]?.layers[2]?.worksOn).toEqual(['word']);
   });
 
   it('"matter" is one of three words', () => {
@@ -91,10 +112,10 @@ describe('popost video routes, and the fill that waits for it', () => {
     await expect(readFile(at('project/video.json'))).rejects.toThrow();
   });
 
-  it('show asks one question a shot, and confirm needs the user\'s words or who authorised it', async () => {
+  it('show says which method suits a shot and why, and confirm needs to know who decided', async () => {
     expect((await runCli(rt, [...CLI, 'show', 'project', '--template', 'tpl'])).code).toBe(0);
-    expect(rt.json()).toMatchObject({ shots: [{ shot: 2, recommended: 'clip' }] });
-    for (const wrong of [[], ['--quote', 'yes', '--unattended', 'me'], ['--quote', 'yes', '--shot', '1=scene'], ['--quote', 'yes', '--shot', '2=draw'], ['--unattended', 'the brief', '--shot', '2=scene']])
+    expect(rt.json()).toMatchObject({ shots: [{ shot: 2, recommended: 'clip', why: expect.stringContaining('shares the page') }] });
+    for (const wrong of [[], ['--quote', 'yes', '--unattended', 'me'], ['--quote', 'yes', '--shot', '1=scene'], ['--quote', 'yes', '--shot', '2=draw'], ['--unattended', 'the brief', '--shot', '2=scene'], ['--unattended', 'the brief', '--shot', '2=follow'], ['--judged', 'cheaper', '--shot', '2=scene'], ['--judged', 'a', '--quote', 'b']])
       expect((await runCli(rt, [...CLI, 'confirm', 'project', '--template', 'tpl', ...wrong])).code, wrong.join(' ')).toBe(2);
   });
 
@@ -120,6 +141,13 @@ describe('popost video routes, and the fill that waits for it', () => {
     expect(await checkRequests(rt, mute, dir)).toHaveLength(1);
     expect((await runCli(rt, ['video', 'music', 'plan', '--project', 'project', '--silent-end', 'the reference has no sound'])).code).toBe(0);
     expect(await checkRequests(rt, mute, dir)).toEqual([]);
+  });
+
+  it('records what the Agent decided from the frames, without a question', async () => {
+    const r = await runCli(rt, [...CLI, 'confirm', 'project', '--template', 'tpl', '--judged', 'the hand rolls the word up', '--shot', '2=follow']);
+    expect(r.code).toBe(0);
+    expect(rt.json()).toMatchObject({ by: 'agent', shots: { 2: 'follow' }, sound: expect.stringContaining('--native-clips'), follow: expect.stringContaining('--as-is') });
+    expect((await fill({ scene: 'scenes/a.html' })).code).toBe(2);
   });
 
   it('draws it in code when the user chose that', async () => {

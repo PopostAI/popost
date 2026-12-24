@@ -172,11 +172,18 @@ const matterProblems = ({ r, at }: Context): Problem[] => {
     'Add "matter" to each: "flat" for lettering and drawn shapes, "still" for a photographed or rendered thing that moves as one piece, "live" for one that changes its own shape, pose, side or light (a hand, a product that turns).')];
 };
 
+/** A "worksOn" that names no layer of its shot: the method of the shot is read from it (template/routes.ts). */
+const worksOnProblems = ({ r, at }: Context): Problem[] => r.elements.shots.flatMap((s) => {
+  const ids = new Set(s.layers.map((l) => l.id));
+  return s.layers.flatMap((l) => (l.worksOn ?? []).filter((id) => id === l.id || !ids.has(id)).map((id) => warning(at(s.shot) + '.layers', 'Shot ' + s.shot + ': "' + l.id + '" works on "' + id + '", which is no other layer of this shot.',
+    'Name the layer it touches by its "id" (' + [...ids].filter((x) => x !== l.id).join(', ') + ').')));
+});
+
 /** The problems of a reading against the measurement (its shape's problems first) and one line per shot. */
 export const checkElements = (r: ReadElements, m: Measure, text?: TextTrack): { problems: Problem[]; summary: string[]; labels: LabelCounts } => {
   const ctx: Context = { r, m, text, at: (shot) => 'shots[' + (r.where[shot] ?? 0) + ']', byNumber: (shot) => r.elements.shots.find((s) => s.shot === shot) };
   return {
-    problems: [...r.problems, ...coverageProblems(ctx), ...transitionProblems(ctx), ...watermarkProblems(ctx), ...captionProblems(ctx), ...markProblems(ctx), ...matterProblems(ctx), ...endProblems(ctx), ...statusProblems(r, m, ctx.at), ...unknownProblems(r, ctx.at)],
+    problems: [...r.problems, ...coverageProblems(ctx), ...transitionProblems(ctx), ...watermarkProblems(ctx), ...captionProblems(ctx), ...markProblems(ctx), ...matterProblems(ctx), ...worksOnProblems(ctx), ...endProblems(ctx), ...statusProblems(r, m, ctx.at), ...unknownProblems(r, ctx.at)],
     summary: summaryOf(ctx), labels: countLabels(r),
   };
 };

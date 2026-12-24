@@ -67,18 +67,21 @@ export const makeMotionGuide = async (rt: Runtime, o: { video: string; out: stri
   return guide;
 };
 
-/** The files of a list of paths (relative to dir) that are motion guides as they were drawn: a receipt with the file's own hash. */
-export const guidesAmong = async (rt: Runtime, dir: string, files: readonly unknown[]): Promise<Set<string>> => {
+/** The files of a list of paths (relative to dir) that are of this kind as they were written: a receipt with the file's own hash. */
+export const receiptedAmong = async (rt: Runtime, dir: string, files: readonly unknown[], kind: string): Promise<Set<string>> => {
   const out = new Set<string>();
   for (const f of new Set(files)) {
     if (typeof f !== 'string') continue;
     const file = rt.path.resolve(dir, f);
-    const receipt = await rt.fs.readText(guideReceipt(file)).then((t) => JSON.parse(t) as Partial<MotionGuide> | null, () => undefined);
-    if (receipt?.kind !== 'motion-guide' || typeof receipt.sha256 !== 'string') continue;
+    const receipt = await rt.fs.readText(guideReceipt(file)).then((t) => JSON.parse(t) as { kind?: unknown; sha256?: unknown } | null, () => undefined);
+    if (receipt?.kind !== kind || typeof receipt.sha256 !== 'string') continue;
     if ((await rt.fs.readFile(file).then(sha256, () => undefined)) === receipt.sha256) out.add(f);
   }
   return out;
 };
+
+/** The motion guides among them. */
+export const guidesAmong = (rt: Runtime, dir: string, files: readonly unknown[]): Promise<Set<string>> => receiptedAmong(rt, dir, files, 'motion-guide');
 
 /** What the model is told of the guide that is its nth reference clip: what to take from it, and what never to. */
 export const guideSentence = (n: number): string => pl(

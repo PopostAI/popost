@@ -2,20 +2,20 @@
 
 Step 3 of [making a video](video.md), whose rules for every step hold here; before it: [step 2, Keep its structure](video-step-2-structure.md); after it: [step 4, Write the lines and the fill](video-step-4-lines.md).
 
-**First, how each mixed shot is made: the user's choice.** A shot that puts something photographed or rendered (a hand,
-a product that turns) on a designed page can be a generated clip under drawn lettering, or drawn whole in code. The two
-differ in price and in look, so never decide it yourself, and never draw a hand or a real thing in code because it is
-free. After `template save`:
+**First, how each mixed shot is made: you decide.** A shot that puts something photographed or rendered (a hand, a product
+that turns) on a designed page is a generated clip under drawn lettering (`clip`), or, when that thing pulls, rolls or
+turns the lettering, one clip made after the reference's own span (`follow`). Never draw a hand or a real thing in code
+because it is free: that is the user's choice alone. After `template save`:
 
 ```bash
-popost video routes show project --template template        # the shots that need the choice, a question for each
-popost video routes confirm project --template template --quote "<the user's words>" [--shot 3=scene]
+popost video routes show project --template template        # the shots to decide, with the method that suits each and why
+popost video routes confirm project --template template --judged "<why, in one line>" [--shot 3=follow]
 ```
 
-Ask all of it in one message, with the price of the clips; a run nobody attends records `--unattended "<who authorised
-it, in their words>"` and gets the recommended methods. `template fill` stops (exit code 3) until each such shot is
-decided, and refuses a drawing where a clip was agreed. How the clip and the lettering come together on one page:
-[video-motion.md](video-motion.md), "A living thing on a designed page". When it prints no shot, there is nothing to ask.
+No question to the user is needed for it; name the methods in the plan you show with the price of the clips. What the user
+said about it goes in with `--quote "<their words>"` and wins. `template fill` stops (exit code 3) until each such shot is
+decided, and refuses a drawing where a clip was decided. How the clip and the lettering come together on one page:
+[video-motion.md](video-motion.md), "A living thing on a designed page". When it prints no shot, there is nothing to decide.
 
 The user's topic decides what the video shows. A product the user supplied comes first: its sheet is written and its
 inferred facts confirmed before any clip or picture is generated, and every shot is planned by how the product is

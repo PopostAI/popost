@@ -72,6 +72,8 @@ export interface Layer {
   /** What it shows or says. */
   content?: string;
   matter?: Matter;
+  /** For a living thing: the ids of the layers of its shot it works on (pulls, presses, rolls, turns). */
+  worksOn?: string[];
   role: LayerRole;
   /** How and when (seconds of the video) it enters, moves and leaves. */
   enters?: string;

@@ -150,6 +150,10 @@ A file without `status` is still valid; its values count as unlabelled.
   a product that turns in space, cloth, liquid, metal whose reflections travel. Only footage shows it; drawn in code it
   comes out as plastic.
 
+**What it works on**: `"worksOn": ["word"]` on a `live` layer names the layers it pulls, presses, rolls or turns: a hand
+that stretches a stroke, a finger that tips a letter over. Leave it out when it only shares the page with them. It
+decides how the shot is made ([video-motion.md](video-motion.md), "A living thing on a designed page").
+
 One layer for each thing: a hand that holds a ring over a word is three layers (`live`, `live`, `flat`), never one
 layer called "animation". Footage that fills the frame needs no `matter`.
 

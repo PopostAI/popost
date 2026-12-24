@@ -65,8 +65,14 @@ first, then write one movement at a time:
 
 ## A living thing on a designed page
 
-A hand that presses a word, a leaf that drops between letters: the living thing is a generated clip, the page and its
-lettering are a scene over it, and the two must look like one sheet of paper.
+Decide each shot yourself, from its frames, and record it (`popost video routes show`, then `confirm --judged`):
+
+- **It only shares the page** (a leaf that drops between letters, fingers that hold a product beside a title): `clip`. The
+  living thing is a generated clip, the page and its lettering are a scene over it, and the two must look like one
+  sheet of paper. The steps below.
+- **It works on the lettering** (a hand that pulls a stroke, rolls a word up, twists it like a spring): `follow`, the next
+  section. Made apart, the hand and the word never touch: the clip decides where the hand goes, and the drawing runs
+  after it.
 
 1. **The page first.** Measure its colour (`ref/shots/NN.md`, "Ground colour") and make the empty page:
    `popost video ground picture project/assets/page.png --color "#f2ede9" --aspect 9:16`.
@@ -102,6 +108,31 @@ lettering are a scene over it, and the two must look like one sheet of paper.
    (video-sound.md, "Native narration over product shots"); in `prompt`, the same words for the music in every clip and
    the second of every sound a touch makes. A part without a clip is silent: give it a sound effect
    ([video-sfx.md](video-sfx.md)), or let the clip before it run on.
+
+## When the hand works on the lettering
+
+Method `follow`: the model gets the reference's own span and re-makes it in one piece, hands and large lettering together.
+
+1. **Cut the span** (2 to 15 s; 5 to 8 s is best, cuts inside it are fine, and it ends where a part ends):
+   `popost video motion-guide reference.mp4 --as-is --from 14.07 --to 21.07 --wipe 0.35,0.69,0.3,0.05@14.07-16 --out project/assets/a.span.mp4`.
+   It has no sound: with it, the voice says the reference's words again. `--wipe` takes a small line of text out (the
+   `box` of its layer, a little larger, and the seconds it is there); repeat it for each. Look at frames of the result before you pay.
+2. **The request**: `"videos": ["assets/a.span.mp4"]`, `"cast": []`, no `firstFrame`, `seconds` the length of the span. The
+   program tells the model to keep the framing, the order and the contact. In `prompt` say only: the page colour; the
+   large lettering of each part, kept or changed; what the hands look like (say another skin tone, sleeve or nails than
+   the reference's when the user wants them to differ); that there is no other text; the music and the sounds.
+3. **Large lettering**: keep a character that means the same in the new subject. A new one has as many ends to pull and
+   about as many strokes; one whose shape has nothing to do with the move comes out bent.
+4. **Voice**: the new line as offscreen `"speech"`, at the second the reference says it. The clips make the sound (step 7
+   above).
+5. `popost video ground clip` on every clip, then fill the shot with it, and write the small lines as its `"overlay"`, at
+   the place, size and seconds of the reference's. Do not draw the large lettering again.
+6. **Look at it.** Made again, within the agreed budget: a hand that lets go of what it holds, a wrong character, a part
+   that is missing. Left as it is: a stroke that swings another way, debris that lands elsewhere. The effects need not be
+   the reference's to the frame.
+
+A shot with a person in sight is never made this way: the clip would show the creator's face. It costs what a clip with
+a reference clip costs. At delivery, say in one line which shots follow the reference closely; the user judges that.
 
 ## 2. Three layers: what makes a shot move to its last frame
 

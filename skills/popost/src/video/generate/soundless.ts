@@ -1,7 +1,7 @@
 /**
  * A list of clips that would leave the video without a sound. The reference's own soundtrack cannot go under an AI
  * clip, so clips that are all ordered silent for it are paid for and delivered mute. Held where that happened: clips
- * that follow a motion guide, and clips of a shot whose living things the user chose to have generated.
+ * that follow a motion guide, and clips of a shot whose living things are generated.
  */
 import { readMusicPlan } from '../music/provenance';
 import { error } from '../project/check-common';
@@ -9,9 +9,9 @@ import { readRoutes } from '../template/routes-record';
 import type { Runtime } from '../../runtime';
 import type { Problem } from '../types';
 
-/** Whether a shot of the project is made with a clip by the user's choice (popost video routes). */
+/** Whether a shot of the project is made with a clip (popost video routes). */
 export const routedToClips = async (rt: Runtime, dir: string): Promise<boolean> =>
-  Object.values((await readRoutes(rt, dir))?.shots ?? {}).some((d) => d.method === 'clip');
+  Object.values((await readRoutes(rt, dir))?.shots ?? {}).some((d) => d.method === 'clip' || d.method === 'follow');
 
 /** clips: the clips of the list; made: the files that are there already, whose sound is settled; guided: one follows a motion guide. */
 export const soundlessProblems = async (rt: Runtime, dir: string, clips: readonly { file?: unknown; sound?: unknown }[], made: ReadonlySet<string>, guided: boolean): Promise<Problem[]> => {

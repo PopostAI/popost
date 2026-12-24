@@ -64,6 +64,7 @@ import { readProductSheet } from '../product/sheet';
 import { failedProblem, failureOf, GenerationFailed, withSound, type Failure } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
 import { guideSoundProblems, guidesAmong, withGuides } from '../media/motion-guide';
+import { spansAmong, withSpans } from '../media/reference-span';
 import { soundlessProblems } from './soundless';
 import { shotListProblems, shotListPrompt, type ShotList } from './shot-list';
 import { anchored, anchorIndex, grabAnchor, takesAnchor, takesClipAnchor, ANCHOR_FILE, type AnchorPicture, type AnchorSource } from './anchor';
@@ -380,7 +381,9 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
   }
   // The motion guides among the reference clips: nobody can be recognised in them, so a new cast may follow them.
   const guides = await guidesAmong(rt, dir, requests.flatMap((r: Partial<MaterialRequest> | null) => (r ? listed(r, 'videos') : [])));
-  const musicPlan = guides.size ? (await readMusicPlan(rt, dir))?.music : undefined;
+  // Spans of the reference as it is (drawn lettering a hand works on): their sound is the clip's to make, as after a guide.
+  const followed = new Set([...guides, ...(await spansAmong(rt, dir, requests.flatMap((r: Partial<MaterialRequest> | null) => (r ? listed(r, 'videos') : []))))]);
+  const musicPlan = followed.size ? (await readMusicPlan(rt, dir))?.music : undefined;
   // How fast this project's speakers were heard to speak: the lines of their next clips are sized by it (speech-budget.ts).
   const paces = requests.some((r: Partial<MaterialRequest> | null) => r?.speech) ? await measuredPaces(rt, dir) : [];
   const each = requests.flatMap((r: Partial<MaterialRequest> | null, i): Problem[] => {
@@ -403,7 +406,7 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     // Timed lines (dialogue.ts) are held to their language, their beats and their slots; the first form to its one speaker.
     if (isDialogue(r.speech)) out.push(...dialogueProblems(r.speech, { at, cast: Array.isArray(r.cast) ? r.cast : [], ...(typeof r.seconds === 'number' ? { seconds: r.seconds } : {}), ...(policy.times ? { times: policy.times } : {}) }));
     else if (r.speech !== undefined && (!isVisibleSpeech(r.speech) || !r.cast?.includes(r.speech.speaker))) out.push(error(at + '.speech', 'Visible speech needs native or lip-sync mode, final text and a speaker listed in this clip’s cast.', 'Set speech: {"mode":"native","language":"en-US","lines":[{"speaker":"host","text":"Exact spoken words","beat":3}]} (timed lines), or {"mode":"native","speaker":"host","text":"Exact spoken words"}. Replacement voices require mode lip-sync and audio.'));
-    if (!out.length && !(typeof r.file === 'string' && made.has(r.file))) out.push(...shotListProblems(r, at, policy.times), ...guideSoundProblems(r, at, guides, musicPlan));
+    if (!out.length && !(typeof r.file === 'string' && made.has(r.file))) out.push(...shotListProblems(r, at, policy.times), ...guideSoundProblems(r, at, followed, musicPlan));
     // A clip still to pay for is not ordered longer than its lines need; one that is made is left to the timeline.
     if (!out.length && typeof r.file === 'string' && !made.has(r.file) && kindOf(r.file) === 'video') out.push(...speechBudgetProblems(r, { at, measured: paces, ...(policy.times ? { times: policy.times } : {}) }));
     const audio = speechAudio(r.speech);
@@ -430,7 +433,7 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
   // Sittings (sitting.ts): each declaration and each sitting as a whole, then a role in several files that none declares.
   // The speaking clips together against the reference, or the length the user asked for (reference-budget.ts).
   const length = each.length ? [] : (await lengthBudget(rt, requests, dir, policy.times, made)).problems.filter((p) => p.level === 'error');
-  const mute = each.length ? [] : await soundlessProblems(rt, dir, [...clips.values()], made, guides.size > 0);
+  const mute = each.length ? [] : await soundlessProblems(rt, dir, [...clips.values()], made, followed.size > 0);
   return [...each, ...mute, ...sittingProblems(requests, found, new Set(clips.keys())), ...silenceProblems(requests, made), ...whole, ...length];
 };
 
@@ -620,7 +623,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   const anchorIsProduct = (r: MaterialRequest): boolean => pictureHash !== undefined && (sheet.sheet?.products ?? []).some((p) => r.products?.includes(p.id) && p.pictures.some((x) => x.sha256.toLowerCase() === pictureHash));
   const limit = o.product?.limits?.maxReferenceImages;
   if (o.plan) await startPlan(rt, o.dir, o.requests.filter((r) => kindOf(r.file) === 'video').map((r) => ({ file: r.file, request: requestHash(rt, r) })));
-  const guides = await guidesAmong(rt, o.dir, o.requests.flatMap((r) => r.videos ?? []));
+  const guides = await guidesAmong(rt, o.dir, o.requests.flatMap((r) => r.videos ?? [])), spans = await spansAmong(rt, o.dir, o.requests.flatMap((r) => r.videos ?? []));
   const notes = await readNotes(rt, o.dir);
   const exists = async (p: string): Promise<boolean> => (await rt.fs.stat(p)) !== null;
   const materials: MadeMaterial[] = [];
@@ -652,7 +655,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     // The product's pictures and block come right after the request's own words and pictures; the cast's stay the final ones.
     const listedShots = shotListPrompt(original, o.times);
     const shown = withProducts(listedShots ? { ...original, prompt: original.prompt + listedShots } : original, sheet.sheet);
-    const base = withGuides(shown?.request ?? (listedShots ? { ...original, prompt: original.prompt + listedShots } : original), guides);
+    const base = withSpans(withGuides(shown?.request ?? (listedShots ? { ...original, prompt: original.prompt + listedShots } : original), guides), spans);
     const withCast = cast ? { ...base, ...(!usesFrames(base) ? { images: [...(base.images ?? []), ...cast.images] } : {}), prompt: base.prompt + ' ' + cast.instruction } : base;
     const { ids, samples } = await speakerSamples(rt, o.dir, original.file, refs, said);
     const asked = ids.length ? { ...withCast, audios: [...(withCast.audios ?? []), ...samples], prompt: withCast.prompt + VOICE_NAMED(ids, (withCast.audios?.length ?? 0) + 1) } : withCast;
