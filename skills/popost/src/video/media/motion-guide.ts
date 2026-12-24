@@ -33,20 +33,34 @@ export const guideSizes = (width: number, height: number): { drawn: [number, num
   return { drawn: [even(width * small), even(height * small)], out: [even(width * large), even(height * large)] };
 };
 
-export const guideFilter = (width: number, height: number): string => {
+/** Chroma (distance from neutral, of 255) from which a pixel has a colour of its own: skin and leaves do, lettering, greys and a cream page do not. */
+const COLOURED = 9;
+
+/**
+ * page: only what has a colour of its own (a hand, a plant) is drawn, on this colour. For a designed shot: its
+ * lettering and shapes are the scene's to draw, and a clip made after a guide that shows them would copy them.
+ */
+export const guideFilter = (width: number, height: number, page?: readonly [number, number, number]): string => {
   const { drawn, out } = guideSizes(width, height), step = Math.floor(256 / DRAWN.levels);
+  if (page) {
+    const [r, g, b] = page, y = Math.round(16 + 0.183 * r + 0.614 * g + 0.062 * b), cb = Math.round(128 - 0.101 * r - 0.339 * g + 0.439 * b), cr = Math.round(128 + 0.439 * r - 0.399 * g - 0.04 * b);
+    const own = "if(gt(hypot(cb(X,Y)-128,cr(X,Y)-128)," + COLOURED + ")";
+    return ['fps=' + DRAWN.fps, 'scale=' + drawn.join(':') + ':out_color_matrix=bt709:out_range=tv', 'format=yuv444p', 'median=radius=' + DRAWN.radius,
+      "geq=lum='" + own + ',floor(lum(X,Y)/' + step + ')*' + step + '+' + Math.floor(step / 2) + ',' + y + ")':cb='" + own + ',128,' + cb + ")':cr='" + own + ',128,' + cr + ")'",
+      'scale=' + out.join(':') + ':flags=bilinear', 'setsar=1', 'format=yuv420p'].join(',');
+  }
   return ['fps=' + DRAWN.fps, 'scale=' + drawn.join(':'), 'format=gray', 'median=radius=' + DRAWN.radius,
     "lutyuv=y='min(floor(val/" + step + ')*' + step + '+' + Math.floor(step / 2) + ",255)'", 'scale=' + out.join(':') + ':flags=bilinear', 'setsar=1', 'format=yuv420p'].join(',');
 };
 
 /** Draws the guide of from .. to (seconds) of a video, without its sound, and writes its receipt beside it. */
-export const makeMotionGuide = async (rt: Runtime, o: { video: string; out: string; from?: number; to?: number }): Promise<MotionGuide> => {
+export const makeMotionGuide = async (rt: Runtime, o: { video: string; out: string; from?: number; to?: number; page?: readonly [number, number, number] }): Promise<MotionGuide> => {
   const p = await probe(rt, o.video);
   const from = o.from ?? 0, to = Math.min(o.to ?? p.duration, p.duration), seconds = to - from;
   if (!(from >= 0 && seconds >= GUIDE_SECONDS.least - 0.01 && seconds <= GUIDE_SECONDS.most + 0.01))
     throw new RangeError('A motion guide covers ' + GUIDE_SECONDS.least + ' to ' + GUIDE_SECONDS.most + ' s of the video (' + p.duration.toFixed(2) + ' s long); ' + from + ' to ' + to.toFixed(2) + ' is ' + seconds.toFixed(2) + ' s. Name the span of one generated clip with --from and --to.');
   await rt.fs.mkdir(rt.path.dirname(o.out));
-  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-ss', String(from), '-i', o.video, '-t', String(Math.min(seconds, GUIDE_SECONDS.most)), '-map', '0:v:0', '-an', '-map_metadata', '-1', '-vf', guideFilter(p.width, p.height), '-c:v', 'libx264', '-crf', '18', '-movflags', '+faststart', o.out]);
+  await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-ss', String(from), '-i', o.video, '-t', String(Math.min(seconds, GUIDE_SECONDS.most)), '-map', '0:v:0', '-an', '-map_metadata', '-1', '-vf', guideFilter(p.width, p.height, o.page), ...(o.page ? ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'] : []), '-c:v', 'libx264', '-crf', '18', '-movflags', '+faststart', o.out]);
   const [width, height] = guideSizes(p.width, p.height).out;
   const guide: MotionGuide = { version: 1, kind: 'motion-guide', sha256: await sha256File(rt, o.out), source: await sha256File(rt, o.video), from, to, width, height };
   await rt.fs.writeFile(guideReceipt(o.out), JSON.stringify(guide, null, 2));

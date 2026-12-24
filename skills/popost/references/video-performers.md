@@ -144,6 +144,7 @@ popost video motion-guide reference.mp4 --from 0 --to 8.8 --out project/assets/d
 
 The span is redrawn as flat grey shapes without faces, prints or sound (local and free). Look at some of its frames: no face or lettering may be readable, hands and arms must be. Then name it in the request, beside the cast: `"cast": ["dancer"], "videos": ["assets/dance.guide.mp4"], "seconds": 9`. The program tells the model to take only the movement, its timing and the framing from it.
 
+- A hand or a thing on a designed page with lettering: add `--page "<its colour>"`, or the clip copies the lettering ([video-motion.md](video-motion.md), "A living thing on a designed page").
 - Cover the whole movement: one clip per span of up to 15 s, `seconds` as long as the span. Never re-make only its beginning.
 - A change (outfit, place, look) stays inside one clip. The guide shows when the picture changes, not what into: say in `prompt` what is worn before and after, and the second and the gesture it changes on.
 - The clip makes its own music: the reference's track cannot go under an AI clip, whatever the music plan proposes. Never order it `"silent"` for that: leave `"sound"` out, say in `prompt` that nobody speaks and what the music is (kind, instruments, tempo, the second it drops, as `describe` heard it), and record `popost video music plan --project <project> --native-clips`. A music file the user gives replaces it.

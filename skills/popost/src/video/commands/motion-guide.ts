@@ -3,6 +3,7 @@
  * name in "videos" of a clip request whose person is new. Local work: nothing is sent and nothing is priced.
  */
 import { printJson } from '../../core/util';
+import { parseHex } from '../media/flat-ground';
 import { makeMotionGuide } from '../media/motion-guide';
 import { command, userPath, VideoCommandError, type Commands } from './shared';
 
@@ -14,12 +15,15 @@ const motionGuide = command(
       { flag: '--out', required: true, metavar: 'FILE', help: 'the guide to write, in the project (assets/dance.guide.mp4)' },
       { flag: '--from', kind: 'number', metavar: 'S', help: 'where the span starts, in seconds (default 0)' },
       { flag: '--to', kind: 'number', metavar: 'S', help: 'where it ends (default: the end of the video)' },
+      { flag: '--page', metavar: 'HEX', help: 'for a designed shot: draw only what has a colour of its own (a hand, a plant), on this page colour, without its lettering, shapes and ground' },
     ],
   },
   async (args, rt) => {
     const out = userPath(rt, args.req('out')), from = args.number('from'), to = args.number('to');
     if (!/\.mp4$/i.test(out)) throw new VideoCommandError('--out is an .mp4 file; it is ' + out + '.');
-    const guide = await makeMotionGuide(rt, { video: userPath(rt, args.req('video')), out, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) })
+    const typed = args.string('page'), page = typed === undefined ? undefined : parseHex(typed);
+    if (typed !== undefined && !page) throw new VideoCommandError('--page is a colour of six hex digits, for example "#f2ede9"; it is ' + typed + '.');
+    const guide = await makeMotionGuide(rt, { ...(page ? { page } : {}), video: userPath(rt, args.req('video')), out, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) })
       .catch((e: unknown) => { throw e instanceof RangeError ? new VideoCommandError(e.message) : e; });
     printJson(rt, { ok: true, file: out, seconds: [guide.from, guide.to], size: [guide.width, guide.height],
       next: 'Look at some frames of it: no face, print or lettering may be readable, and the movements must be. Then name it in "videos" of the clip\'s request, beside the cast; the program tells the model what to take from it.' });

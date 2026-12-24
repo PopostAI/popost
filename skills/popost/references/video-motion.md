@@ -41,6 +41,52 @@ swings, a hand carries the vase. Build the shot from layers instead:
 describes it and that is filled with a generated clip. Keep a generated clip for motion that happens in front of a
 camera.
 
+## A long animation without cuts
+
+Kinetic lettering, a character that is pushed, stretched and broken: ten different moves on one page, and no cut to
+count them by. The twelve frames of the whole shot show a moment of each and explain none. Find the points of change
+first, then write one movement at a time:
+
+1. `ref/shots/NN.md`, "Movements, part by part", has each part and the second its movements start, are strongest and
+   end. Open `ref/shots/NN-part-PP.jpg` of every part, in order.
+2. Write a table before any code, one line per movement: from and to (seconds); what moves; **what sets it off** (a
+   finger touches it, the stroke before it lands, a beat of the music); the state before; the state after; how it goes
+   (at once, eased, in three pushes). A movement whose cause you cannot name is not understood yet: open its frames at
+   full size (`popost video look reference.mp4 --at 9.6,9.8,10.0,10.2 --out look/part-05`).
+3. Write each part as its own function of the shot's time (`part5(t)`), its times as constants from the table, the state
+   it leaves being the state the next one starts from. Look at it before the next, at the seconds of the table:
+   `popost video frame project --frames 288,294,300,306 --out look/part-05 --format jpg` (frame numbers of the project).
+4. A character that is stretched, bent or broken is drawn from its strokes (an SVG `path` or `line` for each, their
+   points moved by the function), not from a font glyph that is scaled or cut into slices: a scaled glyph thickens its
+   strokes, and a slice shows its edge. Strokes that do not change keep their weight and their place.
+5. After the render: `popost video look final.mp4 --shots-like ref --out review/like`, and hold each
+   `review/like/shots/NN-part-PP.jpg` beside `ref/shots/NN-part-PP.jpg`. A movement that starts more than 0.15 s early
+   or late, or without its cause, is fixed.
+
+## A living thing on a designed page
+
+A hand that presses a word, a leaf that drops between letters: the living thing is a generated clip, the page and its
+lettering are a scene over it, and the two must look like one sheet of paper.
+
+1. **The page first.** Measure its colour (`ref/shots/NN.md`, "Ground colour") and make the empty page:
+   `popost video ground picture project/assets/page.png --color "#f2ede9" --aspect 9:16`.
+2. **The clip starts from the empty page.** In its request: `"firstFrame": "assets/page.png"`, and in `prompt` only the
+   living thing, second by second from the table of movements: where it comes in, where it stops, what it does and when,
+   when it leaves. Say that the ground stays one flat colour in every corner (no wall, table, horizon, gradient or shadow)
+   and that no letters and no lines are in the picture. Without the first frame a model builds a studio, whatever the words say.
+   - When the place and the timing of every small movement matter (a finger that pushes letters), send its movement too:
+     `popost video motion-guide reference.mp4 --from 7.6 --to 13.6 --page "#f2ede9" --out project/assets/hand.guide.mp4`
+     draws only what has a colour of its own, on the empty page, and goes into `"videos"`. Such a clip takes no `firstFrame` and
+     costs what a clip with a reference clip costs. Without `--page` the guide shows the lettering, and the raw
+     reference never goes along: a model copies its words and its pictures into the clip.
+3. **One page colour.** The clip comes back a few levels off: `popost video ground clip project/assets/hand.mp4 --to "#f2ede9"
+   --out project/assets/hand.page.mp4`. It refuses a clip whose ground is not flat: make that clip again.
+4. **The lettering follows the clip.** Fill the shot with `"footage": "assets/hand.page.mp4"` and the page's lettering and
+   shapes as its `"overlay"` ([video-overlays.md](video-overlays.md)). Look at the clip first and write down the second
+   of every touch in it: the letters react to the finger that is there, not to the reference's.
+5. A clip is needed only while the living thing is in the picture. Before it comes and after it leaves, the scene alone
+   draws the same page.
+
 ## 2. Three layers: what makes a shot move to its last frame
 
 | Layer | What it is | How long | Examples |
