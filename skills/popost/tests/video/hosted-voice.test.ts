@@ -122,7 +122,7 @@ describe('a free voice the platform cannot speak alike, or at all', () => {
   });
   it('asks once when every free voice is busy, and hands the choice to the user', async () => {
     const { rt, asked } = platform(() => Response.json({ success: false, data: null, error: { code: 'UPSTREAM_ERROR', message: 'busy', details: { reason: 'free_voice_busy', pricingUrl: 'https://example.test/en/pricing' } } }, { status: 503 }));
-    await expect(hostedSpeech(rt, free, 'One', '/work/1.wav', new Wallet(0))).rejects.toThrow(/Every free voice is busy.*they choose.*paid-male.*example\.test\/en\/pricing.*POPOST_TTS_CMD.*own recording/);
+    await expect(hostedSpeech(rt, free, 'One', '/work/1.wav', new Wallet(0))).rejects.toThrow(/Every free voice is busy.*they choose.*paid-male.*example\.test\/en\/pricing.*own speech API key.*mimo\.mi\.com.*POPOST_TTS_CMD.*own recording/);
     expect(asked()).toBe(1);
   });
 });

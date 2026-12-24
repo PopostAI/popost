@@ -108,14 +108,14 @@ Keep the reference analysis and parsing results, storyboard, quote, and editable
 
 ### Voice-over: free voices busy, or credits short
 
-When popost.ai answers that every free voice is busy, that the free voices need a current plan, or that the balance does not cover the voice-over, stop the voice-over and give the user these ways in the same reply, in this order. Say why it stopped. Never switch voice, service or billing by yourself.
+The free voices come first, and popost.ai moves between its free speech services by itself when one is busy. When it answers that every free voice is busy, that the free voices need a current plan, or that the balance does not cover the voice-over, stop the voice-over and give the user these two ways in the same reply, in this order. Say why it stopped. Never switch voice, service or billing by yourself.
 
 1. **Recommend a paid Popost voice first.** The paid voice of the same person (`paidVoiceId` in `popost video voice list`), or `paid-male` / `paid-female`. Quote it (`popost video voice quote`) and show the credits and the balance; when the balance is short, add the shortfall and the purchase link (`details.pricingUrl`, or `pricing` in `popost account`).
-2. **Their own speech service.** With their own API key, connected through `POPOST_TTS_CMD` ([own services](references/own-services.md#text-to-speech)). They name the service in chat and keep the key in its credential store or environment.
-3. **Their own recording** of the words.
-4. **For a person who speaks on camera in a generated clip:** the clip's own speech from the video model, without a voice-over.
+2. **Their own speech API key.** Say it in a sentence or two: with a key of their own the voice-over runs on their account; without one, they can create a key at a free speech platform, such as [Xiaomi MiMo](https://mimo.mi.com/) (free at present), and you connect it. [A free key of the user's own](references/own-services.md#a-free-key-of-the-users-own) has the steps and a ready adapter. They name the service in chat and keep the key in their environment, never in the chat.
 
-When the free voices are only busy, running the same command again some minutes later is a fifth way: the lines already spoken are kept. Keep the script, the finished lines and the project while the user decides.
+After the two, add in one short sentence what else is possible: their own recording of the words; and, only for a person who speaks on camera in a generated clip, the clip's own speech from the video model, without a voice-over.
+
+When the free voices are only busy, say too that the same command can be run again some minutes later: the lines already spoken are kept. Keep the script, the finished lines and the project while the user decides.
 
 ## Review and deliver
 
