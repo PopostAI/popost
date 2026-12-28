@@ -62,6 +62,8 @@ export interface SpeechFile {
    * frames; speech-kind confirm replaces them.
    */
   from?: 'sound-analysis';
+  /** A listener heard people speak lines (linesHeard): what its reading calls them. The phrases then wait for the frames. */
+  heard?: LinesHeard;
   /** The kinds present, in the order of PHRASE_KINDS; ["none"] or ["unknown"] for a reference without phrases. */
   kinds: SpeechKind[];
   phrases: SpeechPhrase[];
@@ -85,6 +87,20 @@ export const isFragments = (phrases: readonly Phrase[], spokenSeconds: number, v
 /** The frame at the middle of a phrase. */
 export const middleOf = (p: { start: number; end: number }): number => Math.floor((p.start + Math.max(p.start, p.end - 1)) / 2);
 
+/** The two answers of a listener that mean lines are said: by people in the video, or by a narrator. */
+export type LinesHeard = 'on-camera-or-dialogue' | 'narration';
+
+/** What the listener said of the voices in the music (the hosted sound analysis; describe passes it on). */
+export interface HeardVoices { music: boolean; vocals: 'none' | 'sung' | 'spoken-sample' | 'rap'; speech?: string }
+
+/**
+ * The lines a listener heard people say, or undefined. A quick sketch over a beat has short, sparse phrases like a
+ * sampled shout, and the same listener may call its voices a "spoken sample" of the music: its answer to the question
+ * who speaks is the better evidence, so such phrases are never taken for the song's words or for exclamations.
+ */
+export const linesHeard = (heard: HeardVoices | undefined): LinesHeard | undefined =>
+  heard?.speech === 'on-camera-or-dialogue' || heard?.speech === 'narration' ? heard.speech : undefined;
+
 export interface SpeechInput {
   status: SpeechStatus;
   why?: string;
@@ -94,6 +110,8 @@ export interface SpeechInput {
   fps: number;
   /** The video's length in seconds. */
   duration: number;
+  /** What a listener heard, when one listened. */
+  heard?: HeardVoices;
 }
 
 /** The record of a reading: what the program can decide is decided, the rest waits for the frames. */
@@ -101,12 +119,13 @@ export const speechOf = (o: SpeechInput): SpeechFile => {
   const words = o.status === 'transcribed' ? (o.transcript?.words ?? []) : [];
   const spoken = words.reduce((n, w) => n + w.end - w.start, 0) / Math.max(1, o.fps);
   const read = o.status === 'transcribed' ? (o.phrases ?? []) : [];
-  const fragments = isFragments(read, spoken, o.duration);
+  const lines = read.length ? linesHeard(o.heard) : undefined;
+  const fragments = !lines && isFragments(read, spoken, o.duration);
   const phrases = read.map((p, index): SpeechPhrase => ({ index, start: p.start, end: p.end, text: p.text, ...(fragments ? { kind: 'fragments' as const } : {}) }));
   return {
     format: SPEECH_FORMAT, version: 1, status: o.status, ...(o.why && o.status !== 'transcribed' ? { why: o.why } : {}), fps: o.fps,
     seconds: { spoken: r2(spoken), video: r2(o.duration) },
-    confirmed: phrases.every((p) => p.kind !== undefined), kinds: kindsOf(o.status, phrases), phrases,
+    confirmed: phrases.every((p) => p.kind !== undefined), ...(lines ? { heard: lines } : {}), kinds: kindsOf(o.status, phrases), phrases,
   };
 };
 
@@ -119,18 +138,15 @@ export const speechOf = (o: SpeechInput): SpeechFile => {
 export const HEARD_SYLLABLES = 12;
 export const HEARD_SHARE = 0.4;
 
-/** What the listener said of the voices in the music (the hosted sound analysis; describe passes it on). */
-export interface HeardVoices { music: boolean; vocals: 'none' | 'sung' | 'spoken-sample' | 'rap'; speech?: string }
-
 /**
  * A record whose open phrases get a default kind from what a listener heard: when the music has sung (or rapped)
  * vocals, or a spoken sample, and the phrases are short and sparse (HEARD_SYLLABLES, HEARD_SHARE), they are the
  * music's words: 'sung', or 'fragments' for a spoken sample. The record says where the kinds came from, and whoever
  * reads the frames can still confirm otherwise (speech-kind confirm). A record that is confirmed already, or has
- * nothing to confirm, is left as it is.
+ * nothing to confirm, is left as it is, and so is one of lines the same listener heard people say (linesHeard).
  */
 export const withHeardKinds = (f: SpeechFile, heard: HeardVoices | undefined): SpeechFile => {
-  if (!heard?.music || heard.vocals === 'none' || f.status !== 'transcribed' || f.confirmed || !f.phrases.length) return f;
+  if (!heard?.music || linesHeard(heard) || heard.vocals === 'none' || f.status !== 'transcribed' || f.confirmed || !f.phrases.length) return f;
   const syllables = f.phrases.reduce((n, p) => n + syllablesOf(p.text), 0) / f.phrases.length;
   const share = f.seconds.video > 0 ? f.seconds.spoken / f.seconds.video : 1;
   if (syllables > HEARD_SYLLABLES || share >= HEARD_SHARE) return f;
@@ -147,10 +163,11 @@ export const withPictures = (f: SpeechFile): SpeechFile => ({
 
 /**
  * A new reading that found the same phrases as a confirmed record keeps that record's kinds: describing the same
- * video again does not ask the reader twice.
+ * video again does not ask the reader twice. Only what a reader confirmed is kept: a default of the sound analysis is
+ * made again from the new reading.
  */
 export const keepConfirmed = (fresh: SpeechFile, old: SpeechFile | undefined): SpeechFile => {
-  const same = old?.confirmed && !fresh.confirmed && old.phrases.length === fresh.phrases.length
+  const same = old?.confirmed && old.from === undefined && !fresh.confirmed && old.phrases.length === fresh.phrases.length
     && fresh.phrases.every((p, i) => { const q = old.phrases[i]; return q?.kind !== undefined && q.start === p.start && q.end === p.end && q.text === p.text; });
   if (!old || !same) return fresh;
   const phrases = fresh.phrases.map((p, i) => ({ ...p, kind: old.phrases[i]?.kind as PhraseKind }));
@@ -233,12 +250,18 @@ export const KIND_MEANS: Readonly<Record<SpeechKind, string>> = {
   unknown: 'treated as no narration: no voice-over unless the user asks for one',
 };
 
+/** What the listener's answer adds for whoever confirms the kinds. */
+const HEARD_SAYS: Readonly<Record<LinesHeard, string>> = {
+  'on-camera-or-dialogue': 'The sound analysis heard people of the video say these lines: they are a script, however short, so name them on-camera unless the frames show nobody who says them',
+  narration: 'The sound analysis heard a narrator say these lines: they are a script, however short',
+};
+
 /** The line of REFERENCE.md about the kind of the speech. */
 export const kindLine = (f: SpeechFile): string => {
   if (f.status === 'silent') return '- Speech: none (the video has no sound): no voice-over';
   if (f.status !== 'transcribed') return '- Speech was not transcribed: ' + WHY[f.status] + (f.why && f.status === 'failed' ? ' (' + f.why + ')' : '') + '. Speech kind: unknown, ' + KIND_MEANS.unknown + (f.status === 'failed' ? '. Run describe again to transcribe it' : f.status === 'no-credits' ? '. Not heard is not silent: a narrated reference re-made without its voice-over misses its script. popost video transcriber prepare --light (free, on this machine, about 170 MB) is enough to learn whether it has a narrator; then run describe again' : '');
   if (!f.phrases.length) return '- Speech: none recognised: no voice-over';
-  if (!f.confirmed) return '- Speech kind: unconfirmed. Whether these words are narration, said on camera or sung is not something a program hears: open the pictures of the phrases and confirm it (popost video speech-kind show <this directory>)';
+  if (!f.confirmed) return '- Speech kind: unconfirmed. Whether these words are narration, said on camera or sung is not something a program hears: open the pictures of the phrases and confirm it (popost video speech-kind show <this directory>)' + (f.heard ? '. ' + HEARD_SAYS[f.heard] : '');
   if (f.kinds.length === 1 && f.kinds[0] === 'fragments' && f.phrases.every((p) => p.kind === 'fragments'))
     return '- Speech kind: fragments (' + f.phrases.length + ' short phrase' + (f.phrases.length === 1 ? '' : 's') + ', ' + f.seconds.spoken.toFixed(1) + ' s of ' + f.seconds.video.toFixed(1) + ' s): ' + KIND_MEANS.fragments;
   return '- Speech kind: ' + PHRASE_KINDS.filter((k) => f.kinds.includes(k)).map((k) => k + ' (phrases ' + runs(f.phrases.filter((p) => p.kind === k).map((p) => p.index)) + '): ' + KIND_MEANS[k]).join('; ')

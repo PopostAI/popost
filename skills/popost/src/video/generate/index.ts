@@ -55,13 +55,13 @@ import { materialReplicationProblems } from '../replication/production';
 import { materialReceiptFile, materialSignatures, readMaterialReceipt, type MaterialProvider, type MaterialReceipt } from './provenance';
 import { writeCastReceipt } from '../project/subject-cast';
 import { clipMusicExceptions, readMusicPlan } from '../music/provenance';
-import { modeProblems, readModeReceipt, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
+import { modeProblems, readModeReceipt, silentWithSoundProblems, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
 import { VOICE_NAMED } from '../voice/sample';
 import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './clip-sound';
 import { adoptClipVoice, clipVoices, planVoiceClips, voiceClipsAwaited } from './voice-clips';
 import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
 import { readProductSheet } from '../product/sheet';
-import { failedProblem, failureOf, GenerationFailed, withSound, type Failure } from './failure';
+import { failedProblem, failureOf, GenerationFailed, referencesSent, withPart, type Failure } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
 import { guideSoundProblems, guidesAmong, withGuides } from '../media/motion-guide';
 import { spansAmong, withSpans } from '../media/reference-span';
@@ -406,7 +406,7 @@ export const checkRequests = async (rt: Runtime, requests: unknown, dir: string,
     // Timed lines (dialogue.ts) are held to their language, their beats and their slots; the first form to its one speaker.
     if (isDialogue(r.speech)) out.push(...dialogueProblems(r.speech, { at, cast: Array.isArray(r.cast) ? r.cast : [], ...(typeof r.seconds === 'number' ? { seconds: r.seconds } : {}), ...(policy.times ? { times: policy.times } : {}) }));
     else if (r.speech !== undefined && (!isVisibleSpeech(r.speech) || !r.cast?.includes(r.speech.speaker))) out.push(error(at + '.speech', 'Visible speech needs native or lip-sync mode, final text and a speaker listed in this clip’s cast.', 'Set speech: {"mode":"native","language":"en-US","lines":[{"speaker":"host","text":"Exact spoken words","beat":3}]} (timed lines), or {"mode":"native","speaker":"host","text":"Exact spoken words"}. Replacement voices require mode lip-sync and audio.'));
-    if (!out.length && !(typeof r.file === 'string' && made.has(r.file))) out.push(...shotListProblems(r, at, policy.times), ...guideSoundProblems(r, at, followed, musicPlan));
+    if (!out.length && !(typeof r.file === 'string' && made.has(r.file))) out.push(...shotListProblems(r, at, policy.times), ...guideSoundProblems(r, at, followed, musicPlan), ...silentWithSoundProblems(r, at));
     // A clip still to pay for is not ordered longer than its lines need; one that is made is left to the timeline.
     if (!out.length && typeof r.file === 'string' && !made.has(r.file) && kindOf(r.file) === 'video') out.push(...speechBudgetProblems(r, { at, measured: paces, ...(policy.times ? { times: policy.times } : {}) }));
     const audio = speechAudio(r.speech);
@@ -522,6 +522,10 @@ const inProject = (rt: Runtime, dir: string, fitted: readonly FittedPicture[]): 
     const inside = rt.path.relative(dir, f.file);
     return inside && !inside.startsWith('..') && !rt.path.isAbsolute(inside) ? { ...f, file: inside.split(rt.path.sep).join('/') } : f;
   });
+
+/** A failure with the references it can be of named as the project names them: the generator was given their full paths. */
+const ownNames = (rt: Runtime, dir: string, f: Failure): Failure =>
+  f.files ? { ...f, files: f.files.map((p) => { const inside = rt.path.relative(dir, p); return inside && !inside.startsWith('..') && !rt.path.isAbsolute(inside) ? inside.split(rt.path.sep).join('/') : p; }) } : f;
 
 /** Where the last frame of a clip is kept, beside it: "assets/walk.mp4" -> "assets/walk.last.png". */
 export const lastFrameFile = (clip: string): string => clip.slice(0, clip.length - extOf(clip).length) + '.last.png';
@@ -797,7 +801,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
           continue;
         }
         absent.set(asked.file, e instanceof ConfirmNeeded ? 'priced' : 'failed');
-        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: withSound(e.failure, (asked.audios?.length ?? 0) > 0) } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced, ...awaits() } : {}) });
+        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: withPart(ownNames(rt, o.dir, e.failure), referencesSent(asked)) } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced, ...awaits() } : {}) });
         continue;
       }
     }
@@ -828,7 +832,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
   }
   const failedError = (m: MadeMaterial) => {
     const request = o.requests.find((r) => r.file === m.file);
-    const { message, fix } = failedProblem(m, (request?.audios?.length ?? 0) > 0);
+    const { message, fix } = failedProblem(m, referencesSent(request));
     return error(m.file, message, fix + (source && m.file !== anchorFile && request && (source === 'clip' ? takesClipAnchor(request) : takesAnchor(request)) ? ' It was sent with the anchor picture as a reference picture: a generator that takes none needs --no-anchor.' : ''));
   };
   const sittingWhy = (w: ClipWait | undefined): string | undefined => (w?.why === 'sitting-frame' ? 'a frame of it is the picture of sitting "' + w.sitting + '", which goes to this clip' : w?.why === 'sitting-first' ? 'it is the first clip of sitting "' + w.sitting + '", made and looked at before the rest of it' : undefined);

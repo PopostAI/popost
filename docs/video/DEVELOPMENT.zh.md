@@ -129,11 +129,11 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 
 语音和声音跟着参考视频走，没人要求的东西一律拒绝（报错并给出修正办法）：
 
-- `describe` 写出 `speech.json`（`src/video/describe/speech-kind.ts`）：参考视频里语音的类型。程序能判定 `none`、`unknown`（跳过、失败、没有转写工具，各自如实说明）和 `fragments`（`FRAGMENT_SHARE`、`FRAGMENT_SYLLABLES`）；旁白（narration）、出镜说话（on-camera）、演唱（sung）要看画面按短语区间确认（`popost video speech-kind show|confirm`）。`template save` 保存这些类型；演唱和零碎词不成为 beat，出镜说话的 beat 是对白 beat。
+- `describe` 写出 `speech.json`（`src/video/describe/speech-kind.ts`）：参考视频里语音的类型。程序能判定 `none`、`unknown`（跳过、失败、没有转写工具，各自如实说明）和 `fragments`（`FRAGMENT_SHARE`、`FRAGMENT_SYLLABLES`）；旁白（narration）、出镜说话（on-camera）、演唱（sung）要看画面按短语区间确认（`popost video speech-kind show|confirm`）。声音分析听出是对白或旁白（`on-camera-or-dialogue`、`narration`，见 `linesHeard`）时，以它为准，不套用零碎词规则，也不看它对音乐人声的判断：这些短语一律留给画面确认。`template save` 保存这些类型；演唱和零碎词不成为 beat，出镜说话的 beat 是对白 beat。
 - 只有参考视频有旁白，或用户亲口要求（`--voice-asked`，记在工程里），才配旁白：`src/video/template/speech-rules.ts`。fill 的 `"sound"` 以及由参考视频生成的工程里每条音轨，都必须有来源记录：`src/video/music/provenance.ts`、`src/video/project/check-sound.ts`。
 - 生成片段里出镜说话的人：`speech.lines` 写明语言和每句对应的 beat，时间由程序从模板取，并由程序把对白段写进提示词（`src/video/generate/dialogue.ts`）。
 - 一个片段跨填充的几个镜头：`"in": "continue"` 从上一镜停下的地方接着放，按片段自己的帧率、在任何重排之后计算（`src/video/retarget/runs.ts` 的 `sourceStarts`）。有台词的片段要完整地被听到：播放并发声它的那几个镜头至少持续到最后一个字说完（用 `speech-check` 实测的时间，没有就用请求的时段；由 `src/video/retarget/clips.ts` 读取），不够长时在配音重排之上再用一个映射把它们拉长（`speechHolds`、`stretchMap`）；切点落在字中间、有字听不到或被放两遍的填充会被拒绝。
-- 时长跟着台词和参考视频走，付费前先算：说话片段的 `seconds` 不能比台词需要的多（`src/video/generate/speech-budget.ts`：每种语言一个默认语速，本工程里同一说话人已测得的语速会替换它，`speech-pace.ts`；用户要求慢速时写 `speech.pace` 和 `paceAsked`）；说话片段合计不能比参考视频给这些台词的时间多 10% 以上（`generate/reference-budget.ts`）；成片比参考视频长或短 10% 以上是错误（`project/check-length.ts`，`check`、`preflight`、`render`）。只有用户亲口要求的时长能改变这个标准（`--length-seconds` 加 `--length-asked`，`project/length-asked.ts`），时间映射表不能。提示词和参考读取里的两类提醒（图层式移动应合成而不是生成、片段里不要画进窗口和字幕）在 `generate/prompt-advice.ts`，只是警告。
+- 时长跟着台词和参考视频走，付费前先算：说话片段的 `seconds` 不能比台词需要的多（`src/video/generate/speech-budget.ts`：每种语言一个默认语速，本工程里同一说话人已测得的语速会替换它，`speech-pace.ts`；用户要求慢速时写 `speech.pace` 和 `paceAsked`）；说话片段合计不能比参考视频给这些台词的时间多 10% 以上（`generate/reference-budget.ts`）；成片比参考视频长或短 10% 以上是错误（`project/check-length.ts`，`check`、`preflight`、`render`）。只有用户亲口要求的时长能改变这个标准（`--length-seconds` 加 `--length-asked`，`project/length-asked.ts`），时间映射表不能。提示词和参考读取里的两类提醒（图层式移动应合成而不是生成、片段里不要画进窗口和字幕）在 `generate/prompt-advice.ts`，只是警告；参考图上的文字也只警告（`generate/picture-text.ts`：有文字识别工具就读出来，没有就列出没人看过的图）。内容被拒时指的是哪一部分（`generate/failure.ts` 的 `refusedPart`）：以理由里点名的部分为准；请求里只有声音参考时算声音；其余一律是 `unnamed`，不猜是音色。静音片段带声音参考时，报价之前就拒绝（`sound/modes.ts` 的 `SILENT_WITH_SOUND`）。
 - 同一个人连续说话的几个镜头只拍一条（`src/video/generate/takes.ts`，`popost video takes`）：清单里同一说话人、同一 cast、同一 sitting、beat 相连且参考视频中间停顿不超过 1 秒的说话片段合成一个请求，超过模型最长时长（`GET /videos/models` 的 `seconds`，读不到时用 `--max-seconds`）就在句子之间切开，优先切在参考视频的停顿或切点，从不切在一句台词里；从镜头中间开始的那一段写 `speech.start: "line"`（`dialogue.ts` 的 `clipZero`）。已生成或已同意的片段、带 `ownTake` 的片段不动，没有变化时返回原清单。`materials` 在读到模型上限时拒绝仍然分开下单的清单（`takeProblems`）。填充时同一条在相邻镜头的窗口里接着放：轨道写 `continues: true`（填充项写 `"in": "continue"` 或由 `retarget/speech-lengths.ts` 自动写），`timeline/follow.ts` 从上一段停下的源帧开始，不跳帧也不重复；`"show": false` 的填充项只出声不出画。
 - 混音按已知时间分层，不做电平检测（`src/video/timeline/mix.ts`）：`resolve` 给需要避让语音的声音一个 `duck`（区间、分贝、过渡），渲染时写成 ffmpeg 的 volume 表达式（`render/encode.ts` 的 `duckFilter`），Studio 逐帧应用，草稿导出则直接烘进音频文件。
 
@@ -194,7 +194,7 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   （`popost video speech-check`；遇到会自行恢复的失败（`speech/hosted.ts` 的 `passesBy`）自动重试该片段，不会重复付费）；
   测得的语音区间用于混音（`media/footage.ts`，并记下依据：实测、请求的时间段或整段片段），台词时间用于字幕
   （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`），剪切或源时间跳跃都不能
-  吃掉语音（`nativeSpeechSplices`，除非时间完全未知，否则是错误）。最终渲染要等语音测完（`sound/speech-gate.ts`；
+  吃掉语音（`nativeSpeechSplices`，除非时间完全未知，否则是错误）。参考视频有声、成片却完全没有声音时也拒绝渲染（`project/check-soundless.ts`，`check` 里是警告）。最终渲染要等语音测完（`sound/speech-gate.ts`；
   `render --draft` 在 `render/record.ts` 里留标记，永不交付）。
 
 ## 5. 评测循环

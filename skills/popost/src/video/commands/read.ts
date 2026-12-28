@@ -41,6 +41,7 @@ import { pricingPage } from '../hosted-api';
 import { synthCase } from '../synth/generate';
 import { writeCase } from '../synth/write';
 import { commandTextReader, cuesOf, readSamples, withCaptionLook, type TextReading, type TextTrack } from '../text/index';
+import { withoutCoverText } from '../text/cues';
 import { rolesWithSpeech } from '../text/speech';
 import type { Boundary, Measure, ShotMeasure, Unrecovered } from '../types';
 import { STUTTER_PER_SECOND } from '../project/check-cadence';
@@ -313,7 +314,7 @@ const describe = command(
     // The curve of the main moving element of the shots that move throughout, for their scenes (describe/curves.ts).
     const curves = await shotCurves(rt, video, got.measure).catch(() => []);
     const m: Measure = curves.length ? { ...got.measure, curves } : got.measure;
-    const read = got.text, spoken = got.transcript, inset = got.inset;
+    const read = got.text && withoutCoverText(got.text, m.cover?.frames), spoken = got.transcript, inset = got.inset;
     // text.json keeps the roles the speech gives (and why each cue has its role).
     const cues = read ? rolesWithSpeech(read, spoken) : undefined;
     // Why there is, or is not, a transcript: a failed transcription is not a skipped one, and neither is a missing tool.
@@ -323,9 +324,11 @@ const describe = command(
     const measuredSound = await readSound(rt, video, m, heard, soundPlan, wallet, listening);
     const listened = measuredSound.analysis.status === 'done' ? measuredSound.analysis.result : undefined;
     // Words inside the music (sung, a sampled voice) get their kind from the listener; a reader of the frames can still correct it.
+    // Lines it heard people say stay to be confirmed from the frames.
+    const voices = listened ? { music: listened.music.present, vocals: listened.music.vocals, speech: listened.speech.kind } : undefined;
     const speech = await phrasePictures(rt, video, dir, withHeardKinds(keepConfirmed(speechOf({
-      status, ...(got.speechFailed !== undefined ? { why: got.speechFailed } : {}), ...(spoken ? { transcript: spoken, phrases: phrasesOf(spoken, { boundaries }) } : {}), fps: m.source.fps, duration: m.source.duration,
-    }), isSpeechFile(before) ? before : undefined), listened ? { music: listened.music.present, vocals: listened.music.vocals, speech: listened.speech.kind } : undefined));
+      status, ...(got.speechFailed !== undefined ? { why: got.speechFailed } : {}), ...(spoken ? { transcript: spoken, phrases: phrasesOf(spoken, { boundaries }) } : {}), fps: m.source.fps, duration: m.source.duration, ...(voices ? { heard: voices } : {}),
+    }), isSpeechFile(before) ? before : undefined), voices));
     // Confirmed speech: dips of the level are not music breaks (sound/breaks.ts), only silences are.
     const sound: SoundFile = speech.confirmed ? { ...measuredSound, facts: factsUnderSpeech(measuredSound.facts, speech.kinds) } : measuredSound;
     const d = describeReference(m, cues, args.string('name') ?? 'reference', spoken, inset, { pictures: true, speech, sound });

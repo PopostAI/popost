@@ -201,7 +201,8 @@ Speech and sound follow what the reference has, and what was not asked for is re
 - `describe` writes `speech.json` (`src/video/describe/speech-kind.ts`): the kind of the speech. A program decides
   `none`, `unknown` (skipped, failed or no transcriber, each said as it is) and `fragments` (`FRAGMENT_SHARE`,
   `FRAGMENT_SYLLABLES`); narration, on-camera and sung are confirmed per range of phrases from the frames
-  (`popost video speech-kind show|confirm`). `template save` keeps the kinds; sung words and fragments make no beat,
+  (`popost video speech-kind show|confirm`). A listener's `on-camera-or-dialogue` or `narration` (`linesHeard`) wins over
+  both the fragment rule and its own word on the vocals in the music: such phrases always wait for the frames. `template save` keeps the kinds; sung words and fragments make no beat,
   an on-camera beat is a dialogue beat.
 - A voice-over needs narration in the reference or the user's own words (`--voice-asked`, kept in the project):
   `src/video/template/speech-rules.ts`. A fill's `"sound"` and every audio track of a project made from a reference
@@ -222,7 +223,11 @@ Speech and sound follow what the reference has, and what was not asked for is re
   (`project/check-length.ts`; `check`, `preflight`, `render`). Only a length the user asked for changes that
   (`--length-seconds` with `--length-asked`, `project/length-asked.ts`); a timing table does not. The two reminders
   read from prompts and from the reading of the reference (a layer move is composited, not generated; no windows or
-  captions drawn into a clip) are in `generate/prompt-advice.ts`, as warnings only.
+  captions drawn into a clip) are in `generate/prompt-advice.ts`, as warnings only; so are words on a reference picture
+  (`generate/picture-text.ts`: read with a text reader, else the unread pictures are named).
+- What a content refusal is of (`generate/failure.ts`, `refusedPart`): the part its reason names; a request whose only
+  references are sounds was refused for its sound; anything else is `unnamed`, never guessed to be the voice. A silent
+  clip with a reference sound is refused before it is priced (`SILENT_WITH_SOUND` in `sound/modes.ts`).
 - A person who talks on through several shots is one take (`src/video/generate/takes.ts`, `popost video takes`): the speaking clips of a list with the same speaker, cast and sitting, consecutive beats and no silence of more than 1 s in the reference between them become one request; one longer than the model's longest clip (`seconds` of `GET /videos/models`, else `--max-seconds`) is cut between sentences, by preference at a pause or a cut of the reference, never inside a line; a part that begins in the middle of a shot says `speech.start: "line"` (`clipZero` in `dialogue.ts`). Clips that are made or agreed and clips with `ownTake` are left alone, and a list with nothing to change comes back as the same array. `materials` refuses a list that still orders such clips apart once the model's limit is read (`takeProblems`). In a fill, windows of one take in shots in a row play it on: the track says `continues: true` (an item's `"in": "continue"`, or written by `retarget/speech-lengths.ts`), and `timeline/follow.ts` starts it on the source frame where the segment before stopped, no frame skipped or repeated; an item with `"show": false` is heard and not drawn.
 - The mix is layered from known times, no level detection (`src/video/timeline/mix.ts`): `resolve` gives a sound
   that gives way to speech a `duck` (spans, dB, ramp), the render writes it as an ffmpeg volume expression
@@ -302,7 +307,8 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   their basis: measured, asked slots or the whole clip) and its lines' times to the captions (`heardShifts` in
   `template/speech-rules.ts`). Speaking clips join by hard cuts (`speakingCuts`), and no cut or jump of the source takes
   speech away (`nativeSpeechSplices`, an error unless no time is known). The final render waits for measured speech
-  (`sound/speech-gate.ts`; `render --draft` is marked in `render/record.ts` and never delivered).
+  (`sound/speech-gate.ts`; `render --draft` is marked in `render/record.ts` and never delivered). A film that plays no
+  sound although its reference has one is refused too (`project/check-soundless.ts`; a warning in `check`).
 
 ## 5. The evaluation loop
 

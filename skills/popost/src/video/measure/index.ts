@@ -14,6 +14,7 @@ import type { Thumbs } from './pixels';
 import { grayOf, thumbsOf, round } from './pixels';
 import { computeSignals } from './signals';
 import { detectBoundaries } from './boundaries';
+import { coverFrames, foldCover } from './cover';
 import { cropThumbs, liveBox } from './bars';
 import { measureCamera } from './camera';
 import { measureColour } from './colour';
@@ -102,20 +103,23 @@ export const measureVideo = async (rt: Runtime, file: string, opts: MeasureOptio
   // Bars round a picture of other proportions never change: the cuts are judged inside them (bars.ts).
   const live = liveBox(t);
   const judged = live ? cropThumbs(t, live) : t;
-  const boundaries = detectBoundaries(judged, computeSignals(judged), opts.hardCuts ? { hardCuts: true } : {});
-  const shots: ShotMeasure[] = [];
-  for (let i = 0; i <= boundaries.length; i++) {
-    opts.onStage?.('measuring the shots', i, boundaries.length + 1);
+  const found = detectBoundaries(judged, computeSignals(judged), opts.hardCuts ? { hardCuts: true } : {});
+  const measured: ShotMeasure[] = [];
+  for (let i = 0; i <= found.length; i++) {
+    opts.onStage?.('measuring the shots', i, found.length + 1);
     await breathe();
-    shots.push(shotOf(t, d2, every, boundaries, i));
+    measured.push(shotOf(t, d2, every, found, i));
   }
+  // The frames of a cover picture belong to the first real shot (cover.ts); looking for a clip's joints wants every cut.
+  const cover = opts.hardCuts ? undefined : coverFrames(t, found);
+  const { boundaries, shots } = cover === undefined ? { boundaries: found, shots: measured } : foldCover(found, measured);
   opts.onStage?.('rhythm and signature');
   await breathe();
   const frames = frameCount !== undefined ? n : Math.max(n, sourceFrames(p) > 0 && p.frames > 0 ? p.frames : n);
   return {
     version: 1,
     source: { width: p.width, height: p.height, fps: round(fps, 4), frames, duration: round(frames / fps, 4), hasAudio: p.hasAudio },
-    boundaries, shots,
+    boundaries, shots, ...(cover === undefined ? {} : { cover: { frames: cover } }),
     tracks: measureTracks(t, boundaries, shots),
     rhythm: measureRhythm(t.rgb, fps),
     motion: measureAmount(t.gray, fps),

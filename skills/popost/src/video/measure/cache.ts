@@ -6,8 +6,11 @@ import { runFfmpeg } from '../media/ffmpeg';
 import type { Measure } from '../types';
 import { measureVideo, type MeasureOptions } from './index';
 
-/** @2: shots carry the frames they repeat at a steady interval (ShotMeasure.repeats), which an older record lacks. */
-const FORMAT = 'popost-video-measure@2';
+/**
+ * @2: shots carry the frames they repeat at a steady interval (ShotMeasure.repeats), which an older record lacks.
+ * @3: a cover at the start is no shot of its own (Measure.cover).
+ */
+const FORMAT = 'popost-video-measure@3';
 const tools = new WeakMap<Runtime, Promise<string>>();
 const pending = new WeakMap<Runtime, Map<string, Promise<Measure>>>();
 

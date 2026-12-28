@@ -77,6 +77,10 @@ scene. `materials` warns about a prompt that asks for one inside the clip.
   layout, with its windows, captions and marks: the model re-draws what it is shown, and the clip comes back with a
   window in it. Crop the picture to the person first (`popost video look` writes frames; crop with any tool), or make
   the look picture from a prompt.
+- Words on such a picture come back in the clip as captions nobody wrote. `materials` (and the price of a clip ordered
+  with `generate`) names the pictures with words on them when a text reader is configured, and otherwise the pictures
+  nobody has read: open each one. Check at the same time that it shows the person it is named for: in a conversation
+  the frame of a line often shows the one who listens.
 - Look at every clip for drawn-in elements before it is placed (a small window with a face, burnt-in captions, a
   mark in a corner). When a clip has one, in this order: crop it out with the window or the camera of the shot (the
   use's `focus`, the item's box) when what is left still holds the person whole; otherwise make the clip again when
@@ -98,7 +102,7 @@ In each speaking clip, briefly request natural, non-repetitive blinks, breathing
 
 ## A person who speaks on camera speaks on camera
 
-When a visible person says the words in the reference (its speech kind is `on-camera`: a talking head, an interview, a presenter in a window), the person of the re-make says the new words on camera. Never re-make such a person as silent footage with a voice-over on top, and never ask for "closed mouths" to avoid speech. The integrated video models speak lines written into the prompt with matching mouths; no separate lip-sync or avatar model is needed.
+When a visible person says the words in the reference (its speech kind is `on-camera`: a talking head, an interview, a presenter in a window), the person of the re-make says the new words on camera. Never re-make such a person as silent footage with a voice-over on top, and never ask for "closed mouths" to avoid speech. A clip ordered silent (`"sound": "silent"`, or `"audio": false` in a request for `generate`) together with a voice sample is refused before anything is paid. The integrated video models speak lines written into the prompt with matching mouths; no separate lip-sync or avatar model is needed.
 
 - One identity image for the person across all their clips (above), reused for the full-frame and the windowed framings; their look and place through the clips filmed together come from a sitting ([Look and place](#look-and-place-one-sitting)), and each clip is composed for the windows it is shown in ([Where a clip is shown](#where-a-clip-is-shown)).
 - One take per run of shots in which the person talks on, not one clip per shot ([One take per run](#one-take-per-run)).
