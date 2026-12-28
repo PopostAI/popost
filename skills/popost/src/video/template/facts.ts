@@ -51,6 +51,8 @@ export interface ReferenceFacts {
   /** The template: its directory from the project directory, its name, and where it came from (a label and the hash of its measurement). */
   template: { dir?: string; name: string; label: string; measure: string; fingerprint?: string };
   canvas: Canvas;
+  /** Whether the reference has a sound to hear (sourceSounds); absent when its template does not say. */
+  sound?: boolean;
   /** The caption band, the font size of its letters, and the reference's caption lines (their centre and height), fractions of the canvas. */
   captions?: { box: Box; style: { size?: number }; line: { centre: number; size: number } };
   shots: ShotFacts[];
@@ -92,17 +94,28 @@ const readingFacts = (rt: Runtime, pkg: TemplatePackage, s: TemplateShot, projec
   };
 };
 
+/**
+ * Whether the source of a template has a sound to hear: false for a video without a sound track, and for one whose
+ * track was read and holds no speech, music, ambience or effect. undefined for a template saved before either was read.
+ */
+export const sourceSounds = (t: Pick<TemplatePackage['template'], 'speech' | 'sound'>): boolean | undefined => {
+  if (!t.speech && !t.sound) return undefined;
+  if (t.speech?.status === 'silent') return false;
+  if (t.speech?.kinds?.some((k) => k !== 'none' && k !== 'unknown')) return true;
+  return !(t.sound && t.sound.music === 'no' && t.sound.ambience === 'no' && t.sound.sfx === 'no');
+};
+
 /** The record of a template for the project template fill made of it in projectDir. */
 export const factsOf = (rt: Runtime, pkg: TemplatePackage, project: Project, projectDir: string): ReferenceFacts => {
   const t = pkg.template;
-  const c = t.captions;
+  const c = t.captions, sound = sourceSounds(t);
   // The shots an on-camera line of the reference begins in, on the clock the fill places shots by (speech-rules.ts).
   const starts = fillStarts(t);
   const onCamera = (k: number): boolean => (c?.beats ?? []).some((b) => b.speech === 'on-camera' && b.start >= (starts[k] ?? 0) && b.start < (starts[k + 1] ?? t.frames));
   return {
     format: FACTS_FORMAT, version: FACTS_VERSION,
     template: { ...(pkg.dir ? { dir: rt.path.relative(projectDir, pkg.dir) || '.' } : {}), name: t.name, label: t.source.label, measure: t.source.measure, ...(t.source.fingerprint ? { fingerprint: t.source.fingerprint } : {}) },
-    canvas: t.canvas,
+    canvas: t.canvas, ...(sound === undefined ? {} : { sound }),
     ...(c ? { captions: { box: c.box, style: c.style.size === undefined ? {} : { size: c.style.size }, line: c.line } } : {}),
     shots: t.shots.map((s, k): ShotFacts => ({
       index: k, segment: project.segments[segmentOfShot(project, k)]?.id ?? 'shot-' + two(k + 1), frames: s.frames, source: s.source,

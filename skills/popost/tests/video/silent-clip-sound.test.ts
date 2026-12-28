@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryFileSystem, createTestRuntime, runCli, type TestRuntime } from '../../src/testing/memory';
 import { checkRequests, type MaterialRequest } from '../../src/video/generate/index';
+import type { SoundFacts } from '../../src/video/sound/reading';
+import { FACTS_FORMAT, FACTS_VERSION, sourceSounds } from '../../src/video/template/facts';
 import { soundlessFilmProblems } from '../../src/video/project/check-soundless';
 import { cli, type Json } from '../image-helpers';
 import { fakeAudioPrograms, wav } from './hosted-fake';
@@ -55,8 +57,11 @@ describe('a finished film without a sound', () => {
   // The commands want local programs; none of these projects has a file one would read.
   const NO_TOOLS = fakeAudioPrograms(createMemoryFileSystem().fs).programs;
   const project = { version: 1, canvas: { width: 180, height: 320, fps: 30 }, materials: [], segments: [{ id: 's0', frames: 60, base: { color: '#101010' } }], tracks: [] };
-  const remake = async (hasAudio: boolean, plan?: object): Promise<TestRuntime> => createTestRuntime({ programs: NO_TOOLS, files: {
-    '/work/p/video.json': JSON.stringify(project), '/work/p/reference.measure.json': JSON.stringify({ version: 1, source: { hasAudio, frames: 60, fps: 30, duration: 2 } }),
+  const facts = (more: object): string => JSON.stringify({ format: FACTS_FORMAT, version: FACTS_VERSION, template: { dir: '../template', name: 't', label: 't', measure: '0' }, canvas: project.canvas, shots: [], ...more });
+  // As template fill leaves a project: the record says whether the reference sounds, the structure's measurement never does.
+  const remake = async (sound: boolean, plan?: object): Promise<TestRuntime> => createTestRuntime({ programs: NO_TOOLS, files: {
+    '/work/p/video.json': JSON.stringify(project), '/work/p/reference.facts.json': facts({ sound }),
+    '/work/p/reference.measure.json': JSON.stringify({ version: 1, source: { hasAudio: false, frames: 60, fps: 30, duration: 2 } }),
     ...(plan ? { '/work/p/music-plan.json': JSON.stringify({ version: 1, music: 'none', ...plan }) } : {}),
   } });
   const mute = (problems: unknown): Json[] => (problems as Json[]).filter((p) => String(p.message).startsWith('The video plays no sound at all'));
@@ -86,6 +91,25 @@ describe('a finished film without a sound', () => {
     expect(await soundlessFilmProblems(createTestRuntime(), '/work/p', silent, ask)).toEqual([]);
     // One sound anywhere is a sound: its level and its end are other checks' matter.
     expect(await soundlessFilmProblems(await remake(true), '/work/p', { audio: [{ id: 'a', src: 'a.mp3', start: 0, gain: 0 }] }, ask)).toEqual([]);
+  });
+
+  it('asks the template of a project filled before the record said whether the reference sounds', async () => {
+    const older = (template?: object) => createTestRuntime({ files: { '/work/p/reference.facts.json': facts({}), ...(template ? { '/work/template/template.json': JSON.stringify(template) } : {}) } });
+    const found = async (template?: object): Promise<number> => (await soundlessFilmProblems(older(template), '/work/p', { audio: [] }, { shown: 'p', final: true })).length;
+    expect(await found({ speech: { status: 'transcribed', kinds: ['fragments'] } })).toBe(1);
+    expect(await found({ speech: { status: 'silent', kinds: ['none'] } })).toBe(0);
+    expect(await found()).toBe(0);
+  });
+
+  it('knows a reference with a sound from what was read of it', () => {
+    const nothing = { music: 'no', ambience: 'no', sfx: 'no' } as SoundFacts;
+    expect(sourceSounds({ speech: { status: 'transcribed', kinds: ['on-camera'] }, sound: nothing })).toBe(true);
+    expect(sourceSounds({ speech: { status: 'transcribed', kinds: ['none'] }, sound: { ...nothing, music: 'yes' } })).toBe(true);
+    expect(sourceSounds({ speech: { status: 'skipped', kinds: ['unknown'] }, sound: { ...nothing, music: 'unknown' } })).toBe(true);
+    // A sound track that holds nothing, and no sound track at all.
+    expect(sourceSounds({ speech: { status: 'transcribed', kinds: ['none'] }, sound: nothing })).toBe(false);
+    expect(sourceSounds({ speech: { status: 'silent', kinds: ['none'] } })).toBe(false);
+    expect(sourceSounds({})).toBeUndefined();
   });
 
   it('names the clips nobody hears', async () => {

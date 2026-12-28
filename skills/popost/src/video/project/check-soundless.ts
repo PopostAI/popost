@@ -7,15 +7,23 @@
  */
 import { readMusicPlan } from '../music/provenance';
 import type { Runtime } from '../../runtime';
+import { readFacts, sourceSounds } from '../template/facts';
 import type { Problem, Resolved } from '../types';
 import { error, warning } from './check-common';
 
-/** The measurement of the reference that template fill and retarget keep in the project. */
-const REFERENCE_MEASURE = 'reference.measure.json';
-
-/** Whether the project was made from a reference that has a sound track. */
-const referenceSounds = async (rt: Runtime, dir: string): Promise<boolean> =>
-  rt.fs.readText(rt.path.join(dir, REFERENCE_MEASURE)).then((t) => (JSON.parse(t) as { source?: { hasAudio?: unknown } } | null)?.source?.hasAudio === true, () => false);
+/**
+ * Whether the project was made from a reference with a sound to hear: what template fill wrote into the project's
+ * record, else (a project filled before the record said so) what the template it names says. The measurement kept
+ * beside it (reference.measure.json) holds the structure only and always says that there is no sound.
+ */
+const referenceSounds = async (rt: Runtime, dir: string): Promise<boolean> => {
+  const facts = await readFacts(rt, dir);
+  if (facts?.sound !== undefined) return facts.sound;
+  const from = facts?.template?.dir;
+  if (typeof from !== 'string') return false;
+  const template = await rt.fs.readText(rt.path.join(rt.path.resolve(dir, from), 'template.json')).then((t) => JSON.parse(t) as Parameters<typeof sourceSounds>[0] | null, () => null);
+  return template !== null && sourceSounds(template) === true;
+};
 
 /** The footage the timeline shows, by its files, for the message. */
 const footageOf = (r: Pick<Resolved, 'footage'>): string[] => [...new Set(Object.values(r.footage ?? {}).map((f) => f.src))].sort();
