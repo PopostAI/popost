@@ -14,7 +14,7 @@ import { noteFilm, syncVideoProject } from '../preview/cloud';
 import { openPreview, PreviewInputError } from '../preview/index';
 import { checkLayout, frameFormatOf, renderFrame, renderFrames, renderVideo, RenderRangeError } from '../render/index';
 import { windowSheet } from '../render/window-sheet';
-import { reviewRender } from '../render/record';
+import { reviewRender, SOUNDLESS } from '../render/record';
 import { ProjectError } from '../render/session';
 import { BrowserStepTimeoutError } from '../render/browser-step';
 import type { SceneText } from '../scene/author';
@@ -102,7 +102,7 @@ const check = command(
     const dir = args.req('project-dir');
     const page = await buildPage(rt, dir);
     // The sound is often the last thing to go into a project: until the render, a film without any is a warning.
-    const mute = page.resolved ? await soundlessFilmProblems(rt, userPath(rt, dir), page.resolved, { shown: dir, final: false }) : [];
+    const mute = page.resolved ? await soundlessFilmProblems(rt, userPath(rt, dir), page.resolved, { shown: dir, final: false, ...(page.project ? { project: page.project } : {}) }) : [];
     const problems = [...await projectProblems(rt, dir, page, args.flag('layout')), ...mute];
     const errors = errorsIn(problems);
     printJson(rt, { ok: errors === 0, frames: page.resolved?.frames ?? 0, segments: page.resolved?.segments.length ?? 0, items: page.resolved?.items.length ?? 0, errors, problems });
@@ -129,7 +129,7 @@ const preflight = command(
     const speech = (await speechGate(rt, userPath(rt, dir), dir)).problem;
     // The clips of each sitting were looked at side by side (generate/sitting-review.ts).
     const sittings = sittingProblemsBeforeDelivery(await sittingStatus(rt, userPath(rt, dir)), dir);
-    const mute = page.resolved ? await soundlessFilmProblems(rt, userPath(rt, dir), page.resolved, { shown: dir, final: true }) : [];
+    const mute = page.resolved ? await soundlessFilmProblems(rt, userPath(rt, dir), page.resolved, { shown: dir, final: true, ...(page.project ? { project: page.project } : {}) }) : [];
     const problems = once([...project, ...scenes, ...replication, ...(speech ? [speech] : []), ...mute, ...sittings]);
     const errors = errorsIn(problems);
     printJson(rt, {
@@ -189,7 +189,7 @@ const frame = command(
 );
 
 const render = command(
-  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run and the look that shows what was never looked at, a warning says when the render before it was never compared, and problems says when the music ends before the video does. review.unseen lists the shots and transitions no look showed in the state this render shows them, and deliverable stays false until every one was looked at once (popost video look) and every worst shot of the last compare since it. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied, and drawnShots which shots the drawn ones show (a shot a fix left alone keeps the look it had). The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again. A project that plays speaking AI clips whose speech is not measured yet (popost video speech-check) is refused when something can measure it, and so is one that plays no sound at all although its reference has one; --draft renders it anyway as a draft that is never delivered',
+  'render the project to an MP4: frames drawn in Chrome, encoded with ffmpeg with the sound mixed in; next names the compare to run and the look that shows what was never looked at, a warning says when the render before it was never compared, and problems says when the music ends before the video does. review.unseen lists the shots and transitions no look showed in the state this render shows them, and deliverable stays false until every one was looked at once (popost video look) and every worst shot of the last compare since it. Each shot is kept in the project (.cache/render-chunks), so a render after a local fix draws only the shots it changed: chunks says how many there are and how many were copied, and drawnShots which shots the drawn ones show (a shot a fix left alone keeps the look it had). The frames extracted from video materials (.cache/video) are removed once the MP4 is written, except what an open Studio shows (framesFreedBytes); the next command that needs them extracts them again. A project that plays speaking AI clips whose speech is not measured yet (popost video speech-check) is refused when something can measure it, and so is one that plays no sound but effects although its reference has lines or music; --draft renders it anyway as a draft that is never delivered',
   {
     positionals: [PROJECT],
     options: [
@@ -215,16 +215,18 @@ const render = command(
       printJson(rt, { ok: false, error: gate.problem?.message, unmeasured: gate.unmeasured, problems: [gate.problem], next: 'popost video speech-check ' + projectDir + ', then render again' });
       return 2;
     }
-    // So does one that plays no sound at all although its reference has one (project/check-soundless.ts).
-    const timeline = (await buildPage(rt, projectDir, { timelineOnly: true })).resolved;
-    const mute = timeline ? await soundlessFilmProblems(rt, userPath(rt, projectDir), timeline, { shown: projectDir, final: true }) : [];
+    // So does one that plays no sound but effects although its reference has lines or music (project/check-soundless.ts).
+    const built = await buildPage(rt, projectDir, { timelineOnly: true }), timeline = built.resolved;
+    const mute = timeline ? await soundlessFilmProblems(rt, userPath(rt, projectDir), timeline, { shown: projectDir, final: true, ...(built.project ? { project: built.project } : {}) }) : [];
     if (mute.length && !args.flag('draft')) {
       printJson(rt, { ok: false, error: mute[0]?.message, problems: mute, next: 'Give the video its sound, then popost video preflight ' + projectDir + ' and render again. To look at the pictures before that: the same render with --draft' });
       return 2;
     }
     const r = await renderVideo(rt, { projectDir, out, ...(scale === undefined ? {} : { scale }), ...(pages === undefined ? {} : { pages }), ...(args.flag('no-reuse') ? { reuse: false } : {}) });
     // The record of renders counts the review rounds for compare and keeps the shots looks cover; the render is done whatever becomes of it.
-    const { delivery, ...review } = await reviewRender(rt, projectDir, out, { ...(draft ? { draft } : {}), ...(r.units ? { units: r.units, fps: r.fps } : {}), ...(r.unplaced ? { unplaced: r.unplaced } : {}) })
+    // A draft is recorded as one with why it is one, so that neither compare nor readback delivers it later.
+    const drafted = [...(draft ?? []), ...(mute.length ? [SOUNDLESS] : [])];
+    const { delivery, ...review } = await reviewRender(rt, projectDir, out, { ...(drafted.length ? { draft: drafted } : {}), ...(r.units ? { units: r.units, fps: r.fps } : {}), ...(r.unplaced ? { unplaced: r.unplaced } : {}) })
       .catch((e: unknown) => ({ next: 'popost video compare <reference video> ' + out, note: 'The record of renders could not be written (' + (e instanceof Error ? e.message : String(e)) + '), so compare cannot count rounds.', delivery: undefined }));
     const strict = await rt.fs.stat(rt.path.join(userPath(rt, projectDir), REPLICATION_FILE));
     // The MP4 is written: with a connected account whose cloud sync is on, the project follows. It adds a field, never an error.
@@ -244,7 +246,8 @@ const render = command(
       ...(cloud ? { cloud } : {}),
       ...(delivery ? { review: delivery.review, deliverable: delivery.deliverable && !length.length && !mute.length } : length.length || mute.length ? { deliverable: false } : {}),
       ...(strict ? { artifactReady: true, requirementsMet: null, qualityStatus: 'needs_review', next: 'popost video replication check ' + projectDir + ' --artifact ' + out + left } : {}),
-      ...(draft ? { draft: true, deliverable: false, next: 'This is a draft: ' + draft.length + ' speaking clip' + (draft.length === 1 ? ' has' : 's have') + ' no measured speech, so it is never delivered. Run popost video speech-check ' + projectDir + ', fill or check again, then render again without --draft.' } : {}),
+      ...(draft ? { draft: true, deliverable: false, next: 'This is a draft: ' + draft.length + ' speaking clip' + (draft.length === 1 ? ' has' : 's have') + ' no measured speech, so it is never delivered. Run popost video speech-check ' + projectDir + ', fill or check again, then render again without --draft.' }
+        : mute.length ? { draft: true, deliverable: false, next: 'This is a draft: the video plays no sound, so it is never delivered. Give it its sound (the problem above says how), run popost video preflight ' + projectDir + ', then render again without --draft.' } : {}),
     });
   }),
 );

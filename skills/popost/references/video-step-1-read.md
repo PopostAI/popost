@@ -122,7 +122,10 @@ The program decides `none`, `unknown` and `fragments` (words heard for less than
 syllables or fewer on average). Whether heard words are narration, said on camera or sung it cannot hear:
 `Speech kind: unconfirmed` means you decide it from the frames. When the sound analysis heard people say the lines, the
 program decides nothing, however few and short they are, and says so: a sketch of a few lines over a beat is a script
-that people say (`on-camera`), not `fragments`.
+that people say (`on-camera`), not `fragments`. Music under the speech changes nothing of this, with one case to look
+for: when the analysis also heard a singer, people may only move their lips to the song, and those words are `sung`.
+Only a few short phrases in music with a singer get `sung` by default (the line says "a default from the sound
+analysis"); spoken words over a beat always wait for your look.
 
 ```bash
 popost video speech-kind show ref

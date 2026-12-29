@@ -47,6 +47,38 @@ describe('words on a reference picture', () => {
     expect(await pictureTextAdvice(rt, list, '/work/p')).toEqual([]);
   });
 
+  it('reads every picture a clip goes out with: its sitting\'s, its cast\'s identity images and the anchor', async () => {
+    const more = { ...files, '/work/p/assets/sit-caption.jpg': PRODUCT, '/work/p/assets/cast/host-caption.jpg': PRODUCT, '/work/anchor-caption.jpg': PRODUCT,
+      '/work/p/cast.json': JSON.stringify({ version: 1, roles: [{ id: 'host', description: 'the host', image: 'assets/cast/host-caption.jpg' }] }) };
+    const plain = createTestRuntime({ files: more, env: { POPOST_OCR_CMD: 'reader' } });
+    const rt: TestRuntime = { ...plain, programs: reader(plain) };
+    const bare = [{ file: 'assets/a.mp4', prompt: 'the host nods', cast: ['host'], sitting: { id: 'desk', shares: 'the desk', picture: 'assets/sit-caption.jpg' } }];
+    const said = await pictureTextAdvice(rt, bare, '/work/p', [], { also: ['/work/anchor-caption.jpg'] });
+    expect(said.map((p) => p.at).sort()).toEqual(['../anchor-caption.jpg', 'assets/cast/host-caption.jpg', 'assets/sit-caption.jpg']);
+  });
+
+  it('is said once for the same pictures by a run that makes clips, and again when a picture changes', async () => {
+    const rt = createTestRuntime({ files });
+    const once = { once: true };
+    expect(await pictureTextAdvice(rt, list, '/work/p', [], once)).toHaveLength(1);
+    expect(await pictureTextAdvice(rt, list, '/work/p', [], once)).toEqual([]);
+    // The check of a list always says it.
+    expect(await pictureTextAdvice(rt, list, '/work/p')).toHaveLength(1);
+    await rt.fs.writeFile('/work/p/assets/clean.jpg', new Uint8Array([1, 2, 3]));
+    expect(await pictureTextAdvice(rt, list, '/work/p', [], once)).toHaveLength(1);
+  });
+
+  it('never stops a run: a reader that writes a line without a place leaves the pictures as they are', async () => {
+    const plain = createTestRuntime({ files, env: { POPOST_OCR_CMD: 'reader' } });
+    const odd: LocalPrograms = { ...reader(plain), run: async (argv) => {
+      const [list_ = '', out = ''] = argv.slice(-2);
+      const frames = JSON.parse(await plain.fs.readText(list_)) as { frame: number }[];
+      await plain.fs.writeFile(out, JSON.stringify(frames.map((f) => ({ frame: f.frame, lines: [{ text: 'no box', confidence: 0.9 }] }))));
+      return { code: 0, stdout: new Uint8Array(), stderr: '' };
+    } };
+    expect(await pictureTextAdvice({ ...plain, programs: odd }, list, '/work/p')).toEqual([]);
+  });
+
   it('without a reader, the pictures nobody checked are named once, in the check of the list', async () => {
     const rt = createTestRuntime({ files: { ...files, '/work/p/requests.json': JSON.stringify(list.slice(0, 1).map((r) => ({ ...r, seconds: 5, cast: [] }))) } });
     await runCli(rt, ['video', 'materials', '/work/p/requests.json', '--out', '/work/p', '--check']);

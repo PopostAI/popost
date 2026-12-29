@@ -129,7 +129,7 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
 
 语音和声音跟着参考视频走，没人要求的东西一律拒绝（报错并给出修正办法）：
 
-- `describe` 写出 `speech.json`（`src/video/describe/speech-kind.ts`）：参考视频里语音的类型。程序能判定 `none`、`unknown`（跳过、失败、没有转写工具，各自如实说明）和 `fragments`（`FRAGMENT_SHARE`、`FRAGMENT_SYLLABLES`）；旁白（narration）、出镜说话（on-camera）、演唱（sung）要看画面按短语区间确认（`popost video speech-kind show|confirm`）。声音分析听出是对白或旁白（`on-camera-or-dialogue`、`narration`，见 `linesHeard`）时，以它为准，不套用零碎词规则，也不看它对音乐人声的判断：这些短语一律留给画面确认。`template save` 保存这些类型；演唱和零碎词不成为 beat，出镜说话的 beat 是对白 beat。
+- `describe` 写出 `speech.json`（`src/video/describe/speech-kind.ts`）：参考视频里语音的类型。程序能判定 `none`、`unknown`（跳过、失败、没有转写工具，各自如实说明）和 `fragments`（`FRAGMENT_SHARE`、`FRAGMENT_SYLLABLES`）；旁白（narration）、出镜说话（on-camera）、演唱（sung）要看画面按短语区间确认（`popost video speech-kind show|confirm`）。声音分析听出是对白或旁白（`on-camera-or-dialogue`、`narration`，见 `linesHeard`）时，以它为准，不套用零碎词规则，也不看它对音乐人声的判断：这些短语一律留给画面确认（它同时听到歌手时，提示留意对口型）。音乐里的词的默认类型（`withHeardKinds`）只有一种：有歌手、短语又少又短时默认 `sung`；“说话采样”（spoken sample）不给默认，因为节拍上说话的人常被听成采样。`template save` 保存这些类型；演唱和零碎词不成为 beat，出镜说话的 beat 是对白 beat。
 - 只有参考视频有旁白，或用户亲口要求（`--voice-asked`，记在工程里），才配旁白：`src/video/template/speech-rules.ts`。fill 的 `"sound"` 以及由参考视频生成的工程里每条音轨，都必须有来源记录：`src/video/music/provenance.ts`、`src/video/project/check-sound.ts`。
 - 生成片段里出镜说话的人：`speech.lines` 写明语言和每句对应的 beat，时间由程序从模板取，并由程序把对白段写进提示词（`src/video/generate/dialogue.ts`）。
 - 一个片段跨填充的几个镜头：`"in": "continue"` 从上一镜停下的地方接着放，按片段自己的帧率、在任何重排之后计算（`src/video/retarget/runs.ts` 的 `sourceStarts`）。有台词的片段要完整地被听到：播放并发声它的那几个镜头至少持续到最后一个字说完（用 `speech-check` 实测的时间，没有就用请求的时段；由 `src/video/retarget/clips.ts` 读取），不够长时在配音重排之上再用一个映射把它们拉长（`speechHolds`、`stretchMap`）；切点落在字中间、有字听不到或被放两遍的填充会被拒绝。
@@ -194,8 +194,10 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   （`popost video speech-check`；遇到会自行恢复的失败（`speech/hosted.ts` 的 `passesBy`）自动重试该片段，不会重复付费）；
   测得的语音区间用于混音（`media/footage.ts`，并记下依据：实测、请求的时间段或整段片段），台词时间用于字幕
   （`template/speech-rules.ts` 的 `heardShifts`）。说话的片段之间用硬切（`speakingCuts`），剪切或源时间跳跃都不能
-  吃掉语音（`nativeSpeechSplices`，除非时间完全未知，否则是错误）。参考视频有声、成片却完全没有声音时也拒绝渲染（`project/check-soundless.ts`，`check` 里是警告）。最终渲染要等语音测完（`sound/speech-gate.ts`；
-  `render --draft` 在 `render/record.ts` 里留标记，永不交付）。
+  吃掉语音（`nativeSpeechSplices`，除非时间完全未知，否则是错误）。参考视频有台词或音乐、成片却除了音效之外没有任何声音时也拒绝渲染（`project/check-soundless.ts`，`check` 里是警告；加 `--draft` 渲染出的会记为草稿，见 `render/record.ts` 的 `SOUNDLESS`）。最终渲染要等语音测完（`sound/speech-gate.ts`；
+  `render --draft` 在 `render/record.ts` 里留标记，永不交付）。一次测量是不是当前这个片段的，
+  看片段的哈希（`keptMeasurement`、`measuredHere`），通过 `sha256File` 取：按哈希保存工程素材的宿主（网页版 Studio、
+  云端保存的检查）用 `fs.sha256` 直接回答，不必读取片段，所以“时长跟着台词走”的工程在那里也结算出和成片一样的帧数。
 
 ## 5. 评测循环
 

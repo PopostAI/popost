@@ -8,6 +8,7 @@ import { createDiskRuntime } from '../../src/testing/disk';
 import { pictureSheets } from '../../src/video/describe/frames';
 import { describeReference } from '../../src/video/describe/index';
 import { hasFfmpeg, runFfmpegOk } from '../../src/video/media/ffmpeg';
+import { shotAmount } from '../../src/video/measure/amount';
 import { coverFrames, foldCover } from '../../src/video/measure/cover';
 import { measureVideo } from '../../src/video/measure/index';
 import { withoutCoverText } from '../../src/video/text/cues';
@@ -52,7 +53,7 @@ describe('the cover at the start', () => {
     const file = disk.path.join(disk.dir, 'post.mp4');
     const parts = ['color=c=yellow:s=180x320:r=30:d=0.1', 'testsrc=s=180x320:r=30:d=2', 'color=c=navy:s=180x320:r=30:d=1.5'];
     await runFfmpegOk(disk, ['-y', '-loglevel', 'error', ...parts.flatMap((p) => ['-f', 'lavfi', '-i', p]), '-filter_complex', '[0][1][2]concat=n=3:v=1[v]', '-map', '[v]', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', file]);
-    const m = await measureVideo(disk, file);
+    const m = await measureVideo(disk, file, { cover: true });
     expect(m.cover).toEqual({ frames: 3 });
     expect(m.source.frames).toBe(108);
     expect(m.shots.map((s) => [s.index, s.start, s.end])).toEqual([[0, 0, 63], [1, 63, 108]]);
@@ -62,7 +63,12 @@ describe('the cover at the start', () => {
     const card = describeReference(m, undefined, 'post').files['REFERENCE.md'];
     expect(card).toContain('- Cover: frames 0-2 are a still cover picture (0.10 s) before the video begins. It is not a shot');
     expect(card).toContain('- 2 shots');
-    // A clip's joints are looked for with every cut.
-    expect((await measureVideo(disk, file, { hardCuts: true })).shots).toHaveLength(3);
+    // The jump from the cover to the video is no motion of the first shot: a test pattern that stands has none.
+    const plain = await measureVideo(disk, file);
+    expect(shotAmount(m, 0)).toBe(shotAmount(plain, 1));
+    // Only a reference is read so: a clip or a render that opens on a picture that stands and then jumps shows its cut.
+    expect(plain.cover).toBeUndefined();
+    expect(plain.shots).toHaveLength(3);
+    expect((await measureVideo(disk, file, { cover: true, hardCuts: true })).shots).toHaveLength(3);
   });
 });

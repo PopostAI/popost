@@ -61,7 +61,7 @@ import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './cl
 import { adoptClipVoice, clipVoices, planVoiceClips, voiceClipsAwaited } from './voice-clips';
 import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
 import { readProductSheet } from '../product/sheet';
-import { failedProblem, failureOf, GenerationFailed, referencesSent, withPart, type Failure } from './failure';
+import { failedProblem, failureOf, GenerationFailed, referencesSent, withPart, type Failure, type SentReferences } from './failure';
 import { fittedList, type FittedPicture } from './picture-fit';
 import { guideSoundProblems, guidesAmong, withGuides } from '../media/motion-guide';
 import { spansAmong, withSpans } from '../media/reference-span';
@@ -525,7 +525,7 @@ const inProject = (rt: Runtime, dir: string, fitted: readonly FittedPicture[]): 
 
 /** A failure with the references it can be of named as the project names them: the generator was given their full paths. */
 const ownNames = (rt: Runtime, dir: string, f: Failure): Failure =>
-  f.files ? { ...f, files: f.files.map((p) => { const inside = rt.path.relative(dir, p); return inside && !inside.startsWith('..') && !rt.path.isAbsolute(inside) ? inside.split(rt.path.sep).join('/') : p; }) } : f;
+  f.files ? { ...f, files: f.files.map((p) => { const inside = rt.path.isAbsolute(p) ? rt.path.relative(dir, p) : ''; return inside && !inside.startsWith('..') && !rt.path.isAbsolute(inside) ? inside.split(rt.path.sep).join('/') : p; }) } : f;
 
 /** Where the last frame of a clip is kept, beside it: "assets/walk.mp4" -> "assets/walk.last.png". */
 export const lastFrameFile = (clip: string): string => clip.slice(0, clip.length - extOf(clip).length) + '.last.png';
@@ -747,6 +747,8 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
       const priceOnly = priced !== undefined;
       await rt.fs.mkdir(rt.path.dirname(target));
       const partial = target + '.partial' + rt.path.extname(target);
+      // The references the request really goes out with (the anchor and the sitting's picture among them), once it is built.
+      let sentWith: SentReferences | undefined;
       try {
         const r0 = sat ? await inSitting(sat, original.file, priceOnly) : asked;
         // The anchor is the last in the order of reference pictures (product, cast, the request's own, anchor): it is left out when the model has no room for it.
@@ -763,6 +765,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
         // The project (its task, for pictures too) and, for a clip, which agreed clip it is.
         // POPOST_GEN_WHAT: the clip in the request's own words, for the agreed list and the user (not the sentences added here).
         const agreement: Record<string, string> = { POPOST_GEN_PROJECT: o.dir, POPOST_GEN_INPUT: inputKey(original.file), ...(kind === 'video' ? { POPOST_GEN_FILE: original.file, POPOST_GEN_REQUEST: requestHash(rt, original), POPOST_GEN_WHAT: original.prompt } : {}), ...(o.submitOnly ? { POPOST_GEN_NO_WAIT: '1' } : {}) };
+        sentWith = referencesSent(request);
         const made = await o.generator.make(kind, request, partial, agreement);
         const charged = made.chargedCredits ?? made.credits;
         if(made.credits!==undefined)entry={...entry,credits:made.credits};
@@ -801,7 +804,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
           continue;
         }
         absent.set(asked.file, e instanceof ConfirmNeeded ? 'priced' : 'failed');
-        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: withPart(ownNames(rt, o.dir, e.failure), referencesSent(asked)) } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced, ...awaits() } : {}) });
+        materials.push({ ...entry, error: e instanceof Error ? e.message : String(e), ...(e instanceof ConfirmNeeded ? { confirm: e.confirm } : {}), ...(e instanceof GenerationFailed ? { failure: ownNames(rt, o.dir, withPart(e.failure, sentWith ?? referencesSent(asked))) } : {}), ...(priceOnly ? { waiting: true as const, waitsFor: priced, ...awaits() } : {}) });
         continue;
       }
     }

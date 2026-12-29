@@ -223,6 +223,8 @@ export const materials = command(
     const sheet = await readProductSheet(rt, dir);
     // The product's own pictures carry its label: no caption to warn about.
     const productPictures = sheet.sheet?.products.flatMap((p) => p.pictures.map((x) => x.file)) ?? [];
+    // The caller's anchor picture goes out with every clip: read where it is now (it is copied into the project later).
+    const anchorGiven = args.string('anchor-image') ? [userPath(rt, args.string('anchor-image') as string)] : [];
     const showsProduct = Array.isArray(requests) && requests.some((r) => Array.isArray(r?.products) && r.products.length > 0);
     const internal = builtInGenerator(rt);
     const route = internal ? 'popost.ai' : commandGenerator(rt) ? 'external' : undefined;
@@ -245,7 +247,7 @@ export const materials = command(
       const stops = wrong.length + errorsIn(product) + errorsIn(apart);
       // Advice on how the list is cut into calls is a warning: the list can be made as it is.
       const budgets = await speechBudgets(rt, requests, dir, times);
-      const pictureAdvice = await pictureTextAdvice(rt, requests, dir, productPictures);
+      const pictureAdvice = await pictureTextAdvice(rt, requests, dir, productPictures, { also: anchorGiven });
       printJson(rt, { ok: stops === 0, requests: Array.isArray(requests) ? requests.length : 0, generation, ...(budgets.length ? { speechBudget: budgets } : {}), problems: [...wrong, ...product, ...apart, ...frameAdvice, ...groupingAdvice(requests), ...await lengthAdvice(rt, requests, dir, times), ...promptAdvice(requests), ...pictureAdvice] });
       return stops ? 2 : 0;
     }
@@ -283,8 +285,8 @@ export const materials = command(
         return CONFIRM_EXIT;
       }
     }
-    // Read before the clips are made: afterwards their pictures are no longer looked at.
-    const pictureAdvice = await pictureTextAdvice(rt, requests, dir, productPictures);
+    // Read before the clips are made: afterwards their pictures are no longer looked at. Said once, not at every poll.
+    const pictureAdvice = await pictureTextAdvice(rt, requests, dir, productPictures, { also: anchorGiven, once: true });
     const noWait = args.flag('no-wait');
     const lang = await readProjectLang(rt, dir);
     // Only a Chinese project asks how the model takes prompts: every other language gets the English sentences either way.

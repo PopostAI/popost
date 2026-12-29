@@ -51,7 +51,7 @@ export interface ReferenceFacts {
   /** The template: its directory from the project directory, its name, and where it came from (a label and the hash of its measurement). */
   template: { dir?: string; name: string; label: string; measure: string; fingerprint?: string };
   canvas: Canvas;
-  /** Whether the reference has a sound to hear (sourceSounds); absent when its template does not say. */
+  /** Whether the reference has a sound its re-make has to carry: lines or music (sourceSounds); absent when its template does not say. */
   sound?: boolean;
   /** The caption band, the font size of its letters, and the reference's caption lines (their centre and height), fractions of the canvas. */
   captions?: { box: Box; style: { size?: number }; line: { centre: number; size: number } };
@@ -95,14 +95,16 @@ const readingFacts = (rt: Runtime, pkg: TemplatePackage, s: TemplateShot, projec
 };
 
 /**
- * Whether the source of a template has a sound to hear: false for a video without a sound track, and for one whose
- * track was read and holds no speech, music, ambience or effect. undefined for a template saved before either was read.
+ * Whether the source of a template has a sound its re-make has to carry: lines that are said or sung, or music (heard
+ * by a listener, or measured as likely). Not the sound of a place, effects or a few exclamations alone: a re-make of
+ * pictures has none of those by the Skill's own plan, and must not be refused for it. false for a video without a
+ * sound track too; undefined for a template saved before either was read.
  */
 export const sourceSounds = (t: Pick<TemplatePackage['template'], 'speech' | 'sound'>): boolean | undefined => {
   if (!t.speech && !t.sound) return undefined;
   if (t.speech?.status === 'silent') return false;
-  if (t.speech?.kinds?.some((k) => k !== 'none' && k !== 'unknown')) return true;
-  return !(t.sound && t.sound.music === 'no' && t.sound.ambience === 'no' && t.sound.sfx === 'no');
+  if (t.speech?.kinds?.some((k) => k === 'narration' || k === 'on-camera' || k === 'sung')) return true;
+  return t.sound?.music === 'yes' || t.sound?.music === 'likely';
 };
 
 /** The record of a template for the project template fill made of it in projectDir. */

@@ -163,8 +163,13 @@ describe('the kinds a listener gives the phrases', () => {
     const sung = withHeardKinds(hook, { music: true, vocals: 'sung' });
     expect(sung).toMatchObject({ confirmed: true, from: 'sound-analysis', kinds: ['sung'] });
     expect(kindLine(sung)).toContain('A default from the sound analysis');
-    expect(withHeardKinds(hook, { music: true, vocals: 'spoken-sample' }).kinds).toEqual(['fragments']);
     expect(withHeardKinds(hook, { music: true, vocals: 'rap' }).kinds).toEqual(['sung']);
+  });
+
+  it('gives no default for a spoken sample: spoken words over a beat wait for the frames, whatever else the listener says', () => {
+    // People who talk in a sketch were heard as a sample of its music: only a look at the frames tells the two apart.
+    expect(withHeardKinds(hook, { music: true, vocals: 'spoken-sample' })).toBe(hook);
+    for (const speech of ['none', 'sung', 'fragments']) expect(withHeardKinds(hook, { music: true, vocals: 'spoken-sample', speech })).toBe(hook);
   });
 
   it('leaves the phrases open without vocals in the music, and a reader of the frames can still say otherwise', () => {
@@ -182,7 +187,18 @@ describe('the kinds a listener gives the phrases', () => {
     expect(said).toMatchObject({ confirmed: false, kinds: [] });
     expect(withHeardKinds(hook, { music: true, vocals: 'sung', speech: 'narration' }).confirmed).toBe(false);
     // The listener's other answers change nothing.
-    for (const speech of ['none', 'sung', 'fragments']) expect(withHeardKinds(hook, { music: true, vocals: 'spoken-sample', speech }).kinds).toEqual(['fragments']);
+    for (const speech of ['none', 'sung', 'fragments']) expect(withHeardKinds(hook, { music: true, vocals: 'sung', speech }).kinds).toEqual(['sung']);
+  });
+
+  it('says so when the listener heard both lines and a singer: lips that move to a song are not lines', () => {
+    const lines = [phrase(30, 'pay me now'), phrase(300, 'oh no not again')];
+    const input = { status: 'transcribed', fps: 30, duration: 30, transcript: { language: 'en', fps: 30, words: lines.flatMap((p) => p.words) } as never, phrases: lines } as const;
+    const both = speechOf({ ...input, heard: { music: true, vocals: 'sung', speech: 'on-camera-or-dialogue' } });
+    expect(both).toMatchObject({ confirmed: false, heard: 'on-camera-or-dialogue', singer: true });
+    expect(kindLine(both)).toMatch(/heard a singer in the music.*they are sung, not on-camera/);
+    const talk = speechOf({ ...input, heard: { music: true, vocals: 'spoken-sample', speech: 'on-camera-or-dialogue' } });
+    expect(talk.singer).toBeUndefined();
+    expect(kindLine(talk)).not.toContain('singer');
   });
 
   it('does not call a few short lines exclamations when a listener heard them said', () => {
@@ -195,10 +211,24 @@ describe('the kinds a listener gives the phrases', () => {
   });
 
   it('makes its default again from a new reading, and keeps what a reader confirmed', () => {
-    const old = withHeardKinds(hook, { music: true, vocals: 'spoken-sample' });
+    const old = withHeardKinds(hook, { music: true, vocals: 'sung' });
     expect(keepConfirmed(hook, old).confirmed).toBe(false);
     const read = confirmSpeech(old, { 'on-camera': ['0-1'] }).file;
     expect(keepConfirmed(hook, read)).toMatchObject({ confirmed: true, kinds: ['on-camera'] });
+  });
+
+  it('decides again what the program had decided by itself, when a listener now hears those lines said', () => {
+    // Described once without a listener: three short lines, "fragments" by the program's own count.
+    const lines = [phrase(30, 'pay me'), phrase(300, 'oh no')];
+    const input = { status: 'transcribed', fps: 30, duration: 30, transcript: { language: 'en', fps: 30, words: lines.flatMap((p) => p.words) } as never, phrases: lines } as const;
+    const before = speechOf(input);
+    expect(before).toMatchObject({ confirmed: true, kinds: ['fragments'] });
+    const heard = speechOf({ ...input, heard: { music: true, vocals: 'none', speech: 'on-camera-or-dialogue' } });
+    expect(keepConfirmed(heard, before)).toMatchObject({ confirmed: false, kinds: [], heard: 'on-camera-or-dialogue' });
+    // A reader who looked and still called them fragments is not asked again.
+    const looked = confirmSpeech(heard, { fragments: ['0-1'] }).file;
+    expect(looked?.by).toBe('reader');
+    expect(keepConfirmed(heard, looked)).toMatchObject({ confirmed: true, kinds: ['fragments'] });
   });
 
   it('does not take a narrated script for the song: long or dense phrases stay to be confirmed from the frames', () => {

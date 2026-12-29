@@ -45,6 +45,8 @@ describe('the rules', () => {
     // The case that sent an agent to change a voice six times: the reason names no part, and there were pictures too.
     expect(refused('素材处理失败: 审核未通过')).toBe('unnamed');
     expect(refused(undefined)).toBe('unnamed');
+    // A reason that lists several parts of the request names none of them as the refused one.
+    expect(refused('audit block: sound, picture 2')).toBe('unnamed');
     // A reason that names a picture of a request without any is no refusal of a reference.
     expect(refused('image audit failed', VOICE)).toBeUndefined();
   });

@@ -73,9 +73,11 @@ const PROMPT_WORDS = /\b(?:prompt|text)s?\b|提示词|文本|文字/i;
 export const refusedPart = (f: Pick<Failure, 'code' | 'reason'>, had: SentReferences): 'sound' | RefusedReference | undefined => {
   if (f.code !== 'CONTENT_REJECTED') return undefined;
   const reason = f.reason ?? '';
-  if (SOUND_WORDS.test(reason)) return 'sound';
-  if (PICTURE_WORDS.test(reason)) return had.pictures.length ? 'picture' : undefined;
-  if (CLIP_WORDS.test(reason)) return had.clips.length ? 'clip' : undefined;
+  const named = [SOUND_WORDS.test(reason) ? 'sound' as const : undefined, PICTURE_WORDS.test(reason) && had.pictures.length ? 'picture' as const : undefined, CLIP_WORDS.test(reason) && had.clips.length ? 'clip' as const : undefined].filter((x) => x !== undefined);
+  // A reason that names several parts (a list of what was sent) names none of them as the refused one.
+  if (named.length > 1) return 'unnamed';
+  if (named[0]) return named[0];
+  if (PICTURE_WORDS.test(reason) || CLIP_WORDS.test(reason)) return undefined;
   if (PROMPT_WORDS.test(reason) || !had.sounds.length) return undefined;
   return had.pictures.length || had.clips.length ? 'unnamed' : 'sound';
 };

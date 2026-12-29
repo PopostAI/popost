@@ -36,6 +36,11 @@ export interface MeasureOptions {
   maxSeconds?: number;
   /** The clip was ordered as a list of shots with hard cuts (`video shots --hard-cuts`); never set for a reference. */
   hardCuts?: boolean;
+  /**
+   * The video is a reference to read: a cover picture at its start is counted with its first shot (cover.ts). Never
+   * for a clip or a render, where a first picture that stands and then jumps is a fault to be seen as a cut.
+   */
+  cover?: boolean;
   /** Told what is being done (decoding, the cuts, shot k of n), for a progress line. */
   onStage?: OnStage;
 }
@@ -110,8 +115,8 @@ export const measureVideo = async (rt: Runtime, file: string, opts: MeasureOptio
     await breathe();
     measured.push(shotOf(t, d2, every, found, i));
   }
-  // The frames of a cover picture belong to the first real shot (cover.ts); looking for a clip's joints wants every cut.
-  const cover = opts.hardCuts ? undefined : coverFrames(t, found);
+  // The frames of a reference's cover picture belong to its first real shot (cover.ts).
+  const cover = opts.cover && !opts.hardCuts ? coverFrames(t, found) : undefined;
   const { boundaries, shots } = cover === undefined ? { boundaries: found, shots: measured } : foldCover(found, measured);
   opts.onStage?.('rhythm and signature');
   await breathe();

@@ -27,7 +27,7 @@ import { stillProblems } from '../measure/still-shots';
 import { scoreMeasures } from '../score/index';
 import { compareShots, LESS_MOTION, momentsOf, MORE_MOTION, shotTimeMap, type MotionComparison, type ShotDifference } from '../score/shots';
 import { compareTracks, type TrackDifference } from '../score/tracks';
-import { projectOf, reviewCompare, roundNext } from '../render/record';
+import { draftFix, draftWhy, projectOf, reviewCompare, roundNext } from '../render/record';
 import { changeWindows } from '../score/project-windows';
 import { readSettled } from '../compile/settle';
 import { readFacts } from '../template/facts';
@@ -145,9 +145,9 @@ const writeJsonFile = (rt: Runtime, file: string, value: unknown): Promise<void>
 /** Seconds since `started` (a Date.now()), to a tenth. */
 const secondsSince = (started: number): number => Math.round((Date.now() - started) / 100) / 10;
 
-/** A video, or the measure.json written for one. */
-const loadMeasure = async (rt: Runtime, file: string): Promise<Measure> =>
-  file.endsWith('.json') ? readJson<Measure>(rt, file) : measureVideo(rt, file);
+/** A video, or the measure.json written for one. reference: read as describe reads it, a cover at its start counted with its first shot. */
+const loadMeasure = async (rt: Runtime, file: string, reference = false): Promise<Measure> =>
+  file.endsWith('.json') ? readJson<Measure>(rt, file) : measureVideo(rt, file, reference ? { cover: true } : {});
 
 /** One boundary of the listing: where, what, and for a transition its mixed frames and span. */
 const boundaryEntry = (b: Boundary): Record<string, unknown> => ({
@@ -323,7 +323,7 @@ const describe = command(
     const before = await rt.fs.readText(rt.path.join(dir, SPEECH_FILE)).then((t) => JSON.parse(t) as unknown, () => undefined);
     const measuredSound = await readSound(rt, video, m, heard, soundPlan, wallet, listening);
     const listened = measuredSound.analysis.status === 'done' ? measuredSound.analysis.result : undefined;
-    // Words inside the music (sung, a sampled voice) get their kind from the listener; a reader of the frames can still correct it.
+    // Words inside the music (sung or rapped) get their kind from the listener; a reader of the frames can still correct it.
     // Lines it heard people say stay to be confirmed from the frames.
     const voices = listened ? { music: listened.music.present, vocals: listened.music.vocals, speech: listened.speech.kind } : undefined;
     const speech = await phrasePictures(rt, video, dir, withHeardKinds(keepConfirmed(speechOf({
@@ -461,7 +461,7 @@ const compare = command(
     const text = textA !== undefined && textB !== undefined
       ? { reference: await readJson<TextTrack>(rt, await inputFile(rt, textA)), other: await readJson<TextTrack>(rt, await inputFile(rt, textB)) } : undefined;
     // One after the other: two decodes side by side would hold both videos' frames at once.
-    const fullReference = await loadMeasure(rt, reference);
+    const fullReference = await loadMeasure(rt, reference, true);
     const projectDir = other.endsWith('.json') ? undefined : await projectOf(rt, other).catch(() => undefined);
     const facts = projectDir ? await readFacts(rt, projectDir) : undefined;
     const scope = comparisonScope(fullReference, facts);
@@ -508,7 +508,7 @@ const compare = command(
 );
 
 /** What compare's next says first of a draft render: it is never delivered. */
-const draftNext = (clips: readonly string[]): string => 'This render is a draft (--draft): ' + clips.join(', ') + ' had no measured speech, so it is not delivered whatever its scores; run popost video speech-check on the project, render again without --draft and compare that render. ';
+const draftNext = (draft: readonly string[]): string => 'This render is a draft (--draft): ' + draftWhy(draft) + ', so it is not delivered whatever its scores; ' + draftFix(draft, '<the project>') + ', render again without --draft and compare that render. ';
 
 const draft = command(
   'a first project built from the measurement of a video, no model',
@@ -522,7 +522,7 @@ const draft = command(
   async (args, rt) => {
     const video = await inputFile(rt, args.req('video'));
     const dir = userPath(rt, args.req('out'));
-    const r = await buildDraft(rt, { video, measure: await measureVideo(rt, video), outDir: dir, footage: args.string('footage') === 'video' ? 'video' : 'still' });
+    const r = await buildDraft(rt, { video, measure: await measureVideo(rt, video, { cover: true }), outDir: dir, footage: args.string('footage') === 'video' ? 'video' : 'still' });
     printJson(rt, {
       ok: true, dir, project: rt.path.join(dir, 'video.json'),
       segments: r.project.segments.length, items: r.project.tracks.length, notes: r.notes.length, notesFile: rt.path.join(dir, 'draft-notes.json'),

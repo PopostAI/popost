@@ -90,13 +90,20 @@ describe('a finished film without a sound', () => {
     expect(await soundlessFilmProblems(await remake(true, { silentEnd: 'make it without sound' }), '/work/p', silent, ask)).toEqual([]);
     expect(await soundlessFilmProblems(createTestRuntime(), '/work/p', silent, ask)).toEqual([]);
     // One sound anywhere is a sound: its level and its end are other checks' matter.
-    expect(await soundlessFilmProblems(await remake(true), '/work/p', { audio: [{ id: 'a', src: 'a.mp3', start: 0, gain: 0 }] }, ask)).toEqual([]);
+    const one = { audio: [{ id: 'a', src: 'a.mp3', start: 0, gain: 0 }] };
+    expect(await soundlessFilmProblems(await remake(true), '/work/p', one, ask)).toEqual([]);
+    // Effects alone are not: they are placed on every re-make, also on one whose people lost their voices.
+    const tracks = (role: 'sfx' | 'music') => ({ tracks: [{ id: 'a', type: 'audio' as const, material: 'm', role }] });
+    const [p] = await soundlessFilmProblems(await remake(true), '/work/p', one, { ...ask, project: tracks('sfx') });
+    expect(p?.message).toContain('plays no sound at all but its 1 effect, and its reference has lines or music');
+    expect(await soundlessFilmProblems(await remake(true), '/work/p', one, { ...ask, project: tracks('music') })).toEqual([]);
   });
 
   it('asks the template of a project filled before the record said whether the reference sounds', async () => {
     const older = (template?: object) => createTestRuntime({ files: { '/work/p/reference.facts.json': facts({}), ...(template ? { '/work/template/template.json': JSON.stringify(template) } : {}) } });
     const found = async (template?: object): Promise<number> => (await soundlessFilmProblems(older(template), '/work/p', { audio: [] }, { shown: 'p', final: true })).length;
-    expect(await found({ speech: { status: 'transcribed', kinds: ['fragments'] } })).toBe(1);
+    expect(await found({ speech: { status: 'transcribed', kinds: ['on-camera'] } })).toBe(1);
+    expect(await found({ speech: { status: 'transcribed', kinds: ['fragments'] } })).toBe(0);
     expect(await found({ speech: { status: 'silent', kinds: ['none'] } })).toBe(0);
     expect(await found()).toBe(0);
   });
@@ -105,7 +112,10 @@ describe('a finished film without a sound', () => {
     const nothing = { music: 'no', ambience: 'no', sfx: 'no' } as SoundFacts;
     expect(sourceSounds({ speech: { status: 'transcribed', kinds: ['on-camera'] }, sound: nothing })).toBe(true);
     expect(sourceSounds({ speech: { status: 'transcribed', kinds: ['none'] }, sound: { ...nothing, music: 'yes' } })).toBe(true);
-    expect(sourceSounds({ speech: { status: 'skipped', kinds: ['unknown'] }, sound: { ...nothing, music: 'unknown' } })).toBe(true);
+    expect(sourceSounds({ speech: { status: 'skipped', kinds: ['unknown'] }, sound: { ...nothing, music: 'likely' } })).toBe(true);
+    // Nothing a re-make has to carry: the sound of a place, effects, a few exclamations, or nothing known at all.
+    expect(sourceSounds({ speech: { status: 'transcribed', kinds: ['fragments'] }, sound: { ...nothing, ambience: 'yes', sfx: 'yes' } })).toBe(false);
+    expect(sourceSounds({ speech: { status: 'skipped', kinds: ['unknown'] }, sound: { ...nothing, music: 'unknown' } })).toBe(false);
     // A sound track that holds nothing, and no sound track at all.
     expect(sourceSounds({ speech: { status: 'transcribed', kinds: ['none'] }, sound: nothing })).toBe(false);
     expect(sourceSounds({ speech: { status: 'silent', kinds: ['none'] } })).toBe(false);

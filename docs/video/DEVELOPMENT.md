@@ -202,7 +202,10 @@ Speech and sound follow what the reference has, and what was not asked for is re
   `none`, `unknown` (skipped, failed or no transcriber, each said as it is) and `fragments` (`FRAGMENT_SHARE`,
   `FRAGMENT_SYLLABLES`); narration, on-camera and sung are confirmed per range of phrases from the frames
   (`popost video speech-kind show|confirm`). A listener's `on-camera-or-dialogue` or `narration` (`linesHeard`) wins over
-  both the fragment rule and its own word on the vocals in the music: such phrases always wait for the frames. `template save` keeps the kinds; sung words and fragments make no beat,
+  both the fragment rule and its own word on the vocals in the music: such phrases always wait for the frames (with a note
+  to look for lip-syncing when it also heard a singer). Its default for words in the music (`withHeardKinds`) is `sung`
+  for a few short phrases under a singer only: a "spoken sample" gives none, because people who talk over a beat are
+  heard as one. `template save` keeps the kinds; sung words and fragments make no beat,
   an on-camera beat is a dialogue beat.
 - A voice-over needs narration in the reference or the user's own words (`--voice-asked`, kept in the project):
   `src/video/template/speech-rules.ts`. A fill's `"sound"` and every audio track of a project made from a reference
@@ -307,8 +310,12 @@ The rules of a video's sound (R1 to R5) are in `skills/popost/references/video-s
   their basis: measured, asked slots or the whole clip) and its lines' times to the captions (`heardShifts` in
   `template/speech-rules.ts`). Speaking clips join by hard cuts (`speakingCuts`), and no cut or jump of the source takes
   speech away (`nativeSpeechSplices`, an error unless no time is known). The final render waits for measured speech
-  (`sound/speech-gate.ts`; `render --draft` is marked in `render/record.ts` and never delivered). A film that plays no
-  sound although its reference has one is refused too (`project/check-soundless.ts`; a warning in `check`).
+  (`sound/speech-gate.ts`; `render --draft` is marked in `render/record.ts` and never delivered). Whether a measurement
+  is of the clip as it is now is told by the clip's hash (`keptMeasurement`, `measuredHere`), asked through `sha256File`:
+  a host that holds a project's media by their hash (the hosted Studio, the check of a cloud save) answers it with
+  `fs.sha256` and is never made to read the clip, so lengths that follow speech settle there to the numbers of the film. A film that plays no
+  sound but placed effects, although its reference has lines or music, is refused too (`project/check-soundless.ts`; a
+  warning in `check`; with `--draft` the render is recorded as a draft, `SOUNDLESS` in `render/record.ts`).
 
 ## 5. The evaluation loop
 
