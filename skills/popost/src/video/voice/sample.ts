@@ -6,6 +6,11 @@
  * The sample is cut from the registered reference by default (free); `popost video voice sample` cuts it from another
  * file of the user's, from an approved clip, or has the registered voice speak a neutral line (a paid line of speech,
  * priced and agreed like any other). WAV, one channel: what the video models take as a reference sound.
+ *
+ * A speaker whose first clip has other speakers too has no stretch of their own long enough for a sample (a line of a
+ * dialogue lasts a second, and a reference sound needs SAMPLE_FLOOR): their sample is that clip's sound from its start,
+ * shared with the others who speak in it, and the prompt names their voice in it by the order of speaking and by their
+ * first words (HeardVoice). Speakers who share a recording send it once (generate/clip-sound.ts).
  */
 import { pl } from '../prompt-lang';
 import { sha256 } from '../../core/util';
@@ -13,7 +18,7 @@ import type { Runtime } from '../../runtime';
 import { runFfmpegOk } from '../media/ffmpeg';
 import { silencesOf } from '../sound/measure';
 import { decodeMono } from '../sound/pcm';
-import type { VoiceProfile } from './profile';
+import type { HeardVoice, VoiceProfile } from './profile';
 
 /** A voice is recognisable from five seconds of speech; ten is the most a sample needs, and what every model's reference sounds allow. */
 export const SAMPLE_SECONDS = { least: 5, most: 10 } as const;
@@ -23,7 +28,9 @@ export const SAMPLE_FLOOR = 2;
 export const REFERENCE_TOTAL = 15;
 const RATE = 24000;
 
-export interface VoiceSample { version: 1; speaker: string; from: 'reference' | 'file' | 'clip' | 'spoken'; source: string; at: number; seconds: number; referenceSha256: string; audioSha256: string }
+export interface VoiceSample { version: 1; speaker: string; from: 'reference' | 'file' | 'clip' | 'spoken'; source: string; at: number; seconds: number; referenceSha256: string; audioSha256: string;
+  /** The sample holds several voices (the sound of a clip of several speakers): which of them is this speaker's. */
+  voice?: HeardVoice }
 
 export const sampleFile = (id: string): string => 'assets/voices/' + id + '.sample.wav';
 
@@ -51,20 +58,56 @@ const VOICE_NAMED_EN = (speakers: readonly string[], first: number): string =>
   ' ' + speakers.map((s, i) => 'The voice of ' + s + ' is @audio' + (first + i)).join('; ')
   + ': ' + (speakers.length === 1 ? 'it defines' : 'each defines') + ' the voice\'s identity and timbre only. The lines are spoken with ' + (speakers.length === 1 ? 'that voice' : 'those voices') + ', never with the words of the reference recording, and the voice stays the same through every clip.';
 
+/** A speaker of a clip with the reference sound that holds their voice: `audio` counts the clip's voice samples from 0. */
+export interface NamedVoice { id: string; audio: number; heard?: HeardVoice }
+
+const NTH_EN = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+const quoted = (words: string): string => '“' + words.replace(/[“”"]/g, '').trim() + '”';
+const heardEn = (v: NamedVoice, n: number): string => 'The voice of ' + v.id + ' is the ' + (NTH_EN[(v.heard?.nth ?? 1) - 1] ?? 'number ' + v.heard?.nth) + ' voice heard in @audio' + n + ' (the one that says ' + quoted(v.heard?.words ?? '') + ')';
+const heardZh = (v: NamedVoice, n: number): string => v.id + '的声音是 @audio' + n + ' 里第 ' + (v.heard?.nth ?? 1) + ' 个开口的声音（说' + quoted(v.heard?.words ?? '') + '的那个）';
+/** The reference sounds of which a clip uses only some of the voices: the others are named as not used. */
+const unused = (voices: readonly NamedVoice[], first: number): number[] =>
+  [...new Set(voices.filter((v) => v.heard && v.heard.of > voices.filter((x) => x.audio === v.audio).length).map((v) => first + v.audio))];
+
+/**
+ * The sentence that names the reference sounds of a clip's speakers. Speakers with a sample of their own get
+ * VOICE_NAMED word for word (clips made under it keep their signature); a speaker whose sample holds several voices is
+ * named by their place and first words in it, and the voices of it that do not speak in this clip are set aside.
+ */
+export const voicesNamed = (voices: readonly NamedVoice[], first: number): string => {
+  if (voices.every((v, i) => !v.heard && v.audio === i)) return VOICE_NAMED(voices.map((v) => v.id), first);
+  const one = voices.length === 1, rest = unused(voices, first);
+  const en = ' ' + voices.map((v) => (v.heard ? heardEn(v, first + v.audio) : 'The voice of ' + v.id + ' is @audio' + (first + v.audio))).join('; ')
+    + ': ' + (one ? 'it defines' : 'each defines') + ' the voice\'s identity and timbre only. The lines are spoken with ' + (one ? 'that voice' : 'those voices') + ', never with the words of the reference recording, and ' + (one ? 'the voice stays' : 'each voice stays') + ' the same through every clip.'
+    + (rest.length ? ' Nobody in this clip speaks with any other voice of ' + rest.map((n) => '@audio' + n).join(', ') + '.' : '');
+  const zh = ' ' + voices.map((v) => (v.heard ? heardZh(v, first + v.audio) : v.id + '的声音是 @audio' + (first + v.audio))).join('；')
+    + '：' + (one ? '它' : '每一个') + '只确定声音的身份和音色。台词用' + (one ? '这个声音' : '这些声音') + '说出，绝不说参考录音里的话，并且' + (one ? '这个声音' : '每个人的声音') + '在每个片段里保持一致。'
+    + (rest.length ? rest.map((n) => '@audio' + n).join('、') + ' 里其他人的声音，这个片段里没有人用。' : '');
+  return pl(en, zh);
+};
+
 const readRecord = (rt: Runtime, file: string): Promise<VoiceSample | undefined> =>
   rt.fs.readText(file + '.json').then((t) => JSON.parse(t) as VoiceSample, () => undefined);
 
-/** Cuts `seconds` from `at` of a file into the project's sample of a speaker and records it. */
-export const cutSample = async (rt: Runtime, dir: string, profile: VoiceProfile, o: { file: string; from: VoiceSample['from']; at?: number; seconds?: number }): Promise<VoiceSample> => {
+/** The record of a speaker's sample in the project, when there is one. */
+export const sampleRecord = (rt: Runtime, dir: string, id: string): Promise<VoiceSample | undefined> => readRecord(rt, rt.path.join(dir, sampleFile(id)));
+
+/**
+ * Cuts `seconds` from `at` of a file into the project's sample of a speaker and records it. With `voice` the file is
+ * the sound of a clip in which several people speak: the sample is that sound from its start (no run of one voice is
+ * looked for), and the record says which of its voices is the speaker's.
+ */
+export const cutSample = async (rt: Runtime, dir: string, profile: VoiceProfile, o: { file: string; from: VoiceSample['from']; at?: number; seconds?: number; voice?: HeardVoice }): Promise<VoiceSample> => {
   const out = rt.path.join(dir, sampleFile(profile.id));
   const pcm = await decodeMono(rt, o.file, RATE);
   if (!pcm.length) throw new Error(rt.path.basename(o.file) + ' has no sound (a clip made without sound has no audio stream): cut the sample from a recording or a clip in which the speaker speaks.');
   const total = pcm.length / RATE;
-  const cut = o.at !== undefined ? { at: o.at, seconds: Math.min(o.seconds ?? SAMPLE_SECONDS.most, total - o.at) } : sampleStart(silencesOf(pcm, RATE, -45, 0.5), total, o.seconds ?? SAMPLE_SECONDS.most);
+  const whole = o.voice ? { at: 0, seconds: Math.round(Math.min(o.seconds ?? SAMPLE_SECONDS.most, total) * 100) / 100 } : undefined;
+  const cut = whole ?? (o.at !== undefined ? { at: o.at, seconds: Math.min(o.seconds ?? SAMPLE_SECONDS.most, total - o.at) } : sampleStart(silencesOf(pcm, RATE, -45, 0.5), total, o.seconds ?? SAMPLE_SECONDS.most));
   if (!(cut.seconds >= SAMPLE_FLOOR)) throw new Error('A voice sample needs at least ' + SAMPLE_FLOOR + ' s of speech; ' + rt.path.basename(o.file) + ' has ' + Math.max(0, cut.seconds).toFixed(1) + ' s from ' + cut.at.toFixed(1) + ' s. Give a longer recording of the one speaker (' + SAMPLE_SECONDS.least + ' to ' + SAMPLE_SECONDS.most + ' s is best).');
   await rt.fs.mkdir(rt.path.dirname(out));
   await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-ss', cut.at.toFixed(3), '-i', o.file, '-t', cut.seconds.toFixed(3), '-vn', '-ac', '1', '-ar', String(RATE), '-c:a', 'pcm_s16le', '-map_metadata', '-1', out]);
-  const record: VoiceSample = { version: 1, speaker: profile.id, from: o.from, source: rt.path.basename(o.file), at: cut.at, seconds: cut.seconds, referenceSha256: profile.sha256, audioSha256: sha256(await rt.fs.readFile(out)) };
+  const record: VoiceSample = { version: 1, speaker: profile.id, from: o.from, source: rt.path.basename(o.file), at: cut.at, seconds: cut.seconds, referenceSha256: profile.sha256, audioSha256: sha256(await rt.fs.readFile(out)), ...(o.voice ? { voice: o.voice } : {}) };
   await rt.fs.writeFile(out + '.json', JSON.stringify(record, null, 2) + '\n');
   return record;
 };
@@ -77,7 +120,8 @@ export const voiceSample = async (rt: Runtime, dir: string, profile: VoiceProfil
   const rel = sampleFile(profile.id), file = rt.path.join(dir, rel);
   const kept = await readRecord(rt, file);
   const same = kept?.referenceSha256 === profile.sha256 && (await rt.fs.readFile(file).then((b) => sha256(b) === kept.audioSha256, () => false));
-  const record = same && kept ? kept : await cutSample(rt, dir, profile, { file: rt.path.resolve(dir, profile.reference), from: 'reference' });
+  // A voice that shares its clip's sound with others is cut whole again, and stays named in it (profile.heard).
+  const record = same && kept ? kept : await cutSample(rt, dir, profile, { file: rt.path.resolve(dir, profile.reference), from: 'reference', ...(profile.heard ? { voice: profile.heard } : {}) });
   if (record.seconds <= most + 0.05) return rel;
   // A clip of several speakers has less room for each: the same sample, cut shorter, beside it.
   const shorter = rel.replace(/\.wav$/, '.' + most + 's.wav');

@@ -8,7 +8,7 @@ import type { Runtime } from '../../runtime';
 import { runFfmpegOk } from '../media/ffmpeg';
 import { readMusicPlan, type ClipMusicException } from '../music/provenance';
 import { BASIS_MEANS, inferMode, soundTail, type ClipMusicBasis, type ModeContext, type SoundMode } from '../sound/modes';
-import { SAMPLE_FLOOR, sampleSecondsFor, voiceSample } from '../voice/sample';
+import { SAMPLE_FLOOR, sampleRecord, sampleSecondsFor, voiceSample, type NamedVoice } from '../voice/sample';
 import type { VoiceProfile } from '../voice/profile';
 
 /** What a request needs here: its file, its prompt's sound fields and its speech. */
@@ -67,20 +67,28 @@ export const stripSound = async (rt: Runtime, clip: string): Promise<true> => {
 };
 
 /**
- * The voice samples of a clip's speakers (voice/sample.ts), as paths in the project, with the speakers that have one.
- * A missing or unusable registered sample is a capability gap; never discard it and generate another voice.
+ * The voice samples of a clip's speakers (voice/sample.ts), as paths in the project, with the speakers that have one
+ * and the sample each is heard in (`named`). Speakers whose voice was taken from the same clip of several speakers
+ * share its sound: it is sent once and each is named in it. A missing or unusable registered sample is a capability
+ * gap; never discard it and generate another voice.
  */
-export const speakerSamples = async (rt: Runtime, dir: string, file: string, refs: readonly { id: string; profile: VoiceProfile }[], notes: string[]): Promise<{ ids: string[]; samples: string[] }> => {
-  const ids: string[] = [], samples: string[] = [];
+export const speakerSamples = async (rt: Runtime, dir: string, file: string, refs: readonly { id: string; profile: VoiceProfile }[], notes: string[]): Promise<{ ids: string[]; samples: string[]; named: NamedVoice[] }> => {
+  const samples: string[] = [], named: NamedVoice[] = [], shared = new Map<string, number>();
+  // The room for each sample follows the recordings that are sent, not the speakers: a shared one counts once.
+  const most = sampleSecondsFor(new Set(refs.map((v) => (v.profile.heard ? 'shared:' + v.profile.sha256 : v.id))).size);
   for (const v of refs) {
     try {
-      samples.push(await voiceSample(rt, dir, v.profile, sampleSecondsFor(refs.length)));
-      ids.push(v.id);
+      const sample = await voiceSample(rt, dir, v.profile, most);
+      const heard = (await sampleRecord(rt, dir, v.id))?.voice;
+      // One recording with several voices: the sample of whoever comes first stands for all who are heard in it.
+      const key = heard ? 'shared:' + v.profile.sha256 : undefined, at = key !== undefined ? shared.get(key) : undefined;
+      if (at === undefined) { samples.push(sample); if (key !== undefined) shared.set(key, samples.length - 1); }
+      named.push({ id: v.id, audio: at ?? samples.length - 1, ...(heard ? { heard } : {}) });
     } catch (e) {
       const detail = file + ': no usable voice sample of ' + SAMPLE_FLOOR + ' s or more for ' + v.id + ' (' + (e instanceof Error ? e.message : String(e)) + '). Keep the registered voice and completed clips; supply a usable reference rather than generating a different voice or calling TTS.';
       notes.push(detail);
       throw new Error(detail);
     }
   }
-  return { ids, samples };
+  return { ids: named.map((v) => v.id), samples, named };
 };

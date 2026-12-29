@@ -228,6 +228,34 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     expect((await readVoices(rt, p)).speakers).toMatchObject([{ id: 'host', origin: 'native', mode: 'native-reference' }]);
   }, 120_000);
 
+  it('takes a speaker\'s own lines out of a dialogue clip once the clip\'s speech is measured, and asks for that first', async () => {
+    const { rt, p, platform } = await project();
+    await rt.fs.writeFile(rt.path.join(p, 'cast.json'), JSON.stringify({ version: 1, roles: [{ id: 'host', description: 'A fictional presenter' }, { id: 'guest', description: 'A fictional guest' }] }));
+    await completeCast(rt, p, 'host', rt.path.join(p, 'host.png'), 'test-image-tool');
+    await completeCast(rt, p, 'guest', rt.path.join(p, 'host.png'), 'test-image-tool');
+    const talk = (file: string): MaterialRequest => ({ file, prompt: 'Two people at a desk', seconds: 8, cast: ['host', 'guest'], sitting: { apart: 'voice test: look and place are not under test' },
+      speech: { mode: 'native', language: 'en-US', ...UNHURRIED, lines: [{ speaker: 'host', text: 'Hello there, and welcome.', at: 0.5, to: 3 }, { speaker: 'guest', text: 'Glad to be here.', at: 3.5, to: 5 }, { speaker: 'host', text: 'Let us begin now.', at: 5.5, to: 7.5 }] } });
+    const requests = [talk('assets/a.mp4'), talk('assets/b.mp4')];
+    const result = await makeMaterials(rt, { dir: p, generator: generator(rt, 8, new Map()), requests, anchor: false });
+    expect(result.problems.filter((x) => x.level === 'error')).toEqual([]);
+    // Not measured: one sound track of two voices, and nothing says whose is heard when. Nothing is made or recorded.
+    expect((await narrator(rt, p, '--fallback', 'default-male')).code).toBe(4);
+    expect(rt.json()).toMatchObject({ ok: false, pending: true, error: expect.stringMatching(/host speaks together with others in assets\/a\.mp4, assets\/b\.mp4.*popost video speech-check/) });
+    expect(platform.puts).toHaveLength(0);
+    // Measured (as the speech check writes it): the host's four lines, 9 s in all, and none of the guest's.
+    for (const file of requests.map((r) => r.file)) {
+      const path = rt.path.join(p, file + '.speech.json'), receipt = JSON.parse(await rt.fs.readText(path)) as { videoSha256: string };
+      await rt.fs.writeFile(path, JSON.stringify({ ...receipt, measured: { videoSha256: receipt.videoSha256, spans: [[0.6, 7.4]], lines: [{ at: 0.6, to: 3.1 }, { at: 3.4, to: 5.1 }, { at: 5.4, to: 7.4 }] } }));
+    }
+    expect((await narrator(rt, p)).code).toBe(0);
+    const out = rt.json() as { seconds: number; sources: string[] };
+    expect(out).toMatchObject({ ok: true, voice: 'popost:v-1', from: 'clone', sources: ['assets/a.mp4', 'assets/b.mp4'], made: true });
+    expect(out.seconds).toBeGreaterThan(8.5);
+    expect(out.seconds).toBeLessThan(9.5);
+    // The shared sample of the dialogue stays what the clips take; no sample of one voice is cut from it for the narration.
+    expect((await readVoices(rt, p)).speakers.map((v) => [v.id, v.heard?.nth])).toEqual([['host', 1], ['guest', 2]]);
+  }, 120_000);
+
   it('falls back to one named catalog voice, with the reason, when there is too little speech or the platform refuses', async () => {
     const { rt, p, platform } = await project();
     await makeMaterials(rt, { dir: p, generator: generator(rt, 2, new Map()), requests: [says('assets/a.mp4', 'Hi.', 2)], anchor: false });

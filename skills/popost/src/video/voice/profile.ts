@@ -11,11 +11,17 @@ import { speechReplicationProblems } from '../replication/production';
 
 /**
  * A speaker's registered voice. origin: 'user', a recording the user gave (voice add); 'native', the voice a video model
- * gave the speaker in their first clip (voice-clips.ts); 'preset', a catalog voice (voice use). chosenByUser: the user's
- * words that named a catalog voice. Only then does a preset also condition the speaker's AI clips; a catalog voice the
+ * gave the speaker in their first clip (voice-clips.ts; with `heard` when others speak in that clip too); 'preset', a
+ * catalog voice (voice use). chosenByUser: the user's words that named a catalog voice. Only then does a preset also condition the speaker's AI clips; a catalog voice the
  * agent picked never does (the clips keep the model's own voice). Files written before the field have none: picked.
  */
-export interface VoiceProfile { id: string; reference: string; sha256: string; mode: 'audio-first' | 'native-reference'; providerVoice?: string; origin?: 'user' | 'native' | 'preset'; chosenByUser?: string }
+export interface VoiceProfile { id: string; reference: string; sha256: string; mode: 'audio-first' | 'native-reference'; providerVoice?: string; origin?: 'user' | 'native' | 'preset'; chosenByUser?: string; heard?: HeardVoice }
+/**
+ * Which voice of a recording is the speaker's, when the recording is the sound of a clip in which several people speak
+ * (generate/voice-clips.ts): the nth to speak, of how many, and the first words they say there. A reference sound that
+ * holds several voices is named to the video model by these.
+ */
+export interface HeardVoice { nth: number; of: number; words: string }
 /** Whether a profile may be the voice reference of AI clips: an upload, a native take, or a catalog voice the user named. */
 export const conditionsClips = (p: VoiceProfile): boolean => p.origin === 'preset' ? Boolean(p.chosenByUser?.trim()) : !(!p.origin && p.providerVoice);
 interface Voices { version: 1; speakers: VoiceProfile[] }
@@ -36,7 +42,7 @@ export const voiceProfile = async (rt: Runtime, dir: string, id: string): Promis
   }
   return profile;
 };
-export const registerVoice = async (rt: Runtime, dir: string, id: string, file: string, mode: VoiceProfile['mode'], providerVoice?: string, origin: NonNullable<VoiceProfile['origin']> = 'user', chosenByUser?: string): Promise<VoiceProfile> => {
+export const registerVoice = async (rt: Runtime, dir: string, id: string, file: string, mode: VoiceProfile['mode'], providerVoice?: string, origin: NonNullable<VoiceProfile['origin']> = 'user', chosenByUser?: string, heard?: HeardVoice): Promise<VoiceProfile> => {
   if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('Speaker id uses letters, numbers, _ and -.');
   if (!['audio-first','native-reference'].includes(mode)) throw new Error('Voice mode is audio-first or native-reference.');
   const duration=await audioSeconds(rt,file);
@@ -49,7 +55,7 @@ export const registerVoice = async (rt: Runtime, dir: string, id: string, file: 
   });
   const bytes=normalized;await rt.fs.writeFile(rt.path.join(dir,reference),bytes);
   const chosen=origin==='preset'?chosenByUser?.trim():undefined;
-  const profile:VoiceProfile={id,reference,sha256:sha256(bytes),mode,origin,...(providerVoice?{providerVoice}:{}),...(chosen?{chosenByUser:chosen}:{})};
+  const profile:VoiceProfile={id,reference,sha256:sha256(bytes),mode,origin,...(providerVoice?{providerVoice}:{}),...(chosen?{chosenByUser:chosen}:{}),...(origin==='native'&&heard?{heard}:{})};
   const voices=await readVoices(rt,dir);voices.speakers=[...voices.speakers.filter(v=>v.id!==id),profile];
   await rt.fs.writeFile(rt.path.join(dir,'voices.json'),JSON.stringify(voices,null,2));return profile;
 };

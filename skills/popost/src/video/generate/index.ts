@@ -56,7 +56,7 @@ import { materialReceiptFile, materialSignatures, readMaterialReceipt, type Mate
 import { writeCastReceipt } from '../project/subject-cast';
 import { clipMusicExceptions, readMusicPlan } from '../music/provenance';
 import { modeProblems, readModeReceipt, silentWithSoundProblems, writeModeReceipt, type ClipMusicBasis, type ModeContext, type RecordedException, type SoundMode } from '../sound/modes';
-import { VOICE_NAMED } from '../voice/sample';
+import { voicesNamed } from '../voice/sample';
 import { clipSoundOf, speakerSamples, stripSound, type ClipMusicUse } from './clip-sound';
 import { adoptClipVoice, clipVoices, planVoiceClips, voiceClipsAwaited } from './voice-clips';
 import { castPictureCount, productRequestProblems, receiptFile, withProducts, type ReferenceLimits } from '../product/requests';
@@ -661,8 +661,8 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     const shown = withProducts(listedShots ? { ...original, prompt: original.prompt + listedShots } : original, sheet.sheet);
     const base = withSpans(withGuides(shown?.request ?? (listedShots ? { ...original, prompt: original.prompt + listedShots } : original), guides), spans);
     const withCast = cast ? { ...base, ...(!usesFrames(base) ? { images: [...(base.images ?? []), ...cast.images] } : {}), prompt: base.prompt + ' ' + cast.instruction } : base;
-    const { ids, samples } = await speakerSamples(rt, o.dir, original.file, refs, said);
-    const asked = ids.length ? { ...withCast, audios: [...(withCast.audios ?? []), ...samples], prompt: withCast.prompt + VOICE_NAMED(ids, (withCast.audios?.length ?? 0) + 1) } : withCast;
+    const { ids, samples, named } = await speakerSamples(rt, o.dir, original.file, refs, said);
+    const asked = ids.length ? { ...withCast, audios: [...(withCast.audios ?? []), ...samples], prompt: withCast.prompt + voicesNamed(named, (withCast.audios?.length ?? 0) + 1) } : withCast;
     /**
      * The request with its sitting's picture: after the request's own and the product's pictures, before the cast's
      * (which stay the final ones), with the sentence built from what the sitting shares. The clip a sitting's frame
@@ -676,7 +676,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
       if (limit !== undefined && (asked.images?.length ?? 0) >= limit) { said.push(file + ': made without the picture of sitting "' + s.id + '": the video model takes ' + limit + ' reference pictures, and the request\'s own, the product\'s and the cast\'s fill them.'); return asked; }
       const b = { ...base, images: [...(base.images ?? []), ref], prompt: base.prompt + ' ' + sittingSentence((base.images?.length ?? 0) + 1, s.shares, (cast?.images.length ?? 0) > 0, shown !== undefined) };
       const c = cast ? { ...b, images: [...(b.images ?? []), ...cast.images], prompt: b.prompt + ' ' + cast.instruction } : b;
-      return ids.length ? { ...c, audios: [...(c.audios ?? []), ...samples], prompt: c.prompt + VOICE_NAMED(ids, (c.audios?.length ?? 0) + 1) } : c;
+      return ids.length ? { ...c, audios: [...(c.audios ?? []), ...samples], prompt: c.prompt + voicesNamed(named, (c.audios?.length ?? 0) + 1) } : c;
     };
     // Speech as it is sent: timed lines get their slots from the template here (checkRequests made sure each has one).
     const sent: SentSpeech | undefined = isDialogue(original.speech) ? timedDialogue(original.speech, o.times) : original.speech;
@@ -686,7 +686,7 @@ const makeMaterialsIn = async (rt: Runtime, o: { requests: MaterialRequest[]; di
     const signed = ({ sound: _sound, clipMusic: _music, sitting: _sitting, ownTake: _own, ...r }: MaterialRequest): MaterialRequest => r;
     const rest = { ...(sent && 'lines' in sent ? { lines: sent.lines } : {}), ...(separateMusic ? { separateMusic: true as const } : {}) };
     const signatures = materialSignatures({ request: signed(asked), voiceHash: voice?.sha256, dependencies: await dependenciesOf(asked), ...rest },
-      cast?.legacyInstructions?.map(instruction => ({ ...signed(asked), prompt: original.prompt + ' ' + instruction + (ids.length ? VOICE_NAMED(ids, (withCast.audios?.length ?? 0) + 1) : '') })) ?? []);
+      cast?.legacyInstructions?.map(instruction => ({ ...signed(asked), prompt: original.prompt + ' ' + instruction + (ids.length ? voicesNamed(named, (withCast.audios?.length ?? 0) + 1) : '') })) ?? []);
     // A clip made before every speaking clip took a voice sample keeps its signature: made with the whole registered
     // reference under the earlier sentence (a voice registered native-reference), or without any (audio-first).
     if (refs.length) {
