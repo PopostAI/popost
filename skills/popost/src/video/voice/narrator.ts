@@ -145,8 +145,8 @@ const cloneNative = async (rt: Runtime, dir: string, profile: VoiceProfile | und
 };
 
 /**
- * A speaker with one speaking clip had no voice clip planned (generate/voice-clips.ts): that clip's voice becomes their
- * registered voice now, so a clip of theirs made later keeps it too.
+ * A speaker with one speaking clip needed no voice before it was made (generate/voice-clips.ts): that clip's voice
+ * becomes their registered voice now, so a clip of theirs made later keeps it too.
  */
 const adoptFirstClip = async (rt: Runtime, dir: string, speaker: string, file: string, notes: string[]): Promise<void> => {
   if (!(await generatedClip(rt, dir, file))) return;

@@ -186,9 +186,12 @@ npx vite-node skills/popost/src/cli.ts video --help  # 从源码运行 popost vi
   `sfx/place.ts`（`popost video sfx place`）按场景的声音提示、没有提示的转场和字幕出现方式放置音效；
   `sfx/extract.ts` 从参考视频里切出候选音效，只供用户自己的同款使用（带回执，从不上传：云端保存会拒绝），
   `sfx/library.ts` 把用户想再用的音效保存在本机。
-- 片段和旁白同一个声音：说话人第一次开口的片段确定他的声音（`generate/voice-clips.ts`），片段里还有别人说话时也一样：
-  这段片子的声音是这几个人共用的样本，提示词按开口顺序和第一句话指明各自的声音（`voice/profile.ts` 的 `heard`、
-  `voice/sample.ts` 的 `voicesNamed`），旁白从这种片段里只取本人已测量的台词（`media/footage.ts` 的 `measuredLines`）；目录里的声音只有用户点名时才用于
+- 片段和旁白同一个声音：在多个片段里说话的人，生成任何片段之前就要有自己的声音，缺声音的清单在付费前被拒绝
+  （`generate/voice-clips.ts` 的 `voicesOwed`，由 `checkRequests` 报告）；他说话的每个片段（包括第一个）都带他自己的
+  那段样本。用户没有给录音、也没有点名声音时，按角色的文字描述设计一个声音（`voice/design.ts`，
+  `popost video voice design`，`voice/profile.ts` 里 origin 为 `designed`；平台接口 `POST /voices/design`）。片段的声音
+  不再从已生成的片段里取，也没有片段为了声音等另一个片段。旁白从多人说话的片段里只取本人已测量的台词
+  （`media/footage.ts` 的 `measuredLines`）；目录里的声音只有用户点名时才用于
   AI 片段（`voice/profile.ts` 的 `chosenByUser`，`voice use --asked`）；混合视频的旁白用片段的声音，
   `"voice": "speaker:<id>"` 由 `voice/narration.ts` 解析和把关（template fill、retarget），由 `voice/narrator.ts`
   生成（`popost video voice narrator`：克隆片段里的语音或用户上传的声音，做不到时记录备用声音）。

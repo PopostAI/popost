@@ -140,7 +140,9 @@ With a connected account, `popost video voice list` shows the live voice catalog
 free for a limited time while the catalog shows one, which it does to accounts with a current plan (`paid-male` / `paid-female` name the paid defaults). A paid voice
 comes with the time of every word, so a spoken fill needs no transcriber to time its captions; a free one is timed by
 a transcriber on this machine, else by popost.ai's transcription at a price shown first (`--no-word-times` goes without). `popost video voice create` makes a personal
-voice from the user's own recording (with their consent, on a paid plan; same page). `popost video voice narrator`
+voice from the user's own recording (with their consent, on a paid plan; same page). `popost video voice design`
+gives a speaker of several AI clips one voice before any clip is made, designed from a description of the character
+(priced first; [video-sound.md](video-sound.md#one-voice-per-character-the-voice-sample)). `popost video voice narrator`
 gives the narration of a mixed video the voice of its AI clips: cloned from them once they are made, or the voice the
 user gave ([video-sound.md](video-sound.md#one-voice-for-clips-and-narration)). Provider credentials and clone ids
 stay on the server.
@@ -599,7 +601,7 @@ one piece under those shots instead of being cut and re-timed with each (`video-
   clip with frames takes no `"images"`, `"videos"` or `"audios"` and no anchor: what it shows is
   in its first frame.
 
-While a clip another one needs is not there (the anchor clip, the clip it continues, its speaker's voice clip, the
+While a clip another one needs is not there (the anchor clip, the clip it continues, the
 first clip of its sitting), the one that needs it is not made. When the needed clip's price waits for the user it is only priced, so `confirm.credits` is the total of the whole
 list; when the needed clip failed it is listed with `"waiting": true` and costs nothing. Run the command again once
 the needed clip exists.

@@ -1,7 +1,8 @@
 /**
  * One voice for the AI clips and the narration (references/video-sound.md, "One voice for clips and narration"):
- * nobody asks the user for a voice; the clips keep the model's own voice and a narration of the other spans speaks
- * with a clone of it (or with one recorded fallback voice, said in the delivery notes); a catalog voice the user named
+ * nobody asks the user for a voice; a speaker of several clips has a voice before any clip is made (designed for the
+ * character when the user gave none), a speaker of one clip keeps the model's own, and a narration of the other spans speaks
+ * with a clone of the clips' voice (or with one recorded fallback voice, said in the delivery notes); a catalog voice the user named
  * or a voice they uploaded is the clips' reference sound and the narration's voice; a catalog voice the agent picked
  * never speaks in AI clips; a wholly AI video still gets no separate speech. The platform is the in-memory fake; the
  * clips are made with ffmpeg (those tests are skipped without it).
@@ -18,7 +19,7 @@ import { assertSeparateAudio, recordNativeClips } from '../../src/video/native-a
 import { generatedNarrationProblems } from '../../src/video/template/fill';
 import { narrationPlan, recordNarration } from '../../src/video/voice/narration';
 import { makeNarrator } from '../../src/video/voice/narrator';
-import { readVoices } from '../../src/video/voice/profile';
+import { readVoices, registerVoice } from '../../src/video/voice/profile';
 import { ENV, fakePlatform, MALE, type FakeOptions } from './hosted-fake';
 import { ffmpegReady } from './read-clips';
 
@@ -168,6 +169,10 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=' + seconds, file]);
     return file;
   };
+  /** A speaker of several clips has a voice before any clip is made (voice design); here a tone stands for the sample. */
+  const voiced = async (rt: DiskRuntime, p: string, ...ids: string[]): Promise<void> => {
+    for (const id of ids) await registerVoice(rt, p, id, await tone(rt, rt.path.join(rt.dir, id + '-designed.wav'), 6), 'native-reference', undefined, 'designed', undefined, { description: 'A calm fictional voice', line: 'A line of about five seconds, said calmly.' });
+  };
   const generator = (rt: DiskRuntime, seconds: number, asked: Map<string, GenerateRequest>): Generator => ({ make: async (_k, r, out, env) => {
     asked.set(String(env?.POPOST_GEN_FILE), r);
     await runFfmpegOk(rt, ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=64x36:r=30:d=' + seconds, '-f', 'lavfi', '-i', 'sine=frequency=300:duration=' + seconds, '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', out]);
@@ -189,10 +194,13 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     expect((await narrator(rt, p)).code).toBe(4);
     expect(rt.json()).toMatchObject({ ok: false, pending: true, error: expect.stringContaining('Make the planned clips first') });
     expect(platform.sent).toEqual([]);
+    await voiced(rt, p, 'host');
     const result = await makeMaterials(rt, { dir: p, generator: generator(rt, 6, asked), requests, anchor: false });
     expect(result.problems.filter((x) => x.level === 'error')).toEqual([]);
+    // The designed sample goes to every clip the host speaks in, the first included.
+    expect(asked.get('assets/a.mp4')?.audios).toEqual([rt.path.join(p, 'assets/voices/host.sample.wav')]);
     expect(asked.get('assets/b.mp4')?.audios).toEqual([rt.path.join(p, 'assets/voices/host.sample.wav')]);
-    // The voice clip alone has 6 s of speech: the spoken stretches of the next clips are joined to it until there is
+    // The first clip alone has 6 s of speech: the spoken stretches of the next clips are joined to it until there is
     // enough (the offscreen line is about a second of its clip), and no --consent is needed.
     expect((await narrator(rt, p)).code).toBe(0);
     const out = rt.json() as { voice: string; from: string; sources: string[]; seconds: number; notes: string[]; next: string };
@@ -236,6 +244,7 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     const talk = (file: string): MaterialRequest => ({ file, prompt: 'Two people at a desk', seconds: 8, cast: ['host', 'guest'], sitting: { apart: 'voice test: look and place are not under test' },
       speech: { mode: 'native', language: 'en-US', ...UNHURRIED, lines: [{ speaker: 'host', text: 'Hello there, and welcome.', at: 0.5, to: 3 }, { speaker: 'guest', text: 'Glad to be here.', at: 3.5, to: 5 }, { speaker: 'host', text: 'Let us begin now.', at: 5.5, to: 7.5 }] } });
     const requests = [talk('assets/a.mp4'), talk('assets/b.mp4')];
+    await voiced(rt, p, 'host', 'guest');
     const result = await makeMaterials(rt, { dir: p, generator: generator(rt, 8, new Map()), requests, anchor: false });
     expect(result.problems.filter((x) => x.level === 'error')).toEqual([]);
     // Not measured: one sound track of two voices, and nothing says whose is heard when. Nothing is made or recorded.
@@ -252,8 +261,8 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     expect(out).toMatchObject({ ok: true, voice: 'popost:v-1', from: 'clone', sources: ['assets/a.mp4', 'assets/b.mp4'], made: true });
     expect(out.seconds).toBeGreaterThan(8.5);
     expect(out.seconds).toBeLessThan(9.5);
-    // The shared sample of the dialogue stays what the clips take; no sample of one voice is cut from it for the narration.
-    expect((await readVoices(rt, p)).speakers.map((v) => [v.id, v.heard?.nth])).toEqual([['host', 1], ['guest', 2]]);
+    // The voices of the clips stay the designed ones, each speaker's own.
+    expect((await readVoices(rt, p)).speakers.map((v) => [v.id, v.origin])).toEqual([['host', 'designed'], ['guest', 'designed']]);
   }, 120_000);
 
   it('falls back to one named catalog voice, with the reason, when there is too little speech or the platform refuses', async () => {
@@ -267,12 +276,14 @@ describe.skipIf(!ffmpeg)('the voice of the clips, for the narration', () => {
     expect(platform.sent.filter((s) => s.path === '/voices' && s.method === 'POST')).toEqual([]);
     // A few seconds are enough for a voice; the answer says that 10 to 20 s gives a closer one.
     const brief = await project();
+    await voiced(brief.rt, brief.p, 'host');
     await makeMaterials(brief.rt, { dir: brief.p, generator: generator(brief.rt, 2, new Map()), requests: [says('assets/a.mp4', 'Hi.', 2), offscreen('assets/b.mp4', 2)], anchor: false });
     expect((await narrator(brief.rt, brief.p)).code).toBe(0);
     expect(brief.rt.json()).toMatchObject({ from: 'clone', voice: 'popost:v-1' });
     expect((brief.rt.json().notes as string[]).join(' ')).toMatch(/made from 3\.\d s of speech.*10 to 20 s gives a closer voice/);
     // Enough speech, but the account has no room for another voice.
     const full = await project({ voiceRefusal: 'VOICE_PLAN_LIMIT' });
+    await voiced(full.rt, full.p, 'host');
     await makeMaterials(full.rt, { dir: full.p, generator: generator(full.rt, 6, new Map()), requests: [{ ...says('assets/a.mp4', 'Hi.', 6), sitting: { apart: 'voice test: look and place are not under test' } }, says('assets/c.mp4', 'Bye.', 6)], anchor: false });
     expect((await narrator(full.rt, full.p, '--fallback', 'default-male')).code).toBe(0);
     expect(full.rt.json()).toMatchObject({ from: 'fallback', reason: expect.stringContaining('VOICE_PLAN_LIMIT') });
