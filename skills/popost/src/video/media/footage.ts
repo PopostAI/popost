@@ -2,7 +2,7 @@
  * Video footage on disk: what a video file is (probe() plus its colour tags), and its frames extracted as lossless PNG
  * pictures, colour-true, into a cache directory. The page shows footage as these pictures, one per source frame.
  */
-import { sha256 } from '../../core/util';
+import { sha256File } from '../../core/util';
 import type { Runtime } from '../../runtime';
 import type { FootageFacts, SpeechBasis } from '../types';
 import { FRAME_DIGITS, framePath } from '../timeline/footage';
@@ -77,7 +77,7 @@ export const speechReading = async (rt: Runtime, file: string, seconds: number):
 const measuredHere = async (rt: Runtime, file: string, receipt: NonNullable<SpeechReceipt>): Promise<boolean> => {
   const hash = receipt.measured?.videoSha256;
   if (typeof hash !== 'string') return false;
-  return hash === receipt.videoSha256 || hash === sha256(await rt.fs.readFile(file));
+  return hash === receipt.videoSha256 || hash === await sha256File(rt, file);
 };
 
 /** The spans of speechReading: what the mix and the narration read. */
