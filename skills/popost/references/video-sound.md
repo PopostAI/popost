@@ -273,9 +273,11 @@ popost video voice design project --speaker customer \
   re-made, describe what is heard there for that role. It is a kind of voice, never "the voice of" a named real
   person, and no recording of the reference is sent anywhere for it. Speakers of one video get clearly different
   descriptions (pitch, pace, manner), so that the model tells them apart.
-- `--line` is what the sample says: about 5 s of speech (some 20 Chinese characters, or 12 English words; at most 150
-  characters) in the language the speaker speaks, one of their own lines or two joined, in the mood they mostly speak
-  in. The clips never say the sample's words; it only sets the voice.
+- `--line` is what the sample says: about 8 s of speech (30 Chinese characters or more, or 20 English words; at most
+  150 characters) in the language the speaker speaks, in the mood they mostly speak in. Write one or two full
+  sentences, their own lines joined or words in their manner; a string of short exclamations gives a sample of two or
+  three seconds, and a shorter line is refused before anything is charged. The clips never say the sample's words; it
+  only sets the voice.
 - It prints its price first (exit code 3) and is paid within the agreed budget like speech; the same words are never
   charged twice. Put the voices and their price in what you show the user with the clips.
 - Listen to the sample (`assets/voices/<id>.sample.wav`). When it does not fit the character, run the command again

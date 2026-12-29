@@ -30,6 +30,8 @@ export interface DesignResult { profile: VoiceProfile; sample: string; seconds: 
 
 /** What the platform takes: a description of 1,000 characters and a line of 150. */
 export const DESIGN_LIMITS = { description: 1000, line: 150 } as const;
+/** A line is asked to be this long by the estimate: a designed voice often says it in two thirds of that, and a sample has a floor. */
+export const LINE_SECONDS = 6;
 
 const SYLLABLES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
 /** About how long a line takes to say: a quarter of a second a syllable character, 0.4 s a word of letters. */
@@ -47,7 +49,7 @@ export const designProblem = (o: DesignOptions): string | undefined => {
   if (description.length > DESIGN_LIMITS.description) return '--describe is ' + description.length + ' characters; at most ' + DESIGN_LIMITS.description + '.';
   if (line.length > DESIGN_LIMITS.line) return '--line is ' + line.length + ' characters; at most ' + DESIGN_LIMITS.line + ' (about ' + SAMPLE_SECONDS.least + ' s of speech is what a sample needs).';
   const seconds = lineSeconds(line);
-  if (seconds < SAMPLE_FLOOR + 1) return '--line is about ' + seconds.toFixed(1) + ' s of speech, and the sample has to be a reference sound of ' + SAMPLE_FLOOR + ' s or more: give a line of about ' + SAMPLE_SECONDS.least + ' s (some 20 Chinese characters, or 12 English words), one of the speaker\'s own lines or two joined.';
+  if (seconds < LINE_SECONDS) return '--line is about ' + seconds.toFixed(1) + ' s of speech, and a voice is recognisable from a sample of ' + SAMPLE_SECONDS.least + ' s or more: give a line of about 8 s (30 Chinese characters or more, or 20 English words), one or two full sentences of the speaker\'s, not a string of short exclamations.';
   if (o.take !== undefined && !(Number.isInteger(o.take) && o.take >= 1 && o.take <= 20)) return '--take is a number from 1 to 20.';
   return undefined;
 };

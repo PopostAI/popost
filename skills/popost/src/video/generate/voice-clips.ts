@@ -45,7 +45,7 @@ const few = (files: readonly string[]): string => files.slice(0, 4).join(', ') +
 /** What to do about speakers who owe a voice: said before anything is made or paid. */
 export const VOICE_FIRST = (owed: readonly OwedVoice[], project = '<project>'): string =>
   owed.map((o) => o.speaker + ' speaks in ' + o.clips.length + ' AI clips (' + few(o.clips) + ')').join('; ') + ', and ' + (owed.length === 1 ? 'has no voice yet' : 'none of them has a voice yet') + ': a video model gives a speaker another voice in every clip unless each clip is told whose voice to use. '
-  + 'Give ' + (owed.length === 1 ? 'them' : 'each of them') + ' one voice before any clip is made: popost video voice design ' + project + ' --speaker <id> --describe "<the voice in words: gender, age, pitch, timbre, pace, manner, accent>" --line "<one line of theirs, about 5 s of speech, in the language they speak>" (it prints its price first; run it once for each speaker), '
+  + 'Give ' + (owed.length === 1 ? 'them' : 'each of them') + ' one voice before any clip is made: popost video voice design ' + project + ' --speaker <id> --describe "<the voice in words: gender, age, pitch, timbre, pace, manner, accent>" --line "<one or two full sentences of theirs, about 8 s of speech, in the language they speak>" (it prints its price first; run it once for each speaker), '
   + 'or, when the user gave a recording of the voice, popost video voice add ' + project + ' --speaker <id> --file <recording> --mode native-reference. Then run this again: every clip in which they speak takes their sample. Nothing was made or charged.';
 
 /** What the run says about speakers whose clips were partly made before they had a voice. */

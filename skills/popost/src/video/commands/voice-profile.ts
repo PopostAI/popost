@@ -89,7 +89,7 @@ const design=command('design the one voice of a speaker of AI clips from a descr
  positionals:[{name:'project',help:'project directory'}],options:[
   {flag:'--speaker',required:true,metavar:'ID',help:'the speaker id the lines of the clips use'},
   {flag:'--describe',required:true,metavar:'WORDS',help:'the voice in words: gender, age, pitch, timbre, pace, manner, accent (what is heard in the reference when a video is re-made), at most 1000 characters'},
-  {flag:'--line',required:true,metavar:'TEXT',help:'the line the sample says: about 5 s of speech in the language the speaker speaks, one of their own lines or two joined, at most 150 characters'},
+  {flag:'--line',required:true,metavar:'TEXT',help:'the line the sample says: about 8 s of speech in the language the speaker speaks (30 Chinese characters or more, or 20 English words), one or two full sentences of theirs, at most 150 characters'},
   {flag:'--language',metavar:'TAG',help:'the language of the line, such as zh or en (default: the service tells by the line)'},
   {flag:'--take',kind:'int',metavar:'N',help:'another voice from the same words: 2, 3, … (default 1); each take is a new design and is charged'},
   ...CREDIT_OPTIONS,
