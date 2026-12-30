@@ -1,12 +1,9 @@
 import { holdVoice, InputsPending } from '../inputs/record';
-import { isFile, printJson } from '../../core/util';
-import { connected } from '../hosted-api';
-import { SeparationRefused, SeparationUnavailable } from '../music/separate';
-import { isolatePrice, isolateVocals, readIsolateSource, type IsolateOrder } from '../voice/isolate';
+import { printJson } from '../../core/util';
 import { downloadVoiceAudio, hostedVoicePage, quoteHostedVoice, selectHostedVoice, speechPrice } from '../voice/hosted';
 import { PREPARE_HINT, wordTimesPlan } from '../voice/word-times';
-import { PriceNotAgreed, type PriceItem } from '../wallet';
-import { CREDIT_OPTIONS, OVER, walletFor } from './credits';
+import { PriceNotAgreed } from '../wallet';
+import { CREDIT_OPTIONS, walletFor } from './credits';
 import { withTempDir } from '../host';
 import { voiceProfile } from '../voice/profile';
 import { completeVoice, registerVoice, speakProfile } from '../voice/profile';
@@ -25,11 +22,12 @@ const add=command('register an uploaded voice reference shared by every spoken s
   {flag:'--file',required:true,metavar:'AUDIO',help:'user-supplied voice reference'},
   {flag:'--mode',metavar:'MODE',help:'audio-first (default), or native-reference for a video model with timbre conditioning'},
   {flag:'--provider-voice',metavar:'ID',help:'optional existing cloned/preset voice id used by the configured synthesizer'},
+  {flag:'--accent',metavar:'WORDS',help:'optional accent, dialect or vocal texture heard in the recording (for example "地道川渝四川话口音"); placed beside the reference audio at the start of the clip prompt for dual waveform + text locking'},
  ]},async(args,rt)=>{
  try{
   const mode=args.string('mode')??'audio-first';
   if(mode!=='audio-first'&&mode!=='native-reference')throw new Error('Choose audio-first or native-reference.');
-  const project=userPath(rt,args.req('project'));const profile=await registerVoice(rt,project,args.req('speaker'),userPath(rt,args.req('file')),mode,args.string('provider-voice'));
+  const project=userPath(rt,args.req('project'));const profile=await registerVoice(rt,project,args.req('speaker'),userPath(rt,args.req('file')),mode,args.string('provider-voice'),'user',undefined,undefined,args.string('accent'));
   await forgetNarration(rt,project,args.req('speaker'));printJson(rt,{ok:true,profile});
  }catch(e){throw new VideoCommandError(String(e));}
 });
@@ -130,31 +128,4 @@ const narrator=command('the narration voice of a speaker whose AI clips speak, f
   throw new VideoCommandError(e instanceof Error?e.message:String(e));
  }
 },(args)=>args.string('project'));
-const isolateOverLimit=(e:unknown,items:readonly PriceItem[],max:number):never=>{
- if(!(e instanceof PopostApiError&&e.code==='CREDIT_LIMIT_EXCEEDED'))throw e;
- const required=typeof e.details.required==='number'?e.details.required:items.reduce((n,i)=>n+i.credits,0);
- throw new PriceNotAgreed({credits:required,items:items.map(i=>({...i,credits:required})),maxCredits:max},OVER);
-};
-const isolate=command('isolate clean vocals from a user-supplied video or audio recording that has background music, writing a frame-aligned 24 kHz mono WAV inside the project so clean per-speaker voice references can be cut from it (never use on the reference video to steal its soundtrack). Priced by length: without --confirm it prints the price with exit code 3 and charges nothing; the same recording never pays twice',{
- positionals:[{name:'project',help:'project directory'}],options:[
-  {flag:'--file',required:true,metavar:'AUDIO_OR_VIDEO',help:'the user-supplied recording or local video with background music'},
-  {flag:'--out',required:true,metavar:'WAV',help:'output WAV path inside the project (for example assets/voices/local-vocals.wav)'},
-  ...CREDIT_OPTIONS,
- ]},async(args,rt)=>{
- if(!connected(rt))throw new VideoCommandError('Isolating vocals runs on popost.ai and needs a connected account (popost auth login).');
- const dir=userPath(rt,args.req('project')),file=userPath(rt,args.req('file')),out=args.req('out');
- const inside=rt.path.relative(dir,rt.path.resolve(dir,out));
- if(rt.path.isAbsolute(out)||inside.startsWith('..'))throw new VideoCommandError('--out is a path inside the project, such as assets/voices/local-vocals.wav.');
- if(rt.path.extname(out).toLowerCase()!=='.wav')throw new VideoCommandError('--out must end with .wav.');
- if(!(await isFile(rt,file)))throw new VideoCommandError('There is no file at '+file+'.');
- const order:IsolateOrder={dir,file,out};
- try{
-  const source=await readIsolateSource(rt,order).catch((e:unknown)=>{throw e instanceof SeparationRefused?new VideoCommandError(e.message):e;});
-  const items=await isolatePrice(rt,order,source).catch((e:unknown)=>{throw e instanceof SeparationUnavailable?new VideoCommandError('Vocals isolation is not available on popost.ai right now; nothing was charged.'):e;});
-  const wallet=await walletFor(rt,args,items);
-  const made=await isolateVocals(rt,order,source,wallet).catch((e:unknown)=>isolateOverLimit(e,items,wallet.max));
-  printJson(rt,{ok:true,file:out,from:rt.path.basename(file),seconds:Math.round(source.seconds*100)/100,chargedCredits:made.chargedCredits,musicRemoved:made.musicRemoved,...(made.kept?{kept:true}:{}),
-   next:'Listen to '+out+' to confirm the music is gone and speech is clean. Then cut each speaker\'s clean voice reference from it (timestamps match the source 1:1) and register with popost video voice add '+args.req('project')+' --speaker <id> --file <slice.wav> --mode native-reference (or popost video voice sample '+args.req('project')+' --speaker <id> --from '+rt.path.join(args.req('project'),out)+' --start S --end E).'});
- }catch(e){if(e instanceof PriceNotAgreed||e instanceof VideoCommandError||e instanceof PopostApiError)throw e;throw new VideoCommandError(e instanceof Error?e.message:String(e));}
-},(args)=>args.string('project'));
-export const voiceProfileCommands:Commands={list,create,use,quote,add,design,speak,complete,narrator,sample:voiceSampleCommand,isolate};
+export const voiceProfileCommands:Commands={list,create,use,quote,add,design,speak,complete,narrator,sample:voiceSampleCommand};

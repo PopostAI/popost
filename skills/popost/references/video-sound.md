@@ -252,14 +252,7 @@ the user gave or from an approved clip in which the person speaks with:
 popost video voice sample project --speaker host --from <recording or clip> [--start 3.2 --end 9.0]
 ```
 
-Without `--start`/`--end` it takes the cleanest run of speech. Listen to the cut sample before generating clips: it must contain only the one speaker's clean speech, without background music. When the user supplied a local video or recording that has loud background music, isolate clean vocals first so the model receives dry speech instead of music-heavy splices:
-
-```bash
-popost video voice isolate project --file <user-video-or-audio> --out assets/voices/source-vocals.wav
-popost video voice isolate project --file <user-video-or-audio> --out assets/voices/source-vocals.wav --confirm --max-credits <left>
-```
-
-`voice isolate` writes a frame-aligned 24 kHz mono WAV whose timestamps match the user's source 1:1; cut each speaker's voice sample from that clean track (never run it on the reference video to copy its soundtrack).
+Without `--start`/`--end` it takes the cleanest run of speech. Listen to the user's recording when registering it with `popost video voice add project --speaker <id> --file <slice.wav> --mode native-reference --accent "<observed accent/dialect/vocal texture>"` (for example `--accent "地道川渝四川话口音"`): direct local slicing is free, and placing both the `@imageN ↔ @audioM` link and the observed accent at the very start of the clip prompt locks both voice timbre and dialect without paid audio separation.
 
 **A speaker of more than one clip has a voice before any clip is made.** A video model gives a speaker another voice
 in every clip unless each clip is told whose voice to use, and it returns one sound track with no voice apart, so a

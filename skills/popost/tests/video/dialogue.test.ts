@@ -96,9 +96,9 @@ describe('the dialogue block of a prompt', () => {
     const zhDialogue = withPromptLang('zh', 'user', () => dialoguePrompt({ mode: 'native', language: 'zh-CN', lines: [{ speaker: 'staff', text: '很高兴为您服务', at: 0.1, to: 1.5 }] }));
     expect(zhDialogue).toContain('对白：用中文原生说出');
     expect(zhDialogue).not.toContain('Mandarin Chinese');
-    const zhVoice = withPromptLang('zh', 'user', () => VOICE_NAMED(['staff', 'customer'], 1));
-    expect(zhVoice).toContain('staff的声音是 @audio1；customer的声音是 @audio2');
-    expect(zhVoice).toContain('真实口音');
+    const zhVoice = withPromptLang('zh', 'user', () => VOICE_NAMED(['staff', 'customer'], 1, { staff: { imageIndex: 4, accent: '地道川渝口音' }, customer: { imageIndex: 5, accent: '地道川渝口音' } }));
+    expect(zhVoice).toContain('@image4（staff）的台词完全使用 @audio1 的真实音色、声线和地道川渝口音');
+    expect(zhVoice).toContain('@image5（customer）的台词完全使用 @audio2 的真实音色、声线和地道川渝口音');
   });
 
   it('keeps the first form of speech as it was', () => {
