@@ -160,7 +160,11 @@ export const creditCap = (cfg: JsonRecord, name: string, pcfg: JsonRecord): Deci
   const cap = decimalOf('maxCreditsPerRequest' in cfg ? cfg.maxCreditsPerRequest : 200);
   if (!cap || cap.isNegative()) throw new CliReject(1, msg('the configured maxCreditsPerRequest is invalid', '配置 maxCreditsPerRequest 非法'));
   if (name === OFFICIAL_PROVIDER) return cap.compare(MAX_CREDITS_PER_REQUEST) < 0 ? cap : MAX_CREDITS_PER_REQUEST;
-  if (pcfg.maxAmountPerRequest !== undefined && pcfg.maxAmountPerRequest !== null) return decimalOf(pcfg.maxAmountPerRequest);
+  if (pcfg.maxAmountPerRequest !== undefined && pcfg.maxAmountPerRequest !== null) {
+    const amountCap = decimalOf(pcfg.maxAmountPerRequest);
+    if (!amountCap || amountCap.isNegative()) throw new CliReject(1, msg('the configured maxAmountPerRequest is invalid', '配置 maxAmountPerRequest 非法'));
+    return amountCap;
+  }
   return null;
 };
 
