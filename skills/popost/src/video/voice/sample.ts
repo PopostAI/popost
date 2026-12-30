@@ -46,10 +46,10 @@ export const sampleStart = (silences: readonly (readonly [number, number])[], se
 
 /** The sentence that names the reference sounds of a clip's speakers: "host's voice is @audio1; guest's voice is @audio2". */
 export const VOICE_NAMED = (speakers: readonly string[], first: number): string => pl(VOICE_NAMED_EN(speakers, first),
-  ' ' + speakers.map((s, i) => s + '的声音是 @audio' + (first + i)).join('；') + '：' + (speakers.length === 1 ? '它' : '每一段') + '只确定声音的身份和音色。台词用' + (speakers.length === 1 ? '这个声音' : '这些声音') + '说出，绝不说参考录音里的话，并且这个声音在每个片段里保持一致。');
+  ' ' + speakers.map((s, i) => s + '的声音是 @audio' + (first + i)).join('；') + '：' + (speakers.length === 1 ? '它' : '每一段') + '只确定声音的身份、音色与真实口音。台词必须用' + (speakers.length === 1 ? '这个参考声音的真实音色、口音和语调' : '各自对应参考声音的真实音色、口音和语调') + '说出，绝不退化成通用播音腔，绝不说参考录音里的话，并且这个声音在每个片段里保持一致。');
 const VOICE_NAMED_EN = (speakers: readonly string[], first: number): string =>
   ' ' + speakers.map((s, i) => 'The voice of ' + s + ' is @audio' + (first + i)).join('; ')
-  + ': ' + (speakers.length === 1 ? 'it defines' : 'each defines') + ' the voice\'s identity and timbre only. The lines are spoken with ' + (speakers.length === 1 ? 'that voice' : 'those voices') + ', never with the words of the reference recording, and the voice stays the same through every clip.';
+  + ': ' + (speakers.length === 1 ? 'it defines' : 'each defines') + ' the voice\'s identity and timbre only, including the speaker\'s natural accent, dialect, pitch and vocal texture. The lines are spoken with ' + (speakers.length === 1 ? 'that voice' : 'those voices') + ' rather than a generic default voice, never with the words of the reference recording, and the voice stays the same through every clip.';
 
 const readRecord = (rt: Runtime, file: string): Promise<VoiceSample | undefined> =>
   rt.fs.readText(file + '.json').then((t) => JSON.parse(t) as VoiceSample, () => undefined);

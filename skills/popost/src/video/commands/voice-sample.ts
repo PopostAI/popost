@@ -49,7 +49,7 @@ export const voiceSampleCommand = command(
     const record = await cutSample(rt, project, profile, { file, from, ...stretch }).catch((e: unknown) => { throw new VideoCommandError(e instanceof Error ? e.message : String(e)); });
     printJson(rt, {
       ok: true, speaker, sample: sampleFile(speaker), record: sampleFile(speaker) + '.json', from: record.from, source: record.source, at: record.at, seconds: record.seconds,
-      next: 'Listen to it: one person, clean speech, nothing else. Every clip in which ' + speaker + ' speaks now gets it as the reference of the voice (popost video materials); clips made before keep theirs.',
+      next: 'Listen to it: one person, clean speech, no background music. If background music is audible in the user\'s source recording, isolate clean vocals first with popost video voice isolate ' + args.req('project') + ' --file <source> --out assets/voices/isolated-vocals.wav and re-cut the sample from that clean track. Every clip in which ' + speaker + ' speaks now gets it as the reference of the voice (popost video materials); clips made before keep theirs.',
     });
   },
   (args) => args.string('project'),
