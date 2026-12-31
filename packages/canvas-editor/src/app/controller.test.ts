@@ -308,6 +308,79 @@ describe('apply / batch / undo / redo', () => {
     expect(frame.of('currentPage').at(-1)).toEqual({ type: 'currentPage', id: p2!.id });
   });
 
+  it('keeps moved block ids and selection across undo and redo', async () => {
+    const { c } = await setup();
+    const page1 = c.getSnapshot().pages[0]!.id;
+    const title = idByAttr(c, 'title');
+    const box = idByAttr(c, 'box');
+    const inner = idByAttr(c, 'inner');
+    c.select([box]);
+
+    c.apply({ kind: 'move', id: box, parentId: page1, beforeId: title }, { label: 'reorder layer' });
+    expect(c.getSnapshot().selection).toEqual([box]);
+    expect(c.index().elements.get(page1)!.children).toEqual([box, title]);
+
+    c.undo();
+    expect(c.getSnapshot().selection).toEqual([box]);
+    expect(idByAttr(c, 'box')).toBe(box);
+    expect(idByAttr(c, 'inner')).toBe(inner);
+    expect(c.index().elements.get(page1)!.children).toEqual([title, box]);
+
+    c.redo();
+    expect(c.getSnapshot().selection).toEqual([box]);
+    expect(idByAttr(c, 'box')).toBe(box);
+    expect(idByAttr(c, 'inner')).toBe(inner);
+    expect(c.index().elements.get(page1)!.children).toEqual([box, title]);
+  });
+
+  it('keeps page ids and currentPageId when undoing and redoing a page move', async () => {
+    const { c } = await setup();
+    const [p1, p2] = c.getSnapshot().pages;
+    c.setCurrentPage(p2!.id);
+    c.apply({ kind: 'move', id: p2!.id, parentId: c.index().body!, beforeId: p1!.id }, { label: 'reorder page' });
+    expect(c.getSnapshot().pages.map((p) => p.id)).toEqual([p2!.id, p1!.id]);
+    expect(c.getSnapshot().currentPageId).toBe(p2!.id);
+
+    c.undo();
+    expect(c.getSnapshot().pages.map((p) => p.id)).toEqual([p1!.id, p2!.id]);
+    expect(c.getSnapshot().currentPageId).toBe(p2!.id);
+
+    c.redo();
+    expect(c.getSnapshot().pages.map((p) => p.id)).toEqual([p2!.id, p1!.id]);
+    expect(c.getSnapshot().currentPageId).toBe(p2!.id);
+  });
+
+  it('keeps moved ids across undo and redo for batched moves', async () => {
+    const { c } = await setup();
+    const [p1, p2] = c.getSnapshot().pages;
+    const title = idByAttr(c, 'title');
+    const box = idByAttr(c, 'box');
+    const second = idByAttr(c, 'second');
+    c.select([box]);
+
+    c.applyBatch(
+      [
+        { kind: 'move', id: box, parentId: p1!.id, beforeId: title },
+        { kind: 'move', id: second, parentId: p1!.id, beforeId: null },
+      ],
+      'batch move',
+    );
+    expect(c.getSnapshot().selection).toEqual([box]);
+    expect(c.index().elements.get(p1!.id)!.children).toEqual([box, title, second]);
+
+    c.undo();
+    expect(c.getSnapshot().selection).toEqual([box]);
+    expect(idByAttr(c, 'box')).toBe(box);
+    expect(idByAttr(c, 'second')).toBe(second);
+    expect(c.index().elements.get(p2!.id)!.children).toEqual([second]);
+
+    c.redo();
+    expect(c.getSnapshot().selection).toEqual([box]);
+    expect(idByAttr(c, 'box')).toBe(box);
+    expect(idByAttr(c, 'second')).toBe(second);
+    expect(c.index().elements.get(p1!.id)!.children).toEqual([box, title, second]);
+  });
+
   it('keeps the current page when a page is duplicated and detects the new page', async () => {
     const { c } = await setup();
     const cur = c.getSnapshot().currentPageId;

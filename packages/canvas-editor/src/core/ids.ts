@@ -1,6 +1,7 @@
-import type { DocIndex, ElementInfo, NodeId, Splice } from '../contracts';
+import type { DocIndex, ElementInfo, NodeId, Relocation, Splice } from '../contracts';
 import { isInReplaced, mapOffset } from './splices';
 
+export type { Relocation };
 export { mapOffset };
 
 export interface IdSource {
@@ -16,11 +17,45 @@ export function createIdSource(start = 1): IdSource {
 /** Default source used by `parseIndex` when the caller does not supply one. */
 export const sessionIds: IdSource = createIdSource();
 
-/** Old range `[from, from + length)` now starts at `to` in the new source (moved elements keep their ids). */
-export interface Relocation {
-  from: number;
-  to: number;
-  length: number;
+/** Reverse relocations for an inverse edit (`to` -> `from`). */
+export function invertRelocations(moved?: readonly Relocation[]): Relocation[] | undefined {
+  if (!moved?.length) return undefined;
+  return moved.map(({ from, to, length }) => ({ from: to, to: from, length }));
+}
+
+function rangeUntouched(splices: readonly Splice[], start: number, end: number): boolean {
+  return !splices.some((s) => (s.end > s.start ? s.start < end && s.end > start : s.start > start && s.start < end));
+}
+
+/**
+ * Compose relocations across two consecutive edits `A -> B` (`first`, with `inverse1`) and
+ * `B -> C` (`second`, with `splices2`). Only ranges that move rigidly without internal splices are kept.
+ */
+export function composeRelocations(
+  first: readonly Relocation[] | undefined,
+  second: readonly Relocation[] | undefined,
+  splices2: readonly Splice[],
+  inverse1: readonly Splice[],
+): Relocation[] | undefined {
+  if (!first?.length && !second?.length) return undefined;
+  const out: Relocation[] = [];
+  for (const r1 of first ?? []) {
+    const end1 = r1.to + r1.length;
+    const carrier = second?.find((r2) => r2.from <= r1.to && end1 <= r2.from + r2.length);
+    if (carrier) {
+      out.push({ from: r1.from, to: carrier.to + (r1.to - carrier.from), length: r1.length });
+    } else if (rangeUntouched(splices2, r1.to, end1)) {
+      out.push({ from: r1.from, to: mapOffset(splices2, r1.to, 1), length: r1.length });
+    }
+  }
+  for (const r2 of second ?? []) {
+    const end2 = r2.from + r2.length;
+    if (first?.some((r1) => r1.to < end2 && r1.to + r1.length > r2.from)) continue;
+    if (rangeUntouched(inverse1, r2.from, end2)) {
+      out.push({ from: mapOffset(inverse1, r2.from, 1), to: r2.to, length: r2.length });
+    }
+  }
+  return out.length ? out : undefined;
 }
 
 export interface PrevState {

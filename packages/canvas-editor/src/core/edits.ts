@@ -72,12 +72,21 @@ export function applyOp(index: DocIndex, op: EditOp, ctx: EditContext): EditResu
  * Apply raw splices (undo / redo) and reindex with stable ids. No locality check: history only
  * replays states that were valid when recorded. The frame is reloaded.
  */
-export function applySplicesToIndex(index: DocIndex, splices: readonly Splice[], ctx: IdSource): EditResult {
+export function applySplicesToIndex(
+  index: DocIndex,
+  splices: readonly Splice[],
+  ctx: IdSource,
+  moved?: readonly Relocation[],
+): EditResult {
   if (splices.length === 0) return { index, splices: [], inverse: [], live: [] };
   const list = [...splices];
   const source = applySplices(index.source, list);
-  const next = patchAttributes(index, list, source) ?? assignIds(parseRawIndex(source), { index, splices: list }, ctx);
-  return { index: next, splices: list, inverse: invertSplices(index.source, list), live: [{ kind: 'reload' }] };
+  const next =
+    (!moved?.length ? patchAttributes(index, list, source) : null) ??
+    assignIds(parseRawIndex(source), { index, splices: list, moved }, ctx);
+  const result: EditResult = { index: next, splices: list, inverse: invertSplices(index.source, list), live: [{ kind: 'reload' }] };
+  if (moved?.length) result.moved = [...moved];
+  return result;
 }
 
 /** Throws `EditError('locality')` when structure outside the changed ranges differs between the two indexes. */
@@ -147,6 +156,7 @@ function finish(index: DocIndex, plan: Plan, ctx: EditContext): EditResult {
   const next = (plan.attrLocal ? patchAttributes(index, splices, source) : null) ?? reindex(index, plan, splices, source, ctx);
   const { live, createdId } = plan.live(next);
   const result: EditResult = { index: next, splices, inverse: invertSplices(index.source, splices), live };
+  if (plan.moved?.length) result.moved = plan.moved;
   if (createdId !== undefined) result.createdId = createdId;
   return result;
 }
