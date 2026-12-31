@@ -10,7 +10,9 @@
 
 <p align="center"><strong>Your go-to open-source alternative to Higgsfield, Canva, and CapCut</strong><br>200+ ready-to-use viral content templates</p>
 
-<p align="center"><strong><a href="#quick-start">Install the Skill</a> &nbsp;·&nbsp; <a href="#video-examples">Video remakes</a> &nbsp;·&nbsp; <a href="#carousel-examples">Carousel remakes</a> &nbsp;·&nbsp; <a href="https://popost.ai">Try the web app</a> &nbsp;·&nbsp; <a href="./README.zh-CN.md">简体中文</a></strong></p>
+<p align="center"><strong><a href="#quick-start">Install the Skill</a> &nbsp;·&nbsp; <a href="#video-examples">Video remakes</a> &nbsp;·&nbsp; <a href="#carousel-examples">Carousel remakes</a> &nbsp;·&nbsp; <a href="https://popost.ai">Try the web app</a></strong></p>
+
+<p align="center"><a href="./README.zh-CN.md">中文</a> | English | <a href="./README.ru.md">Русский</a> | <a href="./README.ja.md">日本語</a> | <a href="./README.ko.md">한국어</a> | <a href="./README.es.md">Español</a> | <a href="./README.pt.md">Português</a> | <a href="./README.fr.md">Français</a> | <a href="./README.de.md">Deutsch</a> | <a href="./README.vi.md">Tiếng Việt</a> | <a href="./README.bn.md">বাংলা</a> | <a href="./README.tr.md">Türkçe</a></p>
 
 <p align="center">
   <a href="https://trendshift.io/repositories/366281?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-366281" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML&amp;theme=dark"><img src="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML" alt="Trendshift #1 HTML Repository of the Day" width="250" height="55"></picture></a>

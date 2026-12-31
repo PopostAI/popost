@@ -10,7 +10,9 @@
 
 <p align="center"><strong>Higgsfield、Canva 与剪映的开源最佳平替</strong><br>200+ 爆款模板开箱即用</p>
 
-<p align="center"><strong><a href="#quick-start">安装 Skill</a> &nbsp;·&nbsp; <a href="#video-examples">看视频复刻</a> &nbsp;·&nbsp; <a href="#carousel-examples">看图文复刻</a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a> &nbsp;·&nbsp; <a href="./README.md">English</a></strong></p>
+<p align="center"><strong><a href="#quick-start">安装 Skill</a> &nbsp;·&nbsp; <a href="#video-examples">看视频复刻</a> &nbsp;·&nbsp; <a href="#carousel-examples">看图文复刻</a> &nbsp;·&nbsp; <a href="https://popost.ai">网页版体验</a></strong></p>
+
+<p align="center">中文 | <a href="./README.md">English</a> | <a href="./README.ru.md">Русский</a> | <a href="./README.ja.md">日本語</a> | <a href="./README.ko.md">한국어</a> | <a href="./README.es.md">Español</a> | <a href="./README.pt.md">Português</a> | <a href="./README.fr.md">Français</a> | <a href="./README.de.md">Deutsch</a> | <a href="./README.vi.md">Tiếng Việt</a> | <a href="./README.bn.md">বাংলা</a> | <a href="./README.tr.md">Türkçe</a></p>
 
 <p align="center">
   <a href="https://trendshift.io/repositories/366281?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-366281" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML&amp;theme=dark"><img src="https://trendshift.io/api/badge/trendshift/repositories/366281/daily?language=HTML" alt="Trendshift #1 HTML Repository of the Day" width="250" height="55"></picture></a>
