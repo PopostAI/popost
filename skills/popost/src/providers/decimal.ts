@@ -3,6 +3,9 @@
  * compare, print. Prices are credits, so JS floats would be fine for integers, but a quote must never be bound to a
  * rounded price, and the printed digits (`"12.50"`, `"25.0"`) match what the Python CLI wrote into quotes.
  */
+/** Caps exponent and resulting scale so malformed price strings cannot force huge BigInt or string allocations. */
+const MAX_EXPONENT = 1000;
+
 export class Decimal {
   private constructor(
     private readonly int: bigint,
@@ -15,8 +18,11 @@ export class Decimal {
     if (!m) return null;
     const [whole = '0', frac = ''] = m[2]!.split('.');
     const exp = m[3] ? Number.parseInt(m[3], 10) : 0;
-    let digits = BigInt(`${whole}${frac}` || '0');
+    if (!Number.isFinite(exp) || Math.abs(exp) > MAX_EXPONENT) return null;
+    if (whole.length > MAX_EXPONENT + 1) return null;
     let scale = frac.length - exp;
+    if (Math.abs(scale) > MAX_EXPONENT) return null;
+    let digits = BigInt(`${whole}${frac}` || '0');
     if (scale < 0) {
       digits *= 10n ** BigInt(-scale);
       scale = 0;

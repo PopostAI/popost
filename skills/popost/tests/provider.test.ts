@@ -4,7 +4,8 @@
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { endpointBinding, recordIntegrityHash, requestHash } from '../src/providers/cli-config';
+import { creditCap, endpointBinding, parseCredits, recordIntegrityHash, requestHash } from '../src/providers/cli-config';
+import { Decimal } from '../src/providers/decimal';
 import { API, cli, err, everythingWritten, KEY, newScene, tinyPng, type Json, type Scene } from './image-helpers';
 
 const OUT = '/work/out';
@@ -351,5 +352,42 @@ describe('quote account binding', () => {
     expect(f.stub.calls('POST', '/images/generations')).toHaveLength(0);
     expect(r.stdout + r.stderr).not.toContain(otherKey);
     expect(r.stdout + r.stderr).not.toContain(KEY);
+  });
+});
+
+describe('decimal price bounds', () => {
+  it.each([
+    '1e1000000000',
+    '1e-1000000000',
+    '1e1001',
+    '1e-1001',
+    '1e9999999999999999999999',
+    '0e1000000000',
+    `1.${'0'.repeat(1001)}`,
+    `1${'0'.repeat(1001)}`,
+    `${'9'.repeat(1002)}e-1000`,
+  ])('refuses out-of-range decimal %s without allocating', (text) => {
+    expect(Decimal.parse(text)).toBeNull();
+    expect(() => parseCredits(text)).toThrow(/not a number/);
+  });
+
+  it('keeps parsing normal prices and boundary exponents', () => {
+    expect(Decimal.parse('12.50')?.toString()).toBe('12.50');
+    expect(Decimal.parse('1e-6')?.toString()).toBe('0.000001');
+    expect(Decimal.parse('1e1000')?.toString()).toBe(`1${'0'.repeat(1000)}`);
+    expect(Decimal.parse('1e-1000')?.toString()).toBe(`0.${'0'.repeat(999)}1`);
+  });
+
+  it.each(['1e1000000000', '1e-1000000000'])('refuses malformed maxCreditsPerRequest %s during quote', async (bad) => {
+    const f = await flow();
+    await f.rt.fs.writeFile('/work/private.json', JSON.stringify({ maxCreditsPerRequest: bad, popost: {} }));
+    const r = await f.pcli('quote', ...FLAGS, '--prompt', 'x', '--aspect-ratio', '3:4');
+    expect(r.code).toBe(1);
+    expect(r.data.error).toContain('maxCreditsPerRequest');
+    expect(await f.rt.fs.stat('/work/quotes')).toBeNull();
+  });
+
+  it.each(['1e1000000000', '1e-1000000000', '-1'])('refuses invalid BYOK maxAmountPerRequest %s instead of disabling the cap', (bad) => {
+    expect(() => creditCap({}, 'custom', { maxAmountPerRequest: bad })).toThrow(/maxAmountPerRequest/);
   });
 });
